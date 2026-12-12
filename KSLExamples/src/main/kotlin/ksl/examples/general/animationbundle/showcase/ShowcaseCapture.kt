@@ -32,6 +32,7 @@ import java.nio.file.Path
  * ```
  * ./gradlew :KSLExamples:showcaseCapture -PmodelName=Example13MovableResources -Pout=build/showcase
  * ./gradlew :KSLExamples:showcaseCapture -PmodelName=list          # what can be captured
+ * ./gradlew :KSLExamples:showcaseCapture -PmodelName=shipped       # every model with a shipped layout
  * ```
  * Re-running overwrites the trace but **never** the polished layout — see [capture].
  */
@@ -152,19 +153,41 @@ object ShowcaseCapture {
 
 fun main() {
     val name = System.getProperty("modelName") ?: error(
-        "-PmodelName=<ExampleNN…> is required (or -PmodelName=list to see what is available)"
+        "-PmodelName=<ExampleNN…> is required (or -PmodelName=list to see what is available, " +
+            "or -PmodelName=shipped to capture every model with a shipped layout)"
     )
     if (name.equals("list", ignoreCase = true)) {
         println(ShowcaseCapture.modelNames.joinToString("\n"))
         return
     }
     val outDir = Path.of(System.getProperty("out") ?: "build/showcase")
-    val result = ShowcaseCapture.capture(name, outDir)
-    val events = Files.readAllLines(result.traceFile).size - 1
-    println("trace   ${result.traceFile}  ($events events, ${Files.size(result.traceFile) / 1024} KB)")
-    println(
-        if (result.layoutWasKept) "layout  ${result.layoutFile}  (KEPT - polishing in progress)"
-        else "layout  ${result.layoutFile}  (auto-generated starting point)"
-    )
-    result.dslLayoutFile?.let { println("dsl     $it  (the example's own layout, for comparison)") }
+    val names = if (name.equals("shipped", ignoreCase = true)) shippedModelNames(Path.of(SHIPPED_LAYOUTS)) else listOf(name)
+    for (n in names) {
+        val result = ShowcaseCapture.capture(n, outDir)
+        val events = Files.readAllLines(result.traceFile).size - 1
+        println("trace   ${result.traceFile}  ($events events, ${Files.size(result.traceFile) / 1024} KB)")
+        println(
+            if (result.layoutWasKept) "layout  ${result.layoutFile}  (KEPT - polishing in progress)"
+            else "layout  ${result.layoutFile}  (auto-generated starting point)"
+        )
+        result.dslLayoutFile?.let { println("dsl     $it  (the example's own layout, for comparison)") }
+    }
+}
+
+/** The shipped layouts, one folder per bundle, relative to the repository root (the task's working directory). */
+private const val SHIPPED_LAYOUTS = "docs/animations/layouts"
+
+/**
+ * The models that have a shipped layout: one `<model>.lay.toml` per model, in a folder per bundle under
+ * [root]. Capturing exactly these gives the renderer comparison a trace for every layout it draws.
+ */
+internal fun shippedModelNames(root: Path): List<String> {
+    require(Files.isDirectory(root)) { "no shipped layouts at $root; run from the repository root" }
+    return Files.walk(root, 2).use { paths ->
+        paths.map { it.fileName.toString() }
+            .filter { it.endsWith(".lay.toml") }
+            .map { it.removeSuffix(".lay.toml") }
+            .sorted()
+            .toList()
+    }
 }

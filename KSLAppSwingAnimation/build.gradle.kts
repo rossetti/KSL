@@ -83,6 +83,27 @@ tasks.register<JavaExec>("renderFrames") {
     if (project.hasProperty("layoutFile")) systemProperty("layout", project.property("layoutFile")!!)
 }
 
+// Doc tooling: draw every shipped layout with the desktop canvas and with the shared scene, and report where
+// they differ -- each frame both ways, the scene through the canvas's own transform, and a difference image
+// that ignores shifts of a pixel or two. Needs a trace per shipped model in build/showcase:
+//   ./gradlew :KSLExamples:showcaseCapture -PmodelName=shipped
+// Usage: ./gradlew :KSLAppSwingAnimation:compareRenderers [-Pmodels=Example01DriveThroughPharmacy,...
+//          -Ptimes=4 -Ptolerance=2 -Pout=build/renderer-comparison -Pw=1200 -Ph=820]
+tasks.register<JavaExec>("compareRenderers") {
+    group = "documentation"
+    description = "Compare the desktop canvas with the shared scene on every shipped layout."
+    dependsOn("testClasses")
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("ksl.app.swing.animation.examples.CompareRenderersKt")
+    workingDir = rootDir
+    jvmArgs("-Xmx4g", "-Djava.awt.headless=true")
+    systemProperty("traces", rootDir.resolve("build/showcase").path)
+    systemProperty("layouts", rootDir.resolve("docs/animations/layouts").path)
+    listOf("models", "times", "tolerance", "out", "w", "h").forEach { p ->
+        if (project.hasProperty(p)) systemProperty(p, project.property(p)!!)
+    }
+}
+
 // Doc tooling: capture real screenshots of the app window and its four tabs (Capture · Run · Layout ·
 // Replay) to PNG — the full-window images in docs/guides/apps/animation.md. Needs a real display, so
 // run it under `xvfb-run` (NOT headless). Pass an optional -Ptrace=<run.atf> to also grab the Replay

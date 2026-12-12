@@ -57,6 +57,27 @@ them together: a layout that reads well at `t = 0`, with everything idle and eve
 unreadable at steady state. The gallery in the [Animation app guide](../guides/apps/animation.md) is
 built from frames chosen this way.
 
+## Comparing the renderers
+
+The desktop app's canvas and the shared scene (what the browser player and the server draw) should draw
+the same thing. To check every shipped layout:
+
+```bash
+./gradlew :KSLExamples:showcaseCapture -PmodelName=shipped
+./gradlew :KSLAppSwingAnimation:compareRenderers
+```
+
+The first command captures a trace for each model that has a layout here; the second draws each layout at
+four times across its run, both ways. It draws the scene a second time through the canvas's own transform,
+so the two compare pixel for pixel. Shifts of up to two pixels are ignored, which removes anti-aliasing and
+sub-pixel text placement. Output goes to `build/renderer-comparison`:
+- the frames;
+- a difference image per frame: red where only the canvas drew, blue where only the scene did;
+- the scene written out command by command;
+- `summary.tsv`, with the count of differing pixels for every frame.
+
+`-Pmodels=` limits the run to named models.
+
 ## Getting the starting material
 
 ```bash

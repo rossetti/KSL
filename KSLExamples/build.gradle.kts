@@ -360,6 +360,7 @@ tasks.register<JavaExec>("animationExamplesBundleJar") {
 // Re-running never overwrites a layout once polishing has begun.
 //
 // Usage: ./gradlew :KSLExamples:showcaseCapture -PmodelName=Example13MovableResources -Pout=build/showcase
+//        ./gradlew :KSLExamples:showcaseCapture -PmodelName=shipped   # every model with a shipped layout
 tasks.register<JavaExec>("showcaseCapture") {
     group = "documentation"
     description = "Capture a showcase trace + its auto-layout starting point."
