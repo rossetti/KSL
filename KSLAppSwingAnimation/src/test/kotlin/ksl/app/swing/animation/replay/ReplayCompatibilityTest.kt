@@ -1,10 +1,10 @@
 package ksl.app.animation.replay
 
+import ksl.app.animation.layout.*
 import ksl.animation.AnimationEvent
 import ksl.animation.AnimationLayout
 import ksl.animation.AnimationTraceHeader
 import ksl.animation.ElementKind
-import ksl.app.swing.animation.app.withElementAdded
 import ksl.app.animation.io.AnimationSource
 import kotlin.test.Test
 import kotlin.test.assertContains

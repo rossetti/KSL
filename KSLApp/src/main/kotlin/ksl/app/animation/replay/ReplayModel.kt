@@ -213,6 +213,9 @@ class ReplayModel(
     fun queueMembersAt(name: String, t: Double): List<Long> =
         resourceQueueMembers[name]?.valueAt(t) ?: queueMembers[name]?.valueAt(t) ?: emptyList()
 
+    /** The type names of every entity in the trace, in order of first appearance. */
+    val entityTypeNames: Set<String> by lazy { entities.values.mapTo(LinkedHashSet()) { it.typeName } }
+
     /** An entity's type name (from EntityCreated; null for un-typed station QObjects). */
     fun entityTypeOf(id: Long): String? = entities[id]?.typeName
 

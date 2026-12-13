@@ -1,5 +1,6 @@
 package ksl.app.swing.animation.app
 
+import ksl.app.animation.layout.*
 import ksl.animation.ElementKind
 import ksl.animation.animationInventory
 import ksl.modeling.spatial.DistancesModel

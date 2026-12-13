@@ -79,14 +79,15 @@ object SceneRenderer {
 
     /**
      * Clears [surface] to [background], then draws every non-empty layer of [scene] in order using [view].
+     * A null [background] leaves the surface as it is, so a viewer can draw under the scene first.
      */
     fun render(
         scene: Scene,
         surface: DrawSurface,
         view: ViewTransform,
-        background: RgbaColor = RgbaColor.WHITE
+        background: RgbaColor? = RgbaColor.WHITE
     ) {
-        surface.clear(background)
+        background?.let { surface.clear(it) }
         for (layer in scene.nonEmptyLayers()) {
             surface.beginLayer(layer.space, view)
             for (command in layer.commands) surface.draw(command)

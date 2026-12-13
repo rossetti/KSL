@@ -18,6 +18,7 @@
 
 package ksl.app.swing.animation.app
 
+import ksl.app.animation.layout.*
 import kotlinx.coroutines.launch
 import ksl.animation.AnchorKind
 import ksl.animation.AnchorRef
@@ -57,7 +58,10 @@ import javax.swing.filechooser.FileNameExtensionFilter
  */
 class LayoutPanel(private val controller: AnimationAppController) : JPanel(BorderLayout()) {
 
-    private val canvas = SimulationCanvas().apply { showGrid = true }
+    private val canvas = SimulationCanvas().apply { showGrid = true; staticPreview = true }
+
+    /** What identifies the layout the preview shows, to tell an edit of it from a different layout. */
+    private var previewKey: List<Any?>? = null
     private val validationLabel = JLabel()
     private val legendLabel = JLabel(" ")
     private val canvasTitle = JTextField(14)
@@ -2211,7 +2215,8 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         ): java.awt.Component {
             val oc = controller.layout.value?.objectClasses?.firstOrNull { it.typeName == value?.toString() }
             shape = oc?.shape ?: ksl.animation.LayoutShape.CIRCLE
-            fill = oc?.color?.let { ksl.app.swing.animation.view.VisualStyle.parseColor(it) } ?: java.awt.Color.LIGHT_GRAY
+            fill = oc?.color?.let { ksl.app.animation.style.RgbaColor.parse(it) }?.let { java.awt.Color(it.r, it.g, it.b, it.a) }
+                ?: java.awt.Color.LIGHT_GRAY
             bg = if (isSelected) table.selectionBackground else table.background
             return this
         }
@@ -2672,9 +2677,14 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         // each transporter at its home base, through the same replay and scene a run uses.
         val previewEvents = conveyorDefinedEvents(controller.inventory.conveyorInfos) +
             guidedPathPreviewEvents(controller.inventory.guidedPaths)
-        canvas.replay = layout?.let {
+        val model = layout?.let {
             ReplayModel.build(AnimationSource(layout = it, header = AnimationTraceHeader(), events = previewEvents, assetBase = imageBase?.toString()))
         }
+        // An edit keeps the view where it is, so a placed or dragged element does not make the picture jump; a
+        // different layout (another file, title or sheet size) is opened afresh, framed on its own world.
+        val key = layout?.let { listOf(controller.layoutFile.value, it.title, it.width, it.height) }
+        if (key == previewKey) canvas.replaceReplay(model) else canvas.replay = model
+        previewKey = key
         canvas.currentTime = 0.0
     }
 

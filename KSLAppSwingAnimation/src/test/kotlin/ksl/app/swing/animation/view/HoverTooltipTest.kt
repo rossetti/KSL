@@ -1,0 +1,49 @@
+package ksl.app.swing.animation.view
+
+import ksl.animation.AnimationLayout
+import ksl.animation.AnimationTraceHeader
+import ksl.animation.LayoutPoint
+import ksl.animation.QueueLayoutElement
+import ksl.animation.ResourceLayoutElement
+import ksl.app.animation.io.AnimationSource
+import ksl.app.animation.replay.ReplayModel
+import java.awt.event.MouseEvent
+import java.awt.geom.Point2D
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+/** The canvas names the element under the pointer, with its kind, and nothing elsewhere. */
+class HoverTooltipTest {
+
+    private val canvas = SimulationCanvas().apply {
+        setSize(600, 400)
+        replay = ReplayModel.build(
+            AnimationSource(
+                AnimationLayout(
+                    width = 600.0, height = 400.0,
+                    resources = listOf(ResourceLayoutElement("Pharmacist", LayoutPoint(400.0, 200.0))),
+                    queues = listOf(QueueLayoutElement("PharmacyQ", LayoutPoint(150.0, 200.0)))
+                ),
+                AnimationTraceHeader(), emptyList()
+            )
+        )
+    }
+
+    private fun tipAt(worldX: Double, worldY: Double): String? {
+        val p = canvas.worldTransform().transform(Point2D.Double(worldX, worldY), null)
+        val event = MouseEvent(canvas, MouseEvent.MOUSE_MOVED, 0L, 0, p.x.toInt(), p.y.toInt(), 0, false)
+        return canvas.getToolTipText(event)
+    }
+
+    @Test
+    fun `the element under the pointer is named with its kind`() {
+        assertEquals("Pharmacist (Resource)", tipAt(400.0, 200.0))
+        assertEquals("PharmacyQ (Queue)", tipAt(150.0, 200.0))
+    }
+
+    @Test
+    fun `empty space shows no tooltip`() {
+        assertNull(tipAt(280.0, 60.0))
+    }
+}

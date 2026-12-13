@@ -8,6 +8,7 @@ import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
 import java.awt.geom.Point2D
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -52,13 +53,16 @@ class ContentFitTest {
     }
 
     @Test
-    fun `content within the canvas leaves framing unchanged`() {
-        // Mover stays well inside the layout → union equals the layout bounds → origin not shifted.
+    fun `content within the canvas frames the declared sheet, centred`() {
+        // The mover stays inside the 1000 by 700 sheet and the content fills enough of it, so the sheet is the
+        // world, grown by half the mover's 16-unit glyph where the move starts, at the corner (0, 0). That world
+        // fills the panel's width inside the 20-pixel margin and sits centred vertically.
         val canvas = SimulationCanvas().apply { setSize(900, 650); replay = moverModel(400.0, 300.0) }
         val tx = canvas.worldTransform()
-        val origin = tx.transform(Point2D.Double(0.0, 0.0), null)
-        // With no offset, world (0,0) maps to the top-left margin (20px) as before.
-        assertTrue(kotlin.math.abs(origin.x - 20.0) < 1e-6 && kotlin.math.abs(origin.y - 20.0) < 1e-6,
-            "world origin maps to the margin when content is inside the canvas; was $origin")
+        val topLeft = tx.transform(Point2D.Double(-8.0, -8.0), null)
+        val bottomRight = tx.transform(Point2D.Double(1000.0, 700.0), null)
+        assertEquals(20.0, topLeft.x, 1e-6, "the world's left edge sits at the margin")
+        assertEquals(880.0, bottomRight.x, 1e-6, "the world's right edge sits at the margin")
+        assertEquals(topLeft.y, 650.0 - bottomRight.y, 1e-6, "the world is centred vertically")
     }
 }

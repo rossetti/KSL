@@ -1,5 +1,6 @@
 package ksl.app.animation.replay
 
+import ksl.app.animation.layout.*
 import ksl.animation.AnchorRef
 import ksl.animation.AnimationEvent
 import ksl.animation.AnimationLayout
@@ -12,7 +13,7 @@ import ksl.animation.PathDefinition
 import ksl.animation.SegmentInfo
 import ksl.app.animation.io.AnimationSource
 import ksl.app.swing.animation.view.SimulationCanvas
-import ksl.app.swing.animation.view.VisualStyle
+import ksl.app.animation.style.VisualStyle
 import java.awt.image.BufferedImage
 import kotlin.test.Test
 import kotlin.test.assertContains

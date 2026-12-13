@@ -18,6 +18,7 @@
 
 package ksl.app.swing.animation.app
 
+import ksl.app.animation.layout.*
 import ksl.animation.AnimationLayout
 import ksl.animation.ElementKind
 import ksl.animation.GuidedPathLayoutElement

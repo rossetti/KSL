@@ -1,5 +1,6 @@
 package ksl.app.swing.animation.app
 
+import ksl.app.animation.layout.*
 import ksl.animation.ElementKind
 import ksl.examples.book.chapter8.TestAndRepairShopWithMovableResources
 import ksl.simulation.ExperimentRunParametersIfc

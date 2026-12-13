@@ -16,7 +16,7 @@
  *     along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package ksl.app.swing.animation.app
+package ksl.app.animation.layout
 
 import ksl.animation.AnimationLayout
 import ksl.animation.BackgroundElement

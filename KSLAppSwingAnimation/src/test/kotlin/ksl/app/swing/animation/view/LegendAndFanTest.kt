@@ -7,12 +7,13 @@ import ksl.animation.ObjectClassDefinition
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
 import java.awt.image.BufferedImage
-import kotlin.math.hypot
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Verifies 8I.3a (legend) and 8I.3b (fan-out of co-located agents). */
+/**
+ * The legend shows in the canvas and its toggle hides it. How co-located agents are fanned is the shared
+ * scene's decision and is tested with it.
+ */
 class LegendAndFanTest {
 
     private fun renderTopRightNonWhite(showLegend: Boolean): Int {
@@ -44,17 +45,5 @@ class LegendAndFanTest {
         val without = renderTopRightNonWhite(showLegend = false)
         assertTrue(withLegend > 50, "legend should paint swatches/text/border, got $withLegend px")
         assertTrue(without < withLegend, "toggling the legend off should remove its pixels ($without vs $withLegend)")
-    }
-
-    @Test
-    fun `fanRingOffset spreads co-located agents and leaves a lone agent put (8I3b)`() {
-        assertEquals(0.0 to 0.0, SimulationCanvas.fanRingOffset(0, 1, 10.0), "a single agent is not moved")
-
-        val count = 5
-        val radius = 10.0
-        val offsets = (0 until count).map { SimulationCanvas.fanRingOffset(it, count, radius) }
-        // All on the ring (distance == radius) and pairwise distinct.
-        for ((ox, oy) in offsets) assertEquals(radius, hypot(ox, oy), 1e-9)
-        assertEquals(count, offsets.toSet().size, "each co-located agent gets a distinct offset")
     }
 }

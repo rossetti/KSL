@@ -33,6 +33,7 @@ import ksl.animation.ResourceLayoutElement
 import ksl.animation.SpatialSpaceDescriptor
 import ksl.animation.StorageStyle
 import ksl.app.animation.geom.BoundingBox
+import ksl.app.animation.geom.ViewTransform
 import ksl.app.animation.style.RgbaColor
 import ksl.app.animation.style.VisualStyle
 import ksl.app.animation.replay.ReplayModel
@@ -41,6 +42,7 @@ import ksl.app.animation.replay.WorldPoint
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.round
 import kotlin.math.sin
@@ -82,23 +84,58 @@ class SceneBuilder(
      * viewport wide. A trace with no layout at all is the worst case, since the canvas is then pure
      * default. So when the content occupies only a small share of the declared canvas, the content wins;
      * otherwise the declared canvas wins, which preserves whatever whitespace the author arranged.
+     *
+     * Content with no area (a lone station marker, or markers in one row) cannot be framed on its own, since
+     * no view fits a world of zero size; the declared canvas frames it instead.
      */
-    fun worldBounds(): BoundingBox {
-        val content = contentBounds()
+    fun worldBounds(): BoundingBox = bounds
+
+    /** The replay and its layout are fixed for a builder, so the world is worked out once. */
+    private val bounds: BoundingBox by lazy { computeWorldBounds() }
+
+    private fun computeWorldBounds(): BoundingBox {
+        val all = contentBounds()
+        val content = all?.takeIf { it.width > 0.0 && it.height > 0.0 }
         val declared = layout?.let { BoundingBox(0.0, 0.0, it.width, it.height) }
-        if (declared == null) return content?.grown(contentMargin(content)) ?: DEFAULT_WORLD
-        val c = content ?: return declared
+        if (declared == null) return content?.grown(contentMargin(content)) ?: all?.let { centredOn(it) } ?: DEFAULT_WORLD
+        val c = content ?: return all?.let { declared.union(it) } ?: declared
         val fillsCanvas = c.width >= CANVAS_SHARE * declared.width && c.height >= CANVAS_SHARE * declared.height
         return if (fillsCanvas) declared.union(c) else c.grown(contentMargin(c))
+    }
+
+    /**
+     * The view that frames this scene in a panel of [widthPx] by [heightPx] pixels before any zoom or pan:
+     * [world] (by default [worldBounds]) fitted and centred, with the legend's column reserved on the right when the legend is
+     * shown, so the legend never covers the drawing. The column is capped at [MAX_LEGEND_SHARE] of the
+     * width, so a long state name cannot squeeze the drawing away. Every viewer frames a scene this way.
+     */
+    fun homeView(widthPx: Double, heightPx: Double, world: BoundingBox = worldBounds()): ViewTransform {
+        val legend = if (options.showLegend) legendFootprint()?.widthPx ?: 0.0 else 0.0
+        val reserved = legend.coerceAtMost(widthPx * MAX_LEGEND_SHARE)
+        return ViewTransform.fit(world, (widthPx - reserved).coerceAtLeast(1.0), heightPx)
     }
 
     /** A small margin so glyphs at the very edge of the content are not clipped. */
     private fun contentMargin(b: BoundingBox): Double =
         (sqrt(b.width * b.width + b.height * b.height) * 0.02).coerceAtLeast(1e-9)
 
-    /** Everything actually drawn: motion extents, space backdrops, and placed layout elements. */
+    /** The default world, centred on [content], for a trace with no layout whose content has no area. */
+    private fun centredOn(content: BoundingBox): BoundingBox {
+        val cx = (content.minX + content.maxX) / 2.0
+        val cy = (content.minY + content.maxY) / 2.0
+        return BoundingBox(
+            cx - DEFAULT_WORLD.width / 2.0, cy - DEFAULT_WORLD.height / 2.0,
+            cx + DEFAULT_WORLD.width / 2.0, cy + DEFAULT_WORLD.height / 2.0
+        )
+    }
+
+    /**
+     * Everything actually drawn: motion extents, space backdrops, and placed layout elements. An element drawn
+     * as a glyph of a world size counts with its whole glyph, so one at the edge of the world is not cut in
+     * half; a moving glyph is allowed the largest size a moving object is drawn at.
+     */
     private fun contentBounds(): BoundingBox? {
-        var box: BoundingBox? = model.coordinateBounds()
+        var box: BoundingBox? = model.coordinateBounds()?.let { it.grown(largestMovingGlyph() / 2.0) }
         for (space in model.effectiveSpaces) box = BoundingBox.union(box, spaceBounds(space))
         layout?.let { l ->
             val pts = ArrayList<Pair<Double, Double>>()
@@ -109,10 +146,22 @@ class SceneBuilder(
                 val run = q.spacing * q.maxShown.coerceAtLeast(1)
                 pts.add((q.position.x + run * cos(rad)) to (q.position.y + run * sin(rad)))
             }
-            l.resources.forEach { add(it.position) }
+            fun addGlyph(p: LayoutPoint?, size: Double) {
+                if (p == null) return
+                pts.add((p.x - size / 2.0) to (p.y - size / 2.0))
+                pts.add((p.x + size / 2.0) to (p.y + size / 2.0))
+            }
+            l.resources.forEach { addGlyph(it.position, it.size) }
             l.stations.forEach { add(it.position) }
             l.locations.forEach { add(it.position) }
-            l.movableResources.forEach { add(moverAtRest(it)) }
+            // Movers at rest at one spot are fanned onto a ring (see moverCommands), so count each where it is drawn.
+            val atRest = l.movableResources.mapNotNull { mr -> moverAtRest(mr)?.let { mr to WorldPoint(it.x, it.y, 0.0) } }
+            for (group in coLocatedGroups(atRest, { it.second }, { it.first.size })) {
+                group.forEachIndexed { j, (mr, p) ->
+                    val (ox, oy) = fanRingOffset(j, group.size, mr.size * MOVER_FAN_SHARE)
+                    addGlyph(LayoutPoint(p.x + ox, p.y + oy), mr.size)
+                }
+            }
             l.storages.forEach { pts.add(it.position.x to it.position.y); pts.add((it.position.x + it.width) to (it.position.y + it.height)) }
             l.bars.forEach { pts.add(it.position.x to it.position.y); pts.add((it.position.x + it.width) to (it.position.y + it.height)) }
             l.clocks.forEach { add(it.position) }
@@ -122,6 +171,17 @@ class SceneBuilder(
             box = BoundingBox.union(box, BoundingBox.of(pts.asSequence()))
         }
         return box
+    }
+
+    /**
+     * The largest glyph anything that moves is drawn at: each entity and agent type at its drawn size (the
+     * default for a type with no object class), and each movable resource.
+     */
+    private fun largestMovingGlyph(): Double {
+        val types = model.entityTypeNames + model.agentNames.map { model.agentTypeOf(it) ?: it }
+        val objects = types.maxOfOrNull { style.objectSize(it) } ?: 0.0
+        val movers = layout?.movableResources?.maxOfOrNull { it.size } ?: 0.0
+        return maxOf(objects, movers)
     }
 
     private fun spaceBounds(space: SpatialSpaceDescriptor): BoundingBox? = when (space) {
@@ -646,7 +706,7 @@ class SceneBuilder(
                 )
             )
         }
-        for ((_, group) in drawn.groupBy { round(it.pos.x) to round(it.pos.y) }) {
+        for (group in coLocatedGroups(drawn, { it.pos }, { style.objectSize(it.key) })) {
             group.forEachIndexed { j, a ->
                 val size = style.objectSize(a.key)
                 val (ox, oy) = fanRingOffset(j, group.size, size * 0.6)
@@ -708,9 +768,9 @@ class SceneBuilder(
             val transporting = !static && model.moverStateAt(mr.name, t)?.mode == MoverMode.TRANSPORTING
             drawn.add(Triple(mr, p, transporting))
         }
-        for ((_, group) in drawn.groupBy { round(it.second.x) to round(it.second.y) }) {
+        for (group in coLocatedGroups(drawn, { it.second }, { it.first.size })) {
             group.forEachIndexed { j, (mr, pos, transporting) ->
-                val (ox, oy) = fanRingOffset(j, group.size, mr.size * 0.7)
+                val (ox, oy) = fanRingOffset(j, group.size, mr.size * MOVER_FAN_SHARE)
                 val cx = pos.x + ox
                 val cy = pos.y + oy
                 val color = RgbaColor.parse((if (transporting) mr.busyColor else null) ?: mr.color)
@@ -1302,7 +1362,46 @@ class SceneBuilder(
 
     private fun Double.toRadians(): Double = this * PI / 180.0
 
-    /** Positions [count] co-located items evenly on a small ring so none is hidden behind another. */
+    /**
+     * Groups glyphs that would hide one another, so each group can be fanned onto a ring.
+     *
+     * A glyph joins the first group whose first member it overlaps by more than half: its centre lies within
+     * the larger of the two glyphs' radii. The test is a distance in proportion to the glyphs' drawn size, so
+     * it means the same in a model drawn in metres as in one drawn in pixels, and agents in neighbouring grid
+     * cells, whose glyphs are smaller than a cell, stay where they are. Comparing with a group's first member
+     * only, rather than with any member, keeps a dense crowd from chaining into one large group.
+     */
+    private fun <T> coLocatedGroups(items: List<T>, position: (T) -> WorldPoint, size: (T) -> Double): List<List<T>> {
+        if (items.size < 2) return items.map { listOf(it) }
+        // Groups are filed by the grid cell of their first member, with cells as large as the largest glyph, so
+        // a glyph need only be compared with groups in its own cell and the eight around it.
+        val cell = items.maxOf { size(it) }.takeIf { it > 0.0 } ?: return items.map { listOf(it) }
+        val groups = ArrayList<MutableList<T>>()
+        val byCell = HashMap<Pair<Long, Long>, MutableList<Int>>()
+        for (item in items) {
+            val p = position(item)
+            val cx = floor(p.x / cell).toLong()
+            val cy = floor(p.y / cell).toLong()
+            var home = -1
+            for (dx in -1L..1L) for (dy in -1L..1L) {
+                for (g in byCell[(cx + dx) to (cy + dy)] ?: continue) {
+                    if (home != -1 && g > home) continue
+                    val first = groups[g][0]
+                    val q = position(first)
+                    if (hypot(p.x - q.x, p.y - q.y) < maxOf(size(item), size(first)) / 2.0) home = g
+                }
+            }
+            if (home != -1) {
+                groups[home].add(item)
+            } else {
+                byCell.getOrPut(cx to cy) { ArrayList() }.add(groups.size)
+                groups.add(mutableListOf(item))
+            }
+        }
+        return groups
+    }
+
+    /** Positions the [index]-th of [count] co-located items on a small ring so none is hidden behind another. */
     private fun fanRingOffset(index: Int, count: Int, radius: Double): Pair<Double, Double> {
         if (count <= 1) return 0.0 to 0.0
         val angle = 2.0 * PI * index / count
@@ -1324,7 +1423,13 @@ class SceneBuilder(
     }
 
     companion object {
+        /** The largest share of a panel's width given to the legend's column. */
+        const val MAX_LEGEND_SHARE = 0.28
+
         private const val DEFAULT_TYPE = "QObject"
+
+        /** How far co-located movers are fanned from their spot, as a share of their glyph size. */
+        private const val MOVER_FAN_SHARE = 0.7
         private const val STATIC_TIME = 0.0
         private const val DEFAULT_BELT_WIDTH = 8.0
         private const val QUEUE_DOT_SIZE = 8.0

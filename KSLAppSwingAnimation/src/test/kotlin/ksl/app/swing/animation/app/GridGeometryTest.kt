@@ -1,5 +1,6 @@
 package ksl.app.swing.animation.app
 
+import ksl.app.animation.layout.*
 import ksl.animation.AnimationLayout
 import ksl.animation.BackgroundKind
 import ksl.animation.SpatialSpaceDescriptor

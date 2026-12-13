@@ -22,6 +22,8 @@ import ksl.animation.AnimationEvent
 import ksl.animation.AnimationLayout
 import ksl.animation.AnimationTraceHeader
 import ksl.animation.LayoutPoint
+import ksl.animation.NetworkStationLayoutElement
+import ksl.animation.MovableResourceLayoutElement
 import ksl.animation.LocationLayoutElement
 import ksl.animation.LayoutShape
 import ksl.animation.ObjectClassDefinition
@@ -286,6 +288,76 @@ class SceneBuilderTest {
     }
 
     @Test
+    fun agentsInNeighbouringGridCellsAreDrawnAtTheirCellCentres() {
+        // Cells 1 and 2 have centres 1.5 and 2.5, which round to the same whole unit; the glyphs are 0.62 across,
+        // so they do not overlap and neither should be moved.
+        val layout = AnimationLayout(
+            width = 10.0, height = 10.0,
+            spaces = listOf(SpatialSpaceDescriptor.Grid("grid", cols = 10, rows = 10, cellSize = 1.0)),
+            objectClasses = listOf(ObjectClassDefinition("Person", LayoutShape.CIRCLE, "#1f77b4", 0.62)),
+        )
+        val scene = sceneOf(
+            layout,
+            events(
+                """{"event":"AgentRegistered","simTime":0.0,"agentName":"p1","agentType":"Person"}""",
+                """{"event":"AgentRegistered","simTime":0.0,"agentName":"p2","agentType":"Person"}""",
+                """{"event":"AgentPositionChanged","simTime":0.0,"agentName":"p1","projectionName":"grid","x":1.0,"y":3.0,"z":0.0}""",
+                """{"event":"AgentPositionChanged","simTime":0.0,"agentName":"p2","projectionName":"grid","x":2.0,"y":3.0,"z":0.0}""",
+            ),
+            0.0
+        )
+        val centres = scene.commandsOf("agents").filterIsInstance<DrawCmd.Glyph>().map { it.cx to it.cy }.toSet()
+        assertEquals(setOf(1.5 to 3.5, 2.5 to 3.5), centres, "each agent stays at the centre of its own cell")
+    }
+
+    @Test
+    fun overlappingAgentsAreFannedAcrossAGroupingCellBoundary() {
+        // Glyphs two units across are filed in cells two units wide; these two sit either side of x = 2.
+        val layout = AnimationLayout(
+            width = 100.0, height = 100.0,
+            spaces = listOf(SpatialSpaceDescriptor.Continuous("floor", 0.0, 100.0, 0.0, 100.0)),
+            objectClasses = listOf(ObjectClassDefinition("AGV", LayoutShape.CIRCLE, "#1f77b4", 2.0)),
+        )
+        val scene = sceneOf(
+            layout,
+            events(
+                """{"event":"AgentRegistered","simTime":0.0,"agentName":"a1","agentType":"AGV"}""",
+                """{"event":"AgentRegistered","simTime":0.0,"agentName":"a2","agentType":"AGV"}""",
+                """{"event":"AgentPositionChanged","simTime":0.0,"agentName":"a1","projectionName":"floor","x":1.999,"y":30.0,"z":0.0}""",
+                """{"event":"AgentPositionChanged","simTime":0.0,"agentName":"a2","projectionName":"floor","x":2.001,"y":30.0,"z":0.0}""",
+            ),
+            0.0
+        )
+        val glyphs = scene.commandsOf("agents").filterIsInstance<DrawCmd.Glyph>()
+        val separation = kotlin.math.hypot(glyphs[0].cx - glyphs[1].cx, glyphs[0].cy - glyphs[1].cy)
+        assertTrue(separation > 1.0, "agents in neighbouring cells that overlap are still spread apart, got $separation")
+    }
+
+    @Test
+    fun nearlyCoincidentAgentsAreFannedWhereverTheySit() {
+        // A hundredth of a unit apart, astride a half unit: the glyphs, two units across, hide each other.
+        val layout = AnimationLayout(
+            width = 100.0, height = 100.0,
+            spaces = listOf(SpatialSpaceDescriptor.Continuous("floor", 0.0, 100.0, 0.0, 100.0)),
+            objectClasses = listOf(ObjectClassDefinition("AGV", LayoutShape.CIRCLE, "#1f77b4", 2.0)),
+        )
+        val scene = sceneOf(
+            layout,
+            events(
+                """{"event":"AgentRegistered","simTime":0.0,"agentName":"a1","agentType":"AGV"}""",
+                """{"event":"AgentRegistered","simTime":0.0,"agentName":"a2","agentType":"AGV"}""",
+                """{"event":"AgentPositionChanged","simTime":0.0,"agentName":"a1","projectionName":"floor","x":20.495,"y":30.0,"z":0.0}""",
+                """{"event":"AgentPositionChanged","simTime":0.0,"agentName":"a2","projectionName":"floor","x":20.505,"y":30.0,"z":0.0}""",
+            ),
+            0.0
+        )
+        val glyphs = scene.commandsOf("agents").filterIsInstance<DrawCmd.Glyph>()
+        assertEquals(2, glyphs.size)
+        val separation = kotlin.math.hypot(glyphs[0].cx - glyphs[1].cx, glyphs[0].cy - glyphs[1].cy)
+        assertTrue(separation > 1.0, "agents whose glyphs overlap are spread apart, got a separation of $separation")
+    }
+
+    @Test
     fun anAgentStateColorOverridesItsTypeColor() {
         val layout = AnimationLayout(
             width = 100.0, height = 100.0,
@@ -345,6 +417,52 @@ class SceneBuilderTest {
         val model = ReplayModel.build(AnimationSource(sparse, AnimationTraceHeader(), emptyList()))
         val bounds = SceneBuilder(model).worldBounds()
         assertTrue(bounds.width < 500.0, "must zoom to the lone element, not the 2000-unit canvas; got $bounds")
+    }
+
+    @Test
+    fun theWorldIncludesTheWholeGlyphOfAnElementAtItsEdge() {
+        // A cart parked on the sheet's right edge: framing its centre alone would cut the glyph in half.
+        val layout = AnimationLayout(
+            width = 100.0, height = 40.0,
+            resources = listOf(ResourceLayoutElement("Bench", LayoutPoint(20.0, 20.0), size = 6.0)),
+            movableResources = listOf(MovableResourceLayoutElement("Cart", position = LayoutPoint(100.0, 20.0), size = 8.0)),
+        )
+        val model = ReplayModel.build(AnimationSource(layout, AnimationTraceHeader(), emptyList()))
+        val bounds = SceneBuilder(model).worldBounds()
+        assertTrue(bounds.maxX >= 104.0, "the cart's glyph reaches x = 104; got $bounds")
+    }
+
+    @Test
+    fun theWorldIncludesMoversFannedApartAtTheEdge() {
+        // Two carts parked at the sheet's corner are fanned onto a ring; the one pushed outward must stay in view.
+        val layout = AnimationLayout(
+            width = 300.0, height = 200.0,
+            resources = listOf(ResourceLayoutElement("Press", LayoutPoint(250.0, 150.0), size = 10.0)),
+            movableResources = listOf(
+                MovableResourceLayoutElement("Cart1", position = LayoutPoint(0.0, 0.0), size = 18.0),
+                MovableResourceLayoutElement("Cart2", position = LayoutPoint(0.0, 0.0), size = 18.0),
+            ),
+        )
+        val model = ReplayModel.build(AnimationSource(layout, AnimationTraceHeader(), emptyList()))
+        val builder = SceneBuilder(model)
+        val bounds = builder.worldBounds()
+        for (glyph in builder.buildStatic().commandsOf("movers").filterIsInstance<DrawCmd.Glyph>()) {
+            assertTrue(glyph.cx - 9.0 >= bounds.minX - 1e-9 && glyph.cy - 9.0 >= bounds.minY - 1e-9,
+                "a fanned cart at (${glyph.cx}, ${glyph.cy}) must lie inside the world $bounds")
+        }
+    }
+
+    @Test
+    fun aLoneMarkerDoesNotCollapseTheWorldToAPoint() {
+        // A station is a marker of fixed pixel size, with no extent in the world. Framing it as content would
+        // leave a world of zero size, which no view can fit.
+        val layout = AnimationLayout(
+            width = 1000.0, height = 700.0,
+            stations = listOf(NetworkStationLayoutElement("Dock", LayoutPoint(300.0, 200.0))),
+        )
+        val model = ReplayModel.build(AnimationSource(layout, AnimationTraceHeader(), emptyList()))
+        val bounds = SceneBuilder(model).worldBounds()
+        assertEquals(BoundingBox(0.0, 0.0, 1000.0, 700.0), bounds, "with no content of any size, the sheet is the world")
     }
 
     @Test

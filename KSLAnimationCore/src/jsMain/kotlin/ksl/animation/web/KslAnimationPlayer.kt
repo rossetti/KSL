@@ -241,15 +241,9 @@ internal class KslAnimationPlayer(
         viewport = Viewport(cssWidth, cssHeight)
         surface = Canvas2dSurface(ctx, cssWidth, cssHeight, images ?: ImageCache(null))
         builder?.let { b ->
-            // Reserve the legend's column so it cannot land on the layout's rightmost element — but never
-            // more than a modest share of the canvas. The legend's width is in pixels and does not shrink
-            // with the viewport, so on a narrow canvas it was eating half the space and the animation fitted
-            // into what was left: a 470px-wide box gave a 240px animation with a 230px legend beside it,
-            // drawn tiny in the middle of a tall empty frame. Past this cap the legend simply overlays the
-            // top-right corner, which is the convention the desktop viewer already uses.
-            val legend = if (options.showLegend) b.legendFootprint()?.widthPx ?: 0.0 else 0.0
-            val reserved = legend.coerceAtMost(cssWidth * MAX_LEGEND_SHARE)
-            val fitted = ViewTransform.fit(b.worldBounds(), (cssWidth - reserved).coerceAtLeast(1.0), cssHeight)
+            // The scene's home view: its world fitted and centred, with the legend's column reserved (capped,
+            // so on a narrow canvas the legend overlays the top-right corner instead of squeezing the drawing).
+            val fitted = b.homeView(cssWidth, cssHeight)
             basePanX = fitted.panX
             basePanY = fitted.panY
             view = fitted.withZoomPan(zoom, basePanX + userPanX, basePanY + userPanY)
@@ -413,15 +407,6 @@ internal class KslAnimationPlayer(
 
     internal companion object {
         const val ZOOM_STEP = 1.15
-
-        /**
-         * The most of the canvas width the legend may claim before the animation is fitted beside it.
-         *
-         * The legend is drawn at a fixed pixel width, so on a narrow canvas reserving all of it left the
-         * animation a sliver: a 470px box gave a 240px animation and a 230px legend. Past this share the
-         * legend overlays the corner instead, which is what the desktop viewer does anyway.
-         */
-        const val MAX_LEGEND_SHARE = 0.28
     }
 }
 
