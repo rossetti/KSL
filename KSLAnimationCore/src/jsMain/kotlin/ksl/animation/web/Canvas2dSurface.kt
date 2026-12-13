@@ -99,7 +99,7 @@ internal class Canvas2dSurface(
                 if (command.closed) ctx.closePath()
                 command.fill?.let { ctx.fillStyle = it.toCssRgba(); ctx.fill() }
                 ctx.strokeStyle = command.color.toCssRgba()
-                ctx.lineWidth = command.width
+                ctx.lineWidth = command.worldWidth?.let { len(it) } ?: command.width
                 ctx.stroke()
             }
 
@@ -162,7 +162,12 @@ internal class Canvas2dSurface(
             }
 
             is DrawCmd.Image -> {
-                val image = images.get(command.ref) ?: return // missing image costs a glyph, not a frame
+                val image = images.get(command.ref)
+                if (image == null) { // a missing image costs its picture, not the thing it stands for
+                    val fill = command.fallbackFill ?: return
+                    draw(DrawCmd.Rect(command.x, command.y, command.width, command.height, fill = fill, stroke = RgbaColor.BLACK))
+                    return
+                }
                 ctx.drawImage(image, px(command.x), py(command.y), len(command.width), len(command.height))
             }
 

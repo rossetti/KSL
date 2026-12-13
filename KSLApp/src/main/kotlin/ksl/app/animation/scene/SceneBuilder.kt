@@ -164,6 +164,10 @@ class SceneBuilder(
             }
             l.storages.forEach { pts.add(it.position.x to it.position.y); pts.add((it.position.x + it.width) to (it.position.y + it.height)) }
             l.bars.forEach { pts.add(it.position.x to it.position.y); pts.add((it.position.x + it.width) to (it.position.y + it.height)) }
+            l.plots.forEach { pts.add(it.position.x to it.position.y); pts.add((it.position.x + it.width) to (it.position.y + it.height)) }
+            l.histograms.forEach { pts.add(it.position.x to it.position.y); pts.add((it.position.x + it.width) to (it.position.y + it.height)) }
+            l.summaries.forEach { add(it.position) }
+            l.conveyors.forEach { c -> conveyorRoutes(c).forEach { route -> route.forEach { add(it) } } }
             l.clocks.forEach { add(it.position) }
             l.values.forEach { add(it.position) }
             l.background.forEach { b -> b.points.forEach { add(it) } }
@@ -328,6 +332,7 @@ class SceneBuilder(
         layer("labels", DrawSpace.WORLD, labelCommands(t, static))
         layer("clock", DrawSpace.WORLD, clockCommands(t, static))
         if (options.showLegend) layer("legend", DrawSpace.SCREEN, legendCommands(viewport))
+        if (options.showTitle) layer("title", DrawSpace.SCREEN, titleCommands())
 
         return Scene(layers, worldBounds(), t)
     }
@@ -461,10 +466,51 @@ class SceneBuilder(
                 }
             }
         }
+        // A conveyor the layout routes but the trace never defined (a layout drawn without its model) has no
+        // cells to draw; its route is drawn as a belt instead, so the layout still shows where it runs.
+        for (c in layout?.conveyors.orEmpty()) {
+            if (c.conveyorName in model.conveyorNames) continue
+            val color = RgbaColor.parse(c.color)
+            for (route in conveyorRoutes(c)) {
+                cmds.add(
+                    DrawCmd.Polyline(route.map { it.x to it.y }, color, worldWidth = Extent.world(c.width, minPx = 2.0))
+                )
+                if (c.showDirection) {
+                    for (i in 0 until route.size - 1) {
+                        val p = route[i]; val q = route[i + 1]
+                        cmds.add(DrawCmd.ArrowHead((p.x + q.x) / 2.0, (p.y + q.y) / 2.0, q.x - p.x, q.y - p.y, color))
+                    }
+                }
+            }
+        }
         return cmds
     }
 
     // ── placement markers ───────────────────────────────────────────────────────────────────────────
+
+    /** Each segment of [c] as a polyline from its entry, through its waypoints, to its exit, where both are placed. */
+    private fun conveyorRoutes(c: ksl.animation.ConveyorLayoutElement): List<List<LayoutPoint>> {
+        val l = layout ?: return emptyList()
+        return c.segments.mapNotNull { seg ->
+            val from = l.anchorPosition(ksl.animation.AnchorRef.location(seg.entryLocation))
+            val to = l.anchorPosition(ksl.animation.AnchorRef.location(seg.exitLocation))
+            if (from == null || to == null) null else listOf(from) + seg.waypoints + listOf(to)
+        }
+    }
+
+    /** The point halfway along [route], measured along its legs. */
+    private fun midpointOf(route: List<LayoutPoint>): LayoutPoint {
+        val legs = route.zipWithNext { a, b -> hypot(b.x - a.x, b.y - a.y) }
+        var remaining = legs.sum() / 2.0
+        for ((i, leg) in legs.withIndex()) {
+            if (remaining <= leg && leg > 0.0) {
+                val a = route[i]; val b = route[i + 1]; val f = remaining / leg
+                return LayoutPoint(a.x + f * (b.x - a.x), a.y + f * (b.y - a.y))
+            }
+            remaining -= leg
+        }
+        return route.first()
+    }
 
     /** A network station: a filled dot. */
     private fun stationCommands(): List<DrawCmd> =
@@ -592,7 +638,10 @@ class SceneBuilder(
     ): DrawCmd {
         val half = side / 2
         return if (imageRef != null) {
-            DrawCmd.Image(cx - half, cy - half, Extent.world(side, minPx = 6.0), Extent.world(side, minPx = 6.0), imageRef)
+            DrawCmd.Image(
+                cx - half, cy - half, Extent.world(side, minPx = 6.0), Extent.world(side, minPx = 6.0), imageRef,
+                fallbackFill = color
+            )
         } else {
             DrawCmd.Rect(
                 cx - half, cy - half,
@@ -856,10 +905,12 @@ class SceneBuilder(
             // way along" and leaves the reader to guess the scale; the desktop canvas has always spelled the
             // number out, and a bar that reads differently in the two viewers is the kind of drift this
             // renderer exists to avoid.
+            // At rest there is no value to show, and a 0.0 would read as one the run produced.
+            val caption = bar.label ?: bar.responseName
             cmds.add(
                 DrawCmd.Text(
                     bar.position.x, bar.position.y,
-                    "${bar.label ?: bar.responseName}: ${formatFixed(value, 1)}",
+                    if (static) caption else "$caption: ${formatFixed(value, 1)}",
                     RgbaColor.DARK_GRAY, size = captionSize(bar.height, BAR_CAPTION_SHARE),
                     screenOffsetY = CHART_LABEL_OFFSET
                 )
@@ -943,12 +994,13 @@ class SceneBuilder(
      *
      * A bar or a plot sizes its caption from its own height, which is the honest basis because the caption
      * belongs to that box. These elements have no box: they *are* their text, and the layout gives them a
-     * position and nothing else. So the size comes from the canvas the author declared, at a share chosen to
+     * position and nothing else. So the size comes from the world the view is framed on, at a share chosen to
      * land where a bar's caption lands on the same layout — which is what keeps a panel of mixed elements
-     * looking like one panel.
+     * looking like one panel. The world, not the declared sheet: a layout that leaves the sheet at its default
+     * and draws a small model in it is framed on the model, and its text must fit that.
      */
     private fun textOnlySize(): Extent =
-        Extent.world(((layout?.height ?: DEFAULT_WORLD.height) * TEXT_ONLY_SHARE).coerceAtLeast(1e-6), minPx = 8.0)
+        Extent.world((worldBounds().height * TEXT_ONLY_SHARE).coerceAtLeast(1e-6), minPx = 8.0)
 
     private fun plotCommands(plot: PlotDisplayElement, t: Double, static: Boolean): List<DrawCmd> {
         val cmds = ArrayList<DrawCmd>()
@@ -1248,6 +1300,12 @@ class SceneBuilder(
                 ?.let { LayoutPoint(it.x, it.y) } ?: moverAtRest(mr) ?: return@forEach
             label(ElementKind.MOVABLE_RESOURCE, mr.name, p, mr.label ?: mr.name, null)
         }
+        // A conveyor's own label, at the middle of its first route.
+        l.conveyors.forEach { c ->
+            val text = c.label?.takeIf { it.isNotBlank() } ?: return@forEach
+            val route = conveyorRoutes(c).firstOrNull() ?: return@forEach
+            cmds.add(labelText(midpointOf(route), CONVEYOR_LABEL_DX, CONVEYOR_LABEL_DY, text))
+        }
         return cmds
     }
 
@@ -1303,6 +1361,12 @@ class SceneBuilder(
             widthPx = LEGEND_PAD * 2 + LEGEND_SWATCH + 6 + textWidth + LEGEND_MARGIN * 2,
             heightPx = LEGEND_PAD * 2 + labels.size * LEGEND_ROW + LEGEND_MARGIN * 2
         )
+    }
+
+    /** The layout's title, in the top-left corner of the view. */
+    private fun titleCommands(): List<DrawCmd> {
+        val title = layout?.title?.takeIf { it.isNotBlank() } ?: return emptyList()
+        return listOf(DrawCmd.Text(TITLE_X, TITLE_Y, title, RgbaColor.DARK_GRAY, size = Extent.px(13.0), bold = true))
     }
 
     private fun legendCommands(viewport: Viewport?): List<DrawCmd> {
@@ -1458,6 +1522,14 @@ class SceneBuilder(
          * The plot and histogram captions were always offset this way; the bar was the one that was not.
          */
         private const val CHART_LABEL_OFFSET = -3.0
+
+        /** A conveyor's label sits this many pixels right of and above the middle of its route. */
+        private const val CONVEYOR_LABEL_DX = 4.0
+        private const val CONVEYOR_LABEL_DY = -4.0
+
+        /** The title's baseline, in pixels from the top-left corner. */
+        private const val TITLE_X = 10.0
+        private const val TITLE_Y = 18.0
 
         /** A bar is a thin strip, so its caption is a large share of its height. */
         private const val BAR_CAPTION_SHARE = 0.5

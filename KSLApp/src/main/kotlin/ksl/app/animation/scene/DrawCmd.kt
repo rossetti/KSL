@@ -69,13 +69,17 @@ enum class TextAnchor { START, MIDDLE, END }
  */
 sealed interface DrawCmd {
 
-    /** A connected run of line segments. [width] is a stroke width in pixels. */
+    /**
+     * A connected run of line segments. [width] is a stroke width in pixels; [worldWidth], when given, replaces
+     * it, for a line that is a thing of a given width (a belt) rather than a mark, and so scales with the drawing.
+     */
     data class Polyline(
         val points: List<Pair<Double, Double>>,
         val color: RgbaColor,
         val width: Double = 1.0,
         val closed: Boolean = false,
-        val fill: RgbaColor? = null
+        val fill: RgbaColor? = null,
+        val worldWidth: Extent? = null
     ) : DrawCmd
 
     /** A circle centered at ([cx], [cy]) of radius [radius]. */
@@ -142,13 +146,17 @@ sealed interface DrawCmd {
         val screenOffsetY: Double = 0.0
     ) : DrawCmd
 
-    /** An image filling the rectangle whose top-left corner is ([x], [y]); skipped if it cannot load. */
+    /**
+     * An image filling the rectangle whose top-left corner is ([x], [y]). If it cannot load, the rectangle is
+     * filled with [fallbackFill] and outlined in black, or skipped when there is none.
+     */
     data class Image(
         val x: Double,
         val y: Double,
         val width: Extent,
         val height: Extent,
-        val ref: String
+        val ref: String,
+        val fallbackFill: RgbaColor? = null
     ) : DrawCmd
 
     /** An arrowhead at ([x], [y]) pointing along the direction ([dx], [dy]). */

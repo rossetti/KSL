@@ -48,6 +48,8 @@ data class Viewport(val widthPx: Double, val heightPx: Double)
  * @property showAssignments draw a faint line from each assigned fleet vehicle to where its task sends it next.
  *   Off by default: with several vehicles the lines cross the canvas, and a line between floors cuts
  *   across the drawing. A viewer turns it on to ask why a vehicle is heading where it is.
+ * @property showTitle draw the layout's title in the top-left corner. Off by default: a viewer names the
+ *   animation in its own frame; a standalone image, which has no frame, turns it on.
  */
 data class SceneOptions(
     val showLegend: Boolean = true,
@@ -59,7 +61,8 @@ data class SceneOptions(
     val showHeadings: Boolean = true,
     val showVectors: Boolean = true,
     val showFlowField: Boolean = true,
-    val showAssignments: Boolean = false
+    val showAssignments: Boolean = false,
+    val showTitle: Boolean = false
 ) {
     companion object {
         /** Everything off but the essentials — for a still image or a small embedded figure. */

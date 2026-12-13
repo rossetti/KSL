@@ -57,7 +57,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * Structural checks for the static-preview renderer (Phase 1: skeleton fidelity) — that it draws a non-blank
+ * Structural checks for the static-preview renderer: that it draws a non-blank
  * board and that authored element colors are actually painted (parseColor + fills). Also writes preview PNGs
  * under `build/render-preview/` for human/AI visual review against the app's static canvas.
  */
@@ -85,8 +85,7 @@ class AnimationLayoutRendererTest {
     fun goldenFixtureRendersAllElementsAndAuthoredColors() {
         val layout = golden()
         val img = AnimationLayoutRenderer.renderToImage(layout)
-        assertEquals(800, img.width)
-        assertEquals(600, img.height)
+        assertEquals(AnimationLayoutRenderer.DEFAULT_WIDTH, img.width)
         // The resource's authored idle color is drawn (proves parseColor + a filled resource glyph).
         assertTrue(containsRgb(img, 0x123456), "the server resource's authored idle color (#123456) should be painted")
         // The object-class legend swatch is drawn (proves the legend + parseColor).
@@ -151,8 +150,47 @@ class AnimationLayoutRendererTest {
     @Test
     fun emptyLayoutRendersBlankBoardWithoutThrowing() {
         val img = AnimationLayoutRenderer.renderToImage(AnimationLayout(width = 400.0, height = 300.0))
-        assertEquals(400, img.width)
-        assertEquals(300, img.height)
+        assertEquals(AnimationLayoutRenderer.DEFAULT_WIDTH, img.width)
+        assertTrue(img.height in 300..2400, "the height follows the sheet's shape; got ${img.height}")
+    }
+
+    @Test
+    fun aLayoutInWorldUnitsGetsAnImageOfItsOwnSize() {
+        // Thirty by twenty units: the image is not thirty by twenty pixels (clamped to 200 by 200, which the text
+        // covered), but a full-width image with the world fitted into it, as wide as it is tall in proportion.
+        val img = AnimationLayoutRenderer.renderToImage(
+            AnimationLayout(
+                width = 30.0, height = 20.0,
+                resources = listOf(ResourceLayoutElement("Cell", LayoutPoint(15.0, 10.0), size = 2.0)),
+                spaces = listOf(SpatialSpaceDescriptor.Continuous("floor", 0.0, 30.0, 0.0, 20.0)),
+            )
+        )
+        assertEquals(AnimationLayoutRenderer.DEFAULT_WIDTH, img.width)
+        assertTrue(img.height in 700..860, "a 3:2 world at 1200 wide is about 800 tall; got ${img.height}")
+    }
+
+    @Test
+    fun aLegendTallerThanTheLargestFittedHeightDoesNotFailTheRender() {
+        val many = (1..200).map { ObjectClassDefinition("Type$it", LayoutShape.CIRCLE, "#336699", 10.0) }
+        val img = AnimationLayoutRenderer.renderToImage(AnimationLayout(width = 400.0, height = 300.0, objectClasses = many))
+        assertEquals(2400, img.height)
+    }
+
+    @Test
+    fun anAskedForSizeIsHonoured() {
+        val img = AnimationLayoutRenderer.renderToImage(golden(), widthPx = 640, heightPx = 480)
+        assertEquals(640, img.width)
+        assertEquals(480, img.height)
+    }
+
+    @Test
+    fun theImageCarriesTheLayoutsTitle() {
+        val layout = AnimationLayout(title = "Pharmacy", width = 400.0, height = 300.0)
+        val titled = AnimationLayoutRenderer.renderToImage(layout)
+        val untitled = AnimationLayoutRenderer.renderToImage(layout.copy(title = null))
+        var differs = 0
+        for (y in 0 until 30) for (x in 0 until 120) if (titled.getRGB(x, y) != untitled.getRGB(x, y)) differs++
+        assertTrue(differs > 20, "the title is drawn in the top-left corner; $differs pixels differ")
     }
 
     @Test
@@ -163,7 +201,7 @@ class AnimationLayoutRendererTest {
 
     // ── fixtures ────────────────────────────────────────────────────────────────────────────────────────
 
-    /** A kitchen-sink layout exercising every Phase-1 element type. */
+    /** A kitchen-sink layout exercising every placed element type. */
     private fun golden(): AnimationLayout = AnimationLayout(
         title = "Golden Fixture",
         width = 800.0, height = 600.0,
@@ -257,7 +295,7 @@ class AnimationLayoutRendererTest {
         values = listOf(ValueDisplayElement("NumBusy", LayoutPoint(320.0, 90.0), label = "In Service")),
     )
 
-    // ── Phase 2: spatial context ──────────────────────────────────────────────────────────────────────
+    // ── spatial context ──────────────────────────────────────────────────────────────────────
 
     @Test
     fun spatialFixturesForVisualReview() {
@@ -270,7 +308,7 @@ class AnimationLayoutRendererTest {
     fun obstacleAndSpaceRenderWithoutThrowing() {
         // A continuous space + obstacle grid must render (derives cell size from the space bounds).
         val img = AnimationLayoutRenderer.renderToImage(warehouse())
-        assertEquals(620, img.width)
+        assertEquals(AnimationLayoutRenderer.DEFAULT_WIDTH, img.width)
     }
 
     /** A continuous warehouse floor with grid obstacle bands (racks) + a background text label + chargers. */

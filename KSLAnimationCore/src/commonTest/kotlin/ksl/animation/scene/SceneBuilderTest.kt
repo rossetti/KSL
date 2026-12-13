@@ -22,6 +22,11 @@ import ksl.animation.AnimationEvent
 import ksl.animation.AnimationLayout
 import ksl.animation.AnimationTraceHeader
 import ksl.animation.LayoutPoint
+import ksl.app.animation.style.RgbaColor
+import ksl.app.animation.scene.Extent
+import ksl.animation.ValueDisplayElement
+import ksl.animation.SegmentRoute
+import ksl.animation.ConveyorLayoutElement
 import ksl.animation.NetworkStationLayoutElement
 import ksl.animation.MovableResourceLayoutElement
 import ksl.animation.LocationLayoutElement
@@ -567,6 +572,109 @@ class SceneBuilderDisplayTest {
         """{"event":"ResponseObserved","simTime":2.0,"responseName":"WaitTime","value":6.0,"count":2.0,"average":4.0,"min":2.0,"max":6.0}""",
         """{"event":"ResponseObserved","simTime":3.0,"responseName":"WaitTime","value":4.0,"count":3.0,"average":4.0,"min":2.0,"max":6.0}""",
     )
+
+    @Test
+    fun aBarAtRestShowsItsNameButNoValue() {
+        val layout = AnimationLayout(
+            width = 400.0, height = 300.0,
+            bars = listOf(BarDisplayElement("WaitTime", LayoutPoint(50.0, 50.0), label = "Cars in the system"))
+        )
+        val builder = SceneBuilder(ReplayModel.build(AnimationSource(layout, AnimationTraceHeader(), responseEvents)))
+        val atRest = builder.buildStatic().commandsOf("displays").filterIsInstance<DrawCmd.Text>().map { it.text }
+        assertEquals(listOf("Cars in the system"), atRest, "a static image has no value to show")
+        val running = builder.build(3.0).commandsOf("displays").filterIsInstance<DrawCmd.Text>().map { it.text }
+        assertEquals(listOf("Cars in the system: 4.0"), running, "during a run the caption carries the value")
+    }
+
+    @Test
+    fun theTitleIsDrawnOnlyWhenAsked() {
+        val layout = AnimationLayout(title = "Drive-through pharmacy", width = 400.0, height = 300.0)
+        val model = ReplayModel.build(AnimationSource(layout, AnimationTraceHeader(), emptyList()))
+        assertEquals(null, SceneBuilder(model).buildStatic().layer("title"), "viewers name the animation themselves")
+        val title = SceneBuilder(model, SceneOptions(showTitle = true)).buildStatic().layer("title")
+        assertEquals(DrawSpace.SCREEN, title?.space)
+        assertEquals(listOf("Drive-through pharmacy"), title?.commands?.filterIsInstance<DrawCmd.Text>()?.map { it.text })
+    }
+
+    @Test
+    fun aConveyorTheTraceNeverDefinedIsDrawnAlongItsRoute() {
+        // A layout drawn without its model: the belt has no cells, so its route stands in for it, labelled.
+        val layout = AnimationLayout(
+            width = 400.0, height = 300.0,
+            locations = listOf(
+                LocationLayoutElement("In", LayoutPoint(50.0, 100.0), "In"),
+                LocationLayoutElement("Out", LayoutPoint(350.0, 100.0), "Out"),
+            ),
+            conveyors = listOf(
+                ConveyorLayoutElement(
+                    "Belt", segments = listOf(SegmentRoute("In", "Out", listOf(LayoutPoint(200.0, 150.0)))),
+                    label = "Main belt"
+                )
+            ),
+        )
+        val scene = SceneBuilder(ReplayModel.build(AnimationSource(layout, AnimationTraceHeader(), emptyList()))).buildStatic()
+        val belt = scene.commandsOf("conveyors").filterIsInstance<DrawCmd.Polyline>().single()
+        assertEquals(listOf(50.0 to 100.0, 200.0 to 150.0, 350.0 to 100.0), belt.points)
+        assertTrue(scene.commandsOf("labels").filterIsInstance<DrawCmd.Text>().any { it.text == "Main belt" })
+    }
+
+    @Test
+    fun aBeltDrawnAlongItsRouteIsAsWideAsTheLayoutSays() {
+        // In a layout measured in metres a belt one metre wide is one metre wide on screen, at any zoom.
+        val layout = AnimationLayout(
+            width = 30.0, height = 20.0,
+            locations = listOf(
+                LocationLayoutElement("In", LayoutPoint(2.0, 10.0), "In"),
+                LocationLayoutElement("Out", LayoutPoint(28.0, 10.0), "Out"),
+            ),
+            conveyors = listOf(ConveyorLayoutElement("Belt", segments = listOf(SegmentRoute("In", "Out")), width = 1.0)),
+        )
+        val scene = SceneBuilder(ReplayModel.build(AnimationSource(layout, AnimationTraceHeader(), emptyList()))).buildStatic()
+        val belt = scene.commandsOf("conveyors").filterIsInstance<DrawCmd.Polyline>().single()
+        assertEquals(Extent.world(1.0, minPx = 2.0), belt.worldWidth)
+    }
+
+    @Test
+    fun aStraightBeltsLabelSitsAtItsMiddle() {
+        val layout = AnimationLayout(
+            width = 400.0, height = 300.0,
+            locations = listOf(
+                LocationLayoutElement("In", LayoutPoint(50.0, 100.0), "In"),
+                LocationLayoutElement("Out", LayoutPoint(350.0, 100.0), "Out"),
+            ),
+            conveyors = listOf(ConveyorLayoutElement("Belt", segments = listOf(SegmentRoute("In", "Out")), label = "Main belt")),
+        )
+        val scene = SceneBuilder(ReplayModel.build(AnimationSource(layout, AnimationTraceHeader(), emptyList()))).buildStatic()
+        val label = scene.commandsOf("labels").filterIsInstance<DrawCmd.Text>().single { it.text == "Main belt" }
+        assertEquals(200.0 to 100.0, label.x to label.y, "not on top of the exit's own name")
+    }
+
+    @Test
+    fun aResourceImageFallsBackToItsIdleColour() {
+        // A viewer that cannot load the image (the server loads none) still draws the resource's box.
+        val layout = AnimationLayout(
+            width = 400.0, height = 300.0,
+            resources = listOf(ResourceLayoutElement("Server", LayoutPoint(100.0, 100.0), idleColor = "#123456", idleImage = "server.png")),
+        )
+        val scene = SceneBuilder(ReplayModel.build(AnimationSource(layout, AnimationTraceHeader(), emptyList()))).buildStatic()
+        val image = scene.commandsOf("resources").filterIsInstance<DrawCmd.Image>().single()
+        assertEquals(RgbaColor.parse("#123456"), image.fallbackFill)
+    }
+
+    @Test
+    fun aValueReadOutIsSizedToTheWorldItIsDrawnIn() {
+        // A layout that leaves the sheet at its default and places a small model in it is framed on the model;
+        // its read-out is sized to that, not to a sheet nobody sees.
+        val layout = AnimationLayout(
+            resources = listOf(ResourceLayoutElement("Cell", LayoutPoint(15.0, 10.0), size = 2.0)),
+            values = listOf(ValueDisplayElement("WaitTime", LayoutPoint(2.0, 2.0))),
+            spaces = listOf(ksl.animation.SpatialSpaceDescriptor.Continuous("floor", 0.0, 30.0, 0.0, 20.0)),
+        )
+        val builder = SceneBuilder(ReplayModel.build(AnimationSource(layout, AnimationTraceHeader(), emptyList())))
+        val text = builder.buildStatic().commandsOf("displays").filterIsInstance<DrawCmd.Text>().single()
+        val size = (text.size as Extent.World).value
+        assertTrue(size < builder.worldBounds().height / 20, "a read-out of $size in a world ${builder.worldBounds().height} tall")
+    }
 
     @Test
     fun aPlotDrawsItsFrameAndItsSeries() {

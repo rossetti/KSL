@@ -96,7 +96,8 @@ class Java2dSurface(
                 if (command.closed) path.closePath()
                 command.fill?.let { g2.color = it.awt(); g2.fill(path) }
                 g2.color = command.color.awt()
-                g2.stroke = BasicStroke(command.width.toFloat(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+                val width = command.worldWidth?.let { len(it) } ?: command.width
+                g2.stroke = BasicStroke(width.toFloat(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
                 g2.draw(path)
             }
 
@@ -152,7 +153,12 @@ class Java2dSurface(
             }
 
             is DrawCmd.Image -> {
-                val image = images(command.ref) ?: return
+                val image = images(command.ref)
+                if (image == null) {
+                    val fill = command.fallbackFill ?: return
+                    draw(DrawCmd.Rect(command.x, command.y, command.width, command.height, fill = fill, stroke = RgbaColor.BLACK))
+                    return
+                }
                 g2.drawImage(image, px(command.x).toInt(), py(command.y).toInt(), len(command.width).toInt(), len(command.height).toInt(), null)
             }
 

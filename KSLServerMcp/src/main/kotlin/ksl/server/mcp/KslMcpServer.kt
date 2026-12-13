@@ -601,20 +601,29 @@ object KslMcpServer {
             name = "render_animation_layout",
             description = "Render a proposed or edited animation layout to a static PNG preview so you can see " +
                 "the placement — the propose (auto_layout) → render → look → revise " +
-                "loop. Returns the image inline plus a downloadable artifact (get_artifact). Draws labeled, " +
-                "color-coded glyphs for the placed resources/queues/stations/movers/storages/displays and the " +
-                "paths; it is a static placement preview, not the live animation. 'layout' is a JSON or TOML " +
-                "AnimationLayout. A layout styles a guide path but does not carry its geometry: pass the " +
-                "bundleId and modelId it was made for and the model's guide paths, with their transporters at " +
-                "their home bases, are drawn too.",
+                "loop. Returns the image inline plus a downloadable artifact (get_artifact). Draws every placed " +
+                "element at rest, as the animation app's Layout tab and the browser player draw it before a run, " +
+                "with the layout's title and legend; images are not loaded, so an image is drawn as its shape or " +
+                "colour. It is a static preview, not the live animation. " +
+                "'layout' is a JSON or TOML AnimationLayout. The image is 1200 pixels wide with its height fitted " +
+                "to the layout unless 'width' and 'height' are given. A layout styles a guide path and routes a " +
+                "conveyor but does not carry the model's geometry: pass the bundleId and modelId it was made for " +
+                "and the model's guide paths (with their transporters at their home bases) and conveyor cells " +
+                "are drawn as a run draws them.",
             inputSchema = ToolSchema(
                 properties = buildJsonObject {
                     putJsonObject("layout") { put("type", "string"); put("description", "A JSON or TOML AnimationLayout.") }
                     putJsonObject("bundleId") {
-                        put("type", "string"); put("description", "Optional: the model's bundle, to draw its guide paths.")
+                        put("type", "string"); put("description", "Optional: the model's bundle, to draw its guide paths and conveyors.")
                     }
                     putJsonObject("modelId") {
-                        put("type", "string"); put("description", "Optional: the model, to draw its guide paths.")
+                        put("type", "string"); put("description", "Optional: the model, to draw its guide paths and conveyors.")
+                    }
+                    putJsonObject("width") {
+                        put("type", "integer"); put("description", "Optional: the image width in pixels (200 to 4000; default 1200).")
+                    }
+                    putJsonObject("height") {
+                        put("type", "integer"); put("description", "Optional: the image height in pixels (200 to 4000; default fitted to the layout).")
                     }
                 },
                 required = listOf("layout"),
