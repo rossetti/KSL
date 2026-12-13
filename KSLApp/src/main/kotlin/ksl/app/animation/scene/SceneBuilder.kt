@@ -108,11 +108,61 @@ class SceneBuilder(
      * [world] (by default [worldBounds]) fitted and centred, with the legend's column reserved on the right when the legend is
      * shown, so the legend never covers the drawing. The column is capped at [MAX_LEGEND_SHARE] of the
      * width, so a long state name cannot squeeze the drawing away. Every viewer frames a scene this way.
+     *
+     * The element labels are kept inside the view too. A label is drawn in pixels from its element, so the
+     * world's bounds do not hold it: a queue whose head is the rightmost thing in the layout has its name
+     * running off the edge. So the world is fitted, each label's reach past the view is measured at that
+     * scale, the world is grown by it, and the fit repeated; the labels keep their size as the scale
+     * shrinks, so a few rounds settle it. The growth is capped at twice the world's own size on each side, so a
+     * label too long for the panel narrows the drawing without shrinking it away.
+     *
+     * The labels are [labelsOf]'s, this scene's by default. A viewer that keeps its framing while the layout is
+     * edited passes the builder it first framed, with that builder's world, so a label renamed or moved by an
+     * edit does not move the picture.
      */
-    fun homeView(widthPx: Double, heightPx: Double, world: BoundingBox = worldBounds()): ViewTransform {
+    fun homeView(
+        widthPx: Double,
+        heightPx: Double,
+        world: BoundingBox = worldBounds(),
+        labelsOf: SceneBuilder = this
+    ): ViewTransform {
         val legend = if (options.showLegend) legendFootprint()?.widthPx ?: 0.0 else 0.0
         val reserved = legend.coerceAtMost(widthPx * MAX_LEGEND_SHARE)
-        return ViewTransform.fit(world, (widthPx - reserved).coerceAtLeast(1.0), heightPx)
+        val w = (widthPx - reserved).coerceAtLeast(1.0)
+        val labels = labelsOf.elementLabels.filter { it.x in world.minX..world.maxX && it.y in world.minY..world.maxY }
+        var box = world
+        var view = ViewTransform.fit(box, w, heightPx)
+        repeat(LABEL_FIT_ROUNDS) {
+            var left = 0.0
+            var right = 0.0
+            var top = 0.0
+            var bottom = 0.0
+            for (label in labels) {
+                val x = view.toScreenX(label.x) + label.screenOffsetX
+                val y = view.toScreenY(label.y) + label.screenOffsetY
+                left = maxOf(left, -x)
+                right = maxOf(right, x + label.text.length * LABEL_CHAR_WIDTH - w)
+                top = maxOf(top, LABEL_ASCENT - y)
+                bottom = maxOf(bottom, y + LABEL_DESCENT - heightPx)
+            }
+            if (left <= 0.0 && right <= 0.0 && top <= 0.0 && bottom <= 0.0) return view
+            // A few pixels beyond the overrun, since the next fit's smaller scale draws the anchors inward but not
+            // the labels' own pixel lengths.
+            fun grow(px: Double) = if (px > 0.0) (px + LABEL_FIT_SLACK) / view.scale else 0.0
+            box = BoundingBox(
+                maxOf(box.minX - grow(left), world.minX - LABEL_GROWTH_CAP * world.width),
+                maxOf(box.minY - grow(top), world.minY - LABEL_GROWTH_CAP * world.height),
+                minOf(box.maxX + grow(right), world.maxX + LABEL_GROWTH_CAP * world.width),
+                minOf(box.maxY + grow(bottom), world.maxY + LABEL_GROWTH_CAP * world.height)
+            )
+            view = ViewTransform.fit(box, w, heightPx)
+        }
+        return view
+    }
+
+    /** The element labels as drawn at rest: their text and anchors are what the framing has to make room for. */
+    private val elementLabels: List<DrawCmd.Text> by lazy {
+        labelCommands(STATIC_TIME, static = true).filterIsInstance<DrawCmd.Text>()
     }
 
     /** A small margin so glyphs at the very edge of the content are not clipped. */
@@ -1553,6 +1603,20 @@ class SceneBuilder(
         private const val TERRAIN_MAX_ALPHA = 130.0
         private const val QUEUE_HEAD_BAR = 12.0
         private const val DEFAULT_LABEL_DY = -12.0
+
+        /** An element label's glyph width, ascent and descent in pixels, for keeping labels inside the view. */
+        private const val LABEL_CHAR_WIDTH = 7.0
+        private const val LABEL_ASCENT = 11.0
+        private const val LABEL_DESCENT = 3.0
+
+        /** Rounds of fitting the world around the labels; each shrinks the scale less than the one before. */
+        private const val LABEL_FIT_ROUNDS = 6
+
+        /** The most the world grows for its labels on any side, as a multiple of its own size. */
+        private const val LABEL_GROWTH_CAP = 2.0
+
+        /** Pixels added to each measured overrun, so the rounds settle sooner. */
+        private const val LABEL_FIT_SLACK = 4.0
         private const val DEFAULT_VALUE_DY = 14.0
         private const val PULSE_MIN_RADIUS = 6.0
         private const val PULSE_GROWTH = 22.0

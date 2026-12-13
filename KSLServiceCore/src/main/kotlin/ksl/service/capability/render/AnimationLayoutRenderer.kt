@@ -82,12 +82,36 @@ object AnimationLayoutRenderer {
     ): BufferedImage {
         val builder = builderFor(layout, modelEvents)
         val (w, h) = imageSize(builder, widthPx, heightPx)
+        return draw(builder, w, h) { builder.buildStatic(it) }
+    }
+
+    /**
+     * Renders a run: [source]'s replay as it stands at each of [times], one image each, all the same size and
+     * framed alike so they can be compared side by side. This is what a viewer shows at those moments, drawn
+     * through the same scene; the frames carry the layout's title and legend, as the layout image does.
+     *
+     * @param widthPx the images' width; [DEFAULT_WIDTH] when null
+     * @param heightPx the images' height; when null, the height that fits the world at that width
+     */
+    fun renderFrames(
+        source: AnimationSource,
+        times: List<Double>,
+        widthPx: Int? = null,
+        heightPx: Int? = null
+    ): List<BufferedImage> {
+        val builder = SceneBuilder(ReplayModel.build(source), SceneOptions(showLegend = true, showTitle = true))
+        val (w, h) = imageSize(builder, widthPx, heightPx)
+        return times.map { t -> draw(builder, w, h) { builder.build(t, it) } }
+    }
+
+    /** Draws the scene [build] makes for a [w] by [h] viewport, framed on [builder]'s home view. */
+    private fun draw(builder: SceneBuilder, w: Int, h: Int, build: (Viewport) -> ksl.app.animation.scene.Scene): BufferedImage {
         val img = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
         val g = img.createGraphics()
         try {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
-            val scene = builder.buildStatic(Viewport(w.toDouble(), h.toDouble()))
+            val scene = build(Viewport(w.toDouble(), h.toDouble()))
             SceneRenderer.render(scene, Java2dSurface(g, w.toDouble(), h.toDouble()), builder.homeView(w.toDouble(), h.toDouble()))
         } finally {
             g.dispose()

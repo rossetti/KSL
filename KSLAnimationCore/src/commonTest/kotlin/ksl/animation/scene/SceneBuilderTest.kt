@@ -984,4 +984,37 @@ class ViewTransformCentringTest {
         assertEquals(ksl.app.animation.geom.ViewTransform.DEFAULT_MARGIN, view.toScreenX(0.0), 1e-9)
         assertEquals(ksl.app.animation.geom.ViewTransform.DEFAULT_MARGIN, view.toScreenY(0.0), 1e-9)
     }
+
+    // ── labels inside the home view ─────────────────────────────────────────────────────────────────
+
+    /**
+     * Element labels are drawn in pixels from their element, so the world's own bounds do not hold them. A
+     * queue growing leftward has its head, and so its label, at the right of everything: the home view must
+     * leave room for the label to be read rather than cut off at the edge, at any panel size.
+     */
+    @Test
+    fun theHomeViewKeepsEveryLabelInsideThePicture() {
+        val layout = AnimationLayout(
+            width = 400.0,
+            height = 200.0,
+            queues = listOf(
+                QueueLayoutElement("WaitingForTheLongestNamedServer", LayoutPoint(400.0, 20.0), growthDegrees = 180.0, spacing = 20.0, maxShown = 15),
+                QueueLayoutElement("Left", LayoutPoint(0.0, 190.0), growthDegrees = 0.0, spacing = 20.0, maxShown = 2),
+            ),
+        )
+        val model = ReplayModel.build(AnimationSource(layout, AnimationTraceHeader(), emptyList()))
+        val builder = SceneBuilder(model)
+        for ((w, h) in listOf(1200.0 to 300.0, 600.0 to 600.0, 400.0 to 200.0)) {
+            val view = builder.homeView(w, h)
+            val labels = builder.buildStatic().commandsOf("labels").filterIsInstance<DrawCmd.Text>()
+            assertTrue(labels.isNotEmpty())
+            for (label in labels) {
+                val left = view.toScreenX(label.x) + label.screenOffsetX
+                val right = left + label.text.length * 7.0
+                val baseline = view.toScreenY(label.y) + label.screenOffsetY
+                assertTrue(left >= 0.0 && right <= w, "'${label.text}' spans $left..$right in a $w-wide view")
+                assertTrue(baseline - 11.0 >= 0.0 && baseline + 3.0 <= h, "'${label.text}' sits at $baseline in a $h-high view")
+            }
+        }
+    }
 }

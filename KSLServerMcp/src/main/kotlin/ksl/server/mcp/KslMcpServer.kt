@@ -197,7 +197,10 @@ object KslMcpServer {
             outputSchema: ToolSchema,
             handler: suspend (CallToolRequest) -> CallToolResult,
         ) {
-            server.addTool(name = name, description = description, inputSchema = inputSchema, outputSchema = outputSchema) { request ->
+            server.addTool(
+                name = name, description = description, inputSchema = inputSchema, outputSchema = outputSchema,
+                toolAnnotations = McpToolBehaviour.of(name),
+            ) { request ->
                 val start = System.currentTimeMillis()
                 var ok = false
                 var errorClass: String? = null
@@ -633,6 +636,54 @@ object KslMcpServer {
         ) { request -> tools.renderAnimationLayout(request.arguments) }
 
         add(
+            name = "get_trace_facts",
+            description = "What a traced run's trace says about the run, for laying out or polishing its " +
+                "animation: each resource's capacity, flow rank and queue; each queue's longest length and when " +
+                "it first reached it; network stations in flow order; routes between locations; the most each " +
+                "storage held; the types that move and the states agents report; and the run's span, when " +
+                "something first and last happens, and its longest stretch with nothing happening. Read these " +
+                "rather than guess: a machine's width follows its capacity, a queue's length its peak, and the " +
+                "moments worth drawing (render_animation_frames) are when queues peak, not evenly spread times. " +
+                "The run must have been captured with tracing enabled.",
+            inputSchema = ToolSchema(
+                properties = buildJsonObject {
+                    putJsonObject("resultId") { put("type", "string"); put("description", "A run captured with tracing enabled.") }
+                },
+                required = listOf("resultId"),
+            ),
+            outputSchema = McpResultSchemas.traceFacts,
+        ) { request -> tools.getTraceFacts(request.arguments) }
+
+        add(
+            name = "render_animation_frames",
+            description = "Draw a traced run at chosen moments, as the animation shows them: the way to see a " +
+                "layout in motion (queues filling, movers travelling, displays changing) and check it without a " +
+                "viewer. Give 'times' (simulated times within the run) or 'count' (default 6, at most 24, spread " +
+                "evenly from start to end). Pass 'layout' (JSON or TOML) to draw with it; otherwise one is " +
+                "proposed from the trace. The frames are saved as the run's artifacts (frames/frame-NN.png); the " +
+                "first three come back inline as images and every frame as a link. Images are 1200 pixels wide " +
+                "with the height fitted to the layout unless 'width' and 'height' are given. The run must have " +
+                "been captured with tracing enabled.",
+            inputSchema = ToolSchema(
+                properties = buildJsonObject {
+                    putJsonObject("resultId") { put("type", "string"); put("description", "A run captured with tracing enabled.") }
+                    putJsonObject("times") {
+                        put("type", "array"); putJsonObject("items") { put("type", "number") }
+                        put("description", "Optional: the simulated times to draw (at most 24).")
+                    }
+                    putJsonObject("count") {
+                        put("type", "integer"); put("description", "Optional: how many evenly spread frames when no times are given (default 6).")
+                    }
+                    putJsonObject("layout") { put("type", "string"); put("description", "Optional: a JSON or TOML AnimationLayout.") }
+                    putJsonObject("width") { put("type", "integer"); put("description", "Optional: image width in pixels (200 to 4000).") }
+                    putJsonObject("height") { put("type", "integer"); put("description", "Optional: image height in pixels (200 to 4000).") }
+                },
+                required = listOf("resultId"),
+            ),
+            outputSchema = McpResultSchemas.frames,
+        ) { request -> tools.renderAnimationFrames(request.arguments) }
+
+        add(
             name = "render_animation_html",
             description = "Turn a captured run into ONE self-contained web page — the animation, its layout and " +
                 "the player all inside a single HTML file that plays in any browser with no server and no KSL " +
@@ -822,6 +873,7 @@ object KslMcpServer {
                 "than plausible-sounding ones that do not.",
             inputSchema = ToolSchema(properties = buildJsonObject {}, required = emptyList()),
             outputSchema = McpResultSchemas.valueFunctions,
+            toolAnnotations = McpToolBehaviour.of("list_value_functions"),
         ) { tools.listValueFunctions() }
 
         server.addTool(
@@ -832,6 +884,7 @@ object KslMcpServer {
                 "remarks alongside.",
             inputSchema = configDocSchema("ModaDocument"),
             outputSchema = McpResultSchemas.modaValidation,
+            toolAnnotations = McpToolBehaviour.of("validate_moda_study"),
         ) { request -> tools.validateModaStudy(request.arguments) }
 
         server.addTool(
@@ -843,6 +896,7 @@ object KslMcpServer {
                 "alternative ties on carries no information and changes no ranking.",
             inputSchema = configDocSchema("ModaDocument"),
             outputSchema = McpResultSchemas.modaResult,
+            toolAnnotations = McpToolBehaviour.of("run_moda_study"),
         ) { request -> tools.runModaStudy(request.arguments) }
 
         val resultIdOnly = ToolSchema(

@@ -30,7 +30,7 @@ dependencies {
     // The MCP transport over the headless service core. Ktor and the MCP SDK
     // are isolated here; they never reach KSLServiceCore or KSLCore.
     implementation(project(":KSLServiceCore"))
-    implementation("io.modelcontextprotocol:kotlin-sdk:0.15.0")
+    implementation("io.modelcontextprotocol:kotlin-sdk:0.16.0")
     // Embedded HTTP engine for the Streamable HTTP (SSE) MCP transport.
     implementation("io.ktor:ktor-server-cio:3.6.0")
     implementation("io.github.oshai:kotlin-logging-jvm:7.0.14")

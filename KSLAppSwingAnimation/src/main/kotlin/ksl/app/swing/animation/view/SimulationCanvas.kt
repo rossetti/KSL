@@ -65,6 +65,7 @@ class SimulationCanvas : JPanel() {
             builder = null
             imageCache.clear()
             homeWorld = null
+            homeLabels = null
             zoom = 1.0; panX = 0.0; panY = 0.0
             repaint()
         }
@@ -80,9 +81,11 @@ class SimulationCanvas : JPanel() {
             return
         }
         val kept = homeWorld
+        val keptLabels = homeLabels
         val (z, px, py) = Triple(zoom, panX, panY)
         replay = model
         homeWorld = kept
+        homeLabels = keptLabels
         zoom = z; panX = px; panY = py
     }
 
@@ -145,6 +148,9 @@ class SimulationCanvas : JPanel() {
      * kept, so that replacing the replay (an edit in the layout editor) does not move the view.
      */
     private var homeWorld: BoundingBox? = null
+
+    /** The scene whose element labels the home view makes room for, kept with [homeWorld] for the same reason. */
+    private var homeLabels: SceneBuilder? = null
     private var zoom = 1.0
     private var panX = 0.0
     private var panY = 0.0
@@ -182,6 +188,7 @@ class SimulationCanvas : JPanel() {
     private fun worldBounds(): BoundingBox {
         homeWorld?.let { return it }
         val b = sceneBuilder() ?: return EMPTY_WORLD
+        homeLabels = b
         return b.worldBounds().also { homeWorld = it }
     }
 
@@ -190,7 +197,7 @@ class SimulationCanvas : JPanel() {
         val w = width.toDouble().coerceAtLeast(1.0)
         val h = height.toDouble().coerceAtLeast(1.0)
         val world = worldBounds()
-        val home = sceneBuilder()?.homeView(w, h, world) ?: ViewTransform.fit(world, w, h)
+        val home = sceneBuilder()?.let { it.homeView(w, h, world, homeLabels ?: it) } ?: ViewTransform.fit(world, w, h)
         return home.withZoomPan(zoom, home.panX + panX, home.panY + panY)
     }
 

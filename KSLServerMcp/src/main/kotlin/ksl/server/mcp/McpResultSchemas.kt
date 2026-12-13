@@ -214,6 +214,59 @@ internal object McpResultSchemas {
         required = listOf("responses"),
     )
 
+    /** get_trace_facts: what a run's trace says about the run, for laying it out. */
+    val traceFacts = ToolSchema(
+        properties = buildJsonObject {
+            putJsonObject("resultId") { put("type", "string") }
+            putJsonObject("run") {
+                put("type", "object")
+                put("description", "{start, end, replications, firstActivity, lastActivity, longestQuiet {from, to}}")
+            }
+            putJsonObject("queues") {
+                put("type", "array"); put("description", "{name, peak, peakTime}, the longest first")
+            }
+            putJsonObject("resources") {
+                put("type", "array"); put("description", "{name, capacity, flowRank, queue}, in flow order")
+            }
+            putJsonObject("stations") { put("type", "array"); put("description", "{name, flowRank}, in flow order") }
+            putJsonObject("routes") { put("type", "array"); put("description", "{from, to}") }
+            putJsonObject("storages") { put("type", "array"); put("description", "{name, peak}") }
+            putJsonObject("objectTypes") { put("type", "array"); putJsonObject("items") { put("type", "string") } }
+            putJsonObject("agentStates") { put("type", "array"); putJsonObject("items") { put("type", "string") } }
+        },
+        required = listOf("resultId", "run", "queues", "resources"),
+    )
+
+    /** render_animation_frames: the frames drawn, each with its time and artifact name. */
+    val frames = ToolSchema(
+        properties = buildJsonObject {
+            putJsonObject("resultId") { put("type", "string") }
+            putJsonObject("timeRange") {
+                put("type", "object")
+                put("description", "The run's span of simulated time {start, end}.")
+            }
+            putJsonObject("width") { put("type", "integer") }
+            putJsonObject("height") { put("type", "integer") }
+            putJsonObject("layoutProposed") {
+                put("type", "boolean")
+                put("description", "True when no layout was given and one was proposed from the trace.")
+            }
+            putJsonObject("frames") {
+                put("type", "array")
+                putJsonObject("items") {
+                    put("type", "object")
+                    putJsonObject("properties") {
+                        putJsonObject("index") { put("type", "integer") }
+                        putJsonObject("time") { put("type", "number") }
+                        putJsonObject("name") { put("type", "string"); put("description", "Artifact name for get_artifact.") }
+                        putJsonObject("url") { put("type", "string") }
+                    }
+                }
+            }
+        },
+        required = listOf("resultId", "frames"),
+    )
+
     /** get_artifacts: the rendered artifacts (reports, plot images, exports) retained for a result. */
     val artifacts = ToolSchema(
         properties = buildJsonObject {

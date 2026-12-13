@@ -20,7 +20,7 @@ kotlin { jvmToolchain(21) }
 dependencies {
     // Both bridge halves come from the MCP SDK: StdioServerTransport (toward the client) and the
     // SSE client transport (toward the suite). No KSL modules — the bridge stays thin.
-    implementation("io.modelcontextprotocol:kotlin-sdk:0.15.0")
+    implementation("io.modelcontextprotocol:kotlin-sdk:0.16.0")
     implementation("io.ktor:ktor-client-core:3.6.0")   // carries the client SSE plugin (io.ktor.client.plugins.sse.SSE)
     implementation("io.ktor:ktor-client-cio:3.6.0")    // the HTTP engine
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
@@ -36,7 +36,7 @@ dependencies {
 application {
     mainClass.set("ksl.bridge.MainKt")
     // stdout is the MCP stdio channel; logging must go to stderr only.
-    // MCP SDK 0.15 brings kotlin-logging 8, which prints a startup banner to stdout unless told not to.
+    // The MCP SDK brings kotlin-logging 8, which prints a startup banner to stdout unless told not to.
     applicationDefaultJvmArgs = listOf("-Dlogback.configurationFile=logback-ksl-bridge.xml", "-Dkotlin-logging.logStartupMessage=false")
 }
 

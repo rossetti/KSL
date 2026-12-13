@@ -33,7 +33,7 @@ dependencies {
     implementation(project(":KSLAgentConfig"))      // AgentConfigurator for the client-setup CLI
     implementation(project(":KSLBookSearch"))       // BookStore, BookSearch (mcp-free search library)
     implementation(project(":KSLCodeSearch"))       // CodeStore, CodeSearch (mcp-free search library)
-    implementation("io.modelcontextprotocol:kotlin-sdk:0.15.0")
+    implementation("io.modelcontextprotocol:kotlin-sdk:0.16.0")
     implementation("io.ktor:ktor-server-cio:3.6.0")
     implementation("io.ktor:ktor-server-core:3.6.0")
     implementation("io.github.oshai:kotlin-logging-jvm:7.0.14")
@@ -54,7 +54,7 @@ application {
         // A server that runs out of memory exits, rather than keeping a process whose listener has died.
         "-XX:+ExitOnOutOfMemoryError",
         "-Dapple.awt.UIElement=true",
-        "-Dkotlin-logging.logStartupMessage=false", // kotlin-logging 8 (via MCP SDK 0.15) prints a startup banner otherwise
+        "-Dkotlin-logging.logStartupMessage=false", // kotlin-logging 8 (via the MCP SDK) prints a startup banner otherwise
     )
 }
 

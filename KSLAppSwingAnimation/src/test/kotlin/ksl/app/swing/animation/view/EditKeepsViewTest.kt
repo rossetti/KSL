@@ -57,4 +57,21 @@ class EditKeepsViewTest {
         val opened = SimulationCanvas().apply { setSize(800, 600); replay = model(strip) }
         assertEquals(opened.worldTransform(), canvas.worldTransform(), "Fit gives what opening the layout gives")
     }
+
+    @Test
+    fun `a label grown by an edit does not move the picture`() {
+        fun named(label: String?) = ReplayModel.build(
+            AnimationSource(
+                AnimationLayout(
+                    width = 1000.0, height = 700.0,
+                    stations = listOf(NetworkStationLayoutElement("Dock", LayoutPoint(900.0, 100.0), label = label))
+                ),
+                AnimationTraceHeader(), emptyList()
+            )
+        )
+        val canvas = SimulationCanvas().apply { setSize(800, 600); replay = named(null) }
+        val before = canvas.worldTransform()
+        canvas.replaceReplay(named("The Receiving Dock At The East End"))
+        assertEquals(before, canvas.worldTransform(), "retitling an element must not move the picture")
+    }
 }

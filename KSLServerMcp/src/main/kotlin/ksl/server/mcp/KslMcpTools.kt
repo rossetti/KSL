@@ -21,6 +21,7 @@ package ksl.server.mcp
 import kotlin.math.roundToInt
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.ImageContent
+import io.modelcontextprotocol.kotlin.sdk.types.ResourceLink
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +55,7 @@ import ksl.app.animation.io.load
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.AutoLayoutSource
 import ksl.app.animation.replay.buildAutoLayout
+import ksl.app.animation.replay.autoLayout
 import ksl.animation.animationInventory
 import ksl.animation.validateAgainst
 import ksl.app.config.ModelReference
@@ -547,7 +549,8 @@ class KslMcpTools(
                 refs.forEach { add(artifactJson(it)) }
             }
         }
-        // Inline the image so a vision model can see the layout; the artifact lets the user open it.
+        // Inline the image so a vision model can see the layout; the artifact, and its link when the server has
+        // an address, let the user open it.
         return CallToolResult(
             content = listOf(
                 ImageContent(data = base64, mimeType = "image/png"),
@@ -555,7 +558,7 @@ class KslMcpTools(
                     "Rendered the layout to layout.png (${bytes.size} bytes). Fetch it with " +
                         "get_artifact(resultId=\"$resultId\", name=\"layout.png\").",
                 ),
-            ),
+            ) + linkTo(refs, "layout.png"),
             structuredContent = sanitizeNonFinite(structured).jsonObject,
         )
     }
@@ -616,12 +619,213 @@ class KslMcpTools(
                 }
             }
         }
-        return result(
+        val page = result(
             "Exported a self-contained animation page: ${report.summary()}. It needs no server and no KSL " +
                 "install. Fetch it with get_artifact(resultId=\"$resultId\", name=\"animation.html\").",
             structured
         )
+        return page.copy(content = page.content + linkTo(artifactStore.list(resultId), "animation.html"))
     }
+
+    /** A link to the artifact [name] among [refs], or none when the server has no address to link to. */
+    private fun linkTo(refs: List<ksl.service.capability.run.dto.ArtifactRef>, name: String): List<ResourceLink> =
+        listOfNotNull(refs.firstOrNull { it.name == name }?.let { ref ->
+            ref.url?.let { ResourceLink(name = ref.name, uri = it, mimeType = ref.mediaType) }
+        })
+
+    /**
+     * `render_animation_frames` — a traced run drawn at chosen moments, as the animation shows them: the way
+     * to see a layout in motion without a viewer. The times are given, or spread evenly over the run. The
+     * frames are saved as the run's artifacts; the first few come back inline, for the caller to look at, and
+     * every one as a link.
+     */
+    fun renderAnimationFrames(arguments: JsonObject?): CallToolResult {
+        val resultId = arguments.string("resultId")
+            ?: return error("missing required argument 'resultId' (a run captured with tracing enabled)")
+        val traceFile = artifactStore.list(resultId)
+            .firstOrNull { it.name.endsWith(".atf") || it.name.endsWith(".atf.gz") }
+            ?.let { java.nio.file.Path.of(it.path) }
+            ?: return error("run '$resultId' has no animation trace. Re-run it with tracing enabled so it produces a .atf.")
+        val traced = try {
+            AnimationSource.load(null, traceFile)
+        } catch (e: Exception) {
+            return error("could not read the run's animation trace: ${e.message}")
+        }
+        // An explicit layout wins; otherwise one is proposed from the trace, as the exported page does.
+        val layout = arguments.string("layout")?.let { text ->
+            try {
+                if (text.trimStart().startsWith("{")) AnimationLayout.fromJson(text) else AnimationLayout.fromToml(text)
+            } catch (e: Exception) {
+                return error("could not parse the layout (expected a JSON or TOML AnimationLayout): ${e.message}")
+            }
+        } ?: runCatching {
+            ksl.app.animation.replay.ReplayModel.build(traced).autoLayout(traced.events, traced.header.description)
+        }.getOrNull()
+        val source = AnimationSource(layout, traced.header, traced.events)
+        val span = ksl.app.animation.replay.ReplayModel.build(source).timeRange
+
+        val asked = (arguments?.get("times") as? JsonArray)?.map { it.jsonPrimitive.doubleOrNull }
+        if (asked != null && (asked.isEmpty() || asked.any { it == null || !it.isFinite() })) {
+            return error("'times' must be a non-empty list of numbers")
+        }
+        val times = asked?.filterNotNull()?.take(MAX_FRAMES)
+            ?: evenlySpread(span, (arguments.int("count") ?: DEFAULT_FRAMES).coerceIn(1, MAX_FRAMES))
+        val outside = times.filter { it < span.start || it > span.endInclusive }
+        if (outside.isNotEmpty()) {
+            return error("time(s) $outside fall outside the run, which spans ${span.start} to ${span.endInclusive}")
+        }
+
+        val images = try {
+            ksl.service.capability.render.AnimationLayoutRenderer.renderFrames(
+                source, times, arguments.double("width")?.roundToInt(), arguments.double("height")?.roundToInt()
+            )
+        } catch (e: Exception) {
+            return error("could not render the frames: ${e.message}")
+        }
+        // Each call replaces the previous frames, so the folder holds one set, all from the same request. Calls
+        // for the same run take turns, or one could clear the folder while another is writing into it.
+        val (names, refs) = try {
+            synchronized(frameLocks.computeIfAbsent(resultId) { Any() }) {
+                saveFrames(resultId, images) to artifactStore.list(resultId).associateBy { it.name }
+            }
+        } catch (e: java.io.IOException) {
+            return error("could not save the frames: ${e.message}")
+        }
+
+        val structured = buildJsonObject {
+            put("resultId", resultId)
+            putJsonObject("timeRange") { put("start", span.start); put("end", span.endInclusive) }
+            put("width", images.first().width)
+            put("height", images.first().height)
+            put("layoutProposed", arguments.string("layout") == null)
+            putJsonArray("frames") {
+                names.forEachIndexed { i, name ->
+                    add(buildJsonObject {
+                        put("index", i)
+                        put("time", times[i])
+                        put("name", name)
+                        refs[name]?.url?.let { put("url", it) }
+                    })
+                }
+            }
+        }
+        val summary = buildString {
+            append("Rendered ${names.size} frame(s) of run '$resultId', which spans ${span.start} to ${span.endInclusive}")
+            append(if (arguments.string("layout") == null) ", with a layout proposed from the trace" else "")
+            appendLine(".")
+            names.forEachIndexed { i, name -> appendLine("  $i. t = ${times[i]}: $name") }
+            if (names.size > MAX_INLINE_FRAMES) {
+                append("The first $MAX_INLINE_FRAMES are shown here; fetch any frame with get_artifact(resultId, name).")
+            }
+        }.trimEnd()
+        val inline = images.take(MAX_INLINE_FRAMES).map { img ->
+            val bytes = java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(img, "png", it) }.toByteArray()
+            ImageContent(data = java.util.Base64.getEncoder().encodeToString(bytes), mimeType = "image/png")
+        }
+        val links = names.flatMap { linkTo(refs.values.toList(), it) }
+        val base = result(summary, structured)
+        return base.copy(content = base.content + inline + links)
+    }
+
+    /**
+     * `get_trace_facts` — what a traced run's trace says about the run, for laying it out: capacities, flow
+     * order, how long each queue got and when, routes, storage crowds, what moves, and where the run is quiet.
+     * Read in one streaming pass, so a long trace costs time, not memory.
+     */
+    fun getTraceFacts(arguments: JsonObject?): CallToolResult {
+        val resultId = arguments.string("resultId")
+            ?: return error("missing required argument 'resultId' (a run captured with tracing enabled)")
+        val traceFile = artifactStore.list(resultId)
+            .firstOrNull { it.name.endsWith(".atf") || it.name.endsWith(".atf.gz") }
+            ?.let { java.nio.file.Path.of(it.path) }
+            ?: return error("run '$resultId' has no animation trace. Re-run it with tracing enabled so it produces a .atf.")
+        val facts = try {
+            val input = java.nio.file.Files.newInputStream(traceFile).let {
+                if (traceFile.fileName.toString().endsWith(".gz")) java.util.zip.GZIPInputStream(it) else it
+            }
+            ksl.animation.TraceFileReader(input.bufferedReader()).use { reader ->
+                reader.readHeader()
+                ksl.app.animation.replay.TraceFacts.of(reader.events())
+            }
+        } catch (e: Exception) {
+            return error("could not read the run's animation trace: ${e.message}")
+        }
+
+        val structured = buildJsonObject {
+            put("resultId", resultId)
+            putJsonObject("run") {
+                put("start", facts.start)
+                put("end", facts.end)
+                put("replications", facts.replications)
+                facts.firstActivity?.let { put("firstActivity", it) }
+                facts.lastActivity?.let { put("lastActivity", it) }
+                facts.longestQuiet?.let { q -> putJsonObject("longestQuiet") { put("from", q.from); put("to", q.to) } }
+            }
+            putJsonArray("queues") {
+                facts.queues.forEach { q ->
+                    add(buildJsonObject { put("name", q.name); put("peak", q.peak); put("peakTime", q.peakTime) })
+                }
+            }
+            putJsonArray("resources") {
+                facts.resources.forEach { r ->
+                    add(buildJsonObject {
+                        put("name", r.name)
+                        r.capacity?.let { put("capacity", it) }
+                        r.flowRank?.let { put("flowRank", it) }
+                        r.queue?.let { put("queue", it) }
+                    })
+                }
+            }
+            putJsonArray("stations") {
+                facts.stations.forEach { (name, rank) -> add(buildJsonObject { put("name", name); put("flowRank", rank) }) }
+            }
+            putJsonArray("routes") {
+                facts.routes.forEach { (from, to) -> add(buildJsonObject { put("from", from); put("to", to) }) }
+            }
+            putJsonArray("storages") {
+                facts.storages.forEach { (name, peak) -> add(buildJsonObject { put("name", name); put("peak", peak) }) }
+            }
+            putJsonArray("objectTypes") { facts.objectTypes.forEach { add(it) } }
+            putJsonArray("agentStates") { facts.agentStates.forEach { add(it) } }
+        }
+        val text = buildString {
+            append("Run '$resultId' spans ${facts.start} to ${facts.end}")
+            if (facts.replications > 1) append(" over ${facts.replications} replications")
+            appendLine(".")
+            facts.longestQuiet?.let { appendLine("Longest stretch with nothing happening: ${it.from} to ${it.to}.") }
+            facts.queues.take(5).forEach { appendLine("Queue ${it.name}: at most ${it.peak}, first at t = ${it.peakTime}.") }
+            if (facts.queues.size > 5) appendLine("… and ${facts.queues.size - 5} more queues in structuredContent.")
+            facts.resources.forEach { r ->
+                appendLine("Resource ${r.name}: capacity ${r.capacity ?: "unknown"}" +
+                    (r.flowRank?.let { ", flow rank $it" } ?: "") + (r.queue?.let { ", queue $it" } ?: "") + ".")
+            }
+        }.trimEnd()
+        return result(text, structured)
+    }
+
+    /** Replaces [resultId]'s frames with [images], returning their artifact names in order. */
+    private fun saveFrames(resultId: String, images: List<java.awt.image.BufferedImage>): List<String> {
+        val dir = artifactStore.dirFor(resultId).resolve(FRAMES_FOLDER)
+        if (java.nio.file.Files.isDirectory(dir)) {
+            java.nio.file.Files.walk(dir).use { w ->
+                w.sorted(Comparator.reverseOrder()).forEach { java.nio.file.Files.deleteIfExists(it) }
+            }
+        }
+        java.nio.file.Files.createDirectories(dir)
+        return images.mapIndexed { i, img ->
+            val name = "frame-%02d.png".format(i)
+            javax.imageio.ImageIO.write(img, "png", dir.resolve(name).toFile())
+            "$FRAMES_FOLDER/$name"
+        }
+    }
+
+    /** One lock per run, so calls drawing frames of the same run take turns with its frames folder. */
+    private val frameLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
+
+    /** [count] times spread evenly over [span], both ends included (its start alone when [count] is 1). */
+    private fun evenlySpread(span: ClosedRange<Double>, count: Int): List<Double> =
+        if (count == 1) listOf(span.start)
+        else List(count) { i -> span.start + (span.endInclusive - span.start) * i / (count - 1) }
 
     /** A config-document scaffold result: the raw document as text (to edit and submit) plus
      *  the same parsed into `structuredContent` for typed access. */
@@ -1574,6 +1778,14 @@ class KslMcpTools(
         /** The most events `get_run_events` returns in one call, and the longest detail it gives one. */
         const val MAX_EVENTS_PER_CALL: Int = 500
         const val MAX_EVENT_DETAIL_CHARS: Int = 2000
+
+        /** Frames rendered when no times are given, the most one call renders, and how many come back inline. */
+        const val DEFAULT_FRAMES: Int = 6
+        const val MAX_FRAMES: Int = 24
+        const val MAX_INLINE_FRAMES: Int = 3
+
+        /** The artifact folder a run's frames are saved in. */
+        const val FRAMES_FOLDER: String = "frames"
 
         /** The lists of statistics an outline replaces by their sizes. */
         private val OUTLINED_LISTS = setOf("responses", "iterations")
