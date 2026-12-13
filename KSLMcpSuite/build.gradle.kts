@@ -37,7 +37,7 @@ dependencies {
     implementation("io.ktor:ktor-server-cio:3.6.0")
     implementation("io.ktor:ktor-server-core:3.6.0")
     implementation("io.github.oshai:kotlin-logging-jvm:7.0.14")
-    runtimeOnly("ch.qos.logback:logback-classic:1.6.5")
+    implementation("ch.qos.logback:logback-classic:1.6.5") // ServerLogFile attaches the log file in code
 
     testImplementation(kotlin("test"))
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
@@ -51,6 +51,8 @@ application {
     // case a static initializer ever touches AWT before main(). Matches KSLServerTray.
     applicationDefaultJvmArgs = listOf(
         "-Dlogback.configurationFile=logback-ksl-suite-mcp.xml",
+        // A server that runs out of memory exits, rather than keeping a process whose listener has died.
+        "-XX:+ExitOnOutOfMemoryError",
         "-Dapple.awt.UIElement=true",
         "-Dkotlin-logging.logStartupMessage=false", // kotlin-logging 8 (via MCP SDK 0.15) prints a startup banner otherwise
     )

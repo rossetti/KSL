@@ -617,6 +617,26 @@ class KslMcpToolsTest {
     }
 
     @Test
+    fun `get_run_events returns a long journal a page at a time`() = runBlocking {
+        val submit = tools.submitRun(
+            buildJsonObject {
+                put("bundleId", "ksl.examples.mm1"); put("modelId", "MM1"); put("numberOfReplications", 400)
+            },
+        )
+        val jobId = structured(submit)["jobId"]!!.jsonPrimitive.content
+        repeat(400) {
+            if (structured(tools.getRunResult(buildJsonObject { put("jobId", jobId) }))["status"]?.jsonPrimitive?.content != "RUNNING") return@repeat
+            kotlinx.coroutines.delay(50)
+        }
+        val first = structured(tools.getRunEvents(buildJsonObject { put("jobId", jobId) }))
+        assertEquals(KslMcpTools.MAX_EVENTS_PER_CALL, first["events"]!!.jsonArray.size, "a page, not the whole journal")
+        assertEquals(KslMcpTools.MAX_EVENTS_PER_CALL, first["nextOffset"]!!.jsonPrimitive.content.toInt())
+        assertTrue(first["moreEvents"]!!.jsonPrimitive.content.toInt() > 0)
+        val second = structured(tools.getRunEvents(buildJsonObject { put("jobId", jobId); put("fromOffset", KslMcpTools.MAX_EVENTS_PER_CALL) }))
+        assertTrue(second["events"]!!.jsonArray.isNotEmpty(), "the next page continues where the first stopped")
+    }
+
+    @Test
     fun `submit_run then poll journaled events and result to terminal`() = runBlocking {
         val submit = tools.submitRun(
             buildJsonObject {

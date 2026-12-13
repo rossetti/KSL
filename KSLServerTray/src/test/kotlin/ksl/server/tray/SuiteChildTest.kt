@@ -27,7 +27,9 @@ class SuiteChildTest {
     lateinit var dir: Path
 
     private val scope = CoroutineScope(SupervisorJob())
-    private val controller = ServerManagerController(healthUrl = DEAD_HEALTH_URL, scope = scope)
+    // Its own log folder: a started suite's console goes there, never into the developer's workspace.
+    private val logDir = java.nio.file.Files.createTempDirectory("suite-child-logs")
+    private val controller = ServerManagerController(healthUrl = DEAD_HEALTH_URL, scope = scope, logDir = { logDir })
     private val leftovers = mutableListOf<ProcessHandle>()
 
     @AfterEach

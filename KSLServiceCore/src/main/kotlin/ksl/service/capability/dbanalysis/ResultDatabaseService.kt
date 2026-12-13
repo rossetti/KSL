@@ -97,13 +97,15 @@ class ResultDatabaseService(
         experimentNames: List<String>? = null,
         delta: Double = 0.0,
         level: Double = 0.95,
-        fallbackSource: ComparisonDataSourceIfc? = null,
+        fallbackSource: () -> ComparisonDataSourceIfc? = { null },
     ): DbQueryResult {
         val db = locate(outputDir)
         if (db != null) return withDatabase(db) { analysis.comparisonJson(it, responseName, experimentNames, delta, level) }
         // No database: run the same analyzer against the retained per-replication observations
         // (a headless batch rehydrated into a source), or degrade gracefully when there are none.
-        return fallbackSource?.let { analysis.comparisonJson(it, responseName, experimentNames, delta, level) }
+        // The source is built only here: rehydrating a large batch's values is costly, and with a
+        // database it is never needed.
+        return fallbackSource()?.let { analysis.comparisonJson(it, responseName, experimentNames, delta, level) }
             ?: DbQueryResult.NoDatabase
     }
 

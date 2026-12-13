@@ -26,7 +26,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
@@ -68,6 +71,13 @@ data class CachedResult(
  * reinventing) over a thin JSON-on-disk store under the configured result-cache directory
  * (`KSLWork/KSLServer/result-cache/` in the server) (inspectable, survives restart, best-effort —
  * an I/O error is swallowed, never breaking a request).
+ *
+ * A batch result's per-replication values (each item's `replicationObservations`) are kept beside the result
+ * in `observations.json`, never inside it. In a large batch they outweigh the statistics many times over (ten
+ * scenarios of 338 responses and 2,000 replications are 6.8 million numbers), and everything that reads a
+ * result, a reply, a projection or the memory tier, needs only the statistics. [put] splits them off, and so
+ * does a read of a result written with them inside; [payloadWithObservations] puts them back for a comparison
+ * that needs them.
  */
 class ResultStore(
     private val dir: Path = defaultDir(),
@@ -84,11 +94,16 @@ class ResultStore(
     // and a single result heavier than the budget is simply never memory-cached —
     // it stays on disk, still retrievable for projection (Phase 8 §9). The disk
     // tier is the durable store; the retention cap bounds its growth.
-    private val memory: Cache<String, StoredResult> =
+    // Weighed by the length of the JSON written for the entry, which [put] and [readDisk] already have:
+    // rendering the payload again just to weigh it doubled the cost of every large result.
+    private val memory: Cache<String, Weighed> =
         Caffeine.newBuilder()
             .maximumWeight(maxMemoryBytes)
-            .weigher<String, StoredResult> { _, value -> value.payload.toString().length }
+            .weigher<String, Weighed> { _, value -> value.chars }
             .build()
+
+    /** A retained result with the length of its JSON, the memory tier's weight. */
+    private class Weighed(val stored: StoredResult, val chars: Int)
     private val mapSerializer = MapSerializer(String.serializer(), String.serializer())
 
     // Secondary index for incremental-replication caching: a "family" key (a run
@@ -104,12 +119,28 @@ class ResultStore(
 
     /** Looks up a result by id (memory → disk → null), promoting a disk hit. */
     fun lookup(resultId: String): StoredResult? {
-        memory.getIfPresent(resultId)?.let { return it }
-        return readDisk(resultId)?.also { memory.put(resultId, it) }
+        memory.getIfPresent(resultId)?.let { return it.stored }
+        return readDisk(resultId)?.also { memory.put(resultId, it) }?.stored
     }
 
     /** Retrieves a retained result for projection (Phase 8.5). */
     fun get(resultId: String): StoredResult? = lookup(resultId)
+
+    /**
+     * The payload of [resultId] with each batch item's per-replication values put back, for a comparison that
+     * needs them; the payload alone when there are none. Null when no such result is retained.
+     */
+    fun payloadWithObservations(resultId: String): JsonElement? {
+        val payload = lookup(resultId)?.payload ?: return null
+        val observations = readObservations(resultId) ?: return payload
+        val obj = payload as? JsonObject ?: return payload
+        val items = obj["items"] as? JsonArray ?: return payload
+        val merged = items.mapIndexed { i, item ->
+            val values = observations.getOrNull(i) as? JsonObject
+            if (item is JsonObject && values != null) JsonObject(item + (OBSERVATIONS to values)) else item
+        }
+        return JsonObject(obj + ("items" to JsonArray(merged)))
+    }
 
     /** Every retained result id (a durable on-disk entry with a `result.json`), for discovery
      *  (`list_results`). Excludes the `_family` index. */
@@ -123,11 +154,17 @@ class ResultStore(
         }
     }
 
-    /** Stores a result in both tiers, then enforces the disk retention cap. */
-    fun put(stored: StoredResult) {
-        memory.put(stored.resultId, stored)
-        writeDisk(stored)
+    /**
+     * Stores a result in both tiers, then enforces the disk retention cap. Returns the result as retained:
+     * the same, less any per-replication values, which are kept beside it.
+     */
+    fun put(stored: StoredResult): StoredResult {
+        val (retained, observations) = split(stored)
+        val text = json.encodeToString(StoredResult.serializer(), retained)
+        memory.put(retained.resultId, Weighed(retained, text.length))
+        writeDisk(retained.resultId, text, observations)
         evictDiskIfNeeded()
+        return retained
     }
 
     /**
@@ -145,14 +182,15 @@ class ResultStore(
         produce: suspend () -> JsonElement,
     ): CachedResult {
         if (useCache) lookup(key)?.let { return CachedResult(it, fromCache = true) }
-        val stored = StoredResult(
-            resultId = key,
-            kind = kind,
-            createdAt = Clock.System.now(),
-            request = request,
-            payload = produce(),
+        val stored = put(
+            StoredResult(
+                resultId = key,
+                kind = kind,
+                createdAt = Clock.System.now(),
+                request = request,
+                payload = produce(),
+            )
         )
-        put(stored)
         return CachedResult(stored, fromCache = false)
     }
 
@@ -190,17 +228,54 @@ class ResultStore(
         if (!Files.exists(file)) emptyMap() else json.decodeFromString(mapSerializer, Files.readString(file))
     }.getOrDefault(emptyMap())
 
-    private fun readDisk(resultId: String): StoredResult? = runCatching {
+    /** Reads [resultId] from disk; a result written with its per-replication values inside is split and rewritten. */
+    private fun readDisk(resultId: String): Weighed? = runCatching {
         val file = dir.resolve(resultId).resolve("result.json")
-        if (!Files.exists(file)) null else json.decodeFromString(StoredResult.serializer(), Files.readString(file))
+        if (!Files.exists(file)) return@runCatching null
+        val text = Files.readString(file)
+        val (retained, observations) = split(json.decodeFromString(StoredResult.serializer(), text))
+        if (observations == null) Weighed(retained, text.length) else {
+            val lean = json.encodeToString(StoredResult.serializer(), retained)
+            // Rewriting is housekeeping, not a new result: keep the entry's age, which eviction goes by.
+            val entry = dir.resolve(resultId)
+            val age = runCatching { Files.getLastModifiedTime(entry) }.getOrNull()
+            writeDisk(resultId, lean, observations)
+            age?.let { runCatching { Files.setLastModifiedTime(entry, it) } }
+            Weighed(retained, lean.length)
+        }
     }.getOrNull()
 
-    private fun writeDisk(stored: StoredResult) {
+    private fun writeDisk(resultId: String, text: String, observations: JsonArray?) {
         runCatching {
-            val entry = dir.resolve(stored.resultId)
+            val entry = dir.resolve(resultId)
             Files.createDirectories(entry)
-            Files.writeString(entry.resolve("result.json"), json.encodeToString(StoredResult.serializer(), stored))
+            // The values first: a result.json without them must never sit beside a missing values file.
+            val valuesFile = entry.resolve(OBSERVATIONS_FILE)
+            if (observations != null) {
+                Files.writeString(valuesFile, json.encodeToString(JsonArray.serializer(), observations))
+            } else {
+                Files.deleteIfExists(valuesFile)
+            }
+            Files.writeString(entry.resolve("result.json"), text)
         }
+    }
+
+    private fun readObservations(resultId: String): JsonArray? = runCatching {
+        val file = dir.resolve(resultId).resolve(OBSERVATIONS_FILE)
+        if (!Files.exists(file)) null else json.decodeFromString(JsonArray.serializer(), Files.readString(file))
+    }.getOrNull()
+
+    /**
+     * [stored] without its batch items' per-replication values, and those values by item position (null for an
+     * item that has none), or null when no item has any.
+     */
+    private fun split(stored: StoredResult): Pair<StoredResult, JsonArray?> {
+        val obj = stored.payload as? JsonObject ?: return stored to null
+        val items = obj["items"] as? JsonArray ?: return stored to null
+        if (items.none { it is JsonObject && OBSERVATIONS in it }) return stored to null
+        val values = JsonArray(items.map { (it as? JsonObject)?.get(OBSERVATIONS) ?: JsonNull })
+        val lean = JsonArray(items.map { if (it is JsonObject) JsonObject(it - OBSERVATIONS) else it })
+        return stored.copy(payload = JsonObject(obj + ("items" to lean))) to values
     }
 
     /**
@@ -215,8 +290,10 @@ class ResultStore(
         if (maxDiskEntries <= 0 && maxDiskBytes <= 0) return
         runCatching {
             val entries = Files.list(dir).use { stream ->
-                // Only real result entries (a dir with result.json); never the _family index.
-                stream.filter { Files.isRegularFile(it.resolve("result.json")) }.toList()
+                // Result entries (a dir with result.json, or the values file of one whose result.json was never
+                // written, which would otherwise outlive every sweep); never the _family index.
+                stream.filter { Files.isRegularFile(it.resolve("result.json")) || Files.isRegularFile(it.resolve(OBSERVATIONS_FILE)) }
+                    .toList()
             }
             // Oldest first, each paired with its on-disk size.
             val sized = entries
@@ -272,6 +349,9 @@ class ResultStore(
     }
 
     companion object {
+        private const val OBSERVATIONS = "replicationObservations"
+        private const val OBSERVATIONS_FILE = "observations.json"
+
         /** Default in-memory budget for retained result payloads: 64 MB. */
         const val DEFAULT_MAX_MEMORY_BYTES: Long = 64L * 1024 * 1024
 

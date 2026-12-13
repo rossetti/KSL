@@ -53,6 +53,8 @@ class ServerManagerController(
     private val healthUrl: String = ServerProcessInventory.DEFAULT_HEALTH_URL,
     scope: CoroutineScope? = null,
     private val io: CoroutineContext = Dispatchers.IO,
+    /** Where a suite this controller starts writes its console output; the server's log folder by default. */
+    private val logDir: () -> Path? = { ServerProcessInventory.defaultLogDir() },
 ) : AutoCloseable {
 
     private val ownsScope: Boolean = scope == null
@@ -110,11 +112,12 @@ class ServerManagerController(
     }
 
     /** Start the suite jar detached (lifecycle is the launcher/host's, not the console's). */
-    fun startSuite(suiteJar: Path, port: Int? = null): Process = ServerProcessInventory.startSuite(suiteJar, port)
+    fun startSuite(suiteJar: Path, port: Int? = null): Process =
+        ServerProcessInventory.startSuite(suiteJar, port, logDir = logDir())
 
     /** Start the suite via its installed launcher script (the thin distribution suite; see inventory). */
     fun startSuiteLauncher(launcher: Path, port: Int? = null): Process =
-        ServerProcessInventory.startSuiteLauncher(launcher, port)
+        ServerProcessInventory.startSuiteLauncher(launcher, port, logDir())
 
     /** Stop the running suite process(es); returns the pids reaped. */
     fun stopSuite(): List<Long> {

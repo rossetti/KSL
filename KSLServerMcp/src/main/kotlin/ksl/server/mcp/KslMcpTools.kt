@@ -1008,16 +1008,20 @@ class KslMcpTools(
         val jobId = arguments.string("jobId") ?: return error("missing required argument 'jobId'")
         val fromOffset = (arguments.int("fromOffset") ?: 0).coerceAtLeast(0)
         val snapshot = runApp.eventsSnapshot(jobId, fromOffset) ?: return error("unknown jobId '$jobId'")
+        // A page at a time: a batch journals two events per replication, so a long batch's journal is tens of
+        // thousands of events, and a scenario's completion event carries every statistic it collected.
+        val page = snapshot.events.take(MAX_EVENTS_PER_CALL)
         return eventsResult(buildJsonObject {
             put("jobId", snapshot.jobId)
             put("fromOffset", snapshot.fromOffset)
-            put("nextOffset", snapshot.nextOffset)
+            put("nextOffset", snapshot.fromOffset + page.size)
             put("status", snapshot.status)
+            if (page.size < snapshot.events.size) put("moreEvents", snapshot.events.size - page.size)
             putJsonArray("events") {
-                snapshot.events.forEach { event ->
+                page.forEach { event ->
                     add(buildJsonObject {
                         put("type", event::class.simpleName ?: "RunEvent")
-                        put("detail", event.toString())
+                        put("detail", event.toString().let { if (it.length > MAX_EVENT_DETAIL_CHARS) it.take(MAX_EVENT_DETAIL_CHARS) + "…" else it })
                     })
                 }
             }
@@ -1370,8 +1374,84 @@ class KslMcpTools(
         fromCache: Boolean,
         reused: Int = 0,
         warnings: List<ksl.app.validation.FieldError> = emptyList(),
-    ): CallToolResult =
-        result(runSummary(stored, fromCache, warnings), runStructured(stored, fromCache, reused, warnings))
+    ): CallToolResult {
+        val full = runStructured(stored, fromCache, reused, warnings)
+        if (full.toString().length <= MAX_INLINE_RESULT_CHARS) {
+            return result(runSummary(stored, fromCache, warnings), full)
+        }
+        // Too large to deliver whole: a ten-scenario batch with hundreds of responses is megabytes of
+        // statistics, and a reply that size is one the connection does not survive. The outline names every
+        // part, links the files, and leaves the statistics to the drill-down tools.
+        val outlined = result(outlineSummary(stored, fromCache, warnings), outline(full))
+        return outlined.copy(content = outlined.content + artifactLinks(full))
+    }
+
+    /** [full] with every list of statistics replaced by its size, marked `truncated`. */
+    private fun outline(full: JsonObject): JsonObject {
+        fun counted(o: JsonObject): JsonObject = buildJsonObject {
+            o.forEach { (k, v) ->
+                when {
+                    k in OUTLINED_LISTS && v is JsonArray -> put("${k}Count", v.size)
+                    else -> put(k, v)
+                }
+            }
+        }
+        val items = full["items"] as? JsonArray
+        return buildJsonObject {
+            counted(full).forEach { (k, v) -> if (k != "items") put(k, v) }
+            if (items != null) put("items", JsonArray(items.map { (it as? JsonObject)?.let(::counted) ?: it }))
+            put("truncated", true)
+        }
+    }
+
+    /** A resource link to each of a result's artifacts that the server serves at a URL. */
+    private fun artifactLinks(full: JsonObject): List<io.modelcontextprotocol.kotlin.sdk.types.ResourceLink> =
+        (full["artifacts"] as? JsonArray).orEmpty().mapNotNull { a ->
+            val o = a as? JsonObject ?: return@mapNotNull null
+            val url = o["url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            io.modelcontextprotocol.kotlin.sdk.types.ResourceLink(
+                name = o["name"]?.jsonPrimitive?.contentOrNull ?: url,
+                uri = url,
+                mimeType = o["mediaType"]?.jsonPrimitive?.contentOrNull,
+            )
+        }
+
+    /** The text of an outlined result: what it holds, and how to reach the statistics it leaves out. */
+    private fun outlineSummary(
+        stored: StoredResult,
+        fromCache: Boolean,
+        warnings: List<ksl.app.validation.FieldError>,
+    ): String {
+        val p = stored.payload.jsonObject
+        val items = p["items"] as? JsonArray
+        return buildString {
+            appendLine("Result ${stored.resultId}${if (fromCache) " (cached)" else ""} — status: ${p.str("type")}")
+            if (warnings.isNotEmpty()) {
+                appendLine()
+                appendLine("${warnings.size} warning(s) — this run did NOT use every value as written:")
+                warnings.forEach { appendLine("  - ${it.path}: ${it.message}") }
+            }
+            appendLine()
+            appendLine("The full statistics are too large to return in one reply, so this is the result's outline.")
+            if (items != null) {
+                appendLine("Batch of ${items.size} design-point/scenario result(s):")
+                items.forEachIndexed { i, item ->
+                    val o = item.jsonObject
+                    appendLine("  $i. ${o.str("itemName")} — ${(o["responses"] as? JsonArray)?.size ?: 0} response(s)")
+                }
+                appendLine()
+                appendLine(
+                    "Fetch one design point or scenario with get_design_point(resultId, index), one response with " +
+                        "get_response(resultId, name), or rank the scenarios with db_compare."
+                )
+            } else if (p["iterations"] is JsonArray) {
+                p["best"]?.let { appendLine("Best solution: $it") }
+                appendLine("${(p["iterations"] as JsonArray).size} iteration(s); inspect the search with get_design_point / get_run_events.")
+            } else {
+                appendLine("${(p["responses"] as? JsonArray)?.size ?: 0} response(s); fetch one with get_response(resultId, name).")
+            }
+        }.trimEnd()
+    }
 
     private fun runResult(
         cached: CachedResult,
@@ -1482,6 +1562,22 @@ class KslMcpTools(
     }
 
     private fun JsonObject.str(key: String): String = this[key]?.jsonPrimitive?.contentOrNull ?: ""
+
+    companion object {
+        /**
+         * The most characters of structured result a run tool returns inline. Above it the reply is the result's
+         * outline with links: a client and its connection cope with a few hundred kilobytes, not tens of
+         * megabytes, and an agent cannot use statistics that do not fit its context anyway.
+         */
+        const val MAX_INLINE_RESULT_CHARS: Int = 256 * 1024
+
+        /** The most events `get_run_events` returns in one call, and the longest detail it gives one. */
+        const val MAX_EVENTS_PER_CALL: Int = 500
+        const val MAX_EVENT_DETAIL_CHARS: Int = 2000
+
+        /** The lists of statistics an outline replaces by their sizes. */
+        private val OUTLINED_LISTS = setOf("responses", "iterations")
+    }
 
     /** `get_result` — the full retained result by id (no re-run). Projected back through
      *  the SAME envelope the run/fit tools use, so the agent gets the complete summary +
@@ -1868,7 +1964,7 @@ class KslMcpTools(
                 dbDirFor(resultId), response, experiments, delta, level,
                 // With no database (a headless batch), analyze the retained per-replication
                 // observations instead — same analyzer, same JSON, transparent to the caller.
-                fallbackSource = inMemoryComparisonSource(resultId),
+                fallbackSource = { inMemoryComparisonSource(resultId) },
             ),
             "comparison",
             resultId,
@@ -1876,8 +1972,10 @@ class KslMcpTools(
     }
 
     /** The retained result for [resultId] decoded as a batch, or null when it is not a retained batch. */
-    private fun retainedBatch(resultId: String): RunResultDto.BatchCompleted? {
-        val payload = resultStore.get(resultId)?.payload ?: return null
+    private fun retainedBatch(resultId: String, withObservations: Boolean = false): RunResultDto.BatchCompleted? {
+        // The per-replication values are kept beside the result and read only when a comparison needs them.
+        val payload = (if (withObservations) resultStore.payloadWithObservations(resultId) else resultStore.get(resultId)?.payload)
+            ?: return null
         val dto = runCatching { json.decodeFromJsonElement(RunResultDto.serializer(), payload) }.getOrNull()
         return dto as? RunResultDto.BatchCompleted
     }
@@ -1885,7 +1983,7 @@ class KslMcpTools(
     /** A comparison source rehydrated from a retained batch's per-replication observations (C1),
      *  or null when there is no retained batch — so the database path's NoDatabase result stands. */
     private fun inMemoryComparisonSource(resultId: String): ksl.app.comparison.ComparisonDataSourceIfc? =
-        retainedBatch(resultId)?.let { ksl.service.capability.dbanalysis.RunResultComparisonSource.fromBatch(it) }
+        retainedBatch(resultId, withObservations = true)?.let { ksl.service.capability.dbanalysis.RunResultComparisonSource.fromBatch(it) }
 
     /** The retained batch item's across-replication statistics as a summary JSON — the headless
      *  counterpart to the database summary — or null when there is no matching retained item. */

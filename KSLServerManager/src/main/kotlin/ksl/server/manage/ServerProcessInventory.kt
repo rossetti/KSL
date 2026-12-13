@@ -22,7 +22,11 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import ksl.service.config.ServerConfig
+import java.io.IOException
+import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.time.Duration
 import java.util.stream.Collectors
 
@@ -105,29 +109,61 @@ object ServerProcessInventory {
         return pids.filter { ProcessHandle.of(it).map { h -> !h.isAlive }.orElse(true) }
     }
 
-    /** Start the aggregator jar as a detached background process (output discarded). */
-    fun startSuite(suiteJar: Path, port: Int? = null, kslWork: Path? = null): Process {
+    /** The server's log folder, or null when the workspace cannot be resolved. */
+    fun defaultLogDir(): Path? = runCatching { ServerConfig.load().logDir() }.getOrNull()
+
+    /**
+     * Starts [pb] with its console output in [logDir], so that what the JVM itself reports (running out of
+     * memory, a crash) is kept. The previous run's output is kept beside it, as `.1`, because a suite that
+     * failed is usually restarted before anyone reads why. The suite is told its console is a file, so it
+     * writes only warnings there. When there is no folder, or the file cannot be opened (a workspace on a
+     * disconnected drive), the suite still starts, with its output discarded.
+     */
+    private fun startWithConsole(pb: ProcessBuilder, logDir: Path?): Process {
+        pb.redirectErrorStream(true)
+        val file = logDir?.resolve(ServerConfig.SUITE_CONSOLE_FILE)
+        if (file != null) {
+            runCatching {
+                if (Files.exists(file)) {
+                    Files.move(file, file.resolveSibling("${file.fileName}.1"), StandardCopyOption.REPLACE_EXISTING)
+                }
+            }
+            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(file.toFile()))
+            pb.environment()[ServerConfig.SUITE_QUIET_CONSOLE_ENV] = "true"
+            try {
+                return pb.start()
+            } catch (e: IOException) {
+                pb.environment().remove(ServerConfig.SUITE_QUIET_CONSOLE_ENV)
+            }
+        }
+        pb.redirectOutput(ProcessBuilder.Redirect.DISCARD)
+        return pb.start()
+    }
+
+    /** Start the aggregator jar as a detached background process, its console output in [logDir]. */
+    fun startSuite(suiteJar: Path, port: Int? = null, kslWork: Path? = null, logDir: Path? = defaultLogDir()): Process {
         val java = Path.of(System.getProperty("java.home"), "bin", "java").toString()
-        val pb = ProcessBuilder(java, "-jar", suiteJar.toString())
-            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-            .redirectError(ProcessBuilder.Redirect.DISCARD)
+        // Exit on running out of memory: a server that cannot serve should stop and show as stopped, not keep
+        // a process whose listener has died. (The launcher script carries the same flag.)
+        val pb = ProcessBuilder(
+            java, "-XX:+ExitOnOutOfMemoryError", "-Dlogback.configurationFile=logback-ksl-suite-mcp.xml",
+            "-jar", suiteJar.toString(),
+        )
         port?.let { pb.environment()["KSL_MCP_PORT"] = it.toString() }
         kslWork?.let { pb.environment()["KSLWORK"] = it.toString() }
-        return pb.start()
+        return startWithConsole(pb, logDir)
     }
 
     /**
      * Start the suite via its installed launcher SCRIPT (the distribution suite jar is thin — no
      * Main-Class, no deps — so `java -jar` cannot start it; the launcher assembles the shared-lib
-     * classpath and the -Dksl.builtinBundles flag). Detached, output discarded. This is how the tray
-     * agent and the local launcher start the packaged suite; [startSuite] stays for a fat/test jar.
+     * classpath and the -Dksl.builtinBundles flag). Detached, its console output in the log folder. This is
+     * how the tray agent and the local launcher start the packaged suite; [startSuite] stays for a fat/test jar.
      */
-    fun startSuiteLauncher(launcher: Path, port: Int? = null): Process {
+    fun startSuiteLauncher(launcher: Path, port: Int? = null, logDir: Path? = defaultLogDir()): Process {
         val pb = ProcessBuilder(launcher.toString())
-            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-            .redirectError(ProcessBuilder.Redirect.DISCARD)
         pb.directory(launcher.toAbsolutePath().parent?.toFile())
         port?.let { pb.environment()["KSL_MCP_PORT"] = it.toString() }
-        return pb.start()
+        return startWithConsole(pb, logDir)
     }
 }

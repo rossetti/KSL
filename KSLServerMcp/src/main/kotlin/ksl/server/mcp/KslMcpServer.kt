@@ -396,8 +396,9 @@ object KslMcpServer {
         add(
             name = "get_run_events",
             description = "Snapshot a run's progress events from fromOffset (the journal retains " +
-                "every event, so any offset replays). Returns structuredContent with the events, the next " +
-                "offset, and status; report the status and use nextOffset for the following poll.",
+                "every event, so any offset replays). Returns at most 500 events per call, in structuredContent " +
+                "with the next offset, the status and, when more are waiting, moreEvents; report the status and " +
+                "use nextOffset for the following poll.",
             inputSchema = ToolSchema(
                 properties = buildJsonObject {
                     putJsonObject("jobId") { put("type", "string") }

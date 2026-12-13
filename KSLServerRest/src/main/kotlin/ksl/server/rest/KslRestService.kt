@@ -557,12 +557,12 @@ class KslRestService(
     /**
      * Stores [dto] under [resultId], first attaching any artifacts a capability
      * has materialized for the result (empty until the reporting phases). Returns
-     * the artifact-enriched DTO so callers hand the client the same payload that
-     * was retained.
+     * the result as retained, so callers hand the client the same payload a later
+     * read of the result gives: artifact-enriched, without per-replication values.
      */
     private fun persistRun(resultId: String, request: JsonElement, dto: RunResultDto): RunResultDto {
         val enriched = dto.withArtifacts(artifactStore.list(resultId))
-        resultStore.put(
+        val retained = resultStore.put(
             StoredResult(
                 resultId = resultId,
                 kind = ResultKind.RUN,
@@ -571,7 +571,8 @@ class KslRestService(
                 payload = json.encodeToJsonElement(RunResultDto.serializer(), enriched),
             ),
         )
-        return enriched
+        // The retained form: a batch's per-replication values stay beside the stored result, not in a reply.
+        return json.decodeFromJsonElement(RunResultDto.serializer(), retained.payload)
     }
 
     /** The artifacts (rendered reports, plot images, exports) retained for a result. */

@@ -87,6 +87,12 @@ fun main(args: Array<String>) {
 
 private fun runServer() {
     val config = ServerConfig.load()
+    runCatching {
+        ServerLogFile.attach(
+            config.logDir(), ServerConfig.SUITE_LOG_FILE,
+            quietConsole = System.getenv(ServerConfig.SUITE_QUIET_CONSOLE_ENV) == "true",
+        )
+    }
     // The store's level (from config) gates recording — including OFF for the opt-out — so recording can
     // be toggled live from the console without a restart.
     val usage = UsageStore(config.usageDir(), config.usageDetail())

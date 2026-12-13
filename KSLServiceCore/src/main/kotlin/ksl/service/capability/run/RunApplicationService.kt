@@ -262,7 +262,6 @@ class RunApplicationService(
         )
         // Retain every outcome (successes and failures) for diagnostics; the read side
         // (holdsServableResult) refuses to serve a stored failure, so a retry re-runs.
-        resultStore.put(stored)
-        return stored
+        return resultStore.put(stored)
     }
 }

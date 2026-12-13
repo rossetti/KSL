@@ -32,3 +32,36 @@ class ServerProcessInventoryTest {
         ServerProcessInventory.findKslProcesses() // must not throw; content is environment-dependent
     }
 }
+
+/** A started suite's console output is kept where a failure can be read, and never stops the suite starting. */
+@org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+class SuiteConsoleTest {
+
+    private fun launcher(dir: java.nio.file.Path, line: String): java.nio.file.Path {
+        val script = dir.resolve("ksl-suite")
+        java.nio.file.Files.writeString(script, "#!/bin/sh\necho \"$line\"\n")
+        script.toFile().setExecutable(true)
+        return script
+    }
+
+    @Test
+    @DisplayName("The previous run's console survives the next start")
+    fun thePreviousConsoleIsKept() {
+        val dir = java.nio.file.Files.createTempDirectory("suite-console")
+        val logs = java.nio.file.Files.createDirectories(dir.resolve("logs"))
+        ServerProcessInventory.startSuiteLauncher(launcher(dir, "first run"), logDir = logs).waitFor()
+        ServerProcessInventory.startSuiteLauncher(launcher(dir, "second run"), logDir = logs).waitFor()
+        val console = logs.resolve(ksl.service.config.ServerConfig.SUITE_CONSOLE_FILE)
+        kotlin.test.assertTrue(java.nio.file.Files.readString(console).contains("second run"))
+        kotlin.test.assertTrue(java.nio.file.Files.readString(console.resolveSibling("${console.fileName}.1")).contains("first run"))
+    }
+
+    @Test
+    @DisplayName("A console file that cannot be opened does not stop the suite starting")
+    fun anUnwritableConsoleStillStarts() {
+        val dir = java.nio.file.Files.createTempDirectory("suite-console-bad")
+        val notADir = java.nio.file.Files.writeString(dir.resolve("logs"), "a file where the folder should be")
+        val process = ServerProcessInventory.startSuiteLauncher(launcher(dir, "started"), logDir = notADir)
+        assertEquals(0, process.waitFor())
+    }
+}

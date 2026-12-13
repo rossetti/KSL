@@ -163,6 +163,13 @@ data class ServerConfig(
             ksl.service.usage.UsageLevel.fromString(System.getenv("KSL_USAGE_DETAIL") ?: usage.detail)
         }
 
+    /**
+     * The directory holding the server's logs: `<appFolder>/logs`. The suite writes its own log there, and the
+     * Server Manager sends the process's console output there, where the JVM reports a failure the log cannot
+     * (running out of memory).
+     */
+    fun logDir(): Path = ensureDir(appFolder().resolve(LOG_FOLDER))
+
     private fun resolveDir(env: String, fileValue: String?, default: Path): Path {
         val chosen = System.getenv(env)?.let { expandHome(it) } ?: fileValue?.let { expandHome(it) } ?: default
         runCatching { Files.createDirectories(chosen) }
@@ -178,6 +185,21 @@ data class ServerConfig(
         /** Subfolder of the server app folder holding per-result run output + artifacts
          *  (`KSLWork/KSLServer/runs/<resultId>/`). */
         const val RUNS_FOLDER: String = "runs"
+
+        /** Subfolder of the server app folder holding its logs (`KSLWork/KSLServer/logs/`). */
+        const val LOG_FOLDER: String = "logs"
+
+        /** The suite's own log file, in [LOG_FOLDER]. */
+        const val SUITE_LOG_FILE: String = "ksl-suite-mcp.log"
+
+        /** The suite process's console output, in [LOG_FOLDER]: what the JVM itself writes. */
+        const val SUITE_CONSOLE_FILE: String = "ksl-suite-mcp-console.log"
+
+        /**
+         * Set to `true` in a suite's environment when its console goes to [SUITE_CONSOLE_FILE]: the suite then
+         * writes only warnings and errors to its console, since its log file already has everything.
+         */
+        const val SUITE_QUIET_CONSOLE_ENV: String = "KSL_SUITE_QUIET_CONSOLE"
 
         /** Subfolder of the server app folder holding the memoization result-cache
          *  (`KSLWork/KSLServer/result-cache/`) — kept in the workspace so `~/.ksl` stays settings-only. */
