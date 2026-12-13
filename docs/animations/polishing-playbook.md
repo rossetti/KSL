@@ -64,7 +64,8 @@ out of the trace on their own.
 In fix order. Each entry is *symptom → cause → fix*.
 
 Several of these are now handled by the generator itself, marked **auto**. They are still described, because
-they remain the things to check, and because a hand-written layout can reintroduce any of them.
+they remain the things to check, and because a hand-written layout can reintroduce any of them. Most are
+also checked by the layout diagnostics (see [Checking your work](#checking-your-work)).
 
 ### 1. The process reads in the wrong direction — *auto*
 
@@ -110,7 +111,7 @@ already does; hand-written layouts are where it goes wrong.
 extent comes from real distances.
 
 **Fix.** Size elements to the *arrangement*, not to the old canvas. A useful anchor: the widest block
-should be about a fifth of the arrangement's width. That reads as a machine; a twentieth reads as a dot,
+should be about a fifth of the arrangement's width. That reads as a machine; a twenty-fifth reads as a dot,
 and a half reads as a wall.
 
 Remember that **font sizes are world units**, so chrome grows with the elements. Anything sized as a
@@ -192,6 +193,28 @@ advertises a capacity that never occurs and dominates the frame.
 
 ## Checking your work
 
+- **Run the diagnostics.** *Check* in the app's Layout tab (or `check_animation_layout`) judges the layout
+  across a run, at rest and at moments spread over it and at each queue's peak, and lists what it finds,
+  each with the fix where one can be computed. *Tidy* (`tidy_animation_layout`) applies those fixes one at a
+  time and keeps each only if it removes its defect without adding another. What it leaves is for a person
+  to decide.
+
+  | Check | What it finds |
+  |---|---|
+  | `flow-direction` | the flow's first resource drawn to the right of its last (1) |
+  | `queue-direction` | a queue growing towards or across its resource instead of away (2) |
+  | `queue-under-resource` | a queue's head inside a resource's block (4) |
+  | `mover-on-resource` | a location, or a mover at rest, inside a resource's block (5) |
+  | `elements-overlap` | two elements drawn over one another |
+  | `display-over-elements` | a bar, plot or read-out covering an element |
+  | `label-overlap` | two labels on one spot (7) |
+  | `state-color` | an entity, mover or cart in a colour that means a state (8) |
+  | `too-small` | the widest block under a twenty-fifth of the arrangement's width (3) |
+  | `queue-too-short`, `queue-too-long` | a queue that shows fewer than it holds, or far more |
+  | `missing-route` | two places entities travel between with nothing drawn between them (6) |
+
+  Without a run, what needs the run is not judged: the flow's direction, queue lengths and directions, labels
+  and displays during the run, entity colours and routes. Check with a run whenever there is one.
 - **Render several frames across the run**, including the last. Idle-green end states and busy mid-run
   states fail differently.
 - **Compare the two renderers.** The desktop canvas and the web player are separate implementations of the
@@ -219,7 +242,8 @@ folder; it is often not the model's id in its bundle.
 | 4. Look at it moving | `render_animation_frames` with `model` and `layoutName` | Frames at chosen times: pick the moments the facts point to (a queue at its peak), not only evenly spread ones. A few come back as images, all as links to show the modeler. |
 | 5. Keep a version | `save_layout_version` | Before each round of changes, so "I liked the previous one" is one call: `restore_layout_version`. `list_animation_layouts` lists them. |
 | 6. Edit | `edit_animation_layout` | One named change per operation (move, label, queue, resource, storage, display, bar, plot, caption, clock, colours, title, canvas), applied all or none. Its list of changes is the account to give the modeler. |
-| 7. Check the edit | `validate_animation_layout` | Catches names that do not exist in the model; a misspelt element name silently draws nothing. |
+| 7. Check the edit | `validate_animation_layout`, then `check_animation_layout` | The first catches names that do not exist in the model; a misspelt element name silently draws nothing. The second, given the run's `resultId`, lists the defects across the run, each with the `edit_animation_layout` operations that fix it. |
+| 7a. Tidy | `tidy_animation_layout` | Applies every computable fix that leaves the layout better and saves the working layout; reports what it changed and what it left. Save a version first. |
 | 8. The whole run | `render_animation_html` | The live animation in one self-contained page, to hand to the modeler. |
 
 `open_animation_layout` reads the working layout at the start of a turn, since the modeler may have

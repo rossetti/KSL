@@ -157,6 +157,47 @@ class PolishThroughToolsTest {
         )
     }
 
+    @Test
+    fun aLayoutIsCheckedAndTidiedThroughTheToolsAlone() = runBlocking {
+        val resultId = ok(tools.runModel(args("bundleId" to BUNDLE, "modelId" to MODEL, "tracing" to true)))["resultId"]!!
+            .jsonPrimitive.content
+        val modelName = ok(tools.describeModel(args("bundleId" to BUNDLE, "modelId" to MODEL)))["modelName"]!!.jsonPrimitive.content
+
+        // The committed layout passes, judged across the run.
+        ok(tools.saveAnimationLayout(args("model" to modelName, "name" to LAYOUT, "layout" to committed.toToml())))
+        val clean = ok(tools.checkAnimationLayout(args("model" to modelName, "name" to LAYOUT, "resultId" to resultId)))
+        assertEquals(0, clean["count"]!!.jsonPrimitive.content.toInt(), clean.toString())
+        assertEquals(true, clean["withRun"]!!.jsonPrimitive.content.toBoolean())
+
+        // Two defects: the queue drawn shorter than it gets, and its name shown over the pharmacists' name.
+        val untidy = Json.parseToJsonElement(
+            """[{"op": "queue", "name": "Pharmacists:Q", "maxShown": 1},
+                {"op": "label", "kind": "queue", "name": "Pharmacists:Q", "visible": true, "dx": 60, "dy": -40}]"""
+        ).jsonArray
+        ok(tools.editAnimationLayout(args("model" to modelName, "name" to LAYOUT, "operations" to untidy)))
+        val found = ok(tools.checkAnimationLayout(args("model" to modelName, "name" to LAYOUT, "resultId" to resultId)))
+        val checks = found["findings"]!!.jsonArray.map { it.jsonObject["check"]!!.jsonPrimitive.content }.toSet()
+        assertEquals(setOf("queue-too-short", "label-overlap"), checks, found.toString())
+
+        // One fix made by hand, through the edit tool, from the operations the finding carries.
+        val short = found["findings"]!!.jsonArray.map { it.jsonObject }.first { it["check"]!!.jsonPrimitive.content == "queue-too-short" }
+        val operations = short["fix"]!!.jsonObject["operations"]!!.jsonArray
+        ok(tools.editAnimationLayout(args("model" to modelName, "name" to LAYOUT, "operations" to operations)))
+        val after = ok(tools.checkAnimationLayout(args("model" to modelName, "name" to LAYOUT, "resultId" to resultId)))
+        assertEquals(listOf("label-overlap"), after["findings"]!!.jsonArray.map { it.jsonObject["check"]!!.jsonPrimitive.content })
+
+        // The rest by Tidy, which saves the working layout and leaves nothing.
+        val tidied = ok(tools.tidyAnimationLayout(args("model" to modelName, "name" to LAYOUT, "resultId" to resultId)))
+        assertEquals(1, tidied["changes"]!!.jsonArray.size, tidied.toString())
+        assertTrue(tidied["remaining"]!!.jsonArray.isEmpty(), tidied.toString())
+        val final = ok(tools.checkAnimationLayout(args("model" to modelName, "name" to LAYOUT, "resultId" to resultId)))
+        assertEquals(0, final["count"]!!.jsonPrimitive.content.toInt(), final.toString())
+
+        // Without a run, only what shows at rest is judged, and the reply says so.
+        val atRest = tools.checkAnimationLayout(args("model" to modelName, "name" to LAYOUT))
+        assertEquals(false, ok(atRest)["withRun"]!!.jsonPrimitive.content.toBoolean())
+    }
+
     private companion object {
         const val BUNDLE = "test.animation"
         const val MODEL = "Example01DriveThroughPharmacy"

@@ -63,6 +63,15 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     /** What identifies the layout the preview shows, to tell an edit of it from a different layout. */
     private var previewKey: List<Any?>? = null
     private val validationLabel = JLabel()
+    private val diagnosticsStatus = JLabel(" ")
+    private val diagnosticsArea = javax.swing.JTextArea(4, 60).apply {
+        isEditable = false; lineWrap = true; wrapStyleWord = true
+    }
+    private val checkButton = JButton("Check")
+    private val tidyButton = JButton("Tidy")
+
+    /** The layout the findings shown were found in, to tell when they no longer describe the open one. */
+    private var checkedLayout: ksl.animation.AnimationLayout? = null
     private val legendLabel = JLabel(" ")
     private val canvasTitle = JTextField(14)
     private val canvasWidth = JTextField(6)
@@ -2538,7 +2547,120 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         legendLabel.border = BorderFactory.createEmptyBorder(2, 8, 0, 8)
         add(legendLabel, BorderLayout.CENTER)
         validationLabel.border = BorderFactory.createEmptyBorder(4, 8, 4, 8)
-        add(validationLabel, BorderLayout.SOUTH)
+        add(JPanel(BorderLayout()).apply {
+            add(validationLabel, BorderLayout.NORTH)
+            add(buildDiagnostics(), BorderLayout.CENTER)
+        }, BorderLayout.SOUTH)
+    }
+
+    /**
+     * Check and Tidy: the layout judged against the model's latest run (at rest only when there is none), its
+     * defects listed with their fixes, and Tidy making the fixes that leave it better. Both read the whole trace,
+     * so they run in the background and the buttons wait for them.
+     */
+    private fun buildDiagnostics(): JComponent = JPanel(BorderLayout()).apply {
+        border = BorderFactory.createTitledBorder("Diagnostics")
+        add(JPanel(FlowLayout(FlowLayout.LEFT)).apply {
+            add(checkButton.apply {
+                toolTipText = "Look for defects: overlaps, a process drawn backwards, queues drawn too short or under " +
+                    "their resource, colours that mean a state, routes not drawn — judged across the latest run"
+                addActionListener { runDiagnostics(tidy = false) }
+            })
+            add(tidyButton.apply {
+                toolTipText = "Make the fixes that leave the layout better, one at a time; each is kept only when its " +
+                    "defect is gone and nothing that passed before fails. Save afterwards to keep them."
+                addActionListener { runDiagnostics(tidy = true) }
+            })
+            add(diagnosticsStatus)
+        }, BorderLayout.NORTH)
+        add(JScrollPane(diagnosticsArea), BorderLayout.CENTER)
+    }
+
+    /** Checks or tidies the open layout in the background, or on this thread when [now] (for tests). */
+    private fun runDiagnostics(tidy: Boolean, now: Boolean = false) {
+        val started = controller.layout.value ?: return showDiagnostics("There is no layout to check.", "")
+        checkButton.isEnabled = false
+        tidyButton.isEnabled = false
+        diagnosticsStatus.text = if (tidy) "Tidying…" else "Checking…"
+        val work = {
+            // The layout as it was when the button was pressed: the result is about this one.
+            val (source, withRun) = controller.diagnosticSource(started)
+            withRun to (
+                if (tidy) ksl.app.animation.diagnostics.LayoutDiagnostics.tidy(source)
+                else ksl.app.animation.diagnostics.LayoutDiagnostics.check(source)
+                )
+        }
+        val finish = { result: Result<Pair<Boolean, Any>> ->
+            checkButton.isEnabled = true
+            tidyButton.isEnabled = true
+            showDiagnosticsResult(result, started)
+        }
+        if (now) finish(runCatching(work))
+        else object : javax.swing.SwingWorker<Pair<Boolean, Any>, Unit>() {
+            override fun doInBackground(): Pair<Boolean, Any> = work()
+            override fun done() = finish(runCatching { get() })
+        }.execute()
+    }
+
+    private fun showDiagnosticsResult(result: Result<Pair<Boolean, Any>>, started: ksl.animation.AnimationLayout) {
+        val (withRun, value) = result.getOrElse { e ->
+            return showDiagnostics("Could not check the layout: ${(e.cause ?: e).message}", "")
+        }
+        val run = if (withRun) "across the latest run" else "at rest (no run to read, so queues and flow are not judged)"
+        @Suppress("UNCHECKED_CAST")
+        when (value) {
+            is ksl.app.animation.diagnostics.TidyOutcome -> {
+                // An edit made while Tidy ran would be lost under its result, so the result is set aside instead.
+                if (controller.layout.value !== started) {
+                    return showDiagnostics("The layout changed while tidying, so nothing was changed. Tidy again.", "")
+                }
+                if (value.applied.isNotEmpty()) {
+                    controller.setLayout(value.layout)
+                    afterEdit()
+                }
+                checkedLayout = controller.layout.value
+                val text = buildString {
+                    if (value.applied.isEmpty()) appendLine("No fix leaves the layout better.")
+                    else {
+                        appendLine("Tidy made ${value.applied.size} change(s) (save to keep them):")
+                        value.applied.forEach { appendLine("  • ${it.fix!!.description} — ${it.message}") }
+                    }
+                    if (value.remaining.isNotEmpty()) {
+                        appendLine("Left for you to decide:")
+                        append(findingLines(value.remaining, afterTidy = true))
+                    }
+                }.trimEnd()
+                showDiagnostics("Tidied, judged $run.", text)
+            }
+            is List<*> -> {
+                if (controller.layout.value !== started) {
+                    return showDiagnostics("The layout changed while checking. Check again.", "")
+                }
+                val findings = value as List<ksl.app.animation.diagnostics.LayoutFinding>
+                checkedLayout = started
+                showDiagnostics(
+                    if (findings.isEmpty()) "✓ No defects found, judged $run." else "⚠ ${findings.size} defect(s) found, judged $run.",
+                    findingLines(findings)
+                )
+            }
+            else -> showDiagnostics("There is no layout to check.", "")
+        }
+    }
+
+    /** One line per finding, with its fix; after Tidy, a fix still listed is one Tidy left unmade. */
+    private fun findingLines(findings: List<ksl.app.animation.diagnostics.LayoutFinding>, afterTidy: Boolean = false): String =
+        findings.joinToString("\n") { f ->
+            val mark = if (f.severity == ksl.app.animation.diagnostics.FindingSeverity.WARNING) "⚠" else "ℹ"
+            "$mark ${f.message}" + (f.fix?.let {
+                if (afterTidy) " Its fix, to ${it.description}, would bring a defect the layout did not have, so Tidy left it."
+                else " Tidy would ${it.description}."
+            } ?: "")
+        }
+
+    private fun showDiagnostics(status: String, text: String) {
+        diagnosticsStatus.text = status
+        diagnosticsArea.text = text
+        diagnosticsArea.caretPosition = 0
     }
 
     /** Object-class legend + a hint that agents are dynamic — clarifies why the editor canvas shows no agents
@@ -2657,6 +2779,11 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     }
 
     private fun recomputeValidation() {
+        val checked = checkedLayout
+        if (checked != null && controller.layout.value !== checked) {
+            diagnosticsStatus.text = "The layout has changed since it was checked; Check again."
+            checkedLayout = null
+        }
         if (controller.layout.value == null) {
             validationLabel.text = "No layout — start a New or Starter layout, then place elements."
             return
@@ -3022,6 +3149,15 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
 
     /** The current validation strip text. */
     internal fun validationTextForTest(): String = validationLabel.text
+
+    /** Checks the open layout on this thread, as the Check button does in the background. */
+    internal fun checkNowForTest() = runDiagnostics(tidy = false, now = true)
+
+    /** Tidies the open layout on this thread, as the Tidy button does in the background. */
+    internal fun tidyNowForTest() = runDiagnostics(tidy = true, now = true)
+
+    /** The diagnostics as shown: the status line and the list. */
+    internal fun diagnosticsForTest(): Pair<String, String> = diagnosticsStatus.text to diagnosticsArea.text
 
     /** The preview canvas, for the display-gated drag test. */
     internal fun previewCanvasForTest(): SimulationCanvas = canvas

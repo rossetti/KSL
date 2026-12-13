@@ -18,6 +18,7 @@
 
 package ksl.app.animation.scene
 
+import ksl.animation.ElementKind
 import ksl.animation.LayoutShape
 import ksl.app.animation.style.RgbaColor
 import kotlin.math.cos
@@ -134,6 +135,15 @@ data class PlacedObject(
     val count: Int = 1,
     val parent: String? = null,
 )
+
+/**
+ * A label as drawn: the [text] command, the element it belongs to ([kind] and [name]), and whether it shows the
+ * element's value (a queue's count, a resource's busy units) rather than its name.
+ */
+internal data class ElementLabelText(val kind: ElementKind, val name: String, val isValue: Boolean, val text: DrawCmd.Text)
+
+/** A response display as drawn (a bar, plot, histogram, summary or value): the response it shows and its [commands]. */
+internal data class ResponseDisplayCommands(val responseName: String, val commands: List<DrawCmd>)
 
 /** One item of a world layer: a placed object, or flat geometry on the floor drawn as it is. */
 internal sealed interface WorldItem {

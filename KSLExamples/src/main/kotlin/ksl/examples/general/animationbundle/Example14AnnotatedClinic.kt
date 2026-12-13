@@ -55,7 +55,7 @@ object Example14AnnotatedClinic {
         clock(24.0, 30.0)
         // The declared types drive the glyph styles (matched by the names entityType<T>() surfaces).
         objectClass("Patient") { color = "#1f77b4"; size = 14.0 }
-        objectClass("VipPatient") { color = "#d62728"; size = 14.0 }
+        objectClass("VipPatient") { color = "#9467bd"; size = 14.0 }
         line(320.0 to 170.0, 440.0 to 170.0, color = "#999999")
         queue("Nurse:Q", 320.0, 170.0) { growthDegrees = 90.0 }
         resource("Nurse", 470.0, 170.0)

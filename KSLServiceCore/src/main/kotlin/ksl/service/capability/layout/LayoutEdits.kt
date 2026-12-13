@@ -27,6 +27,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
+import ksl.animation.AnchorRef
 import ksl.animation.AnimationLayout
 import ksl.animation.ClockDisplayElement
 import ksl.animation.ElementKind
@@ -48,6 +49,9 @@ import ksl.app.animation.layout.withElementAdded
 import ksl.app.animation.layout.withElementLabel
 import ksl.app.animation.layout.withElementMoved
 import ksl.app.animation.layout.withElementRemoved
+import ksl.app.animation.layout.withFunctionalPath
+import ksl.app.animation.layout.withGuidedTransporterColor
+import ksl.app.animation.layout.withMovableResourceColor
 import ksl.app.animation.layout.withHistogramStyle
 import ksl.app.animation.layout.withObjectClass
 import ksl.app.animation.layout.withProcessColor
@@ -92,6 +96,9 @@ data class LayoutEditOutcome(val layout: AnimationLayout, val changes: List<Stri
  * plot         name, color, window, width, height         a response already shown as a plot
  * caption      text, x, y, fontSize, color                text drawn on the layout
  * clock        x, y, label, format, fontSize              the clock, added when there is none
+ * mover        name, color                                a movable resource's colour
+ * transporter  name, color                                a guided transporter's colour
+ * route        from, to                                   a straight route between two placed places
  * canvas       width, height
  * title        title (empty removes it)
  * </pre>
@@ -101,7 +108,7 @@ object LayoutEdits {
     /** The operation names, for a caller's description of what it can ask. */
     val OPERATIONS: List<String> = listOf(
         "move", "add", "remove", "label", "queue", "resource", "storage", "display", "entityStyle",
-        "stateColor", "processColor", "bar", "plot", "caption", "clock", "canvas", "title"
+        "stateColor", "processColor", "bar", "plot", "caption", "clock", "mover", "transporter", "route", "canvas", "title"
     )
 
     /** Applies [operations] to [layout] in order, all or none; throws [LayoutEditException] naming the first that fails. */
@@ -289,12 +296,37 @@ object LayoutEdits {
                 if (old == null) layout.copy(clocks = listOf(clock)) to "added a clock at ${at(x, y)}"
                 else layout.withClockReplacedAt(0, clock) to "changed the clock (${f.given("x", "y", "format", "label", "fontSize")})"
             }
+            "mover" -> {
+                val name = f.required("name")
+                layout.movableResources.firstOrNull { it.name == name } ?: absent(ElementKind.MOVABLE_RESOURCE, name)
+                val color = f.color("color") ?: throw IllegalArgumentException("missing 'color'")
+                layout.withMovableResourceColor(name, color) to "coloured mover $name $color"
+            }
+            "transporter" -> {
+                val name = f.required("name")
+                val color = f.color("color") ?: throw IllegalArgumentException("missing 'color'")
+                layout.withGuidedTransporterColor(name, color) to "coloured transporter $name $color"
+            }
+            "route" -> {
+                val from = anchor(layout, f.required("from"))
+                val to = anchor(layout, f.required("to"))
+                require(from.name != to.name) { "a route joins two different places" }
+                layout.withFunctionalPath("${from.name}->${to.name}", from, to, emptyList()) to
+                    "drew the route from ${from.name} to ${to.name}"
+            }
             "title" -> {
                 val title = f.text("title")?.ifBlank { null }
                 layout.copy(title = title) to (title?.let { "titled the layout '$it'" } ?: "removed the title")
             }
             else -> throw IllegalArgumentException("unknown op '$op' (one of $OPERATIONS)")
         }
+
+    /** The placed location, or else station, named [name], as a route's end. */
+    private fun anchor(layout: AnimationLayout, name: String): AnchorRef = when {
+        layout.locations.any { it.locationName == name && it.position != null } -> AnchorRef.location(name)
+        layout.stations.any { it.stationName == name } -> AnchorRef.station(name)
+        else -> throw IllegalArgumentException("the layout has no placed location or station named '$name'")
+    }
 
     /** The kinds the scene draws an element label for. */
     private val LABELLED_KINDS = setOf(

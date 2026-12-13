@@ -85,9 +85,14 @@ fun AnimationLayout.withResourcesAtTheirLocations(trace: AnimationSource?): Anim
     fun halfWidth(name: String) = (capacity[name] ?: 1).coerceAtLeast(1) * size / 2
 
     val movedNames = moved.map { it.resourceName }.toSet()
+    // Machines whose work happens at the same place are stacked, each a row above the last, so no two are drawn
+    // over one another; each row keeps its own queue beside it.
+    val rowAt = moved.groupBy { placedAt.getValue(it.resourceName) }
+        .flatMap { (_, sharing) -> sharing.mapIndexed { row, res -> res.resourceName to row } }.toMap()
     val newResources = resources.map { res ->
         val at = locationAt[placedAt[res.resourceName]] ?: return@map res
-        res.copy(position = LayoutPoint(at.x, at.y - (size / 2 + size * 0.5), at.z), size = size)
+        val row = rowAt[res.resourceName] ?: 0
+        res.copy(position = LayoutPoint(at.x, at.y - (size / 2 + size * 0.5) - row * size * ROW_PITCH, at.z), size = size)
     }
     val resourcePosition = newResources.associate { it.resourceName to it.position }
 
@@ -139,3 +144,6 @@ fun AnimationLayout.withoutMoverPoolQueues(): AnimationLayout {
 /** A machine smaller than this is a dot whatever the arrangement; larger than this is a wall. */
 private const val MIN_MACHINE = 14.0
 private const val MAX_MACHINE = 60.0
+
+/** The distance between the rows of machines that share a place, in machine sizes: a block and room for a label. */
+private const val ROW_PITCH = 2.0

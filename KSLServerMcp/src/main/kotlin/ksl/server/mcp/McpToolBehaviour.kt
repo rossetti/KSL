@@ -61,7 +61,7 @@ object McpToolBehaviour {
             "get_run_events", "get_run_result", "get_result", "list_results", "list_responses", "get_response",
             "get_design_point", "get_artifacts", "get_artifact", "get_trace_facts",
             // a model's working layouts
-            "list_animation_layouts", "open_animation_layout", "get_animation_playbook",
+            "list_animation_layouts", "open_animation_layout", "get_animation_playbook", "check_animation_layout",
             // documents
             "list_documents", "load_document",
             // result databases
@@ -93,6 +93,7 @@ object McpToolBehaviour {
             "save_animation_layout", "save_layout_version", "restore_layout_version",
         ).forEach { put(it, CHANGES) }
         put("edit_animation_layout", EDITS)
+        put("tidy_animation_layout", EDITS)
     }
 
     /** The annotations of the tool [name]; a tool not listed here is an error, so none is registered unstated. */

@@ -1,7 +1,7 @@
 title = "Moving parts — walking between two stations"
 baseTimeUnit = null
 width = 1000.0
-height = 560.0
+height = 640.0
 stations = [  ]
 spaces = [  ]
 values = [  ]
@@ -185,7 +185,7 @@ label = "Parts in the system"
 
 [bars.position]
 x = 34.0
-y = 470.0
+y = 520.0
 z = 0.0
 
 [[plots]]
@@ -198,7 +198,7 @@ label = "Parts in the system over time"
 
 [plots.position]
 x = 520.0
-y = 440.0
+y = 500.0
 z = 0.0
 
 [[clocks]]

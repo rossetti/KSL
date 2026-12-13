@@ -20,8 +20,9 @@ d["width"], d["height"] = W, H
 kit.station_row(d, facts, {"Nurse": (620.0, ROW_Y)}, SIZE)
 
 # The whole reason this example exists: two declared classes, told apart at a glance. A VIP is the same
-# size as anyone else -- it is priority, not importance -- so only the colour and shape differ.
-STYLE = {"Patient": ("#1f77b4", "CIRCLE"), "VipPatient": ("#d62728", "TRIANGLE")}
+# size as anyone else -- it is priority, not importance -- so only the colour and shape differ. Not red: a
+# busy nurse is red, and a red VIP in its cell would vanish exactly while it is being seen.
+STYLE = {"Patient": ("#1f77b4", "CIRCLE"), "VipPatient": ("#9467bd", "TRIANGLE")}
 for oc in d["objectClasses"]:
     colour, shape = STYLE.get(oc["typeName"], ("#1f77b4", "CIRCLE"))
     oc["color"], oc["shape"], oc["size"] = colour, shape, round(SIZE * 0.42, 1)
@@ -32,7 +33,7 @@ d["labels"] = [
 ]
 d["clocks"] = [kit.clock(36.0, 52.0, 22.0)]
 d["background"] = [
-    kit.text("Blue circles are ordinary patients, red triangles are VIPs, and they queue together.",
+    kit.text("Blue circles are ordinary patients, purple triangles are VIPs, and they queue together.",
              36.0, 96.0, 15.0),
     kit.text("The app knew both classes existed before the model was ever run: they are declared with",
              36.0, 132.0, 13.0, "#999999"),

@@ -23,6 +23,7 @@ d = json.loads(SRC.read_text())
 
 # ── 0. What the trace says ──────────────────────────────────────────────────────────────────────────
 CAPACITY = {}
+QUEUE_PEAK = collections.Counter()
 routes, seen = [], set()
 spans = collections.defaultdict(list)
 open_span = {}  # entity -> (stage, index of its latest span)
@@ -30,6 +31,9 @@ for line in ATF.read_text().splitlines():
     if '"ResourceStateChanged"' in line:
         e = json.loads(line)
         CAPACITY[e["resourceName"]] = max(1, e["capacity"])
+    elif '"QueueLengthChanged"' in line:
+        e = json.loads(line)
+        QUEUE_PEAK[e["queueName"]] = max(QUEUE_PEAK[e["queueName"]], e["length"])
     elif '"MoveStarted"' in line:
         e = json.loads(line)
         a, b = e.get("fromLocationName"), e.get("toLocationName")
@@ -137,7 +141,9 @@ for q in d["queues"]:
     q["position"] = {"x": round(X["Recruiting"] - half - 16.0, 1), "y": RECRUITERS[owner][1], "z": 0.0}
     q["growthDegrees"] = 180.0      # head beside its recruiter, line growing away to the left
     q["spacing"] = 16.0
-    q["maxShown"] = 8
+    # Every member it ever holds: J.H. Bunt's line reaches 29, and drawn shorter the crowd it is known for
+    # would never show. The street to its left is clear for the whole run of it.
+    q["maxShown"] = max(3, QUEUE_PEAK[q["queueName"]])
 
 # ── 4. Labels ───────────────────────────────────────────────────────────────────────────────────────
 # Each recruiter attracts its own name and its queue's at nearly the same point, overprinted. The queue's

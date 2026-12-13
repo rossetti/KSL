@@ -984,10 +984,14 @@ class SceneBuilder(
     // ── read-outs and text ──────────────────────────────────────────────────────────────────────────
 
     /** The layout's live read-outs: bars, plots, histograms, summaries and plain values. */
-    private fun displayCommands(t: Double, static: Boolean): List<DrawCmd> {
+    private fun displayCommands(t: Double, static: Boolean): List<DrawCmd> = displays(t, static).flatMap { it.commands }
+
+    /** The response displays at time [t], each with the response it shows, in the order they are drawn. */
+    internal fun displays(t: Double, static: Boolean): List<ResponseDisplayCommands> {
         val l = layout ?: return emptyList()
-        val cmds = ArrayList<DrawCmd>()
+        val parts = ArrayList<ResponseDisplayCommands>()
         for (bar in l.bars) {
+            val cmds = ArrayList<DrawCmd>()
             val value = if (static) 0.0 else model.responseValueAt(bar.responseName, t) ?: 0.0
             val barScale = scaleOf(bar)
             val w = Extent.world(bar.width)
@@ -1017,14 +1021,16 @@ class SceneBuilder(
                     screenOffsetY = CHART_LABEL_OFFSET
                 )
             )
+            parts.add(ResponseDisplayCommands(bar.responseName, cmds))
         }
         for (plot in l.plots) {
-            cmds.addAll(plotCommands(plot, t, static))
+            parts.add(ResponseDisplayCommands(plot.responseName, plotCommands(plot, t, static)))
         }
         for (h in l.histograms) {
-            cmds.addAll(histogramCommands(h, t, static))
+            parts.add(ResponseDisplayCommands(h.responseName, histogramCommands(h, t, static)))
         }
         for (sum in l.summaries) {
+            val cmds = ArrayList<DrawCmd>()
             val stats = if (static) null else model.responseStatsAt(sum.responseName, t)
             val d = sum.decimals.coerceIn(0, 6)
             val summarySize = textOnlySize()
@@ -1043,16 +1049,20 @@ class SceneBuilder(
                 DrawCmd.Text(sum.position.x, sum.position.y + lineHeight, body,
                     RgbaColor.BLACK, size = summarySize)
             )
+            parts.add(ResponseDisplayCommands(sum.responseName, cmds))
         }
         for (v in l.values) {
             val value = if (static) null else model.responseValueAt(v.responseName, t)
             val shown = value?.let { formatFixed(it, v.decimals.coerceIn(0, 6)) } ?: "—"
-            cmds.add(
-                DrawCmd.Text(v.position.x, v.position.y, "${v.label ?: v.responseName}: $shown",
-                    RgbaColor.BLACK, size = textOnlySize())
+            parts.add(
+                ResponseDisplayCommands(
+                    v.responseName,
+                    listOf(DrawCmd.Text(v.position.x, v.position.y, "${v.label ?: v.responseName}: $shown",
+                        RgbaColor.BLACK, size = textOnlySize()))
+                )
             )
         }
-        return cmds
+        return parts
     }
 
     /**
@@ -1359,19 +1369,25 @@ class SceneBuilder(
     }
 
     /** Per-element name and value labels, honoring the layout's overrides. */
-    private fun labelCommands(t: Double, static: Boolean): List<DrawCmd> {
+    private fun labelCommands(t: Double, static: Boolean): List<DrawCmd> = labels(t, static).map { it.text }
+
+    /**
+     * The element labels at time [t], each with the element it names and whether it is the element's name or its
+     * value, in the order they are drawn. [static] gives them at rest, with no replay state.
+     */
+    internal fun labels(t: Double, static: Boolean): List<ElementLabelText> {
         val l = layout ?: return emptyList()
-        val cmds = ArrayList<DrawCmd>()
+        val out = ArrayList<ElementLabelText>()
         fun label(kind: ElementKind, name: String, anchor: LayoutPoint, defaultText: String?, value: String?) {
             val override = l.labels.firstOrNull { it.kind == kind && it.name == name }
             if (override?.visible != false) {
                 (override?.text ?: defaultText)?.takeIf { it.isNotBlank() }?.let {
-                    cmds.add(labelText(anchor, override?.dx ?: 0.0, override?.dy ?: DEFAULT_LABEL_DY, it))
+                    out.add(ElementLabelText(kind, name, false, labelText(anchor, override?.dx ?: 0.0, override?.dy ?: DEFAULT_LABEL_DY, it)))
                 }
             }
             if (override?.valueVisible != false) {
                 value?.takeIf { it.isNotBlank() }?.let {
-                    cmds.add(labelText(anchor, override?.valueDx ?: 0.0, override?.valueDy ?: DEFAULT_VALUE_DY, it))
+                    out.add(ElementLabelText(kind, name, true, labelText(anchor, override?.valueDx ?: 0.0, override?.valueDy ?: DEFAULT_VALUE_DY, it)))
                 }
             }
         }
@@ -1400,9 +1416,9 @@ class SceneBuilder(
         l.conveyors.forEach { c ->
             val text = c.label?.takeIf { it.isNotBlank() } ?: return@forEach
             val route = conveyorRoutes(c).firstOrNull() ?: return@forEach
-            cmds.add(labelText(midpointOf(route), CONVEYOR_LABEL_DX, CONVEYOR_LABEL_DY, text))
+            out.add(ElementLabelText(ElementKind.CONVEYOR, c.conveyorName, false, labelText(midpointOf(route), CONVEYOR_LABEL_DX, CONVEYOR_LABEL_DY, text)))
         }
-        return cmds
+        return out
     }
 
     /**
@@ -1411,10 +1427,10 @@ class SceneBuilder(
      * screen-space nudge that the surface applies — expressed here by placing the text at the world point
      * and letting the pixel offset ride on the extent-free coordinates.
      */
-    private fun labelText(anchor: LayoutPoint, dx: Double, dy: Double, text: String): DrawCmd =
+    private fun labelText(anchor: LayoutPoint, dx: Double, dy: Double, text: String): DrawCmd.Text =
         DrawCmd.Text(anchor.x, anchor.y, text, RgbaColor.DARK_GRAY, screenOffsetX = dx, screenOffsetY = dy)
 
-    private fun clockCommands(t: Double, static: Boolean): List<DrawCmd> {
+    internal fun clockCommands(t: Double, static: Boolean): List<DrawCmd> {
         val l = layout ?: return emptyList()
         val shown = if (static) 0.0 else t
         return l.clocks.map { clock ->

@@ -704,6 +704,8 @@ object KslMcpServer {
                 "- bar {name, maxValue, color, width, height}; plot {name, color, window, width, height}: a response " +
                 "already shown that way\n" +
                 "- caption {text, x, y, fontSize, color}: text drawn on the layout; clock {x, y, label, format, fontSize}\n" +
+                "- mover {name, color}; transporter {name, color}; route {from, to}: a straight route between two " +
+                "placed locations or stations\n" +
                 "kind is queue, resource, station, location, response, counter or movable_resource; move and " +
                 "remove also take storage. A field left out keeps its value. Colours are #rrggbb.",
             inputSchema = ToolSchema(
@@ -720,6 +722,46 @@ object KslMcpServer {
             ),
             outputSchema = McpResultSchemas.animationLayoutEdit,
         ) { request -> tools.editAnimationLayout(request.arguments) }
+
+        val diagnosticRun = buildJsonObject {
+            put("type", "string")
+            put("description", "A run captured with tracing enabled (run_model with tracing=true), to judge the layout " +
+                "during the run: without one only what shows at rest is checked.")
+        }
+        add(
+            name = "check_animation_layout",
+            description = "The defects in an animation layout, judged at rest and at moments across a run: elements, " +
+                "displays or labels drawn over one another, a process that reads right to left, a queue that grows into " +
+                "its resource, starts under it, or is drawn shorter or far longer than it gets, a colour that means a " +
+                "state, a route travelled but not drawn, elements too small for the arrangement. Each finding has a " +
+                "message for the modeler and, where one can be worked out, its fix as edit_animation_layout operations, " +
+                "so any one fix can be made on its own. Give 'model' and 'name' (a working layout) or 'layout' text.",
+            inputSchema = ToolSchema(
+                properties = buildJsonObject {
+                    modelAndLayout.forEach { (k, v) -> put(k, v) }
+                    putJsonObject("layout") { put("type", "string"); put("description", "Instead of model and name: a JSON or TOML AnimationLayout.") }
+                    put("resultId", diagnosticRun)
+                },
+                required = emptyList(),
+            ),
+            outputSchema = McpResultSchemas.animationLayoutCheck,
+        ) { request -> tools.checkAnimationLayout(request.arguments) }
+
+        add(
+            name = "tidy_animation_layout",
+            description = "Make the fixes check_animation_layout works out for a model's working layout, one at a time, " +
+                "keeping each only when its defect is gone and nothing that passed before fails, then save it (the app " +
+                "reloads it). The reply lists what was changed, the account to give the modeler, and what is left for a " +
+                "person to decide. Save a version first (save_layout_version) so the tidy can be undone.",
+            inputSchema = ToolSchema(
+                properties = buildJsonObject {
+                    modelAndLayout.forEach { (k, v) -> put(k, v) }
+                    put("resultId", diagnosticRun)
+                },
+                required = listOf("model", "name"),
+            ),
+            outputSchema = McpResultSchemas.animationLayoutTidy,
+        ) { request -> tools.tidyAnimationLayout(request.arguments) }
 
         add(
             name = "save_layout_version",

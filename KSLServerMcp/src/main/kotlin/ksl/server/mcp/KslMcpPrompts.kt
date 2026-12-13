@@ -531,7 +531,8 @@ object KslMcpPrompts {
             |they may have edited it by hand in the animation app; save a version before changing it
             |(save_layout_version); make the changes with edit_animation_layout, which reports what it changed;
             |and show frames of the run (render_animation_frames) at the moments the facts point to
-            |(get_trace_facts). Tell the user what you changed and why, and ask what to keep. Change only what they
+            |(get_trace_facts). After a change, check_animation_layout with the run's resultId lists the defects
+            |that remain, each with the operations that fix it. Tell the user what you changed and why, and ask what to keep. Change only what they
             |ask about. Report what a layout cannot fix without a change to the model, and do not change the model.
             |
             |The playbook follows: the order to fix things in, and what each fix needs.

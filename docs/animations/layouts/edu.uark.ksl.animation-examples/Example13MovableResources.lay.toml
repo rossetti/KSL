@@ -157,8 +157,8 @@ name = "TestStation1"
 [[queues]]
 queueName = "DiagnosticWorkers:Q"
 growthDegrees = 180.0
-spacing = 25.7
-maxShown = 3
+spacing = 21.8
+maxShown = 5
 
 [queues.position]
 x = 121.0
@@ -168,7 +168,7 @@ z = 0.0
 [[queues]]
 queueName = "Test1:Q"
 growthDegrees = 180.0
-spacing = 25.7
+spacing = 21.8
 maxShown = 3
 
 [queues.position]
@@ -179,8 +179,8 @@ z = 0.0
 [[queues]]
 queueName = "Test2:Q"
 growthDegrees = 180.0
-spacing = 25.7
-maxShown = 3
+spacing = 21.8
+maxShown = 5
 
 [queues.position]
 x = 530.7
@@ -190,8 +190,8 @@ z = 0.0
 [[queues]]
 queueName = "Test3:Q"
 growthDegrees = 180.0
-spacing = 25.7
-maxShown = 3
+spacing = 21.8
+maxShown = 4
 
 [queues.position]
 x = 670.6
@@ -201,7 +201,7 @@ z = 0.0
 [[queues]]
 queueName = "RepairWorkers:Q"
 growthDegrees = 180.0
-spacing = 25.7
+spacing = 21.8
 maxShown = 3
 
 [queues.position]

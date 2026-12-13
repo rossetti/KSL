@@ -340,6 +340,12 @@ fun AnimationLayout.withGuidedPathRemoved(spaceName: String): AnimationLayout =
 fun AnimationLayout.withGuidedTransporterLayout(element: GuidedTransporterLayoutElement): AnimationLayout =
     copy(guidedTransporters = guidedTransporters.filterNot { it.name == element.name } + element)
 
+/** A copy with transporter [name] drawn in [color], adding its styling with the defaults when it has none. */
+fun AnimationLayout.withGuidedTransporterColor(name: String, color: String): AnimationLayout =
+    withGuidedTransporterLayout(
+        (guidedTransporters.firstOrNull { it.name == name } ?: GuidedTransporterLayoutElement(name)).copy(color = color)
+    )
+
 /** A copy without the styling for transporter [name]; it then draws with the defaults. */
 fun AnimationLayout.withGuidedTransporterRemoved(name: String): AnimationLayout =
     copy(guidedTransporters = guidedTransporters.filterNot { it.name == name })
@@ -439,6 +445,10 @@ fun AnimationLayout.withFunctionalPath(
 /** A copy with the path [name] removed. */
 fun AnimationLayout.withPathRemoved(name: String): AnimationLayout =
     copy(paths = paths.filterNot { it.name == name })
+
+/** A copy with the movable resource [name] drawn in [color]; its colour while carrying is left as it is. */
+fun AnimationLayout.withMovableResourceColor(name: String, color: String): AnimationLayout =
+    copy(movableResources = movableResources.map { if (it.name == name) it.copy(color = color) else it })
 
 /** A copy with the queue [name]'s drawing properties updated (direction, member spacing, max shown). */
 fun AnimationLayout.withQueueProperties(name: String, growthDegrees: Double, spacing: Double, maxShown: Int): AnimationLayout =

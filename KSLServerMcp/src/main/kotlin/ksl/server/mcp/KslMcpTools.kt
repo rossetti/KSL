@@ -50,6 +50,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import ksl.animation.AnimationLayout
+import ksl.animation.AnimationTraceHeader
 import ksl.app.animation.web.SelfContainedHtmlExporter
 import ksl.app.animation.io.load
 import ksl.app.animation.io.AnimationSource
@@ -933,6 +934,119 @@ class KslMcpTools(
             appendLine("Applied ${outcome.changes.size} edit(s)" + (file?.let { " to $it" } ?: "") + ":")
             outcome.changes.forEach { appendLine("- $it") }
             if (file == null) append(outcome.layout.toToml())
+        }.trimEnd()
+        return result(text, structured)
+    }
+
+    /**
+     * The layout and run a check or a tidy reads: the working layout named by `model` and `name`, or layout text,
+     * and the trace of the run `resultId` names, when one is given. Without a run only what shows at rest can be
+     * judged.
+     */
+    private fun diagnosticSource(arguments: JsonObject?, layout: AnimationLayout): Pair<AnimationSource?, String?> {
+        val resultId = arguments.string("resultId") ?: return AnimationSource(layout, AnimationTraceHeader(), emptyList()) to null
+        val traceFile = artifactStore.list(resultId)
+            .firstOrNull { it.name.endsWith(".atf") || it.name.endsWith(".atf.gz") }
+            ?.let { java.nio.file.Path.of(it.path) }
+            ?: return null to "run '$resultId' has no animation trace. Re-run it with tracing enabled so it produces a .atf."
+        return try {
+            val traced = AnimationSource.load(null, traceFile)
+            AnimationSource(layout, traced.header, traced.events) to null
+        } catch (e: Exception) {
+            null to "could not read the run's animation trace: ${e.message}"
+        }
+    }
+
+    /** The findings as a reply's list, at most [MAX_FINDINGS] of them. */
+    private fun findingsJson(findings: List<ksl.app.animation.diagnostics.LayoutFinding>) = buildJsonArray {
+        findings.take(MAX_FINDINGS).forEach { add(ksl.service.capability.layout.LayoutFindings.toJson(it)) }
+    }
+
+    private fun findingLines(findings: List<ksl.app.animation.diagnostics.LayoutFinding>): String = buildString {
+        findings.take(MAX_FINDINGS).forEach { f ->
+            append("- [${f.severity.name.lowercase()}] ${f.check.id}: ${f.message}")
+            f.fix?.let { append(" Fix: ${it.description}.") }
+            appendLine()
+        }
+        if (findings.size > MAX_FINDINGS) appendLine("(${findings.size - MAX_FINDINGS} more not listed; fix these and check again)")
+    }.trimEnd()
+
+    /**
+     * `check_animation_layout` — the defects in a layout, judged against a run: overlaps, a process drawn backwards,
+     * queues drawn too short or under their resource, colours that mean a state, routes not drawn. Each finding
+     * comes with its fix, as edit operations, where one can be worked out.
+     */
+    fun checkAnimationLayout(arguments: JsonObject?): CallToolResult {
+        val target = modelAndName(arguments)
+        val given = arguments.string("layout")
+        if ((target == null) == (given == null)) {
+            return error("give either 'model' and 'name' (a working layout) or 'layout' (layout text), not both")
+        }
+        val layout = try {
+            if (target != null) layoutBench.read(target.first, target.second) else parseLayout(given!!)
+        } catch (e: Exception) {
+            return error("could not read the layout: ${e.message}")
+        }
+        val (source, problem) = diagnosticSource(arguments, layout)
+        if (source == null) return error(problem!!)
+        val findings = try {
+            ksl.app.animation.diagnostics.LayoutDiagnostics.check(source)
+        } catch (e: Exception) {
+            return error("could not check the layout: ${e.message}")
+        }
+        val withRun = arguments.string("resultId") != null
+        val structured = buildJsonObject {
+            put("count", findings.size)
+            put("withRun", withRun)
+            put("findings", findingsJson(findings))
+        }
+        val text = buildString {
+            append(if (findings.isEmpty()) "No defects found" else "${findings.size} defect(s) found")
+            appendLine(if (withRun) " across the run." else " at rest (give 'resultId' to judge the layout during the run).")
+            append(findingLines(findings))
+        }.trimEnd()
+        return result(text, structured)
+    }
+
+    /**
+     * `tidy_animation_layout` — makes the fixes the checks work out, one at a time, keeping each only when its defect
+     * is gone and nothing that passed before fails; saves the working layout and lists what it changed and what is
+     * left for a person to decide.
+     */
+    fun tidyAnimationLayout(arguments: JsonObject?): CallToolResult {
+        val (model, name) = modelAndName(arguments) ?: return error("missing required arguments 'model' and 'name'")
+        val layout = try {
+            layoutBench.read(model, name)
+        } catch (e: Exception) {
+            return error("could not read the layout: ${e.message}")
+        }
+        val (source, problem) = diagnosticSource(arguments, layout)
+        if (source == null) return error(problem!!)
+        val outcome = try {
+            ksl.app.animation.diagnostics.LayoutDiagnostics.tidy(source)
+        } catch (e: Exception) {
+            return error("could not tidy the layout: ${e.message}")
+        }
+        val file = if (outcome.applied.isEmpty()) null else try {
+            layoutBench.write(model, name, outcome.layout)
+        } catch (e: Exception) {
+            return error("could not save the tidied layout: ${e.message}")
+        }
+        val structured = buildJsonObject {
+            putJsonArray("changes") { outcome.applied.forEach { f -> f.fix?.let { add(it.description) } } }
+            put("remaining", findingsJson(outcome.remaining))
+            file?.let { put("path", it.toString()) }
+        }
+        val text = buildString {
+            if (outcome.applied.isEmpty()) appendLine("Nothing to tidy: no fix leaves the layout better.")
+            else {
+                appendLine("Made ${outcome.applied.size} fix(es) to $file:")
+                outcome.applied.forEach { appendLine("- ${it.fix!!.description} (${it.check.id})") }
+            }
+            if (outcome.remaining.isNotEmpty()) {
+                appendLine("Left for a person to decide (${outcome.remaining.size}):")
+                append(findingLines(outcome.remaining))
+            }
         }.trimEnd()
         return result(text, structured)
     }
@@ -1951,6 +2065,9 @@ class KslMcpTools(
 
         /** The artifact folder a run's frames are saved in. */
         const val FRAMES_FOLDER: String = "frames"
+
+        /** The most layout findings one reply lists; the count says how many there are in all. */
+        const val MAX_FINDINGS: Int = 60
 
         /** The lists of statistics an outline replaces by their sizes. */
         private val OUTLINED_LISTS = setOf("responses", "iterations")

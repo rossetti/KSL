@@ -256,7 +256,7 @@ z = 0.0
 queueName = "JHBuntR:Q"
 growthDegrees = 180.0
 spacing = 16.0
-maxShown = 8
+maxShown = 29
 
 [queues.position]
 x = 711.8

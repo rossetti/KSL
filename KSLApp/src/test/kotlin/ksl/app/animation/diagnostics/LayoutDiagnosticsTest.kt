@@ -1,0 +1,325 @@
+package ksl.app.animation.diagnostics
+
+import ksl.animation.AnchorRef
+import ksl.animation.AnimationEvent
+import ksl.animation.AnimationLayout
+import ksl.animation.AnimationTraceHeader
+import ksl.animation.BarDisplayElement
+import ksl.animation.ElementKind
+import ksl.animation.ElementLabel
+import ksl.animation.GuidedTransporterLayoutElement
+import ksl.animation.LayoutPoint
+import ksl.animation.LocationLayoutElement
+import ksl.animation.MovableResourceLayoutElement
+import ksl.animation.ObjectClassDefinition
+import ksl.animation.PathDefinition
+import ksl.animation.QueueLayoutElement
+import ksl.animation.ResourceLayoutElement
+import ksl.app.animation.io.AnimationSource
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+/**
+ * Each check against a layout that has the defect it looks for and one that does not, and Tidy's promise: it
+ * makes the fixes that leave a layout better and none that leave it with a defect it did not have.
+ */
+class LayoutDiagnosticsTest {
+
+    // ── a small run: one part through two machines ─────────────────────────────────────────────────────
+
+    private fun run(vararg extra: AnimationEvent): List<AnimationEvent> = listOf(
+        AnimationEvent.EntityCreated(0.0, 1L, "Part"),
+        AnimationEvent.ResourceStateChanged(0.0, "Cutter", "Idle", busyUnits = 0, capacity = 1),
+        AnimationEvent.ResourceStateChanged(0.0, "Polisher", "Idle", busyUnits = 0, capacity = 1),
+        AnimationEvent.SeizeQueued(1.0, 1L, "Cutter", "Cutter:Q", 1),
+        AnimationEvent.QueueLengthChanged(1.0, "Cutter:Q", 1),
+        AnimationEvent.QueueLengthChanged(1.5, "Cutter:Q", 0),
+        AnimationEvent.SeizeAllocated(1.5, 1L, "Cutter", 1),
+        AnimationEvent.ResourceStateChanged(1.5, "Cutter", "Busy", busyUnits = 1, capacity = 1),
+        AnimationEvent.ResourceStateChanged(4.0, "Cutter", "Idle", busyUnits = 0, capacity = 1),
+        AnimationEvent.SeizeQueued(5.0, 1L, "Polisher", "Polisher:Q", 1),
+        AnimationEvent.QueueLengthChanged(5.0, "Polisher:Q", 1),
+        AnimationEvent.QueueLengthChanged(5.5, "Polisher:Q", 0),
+        AnimationEvent.SeizeAllocated(5.5, 1L, "Polisher", 1),
+        AnimationEvent.ResourceStateChanged(5.5, "Polisher", "Busy", busyUnits = 1, capacity = 1),
+        AnimationEvent.ResourceStateChanged(9.0, "Polisher", "Idle", busyUnits = 0, capacity = 1),
+        *extra,
+        AnimationEvent.EntityDisposed(10.0, 1L),
+    )
+
+    /** Two machines in a row, the work going left to right, each queue growing left from just before it. */
+    private val clean = AnimationLayout(
+        width = 800.0, height = 400.0,
+        resources = listOf(
+            ResourceLayoutElement("Cutter", LayoutPoint(250.0, 200.0), size = 40.0),
+            ResourceLayoutElement("Polisher", LayoutPoint(550.0, 200.0), size = 40.0),
+        ),
+        queues = listOf(
+            QueueLayoutElement("Cutter:Q", LayoutPoint(205.0, 200.0), growthDegrees = 180.0, spacing = 12.0, maxShown = 3),
+            QueueLayoutElement("Polisher:Q", LayoutPoint(505.0, 200.0), growthDegrees = 180.0, spacing = 12.0, maxShown = 3),
+        ),
+        labels = listOf(
+            ElementLabel(ElementKind.QUEUE, "Cutter:Q", visible = false),
+            ElementLabel(ElementKind.QUEUE, "Polisher:Q", visible = false),
+        ),
+    )
+
+    private fun findings(layout: AnimationLayout, events: List<AnimationEvent> = run()): List<LayoutFinding> =
+        LayoutDiagnostics.check(AnimationSource(layout, AnimationTraceHeader(), events))
+
+    private fun of(check: LayoutCheck, layout: AnimationLayout, events: List<AnimationEvent> = run()) =
+        findings(layout, events).filter { it.check == check }
+
+    private fun AnimationLayout.resourceAt(name: String, x: Double, y: Double) =
+        copy(resources = resources.map { if (it.resourceName == name) it.copy(position = LayoutPoint(x, y)) else it })
+
+    private fun AnimationLayout.queue(name: String, change: (QueueLayoutElement) -> QueueLayoutElement) =
+        copy(queues = queues.map { if (it.queueName == name) change(it) else it })
+
+    @Test
+    @DisplayName("the clean layout passes every check")
+    fun theCleanLayoutPasses() {
+        assertEquals(emptyList(), findings(clean).map { "${it.check.id}: ${it.message}" })
+    }
+
+    @Test
+    @DisplayName("flow-direction: the first machine drawn right of the last")
+    fun flowDirection() {
+        val backwards = clean.resourceAt("Cutter", 650.0, 200.0).queue("Cutter:Q") { it.copy(position = LayoutPoint(605.0, 200.0)) }
+            .resourceAt("Polisher", 250.0, 200.0).queue("Polisher:Q") { it.copy(position = LayoutPoint(205.0, 200.0)) }
+        val found = of(LayoutCheck.FLOW_DIRECTION, backwards).single()
+        assertEquals("Cutter", found.name)
+        assertEquals(null, found.fix, "no rigid change can be worked out for a hand-placed layout")
+        assertTrue(of(LayoutCheck.FLOW_DIRECTION, clean).isEmpty())
+    }
+
+    @Test
+    @DisplayName("queue-direction: a queue growing into its own machine, fixed by turning it away")
+    fun queueDirection() {
+        val inward = clean.queue("Cutter:Q") { it.copy(growthDegrees = 0.0) }
+        val found = of(LayoutCheck.QUEUE_DIRECTION, inward).single()
+        assertEquals("Cutter:Q", found.name)
+        assertEquals(180.0, (found.fix as LayoutFix.Queue).growthDegrees)
+        assertTrue(of(LayoutCheck.QUEUE_DIRECTION, found.fix!!.applyTo(inward)).isEmpty())
+        assertTrue(of(LayoutCheck.QUEUE_DIRECTION, clean).isEmpty())
+    }
+
+    @Test
+    @DisplayName("queue-under-resource: a queue head inside the block, fixed by moving it out along its line")
+    fun queueUnderResource() {
+        val tucked = clean.queue("Cutter:Q") { it.copy(position = LayoutPoint(245.0, 200.0)) }
+        val found = of(LayoutCheck.QUEUE_UNDER_RESOURCE, tucked).single()
+        val fix = found.fix as LayoutFix.Move
+        assertTrue(fix.x <= 230.0 - 6.0, "the head must clear the block's left edge (230) by half a spacing: ${fix.x}")
+        assertEquals(200.0, fix.y)
+        assertTrue(of(LayoutCheck.QUEUE_UNDER_RESOURCE, fix.applyTo(tucked)).isEmpty())
+        assertTrue(of(LayoutCheck.QUEUE_UNDER_RESOURCE, clean).isEmpty())
+    }
+
+    @Test
+    @DisplayName("mover-on-resource: a place where movers stand inside a machine, fixed by moving the machine and its queue")
+    fun moverOnResource() {
+        val withMover = clean.copy(
+            movableResources = listOf(MovableResourceLayoutElement("Worker", color = "#1f77b4", size = 16.0, position = LayoutPoint(400.0, 320.0))),
+            locations = listOf(LocationLayoutElement("CutterBay", LayoutPoint(250.0, 200.0))),
+            labels = clean.labels + ElementLabel(ElementKind.LOCATION, "CutterBay", visible = false),
+        )
+        val found = of(LayoutCheck.MOVER_ON_RESOURCE, withMover).single()
+        assertEquals("Cutter", found.name)
+        val fixed = found.fix!!.applyTo(withMover)
+        val cutter = fixed.resources.first { it.resourceName == "Cutter" }
+        val queue = fixed.queues.first { it.queueName == "Cutter:Q" }
+        assertEquals(cutter.position.y, queue.position.y, 1e-9, "the queue moves with its machine")
+        assertTrue(of(LayoutCheck.MOVER_ON_RESOURCE, fixed).isEmpty())
+        val apart = withMover.copy(locations = listOf(LocationLayoutElement("CutterBay", LayoutPoint(250.0, 260.0))))
+        assertTrue(of(LayoutCheck.MOVER_ON_RESOURCE, apart).isEmpty())
+    }
+
+    @Test
+    @DisplayName("elements-overlap: two machines drawn over one another")
+    fun elementsOverlap() {
+        val stacked = clean.resourceAt("Polisher", 270.0, 200.0)
+        val found = of(LayoutCheck.ELEMENTS_OVERLAP, stacked).single()
+        assertEquals(setOf("Cutter", "resource Polisher"), setOf(found.name, found.other))
+        assertTrue(of(LayoutCheck.ELEMENTS_OVERLAP, clean).isEmpty())
+    }
+
+    @Test
+    @DisplayName("display-over-elements: a bar drawn over a machine")
+    fun displayOverElements() {
+        val bar = BarDisplayElement("WIP", LayoutPoint(530.0, 190.0), width = 120.0, height = 20.0, label = "WIP")
+        val found = of(LayoutCheck.DISPLAY_OVER_ELEMENTS, clean.copy(bars = listOf(bar))).single()
+        assertEquals("WIP", found.name)
+        assertEquals("resource Polisher", found.other)
+        val clear = clean.copy(bars = listOf(bar.copy(position = LayoutPoint(530.0, 330.0))))
+        assertTrue(of(LayoutCheck.DISPLAY_OVER_ELEMENTS, clear).isEmpty())
+    }
+
+    @Test
+    @DisplayName("label-overlap: a place's name on its machine's name, fixed by hiding the place's")
+    fun labelOverlap() {
+        val named = clean.copy(locations = listOf(LocationLayoutElement("CutterBay", LayoutPoint(250.0, 200.0))))
+        val found = of(LayoutCheck.LABEL_OVERLAP, named).single()
+        assertEquals(LayoutFix.HideName(ElementKind.LOCATION, "CutterBay"), found.fix)
+        assertTrue(of(LayoutCheck.LABEL_OVERLAP, found.fix!!.applyTo(named)).isEmpty())
+        assertTrue(of(LayoutCheck.LABEL_OVERLAP, clean).isEmpty())
+    }
+
+    @Test
+    @DisplayName("label-overlap: two different collisions between the same two elements are two findings")
+    fun labelOverlapsBetweenOnePairAreApart() {
+        // The queue's name lands on the machine's count, and the queue's count on the machine's name, far apart.
+        // (Offsets are in pixels from the element, so the queue is anchored where the machine is.)
+        val crossed = clean.queue("Cutter:Q") { it.copy(position = LayoutPoint(250.0, 200.0)) }.copy(
+            resources = clean.resources.map { if (it.resourceName == "Cutter") it.copy(showValue = true) else it },
+            labels = listOf(
+                ElementLabel(ElementKind.RESOURCE, "Cutter", dx = 0.0, dy = -80.0, valueDx = 0.0, valueDy = 80.0),
+                ElementLabel(ElementKind.QUEUE, "Cutter:Q", dx = 0.0, dy = 80.0, valueDx = 0.0, valueDy = -80.0),
+                ElementLabel(ElementKind.QUEUE, "Polisher:Q", visible = false),
+            )
+        )
+        val found = of(LayoutCheck.LABEL_OVERLAP, crossed)
+        assertEquals(2, found.size, found.joinToString("\n") { it.message })
+        assertEquals(2, found.map { it.key }.toSet().size)
+    }
+
+    @Test
+    @DisplayName("state-color: a mover in the busy colour, fixed with a colour no state uses")
+    fun stateColor() {
+        val red = clean.copy(movableResources = listOf(MovableResourceLayoutElement("Worker", color = "#d62728", position = LayoutPoint(400.0, 320.0))))
+        val found = of(LayoutCheck.STATE_COLOR, red).single()
+        assertEquals("Worker", found.name)
+        assertEquals("busy", found.other)
+        assertTrue(of(LayoutCheck.STATE_COLOR, found.fix!!.applyTo(red)).isEmpty())
+        val blue = red.copy(movableResources = listOf(MovableResourceLayoutElement("Worker", color = "#1f77b4", position = LayoutPoint(400.0, 320.0))))
+        assertTrue(of(LayoutCheck.STATE_COLOR, blue).isEmpty())
+    }
+
+    @Test
+    @DisplayName("state-color: an entity type in the busy colour disappears on a busy machine")
+    fun entityStateColor() {
+        val red = clean.copy(objectClasses = listOf(ObjectClassDefinition("Part", color = "#d62728")))
+        assertEquals("Part", of(LayoutCheck.STATE_COLOR, red).single().name)
+        assertTrue(of(LayoutCheck.STATE_COLOR, clean.copy(objectClasses = listOf(ObjectClassDefinition("Part", color = "#1f77b4")))).isEmpty())
+    }
+
+    @Test
+    @DisplayName("state-color: a guided cart is never drawn charging, so orange is free for it")
+    fun guidedCartMayBeOrange() {
+        val orange = clean.copy(guidedTransporters = listOf(GuidedTransporterLayoutElement("Cart", color = "#ff7f0e")))
+        assertTrue(of(LayoutCheck.STATE_COLOR, orange).isEmpty())
+        val red = clean.copy(guidedTransporters = listOf(GuidedTransporterLayoutElement("Cart", color = "#d62728")))
+        assertEquals("Cart", of(LayoutCheck.STATE_COLOR, red).single().name, "red is blocked")
+    }
+
+    @Test
+    @DisplayName("too-small: machines that are specks in a wide arrangement")
+    fun tooSmall() {
+        val specks = clean.copy(resources = clean.resources.map { it.copy(size = 4.0) })
+            .resourceAt("Polisher", 2_000.0, 200.0).queue("Polisher:Q") { it.copy(position = LayoutPoint(1_995.0, 200.0)) }
+        assertEquals(1, of(LayoutCheck.TOO_SMALL, specks).size)
+        assertTrue(of(LayoutCheck.TOO_SMALL, clean).isEmpty())
+    }
+
+    @Test
+    @DisplayName("queue-too-short: a queue that gets longer than it is drawn, fixed by drawing it to its peak")
+    fun queueTooShort() {
+        val events = run(AnimationEvent.QueueLengthChanged(6.0, "Polisher:Q", 6), AnimationEvent.QueueLengthChanged(7.0, "Polisher:Q", 0))
+        val found = of(LayoutCheck.QUEUE_TOO_SHORT, clean, events).single()
+        assertEquals(6, (found.fix as LayoutFix.Queue).maxShown)
+        assertEquals(6.0, found.time)
+        assertTrue(of(LayoutCheck.QUEUE_TOO_SHORT, clean.queue("Polisher:Q") { it.copy(maxShown = 6) }, events).isEmpty())
+    }
+
+    @Test
+    @DisplayName("queue-too-long: a queue drawn far longer than it ever gets")
+    fun queueTooLong() {
+        val long = clean.queue("Cutter:Q") { it.copy(maxShown = 10) }
+        val found = of(LayoutCheck.QUEUE_TOO_LONG, long).single()
+        assertEquals(FindingSeverity.ADVICE, found.severity)
+        assertEquals(1, (found.fix as LayoutFix.Queue).maxShown)
+        assertTrue(of(LayoutCheck.QUEUE_TOO_LONG, clean).isEmpty())
+    }
+
+    @Test
+    @DisplayName("missing-route: a move between two placed places with nothing drawn, fixed by drawing it")
+    fun missingRoute() {
+        val move = AnimationEvent.MoveStarted(
+            simTime = 4.5, entityId = 1L, fromX = Double.NaN, fromY = Double.NaN, toX = Double.NaN, toY = Double.NaN,
+            velocity = 1.0, duration = 0.5, arrivalTime = 5.0, fromLocationName = "A", toLocationName = "B"
+        )
+        val places = clean.copy(
+            locations = listOf(LocationLayoutElement("A", LayoutPoint(250.0, 300.0)), LocationLayoutElement("B", LayoutPoint(550.0, 300.0))),
+            labels = clean.labels + ElementLabel(ElementKind.LOCATION, "A", visible = false) + ElementLabel(ElementKind.LOCATION, "B", visible = false),
+        )
+        val found = of(LayoutCheck.MISSING_ROUTE, places, run(move)).single()
+        assertEquals(LayoutFix.Route(AnchorRef.location("A"), AnchorRef.location("B")), found.fix)
+        assertTrue(of(LayoutCheck.MISSING_ROUTE, found.fix!!.applyTo(places), run(move)).isEmpty())
+        val drawn = places.copy(paths = listOf(PathDefinition("B to A", listOf(LayoutPoint(550.0, 300.0), LayoutPoint(250.0, 300.0)))))
+        assertTrue(of(LayoutCheck.MISSING_ROUTE, drawn, run(move)).isEmpty())
+    }
+
+    @Test
+    @DisplayName("without a run, only what shows at rest is checked")
+    fun withoutARun() {
+        val inward = clean.queue("Cutter:Q") { it.copy(growthDegrees = 0.0, maxShown = 30) }.resourceAt("Polisher", 270.0, 200.0)
+        val found = findings(inward, emptyList()).map { it.check }.toSet()
+        assertEquals(setOf(LayoutCheck.ELEMENTS_OVERLAP), found, "direction and length need the run; an overlap does not")
+    }
+
+    // ── Tidy ───────────────────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("Tidy makes the fixes and reports what it made and what is left")
+    fun tidyFixes() {
+        val events = run(AnimationEvent.QueueLengthChanged(6.0, "Polisher:Q", 5), AnimationEvent.QueueLengthChanged(7.0, "Polisher:Q", 0))
+        val untidy = clean.queue("Cutter:Q") { it.copy(growthDegrees = 0.0) }
+            .copy(locations = listOf(LocationLayoutElement("CutterBay", LayoutPoint(250.0, 200.0))))
+            .resourceAt("Polisher", 650.0, 200.0).queue("Polisher:Q") { it.copy(position = LayoutPoint(605.0, 200.0)) }
+            .copy(bars = listOf(BarDisplayElement("WIP", LayoutPoint(630.0, 190.0), label = "WIP")))
+        val outcome = LayoutDiagnostics.tidy(AnimationSource(untidy, AnimationTraceHeader(), events))
+        assertEquals(
+            setOf(LayoutCheck.QUEUE_DIRECTION, LayoutCheck.LABEL_OVERLAP, LayoutCheck.QUEUE_TOO_SHORT),
+            outcome.applied.map { it.check }.toSet()
+        )
+        assertEquals(listOf(LayoutCheck.DISPLAY_OVER_ELEMENTS), outcome.remaining.map { it.check }, "a display's place is a person's call")
+        assertEquals(outcome.remaining.map { it.key }, findings(outcome.layout, events).map { it.key })
+    }
+
+    @Test
+    @DisplayName("Tidy makes each fix as the layout stands, not as it stood before the fixes before it")
+    fun tidyFixesTheCurrentLayout() {
+        // Turning the queue away, then drawing it to its peak: the second fix must keep the first one's turn.
+        val events = run(AnimationEvent.QueueLengthChanged(2.0, "Cutter:Q", 6), AnimationEvent.QueueLengthChanged(3.0, "Cutter:Q", 0))
+        val inward = clean.queue("Cutter:Q") { it.copy(growthDegrees = 0.0) }
+        val outcome = LayoutDiagnostics.tidy(AnimationSource(inward, AnimationTraceHeader(), events))
+        assertEquals(setOf(LayoutCheck.QUEUE_DIRECTION, LayoutCheck.QUEUE_TOO_SHORT), outcome.applied.map { it.check }.toSet(), outcome.remaining.toString())
+        val q = outcome.layout.queues.first { it.queueName == "Cutter:Q" }
+        assertEquals(180.0 to 6, q.growthDegrees to q.maxShown)
+    }
+
+    @Test
+    @DisplayName("display-over-elements: a display over two elements is a finding for each")
+    fun displayOverTwoElements() {
+        val wide = BarDisplayElement("WIP", LayoutPoint(230.0, 190.0), width = 360.0, height = 20.0, label = "WIP")
+        val found = of(LayoutCheck.DISPLAY_OVER_ELEMENTS, clean.copy(bars = listOf(wide)))
+        assertTrue(setOf("resource Cutter", "resource Polisher").all { r -> found.any { it.other == r } }, found.toString())
+    }
+
+    @Test
+    @DisplayName("Tidy leaves a fix unmade when it would bring a defect the layout did not have")
+    fun tidyNeverMakesItWorse() {
+        // Drawing the queue to its peak of ten would run its line into the bar beside it.
+        val events = run(AnimationEvent.QueueLengthChanged(6.0, "Polisher:Q", 10), AnimationEvent.QueueLengthChanged(7.0, "Polisher:Q", 0))
+        val crowded = clean.copy(bars = listOf(BarDisplayElement("WIP", LayoutPoint(400.0, 190.0), width = 60.0, label = "W")))
+        val before = findings(crowded, events)
+        assertEquals(listOf(LayoutCheck.QUEUE_TOO_SHORT), before.map { it.check })
+        val outcome = LayoutDiagnostics.tidy(AnimationSource(crowded, AnimationTraceHeader(), events))
+        assertTrue(outcome.applied.isEmpty(), "the fix would cover the queue with the bar: ${outcome.applied}")
+        assertEquals(crowded, outcome.layout)
+        assertNotNull(outcome.remaining.single().fix, "the finding stays, with its fix for a person to weigh")
+    }
+}

@@ -28,14 +28,14 @@ label = null
 [[objectClasses]]
 typeName = "VipPatient"
 shape = "TRIANGLE"
-color = "#d62728"
+color = "#9467bd"
 size = 21.8
 imageRef = null
 label = null
 
 [[background]]
 kind = "TEXT"
-text = "Blue circles are ordinary patients, red triangles are VIPs, and they queue together."
+text = "Blue circles are ordinary patients, purple triangles are VIPs, and they queue together."
 color = "#666666"
 strokeWidth = 1.0
 imageRef = null

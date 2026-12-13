@@ -834,6 +834,24 @@ class AnimationAppController(
     fun layoutValidation(): ValidationReport =
         layout.value?.validateAgainst(inventory) ?: ValidationReport(emptyList())
 
+    // ── Diagnostics: the layout judged against the latest run ───────────────
+
+    /**
+     * [open] with what it is judged against, and whether that is a run: the latest captured run when there is one
+     * that can be read, else the model's belts and guide paths only, so only what shows at rest is judged. Reads
+     * the whole trace, so call it off the event thread.
+     */
+    fun diagnosticSource(open: AnimationLayout): Pair<AnimationSource, Boolean> {
+        val trace = myLastTraceFile.value ?: listTraces().firstOrNull()
+        val run = trace?.let { runCatching { TraceFileReader.readAll(it) }.getOrNull() }
+        return if (run != null) AnimationSource(open, run.first, run.second) to true
+        else AnimationSource(
+            open, ksl.animation.AnimationTraceHeader(),
+            ksl.app.animation.replay.conveyorDefinedEvents(inventory.conveyorInfos) +
+                ksl.app.animation.replay.guidedPathPreviewEvents(inventory.guidedPaths)
+        ) to false
+    }
+
     /** True when at least one `.atf` exists for this model (just produced, or already on disk). */
     fun hasTrace(): Boolean = myLastTraceFile.value != null || listTraces().isNotEmpty()
 

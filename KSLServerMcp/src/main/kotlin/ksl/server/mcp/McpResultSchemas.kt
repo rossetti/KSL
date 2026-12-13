@@ -252,6 +252,36 @@ internal object McpResultSchemas {
         required = listOf("changes"),
     )
 
+    /** One layout finding, as check_animation_layout and tidy_animation_layout list them. */
+    private val layoutFinding = buildJsonObject {
+        put("type", "array")
+        put(
+            "description",
+            "{check, severity (warning or advice), kind, name, other, message, time (absent at rest), " +
+                "fix {description, operations (edit_animation_layout operations)} (absent when none can be worked out)}"
+        )
+    }
+
+    /** check_animation_layout: how many defects, whether a run was judged, and the defects. */
+    val animationLayoutCheck = ToolSchema(
+        properties = buildJsonObject {
+            putJsonObject("count") { put("type", "integer") }
+            putJsonObject("withRun") { put("type", "boolean") }
+            put("findings", layoutFinding)
+        },
+        required = listOf("count", "withRun", "findings"),
+    )
+
+    /** tidy_animation_layout: the changes made, what is left, and the file written when anything changed. */
+    val animationLayoutTidy = ToolSchema(
+        properties = buildJsonObject {
+            putJsonObject("changes") { put("type", "array"); putJsonObject("items") { put("type", "string") } }
+            put("remaining", layoutFinding)
+            putJsonObject("path") { put("type", "string") }
+        },
+        required = listOf("changes", "remaining"),
+    )
+
     /** save_layout_version and restore_layout_version: the version, and the file a restore wrote. */
     val animationLayoutVersion = ToolSchema(properties = strings("model", "name", "version", "path"), required = listOf("version"))
 

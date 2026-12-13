@@ -20,10 +20,14 @@ d = json.loads(SRC.read_text())
 # cell would tuck their queues underneath the block. Capacity is not in the layout (it is a property of the
 # run), so it is read from the trace.
 CAPACITY = {}
+QUEUE_PEAK = {}
 for line in ATF.read_text().splitlines():
     if '"ResourceStateChanged"' in line:
         e = json.loads(line)
         CAPACITY[e["resourceName"]] = max(1, e["capacity"])
+    elif '"QueueLengthChanged"' in line:
+        e = json.loads(line)
+        QUEUE_PEAK[e["queueName"]] = max(QUEUE_PEAK.get(e["queueName"], 0), e["length"])
 
 # ── 1. Orientation ──────────────────────────────────────────────────────────────────────────────────
 # The five stations are placed by classical MDS from the model's own distance matrix, which is worth
@@ -122,7 +126,8 @@ for oc in d["objectClasses"]:
 
 # ── 3. Queues ───────────────────────────────────────────────────────────────────────────────────────
 # A queue's extent line is spacing x maxShown, so a generous maxShown advertises a capacity that is never
-# reached and draws the longest line on screen. These rarely exceed three.
+# reached and draws the longest line on screen; a short one hides members who are there. Each is drawn to
+# the most it ever holds (five at most here), at a spacing that keeps Diagnostics' line on the canvas.
 SIZES = {r["resourceName"]: r["size"] for r in d["resources"]}
 HALF = {n: CAPACITY.get(n, 1) * s / 2 for n, s in SIZES.items()}
 # The worker pool's own queue -- workers waiting to be assigned -- says nothing about the shop.
@@ -137,8 +142,8 @@ for q in d["queues"]:
     x, y = placed[RES_AT[owner]]
     q["position"] = {"x": round(x - (HALF[owner] + 16.0), 1), "y": round(y - MACHINE_LIFT, 1), "z": 0.0}
     q["growthDegrees"] = 180.0
-    q["maxShown"] = 3
-    q["spacing"] = round(STATION * 0.78, 1)
+    q["maxShown"] = max(3, QUEUE_PEAK.get(q["queueName"], 0))
+    q["spacing"] = round(STATION * 0.66, 1)
 
 # ── 3b. Routes ──────────────────────────────────────────────────────────────────────────────────────
 # Without these the stations float in white space and the eye has nothing to follow between them. Drawing

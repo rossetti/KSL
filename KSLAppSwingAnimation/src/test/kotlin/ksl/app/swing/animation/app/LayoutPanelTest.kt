@@ -19,6 +19,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -36,6 +37,11 @@ class LayoutPanelTest {
     }
 
     private fun controller() = AnimationAppController("Anim", builder)
+
+    /** A controller with a workspace of its own, so nothing in the user's workspace is read. */
+    private fun isolatedController(tag: String) = AnimationAppController("Anim", builder).apply {
+        workspaceOverride = java.nio.file.Files.createTempDirectory(tempRoot, "anim-$tag")
+    }
 
     private fun <T> onEdt(block: () -> T): T {
         var r: Result<T> = Result.failure(IllegalStateException("not run"))
@@ -75,6 +81,65 @@ class LayoutPanelTest {
             assertEquals("321", result.third.first.second)
             assertEquals("123", result.third.first.third)
             assertTrue(result.third.second, "the preview builds a model once a layout exists")
+        } finally { c.close() }
+    }
+
+    @Test
+    fun `Check lists the defects and Tidy makes the fixes that leave the layout better`() {
+        val c = isolatedController("tidy")
+        try {
+            val queue = c.inventory.namesOf(ElementKind.QUEUE).first { it.startsWith("Test1") }
+            val (checked, tidied) = onEdt {
+                val panel = LayoutPanel(c)
+                panel.addForTest(ElementKind.RESOURCE, "Test1")
+                panel.moveForTest(ElementKind.RESOURCE, "Test1", 300.0, 200.0)
+                // Overlapping Test1's block from below: a defect with no fix a program can choose.
+                panel.addForTest(ElementKind.RESOURCE, "Test2")
+                panel.moveForTest(ElementKind.RESOURCE, "Test2", 305.0, 215.0)
+                // Its queue's head under the machine, and its name on the machine's name: both fixable.
+                panel.addForTest(ElementKind.QUEUE, queue)
+                panel.moveForTest(ElementKind.QUEUE, queue, 300.0, 200.0)
+                panel.checkNowForTest()
+                val checked = panel.diagnosticsForTest()
+                panel.tidyNowForTest()
+                checked to panel.diagnosticsForTest()
+            }
+            assertContains(checked.first, "defect(s) found")
+            assertContains(checked.first, "at rest", message = "no run yet, and the status says what that means")
+            assertContains(checked.second, "starts inside resource Test1's block")
+            assertContains(checked.second, "Tidy would")
+
+            assertContains(tidied.second, "Tidy made")
+            assertContains(tidied.second, "Left for you to decide")
+            assertContains(tidied.second, "drawn over one another")
+            val layout = c.layout.value!!
+            // The queue grows to the left, so its head moves left, out of the block; its name goes with it, which
+            // also ends the collision of names, so that fix is no longer needed and is not made.
+            val head = layout.positionOf(ElementKind.QUEUE, queue)!!
+            assertTrue(head.x < 290.0 && head.y == 200.0, "the queue head clears Test1's block along its line: $head")
+            assertEquals(null, layout.labelFor(ElementKind.QUEUE, queue), "no label change was needed")
+            assertFalse(tidied.second.contains("name of queue"), tidied.second)
+            assertEquals(LayoutPoint(305.0, 215.0), layout.positionOf(ElementKind.RESOURCE, "Test2"), "what has no fix is left as it is")
+        } finally { c.close() }
+    }
+
+    @Test
+    fun `a trace that cannot be read is not reported as the run the layout was judged across`() {
+        val c = isolatedController("badtrace")
+        try {
+            java.nio.file.Files.createDirectories(c.tracesDir)
+            java.nio.file.Files.writeString(c.tracesDir.resolve("cut-short.atf"), "{\"not a trace")
+            val status = onEdt {
+                val panel = LayoutPanel(c)
+                panel.addForTest(ElementKind.RESOURCE, "Test1")
+                panel.checkNowForTest()
+                panel.diagnosticsForTest().first
+            }
+            assertContains(status, "at rest")
+            assertFalse(status.contains("across the latest run"), status)
+            // What is judged is the layout passed in, whatever is open by the time the trace has been read.
+            val other = ksl.animation.AnimationLayout(width = 10.0, height = 10.0)
+            assertSame(other, c.diagnosticSource(other).first.layout)
         } finally { c.close() }
     }
 

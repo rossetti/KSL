@@ -237,6 +237,49 @@ class StationAssemblyTest {
     }
 
     @Test
+    @DisplayName("machines whose work happens at the same place are stacked, not drawn over one another")
+    fun machinesSharingAPlaceAreStacked() {
+        // Two recruiters at one booth: the work for both happens at Booth.
+        val shared = listOf(
+            AnimationEvent.EntityCreated(0.0, 1L, "Visitor"),
+            AnimationEvent.EntityCreated(0.0, 2L, "Visitor"),
+            move(1L, "Door", "Booth", 1.0),
+            move(2L, "Door", "Booth", 1.0),
+            AnimationEvent.SeizeQueued(2.5, 1L, "Left", "Left:Q", 1),
+            AnimationEvent.SeizeQueued(2.5, 2L, "Right", "Right:Q", 1),
+        )
+        val venue = AnimationLayout(
+            width = 800.0, height = 400.0,
+            locations = listOf(
+                LocationLayoutElement("Door", LayoutPoint(100.0, 200.0)),
+                LocationLayoutElement("Booth", LayoutPoint(500.0, 200.0)),
+            ),
+            resources = listOf(
+                ResourceLayoutElement("Left", LayoutPoint(20.0, 20.0), size = 10.0),
+                ResourceLayoutElement("Right", LayoutPoint(20.0, 90.0), size = 10.0),
+            ),
+            queues = listOf(
+                QueueLayoutElement("Left:Q", LayoutPoint(0.0, 20.0)),
+                QueueLayoutElement("Right:Q", LayoutPoint(0.0, 90.0)),
+            ),
+        )
+        val out = venue.withResourcesAtTheirLocations(AnimationSource(null, AnimationTraceHeader(), shared))
+        val left = out.resources.first { it.resourceName == "Left" }
+        val right = out.resources.first { it.resourceName == "Right" }
+        assertEquals(500.0, left.position.x, 1e-9, "both machines stand over Booth")
+        assertEquals(500.0, right.position.x, 1e-9, "both machines stand over Booth")
+        assertTrue(
+            kotlin.math.abs(left.position.y - right.position.y) >= left.size,
+            "the two blocks must not overlap: they are at y ${left.position.y} and ${right.position.y}"
+        )
+        assertTrue(left.position.y < 200.0 && right.position.y < 200.0, "both clear the spot a worker stands on")
+        for ((res, q) in listOf(left to "Left:Q", right to "Right:Q")) {
+            val queue = out.queues.first { it.queueName == q }
+            assertEquals(res.position.y, queue.position.y, 1e-9, "$q stays in its machine's row")
+        }
+    }
+
+    @Test
     @DisplayName("the labels that only repeat their neighbours are hidden")
     fun redundantLabelsAreSuppressed() {
         val out = assembled()

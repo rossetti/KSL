@@ -14,7 +14,7 @@ import polishkit as kit
 d, facts = kit.load("Example02MovingParts")
 
 SIZE = 34.0
-W, H = 1000.0, 560.0
+W, H = 1000.0, 640.0
 d["title"] = "Moving parts — walking between two stations"
 d["width"], d["height"] = W, H
 
@@ -43,11 +43,13 @@ d["background"] = list(d.get("background", [])) + [
              34.0, 149.0, 13.0, "#999999"),
     kit.text("routes parts actually took, read off the trace.", 34.0, 170.0, 13.0, "#999999"),
 ]
+# Below the entrance and the exit, which stand at y 458: a display at their height covers the place every
+# part starts and ends its walk.
 d["bars"] = [
-    kit.bar("MovingParts:NumInSystem", 34.0, 470.0, 340.0, 24.0,
+    kit.bar("MovingParts:NumInSystem", 34.0, 520.0, 340.0, 24.0,
             facts.scale_for("MovingParts:NumInSystem"), "Parts in the system"),
 ]
 d["plots"] = [
-    kit.plot("MovingParts:NumInSystem", 520.0, 440.0, 400.0, 86.0, "Parts in the system over time"),
+    kit.plot("MovingParts:NumInSystem", 520.0, 500.0, 400.0, 86.0, "Parts in the system over time"),
 ]
 kit.save(d, "Example02MovingParts")
