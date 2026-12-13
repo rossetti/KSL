@@ -651,8 +651,17 @@ class KslMcpTools(
         } catch (e: Exception) {
             return error("could not read the run's animation trace: ${e.message}")
         }
-        // An explicit layout wins; otherwise one is proposed from the trace, as the exported page does.
-        val layout = arguments.string("layout")?.let { text ->
+        // A model's working layout, or one given as text; otherwise one is proposed from the trace, as the
+        // exported page does.
+        val working = arguments.string("model")?.let { model ->
+            val name = arguments.string("layoutName") ?: return error("give 'layoutName' with 'model'")
+            try {
+                layoutBench.read(model, name)
+            } catch (e: Exception) {
+                return error("could not open the layout: ${e.message}")
+            }
+        }
+        val layout = working ?: arguments.string("layout")?.let { text ->
             try {
                 if (text.trimStart().startsWith("{")) AnimationLayout.fromJson(text) else AnimationLayout.fromToml(text)
             } catch (e: Exception) {
@@ -697,7 +706,7 @@ class KslMcpTools(
             putJsonObject("timeRange") { put("start", span.start); put("end", span.endInclusive) }
             put("width", images.first().width)
             put("height", images.first().height)
-            put("layoutProposed", arguments.string("layout") == null)
+            put("layoutProposed", working == null && arguments.string("layout") == null)
             putJsonArray("frames") {
                 names.forEachIndexed { i, name ->
                     add(buildJsonObject {
@@ -711,7 +720,7 @@ class KslMcpTools(
         }
         val summary = buildString {
             append("Rendered ${names.size} frame(s) of run '$resultId', which spans ${span.start} to ${span.endInclusive}")
-            append(if (arguments.string("layout") == null) ", with a layout proposed from the trace" else "")
+            append(if (working == null && arguments.string("layout") == null) ", with a layout proposed from the trace" else "")
             appendLine(".")
             names.forEachIndexed { i, name -> appendLine("  $i. t = ${times[i]}: $name") }
             if (names.size > MAX_INLINE_FRAMES) {
@@ -801,6 +810,162 @@ class KslMcpTools(
             }
         }.trimEnd()
         return result(text, structured)
+    }
+
+    /** `get_animation_playbook` — the guide to polishing an animation layout, for an agent that cannot read prompts. */
+    fun getAnimationPlaybook(): CallToolResult =
+        result(KslMcpPrompts.animationPlaybook, buildJsonObject { put("playbook", KslMcpPrompts.animationPlaybook) })
+
+    // ── a model's working layouts and their versions ──────────────────────────────────────────────
+
+    /** A model's working layouts, in the workspace folder the animation app opens them from, and their versions. */
+    private val layoutBench = ksl.service.capability.layout.LayoutWorkbench({ settingsStore.activeWorkspace() }, documentStore)
+
+    /** The model and layout name every working-layout tool takes, or the error to return. */
+    private fun modelAndName(arguments: JsonObject?): Pair<String, String>? {
+        val model = arguments.string("model")?.takeIf { it.isNotBlank() } ?: return null
+        val name = arguments.string("name")?.takeIf { it.isNotBlank() } ?: return null
+        return model to name
+    }
+
+    private fun parseLayout(text: String): AnimationLayout =
+        if (text.trimStart().startsWith("{")) AnimationLayout.fromJson(text) else AnimationLayout.fromToml(text)
+
+    /** `list_animation_layouts` — a model's working layouts, each with its saved versions. */
+    fun listAnimationLayouts(arguments: JsonObject?): CallToolResult {
+        val model = arguments.string("model")?.takeIf { it.isNotBlank() } ?: return error("missing required argument 'model'")
+        val names = layoutBench.layouts(model)
+        val structured = buildJsonObject {
+            put("model", model)
+            put("folder", layoutBench.layoutsDir(model).toString())
+            putJsonArray("layouts") {
+                names.forEach { name ->
+                    add(buildJsonObject {
+                        put("name", name)
+                        put("path", layoutBench.fileOf(model, name).toString())
+                        putJsonArray("versions") {
+                            layoutBench.versions(model, name).forEach { v ->
+                                add(buildJsonObject {
+                                    put("name", v.name)
+                                    put("savedAt", java.time.Instant.ofEpochMilli(v.savedAt).toString())
+                                })
+                            }
+                        }
+                    })
+                }
+            }
+        }
+        val text = if (names.isEmpty()) "Model '$model' has no layouts in ${layoutBench.layoutsDir(model)}."
+            else "Model '$model' has ${names.size} layout(s): ${names.joinToString()}."
+        return result(text, structured)
+    }
+
+    /** `open_animation_layout` — a model's working layout, as TOML text, with its file. */
+    fun openAnimationLayout(arguments: JsonObject?): CallToolResult {
+        val (model, name) = modelAndName(arguments) ?: return error("missing required arguments 'model' and 'name'")
+        val layout = try {
+            layoutBench.read(model, name)
+        } catch (e: Exception) {
+            return error("could not open the layout: ${e.message}")
+        }
+        val toml = layout.toToml()
+        return result(toml, buildJsonObject {
+            put("model", model); put("name", name); put("path", layoutBench.fileOf(model, name).toString()); put("layout", toml)
+        })
+    }
+
+    /** `save_animation_layout` — make a layout a model's working layout, the file the animation app opens. */
+    fun saveAnimationLayout(arguments: JsonObject?): CallToolResult {
+        val (model, name) = modelAndName(arguments) ?: return error("missing required arguments 'model' and 'name'")
+        val text = arguments.string("layout") ?: return error("missing required argument 'layout' (a JSON or TOML AnimationLayout)")
+        val layout = try {
+            parseLayout(text)
+        } catch (e: Exception) {
+            return error("could not parse the layout (expected a JSON or TOML AnimationLayout): ${e.message}")
+        }
+        val replaced = layoutBench.fileOf(model, name) != null
+        val file = try {
+            layoutBench.write(model, name, layout)
+        } catch (e: Exception) {
+            return error("could not save the layout: ${e.message}")
+        }
+        return result(
+            (if (replaced) "Replaced" else "Saved") + " model '$model''s layout '$name' at $file. The animation app " +
+                "opens it from there, and reloads it if it is open.",
+            buildJsonObject { put("model", model); put("name", name); put("path", file.toString()); put("replaced", replaced) }
+        )
+    }
+
+    /**
+     * `edit_animation_layout` — apply a list of edit operations, all or none. Edits a model's working layout in
+     * place when given `model` and `name`; edits and returns a layout given as text otherwise.
+     */
+    fun editAnimationLayout(arguments: JsonObject?): CallToolResult {
+        val operations = arguments?.get("operations") as? JsonArray
+            ?: return error("missing required argument 'operations' (a list of edit operations, each with an 'op')")
+        val target = modelAndName(arguments)
+        val given = arguments.string("layout")
+        if ((target == null) == (given == null)) {
+            return error("give either 'model' and 'name' (a working layout) or 'layout' (layout text), not both")
+        }
+        val layout = try {
+            if (target != null) layoutBench.read(target.first, target.second) else parseLayout(given!!)
+        } catch (e: Exception) {
+            return error("could not read the layout: ${e.message}")
+        }
+        val outcome = try {
+            ksl.service.capability.layout.LayoutEdits.apply(layout, operations)
+        } catch (e: ksl.service.capability.layout.LayoutEditException) {
+            return error("nothing was changed: ${e.message}")
+        }
+        val file = target?.let { (model, name) ->
+            try {
+                layoutBench.write(model, name, outcome.layout)
+            } catch (e: Exception) {
+                return error("could not save the edited layout: ${e.message}")
+            }
+        }
+        val structured = buildJsonObject {
+            putJsonArray("changes") { outcome.changes.forEach { add(it) } }
+            if (file != null) put("path", file.toString()) else put("layout", outcome.layout.toToml())
+        }
+        val text = buildString {
+            appendLine("Applied ${outcome.changes.size} edit(s)" + (file?.let { " to $it" } ?: "") + ":")
+            outcome.changes.forEach { appendLine("- $it") }
+            if (file == null) append(outcome.layout.toToml())
+        }.trimEnd()
+        return result(text, structured)
+    }
+
+    /** `save_layout_version` — keep a named copy of a model's working layout. */
+    fun saveLayoutVersion(arguments: JsonObject?): CallToolResult {
+        val (model, name) = modelAndName(arguments) ?: return error("missing required arguments 'model' and 'name'")
+        val version = arguments.string("version")?.takeIf { it.isNotBlank() } ?: return error("missing required argument 'version'")
+        val saved = try {
+            layoutBench.saveVersion(model, name, version)
+        } catch (e: Exception) {
+            return error("could not save the version: ${e.message}")
+        }
+        return result(
+            "Saved version '${saved.name}' of model '$model''s layout '$name'. Restore it with " +
+                "restore_layout_version(model=\"$model\", name=\"$name\", version=\"${saved.name}\").",
+            buildJsonObject { put("model", model); put("name", name); put("version", saved.name) }
+        )
+    }
+
+    /** `restore_layout_version` — make a saved version a model's working layout again. */
+    fun restoreLayoutVersion(arguments: JsonObject?): CallToolResult {
+        val (model, name) = modelAndName(arguments) ?: return error("missing required arguments 'model' and 'name'")
+        val version = arguments.string("version")?.takeIf { it.isNotBlank() } ?: return error("missing required argument 'version'")
+        val file = try {
+            layoutBench.restore(model, name, version)
+        } catch (e: Exception) {
+            return error("could not restore the version: ${e.message}")
+        }
+        return result(
+            "Model '$model''s layout '$name' is version '$version' again, at $file.",
+            buildJsonObject { put("model", model); put("name", name); put("version", version); put("path", file.toString()) }
+        )
     }
 
     /** Replaces [resultId]'s frames with [images], returning their artifact names in order. */

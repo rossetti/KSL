@@ -95,6 +95,15 @@ class AnimationAppFrame(private val controller: AnimationAppController) : JFrame
         }
     }
 
+    /**
+     * Checks once a second whether the open layout's file was changed outside the app, as the server's layout
+     * tools change it for an agent working with the modeler, turn by turn.
+     */
+    private val layoutWatch: javax.swing.Timer = javax.swing.Timer(1000) { checkLayoutOnDisk() }
+
+    /** True while the reload question is up, so the timer does not ask again over it. */
+    private var askingAboutLayout = false
+
     init {
         jMenuBar = buildMenuBar()
         contentPane.layout = BorderLayout()
@@ -121,9 +130,11 @@ class AnimationAppFrame(private val controller: AnimationAppController) : JFrame
         // standing actually closes the library.
         addWindowListener(object : java.awt.event.WindowAdapter() {
             override fun windowClosed(e: java.awt.event.WindowEvent?) {
+                layoutWatch.stop()
                 runCatching { controller.close() }
             }
         })
+        layoutWatch.start()
         pack()
         setLocationRelativeTo(null)
     }
@@ -531,6 +542,38 @@ class AnimationAppFrame(private val controller: AnimationAppController) : JFrame
             JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE
         )
         return choice == JOptionPane.OK_OPTION
+    }
+
+    /**
+     * Follows the open layout's file when it changes on disk: reloads it when there are no unsaved edits, and
+     * asks when there are; then refreshes the replay if it shows that layout, or a saved layout file that changed.
+     */
+    internal fun checkLayoutOnDisk() {
+        if (askingAboutLayout) return
+        val path = controller.layoutChangedOnDisk()
+        var reloaded = false
+        if (path != null) {
+            val reload = if (!controller.layoutDirty.value) true else {
+                askingAboutLayout = true
+                try {
+                    JOptionPane.showConfirmDialog(
+                        this, "${path.fileName} was changed outside the app. Reload it and discard your unsaved edits?",
+                        "Layout changed", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE
+                    ) == JOptionPane.YES_OPTION
+                } finally {
+                    askingAboutLayout = false
+                }
+            }
+            if (reload) {
+                runCatching { controller.reloadLayout(); reloaded = true }.onFailure {
+                    controller.acknowledgeLayoutOnDisk()
+                    showError("The layout file changed but could not be read: ${it.message}")
+                }
+            } else {
+                controller.acknowledgeLayoutOnDisk()
+            }
+        }
+        replayPanel.refreshChangedLayout(activeReloaded = reloaded)
     }
 
     /** True when the config or layout document has unsaved edits. */

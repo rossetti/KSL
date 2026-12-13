@@ -278,9 +278,40 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
             is LayoutChoice.Saved -> runCatching { AnimationLayout.read(choice.path) }
                 .getOrElse { showError("Failed to open layout: ${it.message}"); return }
         }
+        appliedChoice = choice
+        appliedSavedStamp = (choice as? LayoutChoice.Saved)?.let { fileStamp(it.path) }
         loadSource(AnimationSource(layout, header, cachedEvents, currentTraceFile?.toAbsolutePath()?.parent?.toString()))
         updateCompatibility(layout)
         updateLoadedLabel(choice)
+    }
+
+    /** The layout the replay is drawn with, which the picker may no longer show until Load is pressed. */
+    private var appliedChoice: LayoutChoice? = null
+
+    /** The saved layout file's stamp when the replay last read it, to notice it changing on disk. */
+    private var appliedSavedStamp: Pair<Long, Long>? = null
+
+    /**
+     * Redraws the replay with its layout as it is now, when that layout changed while it was shown: the active
+     * layout when [activeReloaded], or a saved layout file that was rewritten on disk. The time, the playback and
+     * the view stay as they are, so watching the replay while the layout is edited shows each edit in place.
+     */
+    fun refreshChangedLayout(activeReloaded: Boolean) {
+        val header = cachedHeader ?: return
+        if (cachedEvents.isEmpty()) return
+        val layout: AnimationLayout = when (val choice = appliedChoice) {
+            LayoutChoice.Active -> if (activeReloaded) app.layout.value ?: return else return
+            is LayoutChoice.Saved -> {
+                val now = fileStamp(choice.path) ?: return
+                if (now == appliedSavedStamp) return
+                appliedSavedStamp = now
+                // A file that does not read keeps the replay as it was; the next change is tried again.
+                runCatching { AnimationLayout.read(choice.path) }.getOrNull() ?: return
+            }
+            else -> return
+        }
+        canvas.replaceReplay(ReplayModel.build(AnimationSource(layout, header, cachedEvents, currentTraceFile?.toAbsolutePath()?.parent?.toString())))
+        updateCompatibility(layout)
     }
 
     private fun updateLoadedLabel(choice: LayoutChoice) {
@@ -515,6 +546,10 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
         withUpdating { selectComboItem(layoutCombo) { it is LayoutChoice.Saved && it.path.fileName.toString() == fileName } }
         applyLayout()
     }
+
+    /** Picks a saved layout in the picker as the user would, without pressing Load. */
+    internal fun pickSavedLayoutForTest(fileName: String) =
+        withUpdating { selectComboItem(layoutCombo) { it is LayoutChoice.Saved && it.path.fileName.toString() == fileName } }
 
     /** The element-binding counts of the layout currently rendered (resources to queues), for swap checks. */
     internal fun renderedLayoutSizeForTest(): Pair<Int, Int> =

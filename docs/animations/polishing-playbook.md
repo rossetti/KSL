@@ -2,7 +2,8 @@
 
 How to take an auto-generated layout and make it worth showing. Written for two readers: someone doing
 this by hand with the Swing app, and an agent driving the MCP server. The judgements are the same either
-way — only the tool calls differ (see [Doing this over MCP](#doing-this-over-mcp)).
+way — only the tool calls differ (see [Doing this over MCP](#doing-this-over-mcp)). An agent asks the
+server for this guide with `get_animation_playbook`.
 
 The premise that makes any of this affordable: **a trace and a layout are separate files bound by element
 name.** Capture the trace once, then edit the layout freely — no recompiling, no re-running the model.
@@ -203,23 +204,32 @@ advertises a capacity that never occurs and dominates the frame.
 
 ## Doing this over MCP
 
-The same loop, driven by tools. All four accept and return layout text, so the layout is edited as a
-document between calls.
+The same loop, driven by tools, usually with the modeler in it: the agent proposes, shows frames, and the
+modeler says what to keep and what to fix, and may edit by hand in the app in between. The two meet in one
+file, the model's **working layout** in `<workspace>/KSLAnimation/<Model>/layouts/`, which the desktop app
+opens and reloads when it changes. Each turn starts from that file as it is now. The layout tools' `model`
+is the model's own name, the `modelName` that `describe_model` reports, which is how the app names the
+folder; it is often not the model's id in its bundle.
 
 | Step | Tool | Notes |
 |---|---|---|
-| 1. Starting layout | `auto_layout` | Pass the run's `resultId` so the trace is mined for real positions, flow order and mover homes. Returns JSON or TOML. |
-| 2. Edit | — | Apply the fixes above to the returned text. |
-| 3. Check the edit | `validate_animation_layout` | Catches names that do not exist in the model. Run it before rendering; a typo'd element name silently draws nothing. |
-| 4. Look at it | `render_animation_layout` | A **static placement preview** — positions and sizes, no entities in queues and no movers in transit. Good for steps 1–5 of the catalogue, useless for the rest. |
-| 5. Look at it moving | `render_animation_html` | The live animation, self-contained. This is where steps 6–9 are actually judged. |
-| 6. Keep it | `save_animation_layout` | Writes a `.lay.toml`/`.lay.json` the desktop app can open. |
+| 1. Capture | `run_model` with `tracing=true` | The trace every later step reads. |
+| 2. Starting layout | `auto_layout`, then `save_animation_layout` | Pass the run's `resultId` so the trace is mined for real positions, flow order and mover homes; saving makes it the working layout. |
+| 3. Read the facts | `get_trace_facts` | Capacities, flow order, each queue's peak and when it happens, routes, storage crowds, quiet stretches. |
+| 4. Look at it moving | `render_animation_frames` with `model` and `layoutName` | Frames at chosen times: pick the moments the facts point to (a queue at its peak), not only evenly spread ones. A few come back as images, all as links to show the modeler. |
+| 5. Keep a version | `save_layout_version` | Before each round of changes, so "I liked the previous one" is one call: `restore_layout_version`. `list_animation_layouts` lists them. |
+| 6. Edit | `edit_animation_layout` | One named change per operation (move, label, queue, resource, storage, display, bar, plot, caption, clock, colours, title, canvas), applied all or none. Its list of changes is the account to give the modeler. |
+| 7. Check the edit | `validate_animation_layout` | Catches names that do not exist in the model; a misspelt element name silently draws nothing. |
+| 8. The whole run | `render_animation_html` | The live animation in one self-contained page, to hand to the modeler. |
+
+`open_animation_layout` reads the working layout at the start of a turn, since the modeler may have
+changed it. `render_animation_layout` draws the layout at rest, without the run: positions and sizes only.
 
 Two things an agent should know:
 
-- **Do not judge a layout from the static preview alone.** Queue lengths, mover positions and label
-  collisions only exist during replay. The static preview will happily show a clean-looking layout whose
-  every station is unreadable at steady state.
+- **Do not judge a layout from a picture at rest.** Queue lengths, mover positions and label collisions
+  only exist during replay. A layout drawn at rest will happily look clean while every station is
+  unreadable at steady state; judge it from frames of the run.
 - **The trace is the source of facts.** Capacity, routes, which queues actually fill, how long the run is
   — read them from the trace rather than assuming. Several fixes above (4 and 6 in particular) are
   impossible without it.

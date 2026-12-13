@@ -39,10 +39,14 @@ dependencies {
 
     // KSLExamples carries a small self-test suite that verifies its own
     // content (e.g. BookExamplesBundle ServiceLoader discovery + model
-    // build/run). It depends on nothing but KSLCore, so KSLExamples remains
-    // a sink that no other module depends on.
+    // build/run). Nothing depends on KSLExamples, so it remains a sink.
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testImplementation(kotlin("test"))
+    // The server's tools, for polishing a shipped example's animation through them alone, as an agent would.
+    testImplementation(project(":KSLServerMcp"))
+    testImplementation(project(":KSLServiceCore"))
+    testImplementation(project(":KSLTestModels"))
+    testImplementation("io.modelcontextprotocol:kotlin-sdk:0.16.0")
 
     add("kslpkgClasspath", project(":KSLBundleTools"))
 }
@@ -57,6 +61,9 @@ kotlin {
 tasks.withType<Test>().configureEach {
     inputs.dir(rootProject.file("docs/guides"))
         .withPropertyName("guides")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(rootProject.file("docs/animations/layouts"))
+        .withPropertyName("shippedLayouts")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 

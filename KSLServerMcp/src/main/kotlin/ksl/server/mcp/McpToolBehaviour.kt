@@ -44,6 +44,9 @@ object McpToolBehaviour {
     /** Replaces, removes or stops something that exists: a document, a file, a setting, a running job. */
     private val CHANGES = ToolAnnotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false)
 
+    /** Changes a layout by a list of edits; repeating one may not be safe, since an add fails the second time. */
+    private val EDITS = ToolAnnotations(readOnlyHint = false, destructiveHint = true, idempotentHint = false, openWorldHint = false)
+
     private val byName: Map<String, ToolAnnotations> = buildMap {
         listOf(
             // discovery and orientation
@@ -57,6 +60,8 @@ object McpToolBehaviour {
             // runs in flight and retained results
             "get_run_events", "get_run_result", "get_result", "list_results", "list_responses", "get_response",
             "get_design_point", "get_artifacts", "get_artifact", "get_trace_facts",
+            // a model's working layouts
+            "list_animation_layouts", "open_animation_layout", "get_animation_playbook",
             // documents
             "list_documents", "load_document",
             // result databases
@@ -84,7 +89,10 @@ object McpToolBehaviour {
             "render_animation_layout", "render_animation_html", "render_animation_frames",
             // a large sample is written to a file named for it, replacing one of that name
             "generate_variates",
+            // the working layout or a version of that name is replaced
+            "save_animation_layout", "save_layout_version", "restore_layout_version",
         ).forEach { put(it, CHANGES) }
+        put("edit_animation_layout", EDITS)
     }
 
     /** The annotations of the tool [name]; a tool not listed here is an error, so none is registered unstated. */

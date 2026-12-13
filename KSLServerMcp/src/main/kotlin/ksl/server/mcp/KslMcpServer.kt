@@ -635,6 +635,120 @@ object KslMcpServer {
             outputSchema = McpResultSchemas.artifacts,
         ) { request -> tools.renderAnimationLayout(request.arguments) }
 
+        // ----- a model's working layouts: the file the animation app opens, edited turn by turn -----
+
+        fun modelName(desc: String) = buildJsonObject { put("type", "string"); put("description", desc) }
+        val modelAndLayout = buildJsonObject {
+            put("model", modelName("The model's own name, the modelName describe_model reports (often not its id in the bundle), as the animation app names its folder: <workspace>/KSLAnimation/<model>/layouts."))
+            put("name", modelName("The layout's name, without .lay.toml: one file name, not starting with '.'."))
+        }
+
+        server.addTool(
+            name = "get_animation_playbook",
+            description = "The guide to polishing a model's animation layout: the loop to follow with the modeler, " +
+                "the defects to fix and in what order, what each fix needs from the run, and which tools do each " +
+                "step. Read it before proposing a layout.",
+            inputSchema = ToolSchema(properties = buildJsonObject {}, required = emptyList()),
+            outputSchema = McpResultSchemas.animationPlaybook,
+            toolAnnotations = McpToolBehaviour.of("get_animation_playbook"),
+        ) { tools.getAnimationPlaybook() }
+
+        add(
+            name = "list_animation_layouts",
+            description = "List a model's working layouts — the files the desktop animation app opens — each with " +
+                "its saved versions, most recent first.",
+            inputSchema = ToolSchema(
+                properties = buildJsonObject { put("model", modelAndLayout["model"]!!) },
+                required = listOf("model"),
+            ),
+            outputSchema = McpResultSchemas.animationLayouts,
+        ) { request -> tools.listAnimationLayouts(request.arguments) }
+
+        add(
+            name = "open_animation_layout",
+            description = "Read a model's working layout as TOML, with the path of its file. Each turn of polishing " +
+                "starts from this, because the modeler may have edited it by hand in the app since.",
+            inputSchema = ToolSchema(properties = modelAndLayout, required = listOf("model", "name")),
+            outputSchema = McpResultSchemas.animationLayoutText,
+        ) { request -> tools.openAnimationLayout(request.arguments) }
+
+        add(
+            name = "save_animation_layout",
+            description = "Make a layout (JSON or TOML, e.g. from auto_layout) a model's working layout: the file " +
+                "the desktop animation app opens, and reloads when it is open. Replaces a layout of that name; " +
+                "save a version first (save_layout_version) to keep the old one.",
+            inputSchema = ToolSchema(
+                properties = buildJsonObject {
+                    modelAndLayout.forEach { (k, v) -> put(k, v) }
+                    putJsonObject("layout") { put("type", "string"); put("description", "A JSON or TOML AnimationLayout.") }
+                },
+                required = listOf("model", "name", "layout"),
+            ),
+            outputSchema = McpResultSchemas.animationLayoutSaved,
+        ) { request -> tools.saveAnimationLayout(request.arguments) }
+
+        add(
+            name = "edit_animation_layout",
+            description = "Change a layout one named edit at a time, all or none: a list where one edit names " +
+                "something the layout lacks changes nothing. Give 'model' and 'name' to edit a working layout in " +
+                "place (the app reloads it), or 'layout' text to get the edited text back. The reply lists what each " +
+                "edit changed, which is the account to give the modeler. Each operation is an object with 'op':\n" +
+                "- move {kind, name, x, y}; add {kind, name, x, y}; remove {kind, name}\n" +
+                "- label {kind, name, text, dx, dy, visible, valueDx, valueDy, valueVisible}: retitle, nudge or hide\n" +
+                "- queue {name, growthDegrees, spacing, maxShown}; resource {name, size, showValue}\n" +
+                "- storage {name, style (progress_belt, packed_region, line, pile, count), width, height, " +
+                "growthDegrees, spacing, maxShown, capacity, byType, label}\n" +
+                "- display {name, display (value, bar, plot, summary, histogram), x, y, discrete}\n" +
+                "- entityStyle {type, shape (circle, square, triangle, diamond, image), color, size, image}\n" +
+                "- stateColor {state, color}; processColor {process, color}; canvas {width, height}; title {title}\n" +
+                "- bar {name, maxValue, color, width, height}; plot {name, color, window, width, height}: a response " +
+                "already shown that way\n" +
+                "- caption {text, x, y, fontSize, color}: text drawn on the layout; clock {x, y, label, format, fontSize}\n" +
+                "kind is queue, resource, station, location, response, counter or movable_resource; move and " +
+                "remove also take storage. A field left out keeps its value. Colours are #rrggbb.",
+            inputSchema = ToolSchema(
+                properties = buildJsonObject {
+                    modelAndLayout.forEach { (k, v) -> put(k, v) }
+                    putJsonObject("layout") { put("type", "string"); put("description", "Instead of model and name: a JSON or TOML AnimationLayout.") }
+                    putJsonObject("operations") {
+                        put("type", "array")
+                        putJsonObject("items") { put("type", "object") }
+                        put("description", "The edits, applied in order.")
+                    }
+                },
+                required = listOf("operations"),
+            ),
+            outputSchema = McpResultSchemas.animationLayoutEdit,
+        ) { request -> tools.editAnimationLayout(request.arguments) }
+
+        add(
+            name = "save_layout_version",
+            description = "Keep a named copy (a version) of a model's working layout, so it can be restored later " +
+                "(\"I liked the previous one\"). Save one before each round of changes. Replaces a version of that name.",
+            inputSchema = ToolSchema(
+                properties = buildJsonObject {
+                    modelAndLayout.forEach { (k, v) -> put(k, v) }
+                    putJsonObject("version") { put("type", "string"); put("description", "The version's name: any name of one file, not starting with '.'.") }
+                },
+                required = listOf("model", "name", "version"),
+            ),
+            outputSchema = McpResultSchemas.animationLayoutVersion,
+        ) { request -> tools.saveLayoutVersion(request.arguments) }
+
+        add(
+            name = "restore_layout_version",
+            description = "Make a saved version a model's working layout again, replacing the working layout (the " +
+                "app reloads it). Save the current one as a version first to keep it.",
+            inputSchema = ToolSchema(
+                properties = buildJsonObject {
+                    modelAndLayout.forEach { (k, v) -> put(k, v) }
+                    putJsonObject("version") { put("type", "string") }
+                },
+                required = listOf("model", "name", "version"),
+            ),
+            outputSchema = McpResultSchemas.animationLayoutVersion,
+        ) { request -> tools.restoreLayoutVersion(request.arguments) }
+
         add(
             name = "get_trace_facts",
             description = "What a traced run's trace says about the run, for laying out or polishing its " +
@@ -659,7 +773,8 @@ object KslMcpServer {
             description = "Draw a traced run at chosen moments, as the animation shows them: the way to see a " +
                 "layout in motion (queues filling, movers travelling, displays changing) and check it without a " +
                 "viewer. Give 'times' (simulated times within the run) or 'count' (default 6, at most 24, spread " +
-                "evenly from start to end). Pass 'layout' (JSON or TOML) to draw with it; otherwise one is " +
+                "evenly from start to end). Pass 'model' and 'layoutName' to draw with a working layout, or " +
+                "'layout' (JSON or TOML) to draw with that; otherwise one is " +
                 "proposed from the trace. The frames are saved as the run's artifacts (frames/frame-NN.png); the " +
                 "first three come back inline as images and every frame as a link. Images are 1200 pixels wide " +
                 "with the height fitted to the layout unless 'width' and 'height' are given. The run must have " +
@@ -675,6 +790,8 @@ object KslMcpServer {
                         put("type", "integer"); put("description", "Optional: how many evenly spread frames when no times are given (default 6).")
                     }
                     putJsonObject("layout") { put("type", "string"); put("description", "Optional: a JSON or TOML AnimationLayout.") }
+                    putJsonObject("model") { put("type", "string"); put("description", "Optional, with layoutName: draw with this model's working layout; the model's own name, as describe_model reports it.") }
+                    putJsonObject("layoutName") { put("type", "string"); put("description", "Optional, with model: the working layout's name.") }
                     putJsonObject("width") { put("type", "integer"); put("description", "Optional: image width in pixels (200 to 4000).") }
                     putJsonObject("height") { put("type", "integer"); put("description", "Optional: image height in pixels (200 to 4000).") }
                 },

@@ -138,6 +138,21 @@ object KslMcpPrompts {
         }
 
         server.addPrompt(
+            name = "polish_an_animation",
+            description = "Guided workflow: make a model's animation layout worth showing, turn by turn with " +
+                "the modeler — auto-layout, the run's facts, frames, edits and saved versions.",
+            arguments = listOf(
+                PromptArgument(name = "bundleId", description = "Optional: the bundle holding the model.", required = false),
+                PromptArgument(name = "modelId", description = "Optional: the model whose animation to polish.", required = false),
+            ),
+        ) { request ->
+            userPrompt(
+                "Polish an animation layout",
+                polishGuidance(request.arguments?.get("bundleId"), request.arguments?.get("modelId")),
+            )
+        }
+
+        server.addPrompt(
             name = "get_started",
             description = "Guided workflow: the starting point — routes you to the right KSL workflow " +
                 "(fit, explore, run, experiment, or optimize) based on your goal.",
@@ -407,6 +422,8 @@ object KslMcpPrompts {
             |- "Run one scenario and read the outputs" → the `run_a_model` prompt.
             |- "Compare input settings / find which inputs matter" → the `design_an_experiment` prompt.
             |- "Find the input settings that minimize or maximize a response" → the `optimize_a_model` prompt.
+            |- "Make or improve a model's animation layout" → the `polish_an_animation` prompt, or call
+            |  `get_animation_playbook` for the same guide.
             |
             |If the user is unsure, ask one or two clarifying questions (do they have data, or a model and a
             |question?), then start the matching workflow. Define terms as you go.
@@ -492,6 +509,34 @@ object KslMcpPrompts {
         } else {
             bundles.joinToString("\n") { b -> "  - `${b.bundleId}`: ${b.modelIds.joinToString(", ")}" }
         }
+
+    /** The animation polishing playbook, as shipped with the server; its source is the guide in docs/animations. */
+    val animationPlaybook: String by lazy {
+        KslMcpPrompts::class.java.getResourceAsStream("polishing-playbook.md")?.bufferedReader()?.use { it.readText() }
+            ?: error("the polishing playbook is missing from the server's resources")
+    }
+
+    /** The `polish_an_animation` prompt: how to work with the modeler, then the playbook itself. */
+    fun polishGuidance(bundleId: String?, modelId: String?): String {
+        val target = when {
+            bundleId != null && modelId != null -> "The model is '$modelId' in bundle '$bundleId'."
+            modelId != null -> "The model is '$modelId'; find its bundle with list_models."
+            else -> "Ask which model's animation to polish, or find it with list_bundles and list_models."
+        } + " The layout tools name the model by its own name, the modelName describe_model reports, as the " +
+            "animation app does; that is often not its id in the bundle."
+        return """
+            |You are helping the user make a simulation model's animation worth showing. $target
+            |
+            |Work turn by turn with the user. Each turn, read the working layout (open_animation_layout), since
+            |they may have edited it by hand in the animation app; save a version before changing it
+            |(save_layout_version); make the changes with edit_animation_layout, which reports what it changed;
+            |and show frames of the run (render_animation_frames) at the moments the facts point to
+            |(get_trace_facts). Tell the user what you changed and why, and ask what to keep. Change only what they
+            |ask about. Report what a layout cannot fix without a change to the model, and do not change the model.
+            |
+            |The playbook follows: the order to fix things in, and what each fix needs.
+        """.trimMargin() + "\n\n" + animationPlaybook // after the trim: the guide's own table rows begin with '|'
+    }
 
     private fun userPrompt(description: String, body: String): GetPromptResult =
         GetPromptResult(

@@ -214,6 +214,47 @@ internal object McpResultSchemas {
         required = listOf("responses"),
     )
 
+    private fun strings(vararg names: String) = buildJsonObject { names.forEach { putJsonObject(it) { put("type", "string") } } }
+
+    /** get_animation_playbook: the polishing guide, as Markdown. */
+    val animationPlaybook = ToolSchema(properties = strings("playbook"), required = listOf("playbook"))
+
+    /** list_animation_layouts: a model's working layouts, each with its versions. */
+    val animationLayouts = ToolSchema(
+        properties = buildJsonObject {
+            strings("model", "folder").forEach { (k, v) -> put(k, v) }
+            putJsonObject("layouts") {
+                put("type", "array")
+                put("description", "{name, path, versions: [{name, savedAt}]}")
+            }
+        },
+        required = listOf("model", "layouts"),
+    )
+
+    /** open_animation_layout: a working layout's TOML and file. */
+    val animationLayoutText = ToolSchema(properties = strings("model", "name", "path", "layout"), required = listOf("layout", "path"))
+
+    /** save_animation_layout: where a working layout was written, and whether one was replaced. */
+    val animationLayoutSaved = ToolSchema(
+        properties = buildJsonObject {
+            strings("model", "name", "path").forEach { (k, v) -> put(k, v) }
+            putJsonObject("replaced") { put("type", "boolean") }
+        },
+        required = listOf("path"),
+    )
+
+    /** edit_animation_layout: what each edit changed, and the working layout's file or the edited text. */
+    val animationLayoutEdit = ToolSchema(
+        properties = buildJsonObject {
+            putJsonObject("changes") { put("type", "array"); putJsonObject("items") { put("type", "string") } }
+            strings("path", "layout").forEach { (k, v) -> put(k, v) }
+        },
+        required = listOf("changes"),
+    )
+
+    /** save_layout_version and restore_layout_version: the version, and the file a restore wrote. */
+    val animationLayoutVersion = ToolSchema(properties = strings("model", "name", "version", "path"), required = listOf("version"))
+
     /** get_trace_facts: what a run's trace says about the run, for laying it out. */
     val traceFacts = ToolSchema(
         properties = buildJsonObject {

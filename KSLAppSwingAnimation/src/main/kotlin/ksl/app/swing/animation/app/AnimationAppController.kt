@@ -18,6 +18,7 @@
 
 package ksl.app.swing.animation.app
 
+import ksl.app.animation.io.AnimationWorkspace
 import ksl.app.animation.layout.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -282,6 +283,9 @@ class AnimationAppController(
     val isDirty: StateFlow<Boolean> = configLifecycle.isDirty
 
     private val layoutLifecycle = DocumentLifecycleController()
+
+    /** The layout file's modification time and size when this app last loaded or saved it. */
+    private var myLayoutStamp: Pair<Long, Long>? = null
     private val myLayout = MutableStateFlow<AnimationLayout?>(null)
     /** The authored presentation layout, or null when none has been set/loaded. */
     val layout: StateFlow<AnimationLayout?> = myLayout.asStateFlow()
@@ -491,6 +495,27 @@ class AnimationAppController(
         // movers still anchor to their home, matching what the replay draws.
         myLayout.value = withMoverHomeBases(withStationsMigratedToLocations(AnimationLayout.read(path)))
         layoutLifecycle.markSaved(path)
+        myLayoutStamp = fileStamp(path)
+    }
+
+    /**
+     * The layout's file when something other than this app has changed it since it was loaded or saved here, as
+     * the server's layout tools do for an agent working with the modeler; null when it has not.
+     */
+    fun layoutChangedOnDisk(): Path? {
+        val path = layoutFile.value ?: return null
+        val now = fileStamp(path) ?: return null
+        return path.takeIf { now != myLayoutStamp }
+    }
+
+    /** Takes the layout file as it is now as seen, so a change the user kept their own edits over is not raised again. */
+    fun acknowledgeLayoutOnDisk() {
+        layoutFile.value?.let { myLayoutStamp = fileStamp(it) }
+    }
+
+    /** Reloads the layout from its file, which is again the saved state. */
+    fun reloadLayout() {
+        layoutFile.value?.let { loadLayout(it) }
     }
 
     /**
@@ -523,6 +548,7 @@ class AnimationAppController(
         // Default to TOML (the convention across the KSL apps); write JSON only when the path is explicitly .json.
         if (path.fileName.toString().endsWith(".json", ignoreCase = true)) current.writeToFile(path) else current.writeTomlToFile(path)
         layoutLifecycle.markSaved(path)
+        myLayoutStamp = fileStamp(path)
     }
 
     // ── Layout editing (9F.2): granular mutators over the active layout ──────
@@ -966,8 +992,7 @@ class AnimationAppController(
     fun workingDirectory(): Path = workspaceOverride ?: settingsStore.activeWorkspace()
 
     /** Filesystem-safe per-model folder segment: the sanitized model name, or `Untitled` when unknown. */
-    private fun modelFolderName(): String =
-        modelName.ifBlank { SingleAppPaths.UNTITLED }.replace(Regex("[^A-Za-z0-9-_.]"), "_")
+    private fun modelFolderName(): String = AnimationWorkspace.modelFolderName(modelName)
 
     /**
      * This app's own folder under the working directory — `<workingDir>/KSLAnimation/` — mirroring the
@@ -1257,7 +1282,7 @@ class AnimationAppController(
         const val FIT_TRACE_BYTES: Long = 25L * 1024 * 1024
 
         /** This application's folder name under the working directory, e.g. `~/Documents/KSLWork/KSLAnimation/`. */
-        const val APP_FOLDER: String = "KSLAnimation"
+        const val APP_FOLDER: String = AnimationWorkspace.APP_FOLDER
 
         private val TRACE_TIMESTAMP: java.time.format.DateTimeFormatter =
             java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
@@ -1330,3 +1355,7 @@ class AnimationAppController(
         }
     }
 }
+
+/** A file's modification time and size, which change when anything rewrites it; null when it cannot be read. */
+internal fun fileStamp(path: Path): Pair<Long, Long>? =
+    runCatching { Files.getLastModifiedTime(path).toMillis() to Files.size(path) }.getOrNull()

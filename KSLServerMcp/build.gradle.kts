@@ -77,3 +77,9 @@ tasks.register<Copy>("dumpDeps") {
 // KSLServerMcp is a LIBRARY (the suite's sim-capability): KslMcpServer.registerKslTools + KslMcpTools.
 // Phase I removed its standalone scaffolding (Main / MainHttp / Launcher / KslMcpHttpServer / AgentSetup /
 // SetupGui) and the application/shadow plugins; the suite (KSLMcpSuite) provides the transport + logback.
+
+// The animation polishing playbook is served to agents (the polish_an_animation prompt and the
+// get_animation_playbook tool). Its one source is the guide in docs/animations, copied in at build time.
+tasks.processResources {
+    from(rootProject.file("docs/animations/polishing-playbook.md")) { into("ksl/server/mcp") }
+}
