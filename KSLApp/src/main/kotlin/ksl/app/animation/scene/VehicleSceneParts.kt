@@ -137,8 +137,8 @@ class VehicleSceneParts(
     }
 
     /** Every guided transporter at [t] (at its first placement when [static]), with its state and its loads. */
-    fun transporterCommands(t: Double, static: Boolean): List<DrawCmd> {
-        val cmds = ArrayList<DrawCmd>()
+    internal fun transporterItems(t: Double, static: Boolean): List<WorldItem> {
+        val items = ArrayList<WorldItem>()
         for (name in vehicles.transporterNames.sorted()) {
             val at = if (static) vehicles.transporterPositionAt(name, Double.NEGATIVE_INFINITY) else vehicles.transporterPositionAt(name, t)
             val p = at ?: continue
@@ -159,19 +159,32 @@ class VehicleSceneParts(
             val color = RgbaColor.parse(colorHex)
             if (!static && (vehicles.transporterDef(name)?.lengthInZones ?: 1) > 1) {
                 val body = vehicles.transporterBodyAt(name, t)
-                if (body.size >= 2) cmds.add(DrawCmd.Polyline(body.map { it.x to it.y }, color.fade(0.6), BODY_WIDTH))
+                if (body.size >= 2) items.add(WorldItem.Flat(DrawCmd.Polyline(body.map { it.x to it.y }, color.fade(0.6), BODY_WIDTH)))
             }
-            cmds.add(DrawCmd.Glyph(p.x, p.y, Extent.world(size, minPx = 4.0), s.shape, color, s.imageRef))
-            if (blocked && s.blockedColor == null) {
-                cmds.add(DrawCmd.Circle(p.x, p.y, Extent.world(size * 0.75, minPx = 6.0), stroke = BLOCKED_RING, strokeWidth = 2.0))
-            }
-            if (halted && s.haltedColor == null) {
-                cmds.add(DrawCmd.Circle(p.x, p.y, Extent.world(size * 0.75, minPx = 6.0), stroke = HALTED_RING, strokeWidth = 2.0))
-            }
-            if (loads.isNotEmpty()) cmds.addAll(loadCommands(loads, p, size))
-            s.label?.let { cmds.add(DrawCmd.Text(p.x, p.y, it, LABEL, anchor = TextAnchor.MIDDLE, screenOffsetY = -12.0)) }
+            // A state with no colour of its own in the layout is shown by a mark instead.
+            val marks = ArrayList<StateMark>()
+            if (blocked && s.blockedColor == null) marks.add(StateMark(ObjectState.BLOCKED, BLOCKED_RING))
+            if (halted && s.haltedColor == null) marks.add(StateMark(ObjectState.HALTED, HALTED_RING))
+            val id = "transporter/$name"
+            items.add(
+                WorldItem.Placed(
+                    PlacedObject(
+                        id, ObjectKind.TRANSPORTER, p.x, p.y, p.z, width = size, shape = s.shape, color = color, imageRef = s.imageRef,
+                        state = when {
+                            snap == null -> null
+                            halted -> ObjectState.HALTED
+                            blocked -> ObjectState.BLOCKED
+                            loaded -> ObjectState.LOADED
+                            else -> ObjectState.IDLE
+                        },
+                        marks = marks
+                    )
+                )
+            )
+            if (loads.isNotEmpty()) items.add(WorldItem.Placed(loadOn(loads, p, size, id)))
+            s.label?.let { items.add(WorldItem.Flat(DrawCmd.Text(p.x, p.y, it, LABEL, anchor = TextAnchor.MIDDLE, screenOffsetY = -12.0))) }
         }
-        return cmds
+        return items
     }
 
     /** A faint line from every assigned vehicle to its task's next stop. */
@@ -189,35 +202,26 @@ class VehicleSceneParts(
         return cmds
     }
 
-    /** The first load's glyph on the cart, and the number aboard beside it when there is more than one (D2). */
-    fun loadCommands(loads: List<Long>, p: WorldPoint, vehicleSize: Double): List<DrawCmd> {
-        val cmds = ArrayList<DrawCmd>()
+    /** The loads aboard vehicle [vehicle]: the first load's type, seated on it, and how many there are. */
+    internal fun loadOn(loads: List<Long>, p: WorldPoint, vehicleSize: Double, vehicle: String): PlacedObject {
         val key = model.entityTypeOf(loads.first()) ?: DEFAULT_LOAD_TYPE
-        // Seated on a white disc: a load's class colour is often the vehicle's own, and would vanish into it.
-        cmds.add(DrawCmd.Circle(p.x, p.y, Extent.world(vehicleSize * 0.36, minPx = 2.5), fill = RgbaColor.WHITE))
-        cmds.add(
-            DrawCmd.Glyph(p.x, p.y, Extent.world(vehicleSize * 0.5, minPx = 3.0), style.objectShape(key), style.objectColor(key), style.objectImageRef(key))
+        return PlacedObject(
+            "entity/${loads.first()}", ObjectKind.LOAD, p.x, p.y, width = vehicleSize * 0.5, shape = style.objectShape(key),
+            color = style.objectColor(key), imageRef = style.objectImageRef(key), count = loads.size, parent = vehicle
         )
-        if (loads.size > 1) {
-            cmds.add(DrawCmd.Text(p.x, p.y, loads.size.toString(), LABEL, bold = true, screenOffsetX = 7.0, screenOffsetY = -6.0))
-        }
-        return cmds
     }
 
     /**
-     * A ring on a free-path fleet vehicle whose fleet has taken it out of work (failed, flat, under tow, out of
+     * The mark on a free-path fleet vehicle whose fleet has taken it out of work (failed, flat, under tow, out of
      * service) or is charging it. A free-path vehicle is drawn as a mover, and a broken-down mover otherwise
      * looks exactly like a parked one.
      */
-    fun fleetStateRing(name: String, t: Double, cx: Double, cy: Double, size: Double): DrawCmd? {
-        val state = vehicles.fleetStateAt(name, t)?.state ?: return null
-        val color = when (state) {
-            "CHARGING" -> CHARGING_RING
-            "FAILED", "OUT_OF_CHARGE", "UNDER_TOW", "OUT_OF_SERVICE" -> HALTED_RING
-            else -> return null
+    internal fun fleetStateMark(name: String, t: Double): StateMark? =
+        when (vehicles.fleetStateAt(name, t)?.state ?: return null) {
+            "CHARGING" -> StateMark(ObjectState.CHARGING, CHARGING_RING)
+            "FAILED", "OUT_OF_CHARGE", "UNDER_TOW", "OUT_OF_SERVICE" -> StateMark(ObjectState.OUT_OF_SERVICE, HALTED_RING)
+            else -> null
         }
-        return DrawCmd.Circle(cx, cy, Extent.world(size * 0.85, minPx = 6.5), stroke = color, strokeWidth = 2.0)
-    }
 
     private fun dist(a: WorldPoint, b: WorldPoint): Double = sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y))
 

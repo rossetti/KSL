@@ -41,6 +41,7 @@ import ksl.app.animation.replay.StorageMember
 import ksl.app.animation.replay.WorldPoint
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -74,6 +75,7 @@ class SceneBuilder(
 
     private val layout: AnimationLayout? = model.layout
     private val vehicleParts = VehicleSceneParts(model, style)
+    private val plan = PlanProjector(options)
 
     /**
      * The world rectangle a view should frame.
@@ -362,22 +364,22 @@ class SceneBuilder(
         layer("background", DrawSpace.WORLD, backgroundCommands())
         layer("paths", DrawSpace.WORLD, pathCommands())
         layer("guidePaths", DrawSpace.WORLD, vehicleParts.guidePathCommands(t, static))
-        layer("conveyors", DrawSpace.WORLD, conveyorCommands(t, static))
-        layer("stations", DrawSpace.WORLD, stationCommands())
-        layer("locations", DrawSpace.WORLD, locationCommands())
-        layer("queues", DrawSpace.WORLD, queueCommands(t, static))
-        layer("storages", DrawSpace.WORLD, storageCommands(t, static))
-        layer("resources", DrawSpace.WORLD, resourceCommands(t, static))
+        val objects = objectLayers(t, static).associate { it.first to plan.project(it.second) }
+        fun objectLayer(name: String) = objects[name]?.let { layer(name, DrawSpace.WORLD, it) }
+        objectLayer("conveyors")
+        objectLayer("stations")
+        objectLayer("locations")
+        objectLayer("queues")
+        objectLayer("storages")
+        objectLayer("resources")
         layer("displays", DrawSpace.WORLD, displayCommands(t, static))
-        if (!static) {
-            layer("entities", DrawSpace.WORLD, entityCommands(t))
-            if (options.showStationContents) layer("stationContents", DrawSpace.WORLD, stationContentCommands(t))
-            layer("agents", DrawSpace.WORLD, agentCommands(t))
-            if (options.showVectors) layer("vectors", DrawSpace.WORLD, vectorCommands(t))
-        }
+        objectLayer("entities")
+        objectLayer("stationContents")
+        objectLayer("agents")
+        if (options.showVectors && !static) layer("vectors", DrawSpace.WORLD, vectorCommands(t))
         if (options.showAssignments && !static) layer("assignments", DrawSpace.WORLD, vehicleParts.assignmentCommands(t))
-        layer("movers", DrawSpace.WORLD, moverCommands(t, static))
-        layer("transporters", DrawSpace.WORLD, vehicleParts.transporterCommands(t, static))
+        objectLayer("movers")
+        objectLayer("transporters")
         if (options.showMarkerPulses && !static) layer("pulses", DrawSpace.WORLD, pulseCommands(t))
         layer("labels", DrawSpace.WORLD, labelCommands(t, static))
         layer("clock", DrawSpace.WORLD, clockCommands(t, static))
@@ -385,6 +387,33 @@ class SceneBuilder(
         if (options.showTitle) layer("title", DrawSpace.SCREEN, titleCommands())
 
         return Scene(layers, worldBounds(), t)
+    }
+
+    /**
+     * The things in the world at time [t], in the order they are drawn: conveyor cells, stations, locations,
+     * queue members, storages and their members, resource units and their occupants, entities in free space,
+     * network entities (when station contents are shown), agents, movers with what they carry, and transporters
+     * with their loads. The plan view draws exactly these; another view can draw them its own way. [static]
+     * gives the skeleton at rest, with no replay state.
+     */
+    fun placedObjects(t: Double, static: Boolean = false): List<PlacedObject> =
+        objectLayers(t, static).flatMap { (_, items) -> items.mapNotNull { (it as? WorldItem.Placed)?.obj } }
+
+    /** The world layers made of placed objects, each with its flat floor geometry, in drawing order. */
+    private fun objectLayers(t: Double, static: Boolean): List<Pair<String, List<WorldItem>>> = buildList {
+        add("conveyors" to conveyorItems(t, static))
+        add("stations" to stationItems())
+        add("locations" to locationItems())
+        add("queues" to queueItems(t, static))
+        add("storages" to storageItems(t, static))
+        add("resources" to resourceItems(t, static))
+        if (!static) {
+            add("entities" to entityItems(t))
+            if (options.showStationContents) add("stationContents" to stationContentItems(t))
+            add("agents" to agentItems(t))
+        }
+        add("movers" to moverItems(t, static))
+        add("transporters" to vehicleParts.transporterItems(t, static))
     }
 
     // ── spatial context ─────────────────────────────────────────────────────────────────────────────
@@ -486,22 +515,27 @@ class SceneBuilder(
     // ── conveyors ───────────────────────────────────────────────────────────────────────────────────
 
     /** Belt cells along the routed geometry: occupied cells filled, empty cells outlined. */
-    private fun conveyorCommands(t: Double, static: Boolean): List<DrawCmd> {
-        val cmds = ArrayList<DrawCmd>()
+    private fun conveyorItems(t: Double, static: Boolean): List<WorldItem> {
+        val items = ArrayList<WorldItem>()
         for (name in model.conveyorNames) {
             val route = layout?.conveyors?.firstOrNull { it.conveyorName == name }
             val full = route?.let { RgbaColor.parse(it.color) } ?: BELT_FULL
             val occupied = if (static) emptySet() else model.conveyorOccupiedCellsAt(name, t)
             val maxCell = model.conveyorMaxCellOf(name)
-            val side = Extent.world((route?.width ?: DEFAULT_BELT_WIDTH) * 0.5, minPx = 3.0)
+            val side = (route?.width ?: DEFAULT_BELT_WIDTH) * 0.5
             for (cell in 0..maxCell) {
                 val p = model.conveyorCellPosition(name, cell) ?: continue
-                val half = (route?.width ?: DEFAULT_BELT_WIDTH) * 0.25
-                if (cell in occupied) {
-                    cmds.add(DrawCmd.Rect(p.x - half, p.y - half, side, side, fill = full))
-                } else {
-                    cmds.add(DrawCmd.Rect(p.x - half, p.y - half, side, side, stroke = BELT_EMPTY))
-                }
+                val taken = cell in occupied
+                items.add(
+                    WorldItem.Placed(
+                        PlacedObject(
+                            "conveyor/$name/$cell", ObjectKind.CONVEYOR_CELL, p.x, p.y, width = side, height = 0.0,
+                            color = if (taken) full else BELT_EMPTY,
+                            state = if (static) null else if (taken) ObjectState.OCCUPIED else ObjectState.EMPTY,
+                            parent = "conveyor/$name"
+                        )
+                    )
+                )
             }
             if (route?.showDirection == true && maxCell >= 2) {
                 val step = (maxCell / 4).coerceAtLeast(1)
@@ -510,7 +544,7 @@ class SceneBuilder(
                     val a = model.conveyorCellPosition(name, cell)
                     val b = model.conveyorCellPosition(name, cell + 1)
                     if (a != null && b != null) {
-                        cmds.add(DrawCmd.ArrowHead(a.x, a.y, b.x - a.x, b.y - a.y, full))
+                        items.add(WorldItem.Flat(DrawCmd.ArrowHead(a.x, a.y, b.x - a.x, b.y - a.y, full)))
                     }
                     cell += step
                 }
@@ -522,18 +556,18 @@ class SceneBuilder(
             if (c.conveyorName in model.conveyorNames) continue
             val color = RgbaColor.parse(c.color)
             for (route in conveyorRoutes(c)) {
-                cmds.add(
-                    DrawCmd.Polyline(route.map { it.x to it.y }, color, worldWidth = Extent.world(c.width, minPx = 2.0))
+                items.add(
+                    WorldItem.Flat(DrawCmd.Polyline(route.map { it.x to it.y }, color, worldWidth = Extent.world(c.width, minPx = 2.0)))
                 )
                 if (c.showDirection) {
                     for (i in 0 until route.size - 1) {
                         val p = route[i]; val q = route[i + 1]
-                        cmds.add(DrawCmd.ArrowHead((p.x + q.x) / 2.0, (p.y + q.y) / 2.0, q.x - p.x, q.y - p.y, color))
+                        items.add(WorldItem.Flat(DrawCmd.ArrowHead((p.x + q.x) / 2.0, (p.y + q.y) / 2.0, q.x - p.x, q.y - p.y, color)))
                     }
                 }
             }
         }
-        return cmds
+        return items
     }
 
     // ── placement markers ───────────────────────────────────────────────────────────────────────────
@@ -563,18 +597,16 @@ class SceneBuilder(
     }
 
     /** A network station: a filled dot. */
-    private fun stationCommands(): List<DrawCmd> =
-        layout?.stations?.map { DrawCmd.Circle(it.position.x, it.position.y, MARKER_RADIUS, fill = MARKER) }
-            ?: emptyList()
+    private fun stationItems(): List<WorldItem> =
+        layout?.stations?.map {
+            WorldItem.Placed(PlacedObject("station/${it.stationName}", ObjectKind.STATION, it.position.x, it.position.y, width = 0.0, color = MARKER))
+        } ?: emptyList()
 
     /** A spatial location: an open square, deliberately distinct from a station's filled dot. */
-    private fun locationCommands(): List<DrawCmd> =
+    private fun locationItems(): List<WorldItem> =
         layout?.locations?.mapNotNull { loc ->
             val p = loc.position ?: return@mapNotNull null // unplaced -> nothing to draw
-            DrawCmd.Rect(
-                p.x, p.y, LOCATION_SIDE, LOCATION_SIDE,
-                stroke = MARKER, strokeWidth = 1.5, centered = true
-            )
+            WorldItem.Placed(PlacedObject("location/${loc.locationName}", ObjectKind.LOCATION, p.x, p.y, width = 0.0, color = MARKER))
         } ?: emptyList()
 
     // ── queues ──────────────────────────────────────────────────────────────────────────────────────
@@ -583,32 +615,36 @@ class SceneBuilder(
      * A queue as a persistent "line with a head bar", plus its identified members growing from the head.
      * Drawing the extent even when the queue is empty keeps it visible and selectable while authoring.
      */
-    private fun queueCommands(t: Double, static: Boolean): List<DrawCmd> {
+    private fun queueItems(t: Double, static: Boolean): List<WorldItem> {
         val l = layout ?: return emptyList()
-        val cmds = ArrayList<DrawCmd>()
+        val items = ArrayList<WorldItem>()
         for (q in l.queues) {
             val rad = q.growthDegrees.toRadians()
             val dx = cos(rad)
             val dy = sin(rad)
             if (options.showQueueExtents) {
                 val run = q.spacing * q.maxShown.coerceAtLeast(1)
-                cmds.add(
-                    DrawCmd.Polyline(
-                        listOf(q.position.x to q.position.y, (q.position.x + run * dx) to (q.position.y + run * dy)),
-                        QUEUE_LINE
+                items.add(
+                    WorldItem.Flat(
+                        DrawCmd.Polyline(
+                            listOf(q.position.x to q.position.y, (q.position.x + run * dx) to (q.position.y + run * dy)),
+                            QUEUE_LINE
+                        )
                     )
                 )
                 // The head bar sits perpendicular to the growth direction, marking the front of the line.
                 val px = -dy
                 val py = dx
                 val half = QUEUE_HEAD_BAR / 2
-                cmds.add(
-                    DrawCmd.Polyline(
-                        listOf(
-                            (q.position.x - px * half) to (q.position.y - py * half),
-                            (q.position.x + px * half) to (q.position.y + py * half)
-                        ),
-                        QUEUE_HEAD, width = 1.5
+                items.add(
+                    WorldItem.Flat(
+                        DrawCmd.Polyline(
+                            listOf(
+                                (q.position.x - px * half) to (q.position.y - py * half),
+                                (q.position.x + px * half) to (q.position.y + py * half)
+                            ),
+                            QUEUE_HEAD, width = 1.5
+                        )
                     )
                 )
             }
@@ -625,15 +661,20 @@ class SceneBuilder(
                 // A member is never wider than its slot, or a queue laid out at a small world scale draws its
                 // members as one overlapping blob.
                 val dot = minOf(QUEUE_DOT_SIZE, q.spacing * 0.9)
-                if (key != null) {
-                    cmds.add(glyphFor(key, cx, cy, dot))
-                } else {
-                    // Length known but membership not identified: an anonymous dot still shows the queue filling.
-                    cmds.add(DrawCmd.Circle(cx, cy, Extent.world(dot / 2, minPx = 1.5), fill = QUEUE_HEAD))
-                }
+                val parent = "queue/${q.queueName}"
+                items.add(
+                    WorldItem.Placed(
+                        if (key != null) {
+                            placed(entityId(id), ObjectKind.QUEUE_MEMBER, key, cx, cy, dot, parent = parent)
+                        } else {
+                            // Length known but membership not identified: an anonymous dot still shows the queue filling.
+                            PlacedObject("$parent/$i", ObjectKind.QUEUE_MEMBER, cx, cy, width = dot, color = QUEUE_HEAD, parent = parent)
+                        }
+                    )
+                )
             }
         }
-        return cmds
+        return items
     }
 
     // ── resources ───────────────────────────────────────────────────────────────────────────────────
@@ -642,9 +683,9 @@ class SceneBuilder(
      * A resource as one cell per unit of capacity, colored by state, with the entity occupying each busy
      * unit drawn inside it. A single-capacity resource is one cell, which is the common case.
      */
-    private fun resourceCommands(t: Double, static: Boolean): List<DrawCmd> {
+    private fun resourceItems(t: Double, static: Boolean): List<WorldItem> {
         val l = layout ?: return emptyList()
-        val cmds = ArrayList<DrawCmd>()
+        val items = ArrayList<WorldItem>()
         for (res in l.resources) {
             val snap = if (static) null else model.resourceStateAt(res.resourceName, t)
             val capacity = (snap?.capacity ?: 1).coerceAtLeast(1)
@@ -653,10 +694,26 @@ class SceneBuilder(
             val units = if (static) emptyList() else model.resourceUnitsAt(res.resourceName, t)
             val failed = state?.contains("Fail", ignoreCase = true) == true
             val inactive = state?.contains("Inactive", ignoreCase = true) == true
+            fun unitState(unitBusy: Boolean): ObjectState? = when {
+                snap == null -> null
+                failed -> ObjectState.FAILED
+                inactive -> ObjectState.INACTIVE
+                unitBusy -> ObjectState.BUSY
+                else -> ObjectState.IDLE
+            }
 
             if (capacity <= 1) {
-                cmds.add(resourceCell(res, res.position.x, res.position.y, res.size, style.resourceImageRef(res, state), style.resourceColor(res, state)))
-                units.firstOrNull()?.let { cmds.add(unitOccupant(it, res.position.x, res.position.y, res.size)) }
+                val id = "resource/${res.resourceName}/0"
+                items.add(
+                    WorldItem.Placed(
+                        PlacedObject(
+                            id, ObjectKind.RESOURCE_UNIT, res.position.x, res.position.y, width = res.size,
+                            color = style.resourceColor(res, state), imageRef = style.resourceImageRef(res, state),
+                            state = unitState(busy > 0), parent = "resource/${res.resourceName}"
+                        )
+                    )
+                )
+                units.firstOrNull()?.let { items.add(WorldItem.Placed(unitOccupant(it, res.position.x, res.position.y, res.size, id))) }
             } else {
                 // Units laid out in a row centered on the element's position.
                 val x0 = res.position.x - capacity * res.size / 2
@@ -675,36 +732,26 @@ class SceneBuilder(
                         else -> RgbaColor.parse(res.idleColor)
                     }
                     val cx = x0 + i * res.size + res.size / 2
-                    cmds.add(resourceCell(res, cx, res.position.y, res.size, image, color))
-                    units.getOrNull(i)?.let { cmds.add(unitOccupant(it, cx, res.position.y, res.size)) }
+                    val id = "resource/${res.resourceName}/$i"
+                    items.add(
+                        WorldItem.Placed(
+                            PlacedObject(
+                                id, ObjectKind.RESOURCE_UNIT, cx, res.position.y, width = res.size, color = color,
+                                imageRef = image, state = unitState(unitBusy), parent = "resource/${res.resourceName}"
+                            )
+                        )
+                    )
+                    units.getOrNull(i)?.let { items.add(WorldItem.Placed(unitOccupant(it, cx, res.position.y, res.size, id))) }
                 }
             }
         }
-        return cmds
-    }
-
-    private fun resourceCell(
-        res: ResourceLayoutElement, cx: Double, cy: Double, side: Double, imageRef: String?, color: RgbaColor
-    ): DrawCmd {
-        val half = side / 2
-        return if (imageRef != null) {
-            DrawCmd.Image(
-                cx - half, cy - half, Extent.world(side, minPx = 6.0), Extent.world(side, minPx = 6.0), imageRef,
-                fallbackFill = color
-            )
-        } else {
-            DrawCmd.Rect(
-                cx - half, cy - half,
-                Extent.world(side, minPx = 6.0), Extent.world(side, minPx = 6.0),
-                fill = color, stroke = RgbaColor.BLACK
-            )
-        }
+        return items
     }
 
     /** The entity in a busy unit, drawn as its typed glyph inside the cell. */
-    private fun unitOccupant(id: Long, cx: Double, cy: Double, cell: Double): DrawCmd {
+    private fun unitOccupant(id: Long, cx: Double, cy: Double, cell: Double, unit: String): PlacedObject {
         val key = model.entityTypeOf(id) ?: model.networkEntityTypeOf(id) ?: DEFAULT_TYPE
-        return glyphFor(key, cx, cy, cell * 0.6)
+        return placed(entityId(id), ObjectKind.OCCUPANT, key, cx, cy, cell * 0.6, parent = unit)
     }
 
     // ── entities ────────────────────────────────────────────────────────────────────────────────────
@@ -716,21 +763,20 @@ class SceneBuilder(
      * appears inside its resource's unit cell, waiting it appears as one of its queue's members, and in a
      * placed storage it appears in that storage.
      */
-    private fun entityCommands(t: Double): List<DrawCmd> {
-        val cmds = ArrayList<DrawCmd>()
+    private fun entityItems(t: Double): List<WorldItem> {
+        val items = ArrayList<WorldItem>()
         for (e in model.entitiesAt(t)) {
-            // Blocked at a conveyor entry: draw at the entry, ringed, so the blockage is visible.
+            // Blocked at a conveyor entry: drawn at the entry and marked, so the blockage is visible.
             val blockedLoc = model.entityBlockedLocationAt(e.id, t)
             if (blockedLoc != null) {
                 val pos = layout?.stations?.firstOrNull { it.stationName == blockedLoc }?.position
                     ?: layout?.locations?.firstOrNull { it.locationName == blockedLoc }?.position
                 if (pos != null) {
                     val size = style.objectSize(e.typeName)
-                    cmds.add(glyphFor(e.typeName, pos.x, pos.y, size, processColorOf(e.id, t)))
-                    cmds.add(
-                        DrawCmd.Circle(
-                            pos.x, pos.y, Extent.world(size * 0.75, minPx = 5.5),
-                            stroke = RgbaColor.RED, strokeWidth = 2.0
+                    items.add(
+                        WorldItem.Placed(
+                            placed(entityId(e.id), ObjectKind.ENTITY, e.typeName, pos.x, pos.y, size, processColorOf(e.id, t))
+                                .copy(state = ObjectState.BLOCKED, marks = listOf(StateMark(ObjectState.BLOCKED, RgbaColor.RED)))
                         )
                     )
                     continue
@@ -743,9 +789,9 @@ class SceneBuilder(
             if (storageKey != null && layout?.storages?.any { it.suspensionName == storageKey } == true) continue
             val p = model.entityPositionAt(e.id, t) ?: continue
             if (p.x.isNaN() || p.y.isNaN()) continue
-            cmds.add(glyphFor(e.typeName, p.x, p.y, style.objectSize(e.typeName), processColorOf(e.id, t)))
+            items.add(WorldItem.Placed(placed(entityId(e.id), ObjectKind.ENTITY, e.typeName, p.x, p.y, style.objectSize(e.typeName), processColorOf(e.id, t))))
         }
-        return cmds
+        return items
     }
 
     /** Tint by the entity's current process when the layout declares one, else by its type. */
@@ -755,10 +801,10 @@ class SceneBuilder(
      * Station-network QObjects at their current station, or sliding along the connector while in transit.
      * Several at one station would coincide exactly, so they are stacked apart.
      */
-    private fun stationContentCommands(t: Double): List<DrawCmd> {
+    private fun stationContentItems(t: Double): List<WorldItem> {
         val l = layout ?: return emptyList()
         if (l.stations.isEmpty()) return emptyList()
-        val cmds = ArrayList<DrawCmd>()
+        val items = ArrayList<WorldItem>()
         val perStation = HashMap<String, Int>()
         for (id in model.networkEntitiesAt(t)) {
             val key = model.networkEntityTypeOf(id) ?: DEFAULT_TYPE
@@ -771,9 +817,14 @@ class SceneBuilder(
             } else {
                 model.networkEntityTransitAt(id, t) ?: continue
             }
-            cmds.add(glyphFor(key, pos.x, pos.y, style.objectSize(key)))
+            items.add(
+                WorldItem.Placed(
+                    placed(entityId(id), ObjectKind.NETWORK_ENTITY, key, pos.x, pos.y, style.objectSize(key),
+                        parent = stationName?.let { "station/$it" })
+                )
+            )
         }
-        return cmds
+        return items
     }
 
     // ── agents ──────────────────────────────────────────────────────────────────────────────────────
@@ -785,10 +836,10 @@ class SceneBuilder(
      * a cell to sit in the middle of their cell. And agents that coincide are fanned onto a small ring, so
      * a crowd at one spot reads as a crowd instead of a single glyph.
      */
-    private fun agentCommands(t: Double): List<DrawCmd> {
-        val cmds = ArrayList<DrawCmd>()
+    private fun agentItems(t: Double): List<WorldItem> {
+        val items = ArrayList<WorldItem>()
         val gridOffset = gridDrawOffset()
-        val showHeading = options.showHeadings && gridOffset == 0.0 // headings only make sense for continuous movers
+        val continuous = gridOffset == 0.0 // a heading only makes sense for a continuous mover
         val drawn = ArrayList<DrawnAgent>()
         for (name in model.agentNames) {
             if (!model.agentPresentAt(name, t)) continue
@@ -797,45 +848,32 @@ class SceneBuilder(
             val key = model.agentTypeOf(name) ?: name
             val color = style.agentStateColor(model.agentStateAt(name, t)) ?: style.objectColor(key)
             val wrapped = model.torusBounds?.wrap(WorldPoint(p.x, p.y, p.z)) ?: p
-            drawn.add(
-                DrawnAgent(
-                    key, color,
-                    WorldPoint(wrapped.x + gridOffset, wrapped.y + gridOffset, wrapped.z),
-                    if (showHeading) model.agentVelocityAt(name, t) else null
-                )
-            )
+            val heading = if (continuous) model.agentVelocityAt(name, t)?.takeIf { hypot(it.x, it.y) > 0.0 }?.let { atan2(it.y, it.x) } else null
+            drawn.add(DrawnAgent(name, key, color, WorldPoint(wrapped.x + gridOffset, wrapped.y + gridOffset, wrapped.z), heading))
         }
         for (group in coLocatedGroups(drawn, { it.pos }, { style.objectSize(it.key) })) {
             group.forEachIndexed { j, a ->
                 val size = style.objectSize(a.key)
                 val (ox, oy) = fanRingOffset(j, group.size, size * 0.6)
-                val cx = a.pos.x + ox
-                val cy = a.pos.y + oy
-                cmds.add(
-                    DrawCmd.Glyph(cx, cy, Extent.world(size, minPx = 3.0), style.objectShape(a.key), a.color, style.objectImageRef(a.key))
-                )
-                a.velocity?.let { v ->
-                    val mag = hypot(v.x, v.y)
-                    if (mag > 0.0) {
-                        val len = size
-                        cmds.add(
-                            DrawCmd.Polyline(
-                                listOf(cx to cy, (cx + v.x / mag * len) to (cy + v.y / mag * len)),
-                                RgbaColor.BLACK, width = 1.5
-                            )
+                items.add(
+                    WorldItem.Placed(
+                        PlacedObject(
+                            "agent/${a.name}", ObjectKind.AGENT, a.pos.x + ox, a.pos.y + oy, a.pos.z, heading = a.heading,
+                            width = size, shape = style.objectShape(a.key), color = a.color, imageRef = style.objectImageRef(a.key)
                         )
-                    }
-                }
+                    )
+                )
             }
         }
-        return cmds
+        return items
     }
 
     private class DrawnAgent(
+        val name: String,
         val key: String,
         val color: RgbaColor,
         val pos: WorldPoint,
-        val velocity: WorldPoint?
+        val heading: Double?
     )
 
     /**
@@ -856,9 +894,9 @@ class SceneBuilder(
      * base, else at their parked position. While transporting, the mover is ringed and the carried entity
      * is drawn on it, so "carrying" reads even when no busy color or image is configured.
      */
-    private fun moverCommands(t: Double, static: Boolean): List<DrawCmd> {
+    private fun moverItems(t: Double, static: Boolean): List<WorldItem> {
         val l = layout ?: return emptyList()
-        val cmds = ArrayList<DrawCmd>()
+        val items = ArrayList<WorldItem>()
         val drawn = ArrayList<Triple<MovableResourceLayoutElement, WorldPoint, Boolean>>()
         for (mr in l.movableResources) {
             val moving = if (static) null else model.spatialElementPositionAt(mr.name, t)
@@ -872,25 +910,39 @@ class SceneBuilder(
                 val (ox, oy) = fanRingOffset(j, group.size, mr.size * MOVER_FAN_SHARE)
                 val cx = pos.x + ox
                 val cy = pos.y + oy
+                val id = "mover/${mr.name}"
                 val color = RgbaColor.parse((if (transporting) mr.busyColor else null) ?: mr.color)
                 val image = (if (transporting) mr.busyImage else mr.idleImage) ?: mr.imageRef
-                cmds.add(DrawCmd.Glyph(cx, cy, Extent.world(mr.size, minPx = 3.0), mr.shape, color, image))
+                val marks = ArrayList<StateMark>()
+                if (transporting) marks.add(StateMark(ObjectState.CARRYING, mr.busyColor?.let { RgbaColor.parse(it) } ?: MOVER_BUSY_RING))
+                val fleet = if (static) null else vehicleParts.fleetStateMark(mr.name, t)
+                fleet?.let { marks.add(it) }
+                items.add(
+                    WorldItem.Placed(
+                        PlacedObject(
+                            id, ObjectKind.MOVER, cx, cy, width = mr.size, shape = mr.shape, color = color, imageRef = image,
+                            state = when {
+                                static -> null
+                                fleet != null -> fleet.state
+                                transporting -> ObjectState.CARRYING
+                                else -> ObjectState.IDLE
+                            },
+                            marks = marks
+                        )
+                    )
+                )
                 val aboard = if (static) emptyList() else model.vehicles.loadsAboardAt(mr.name, t)
-                if (transporting) {
-                    val ringColor = mr.busyColor?.let { RgbaColor.parse(it) } ?: MOVER_BUSY_RING
-                    cmds.add(DrawCmd.Circle(cx, cy, Extent.world(mr.size * 0.7, minPx = 5.6), stroke = ringColor, strokeWidth = 1.0))
-                    if (aboard.isEmpty()) {
-                        val ms = model.moverStateAt(mr.name, t)
-                        val key = ms?.carriedEntityId?.let { model.entityTypeOf(it) } ?: ms?.carriedEntityType ?: DEFAULT_TYPE
-                        cmds.add(glyphFor(key, cx, cy, mr.size * 0.55))
-                    }
+                if (transporting && aboard.isEmpty()) {
+                    val ms = model.moverStateAt(mr.name, t)
+                    val key = ms?.carriedEntityId?.let { model.entityTypeOf(it) } ?: ms?.carriedEntityType ?: DEFAULT_TYPE
+                    val carriedId = ms?.carriedEntityId?.let { entityId(it) } ?: "$id/carried"
+                    items.add(WorldItem.Placed(placed(carriedId, ObjectKind.OCCUPANT, key, cx, cy, mr.size * 0.55, parent = id)))
                 }
                 // A fleet vehicle's loads are known from boarding, whatever its mover mode says.
-                if (aboard.isNotEmpty()) cmds.addAll(vehicleParts.loadCommands(aboard, WorldPoint(cx, cy), mr.size))
-                if (!static) vehicleParts.fleetStateRing(mr.name, t, cx, cy, mr.size)?.let { cmds.add(it) }
+                if (aboard.isNotEmpty()) items.add(WorldItem.Placed(vehicleParts.loadOn(aboard, WorldPoint(cx, cy), mr.size, id)))
             }
         }
-        return cmds
+        return items
     }
 
     /** A mover's at-rest position: its home base's placed position, else its parked position. */
@@ -1224,66 +1276,60 @@ class SceneBuilder(
      * COUNT style — it degrades to a count and a capacity gauge, because a hundred glyphs in a small box
      * conveys less than the number does.
      */
-    private fun storageCommands(t: Double, static: Boolean): List<DrawCmd> {
+    private fun storageItems(t: Double, static: Boolean): List<WorldItem> {
         val l = layout ?: return emptyList()
-        val cmds = ArrayList<DrawCmd>()
+        val items = ArrayList<WorldItem>()
         for (st in l.storages) {
             val members = if (static) emptyList() else model.storageMembersAt(st.suspensionName, t)
-            cmds.add(
-                DrawCmd.Rect(
-                    st.position.x, st.position.y,
-                    Extent.world(st.width, minPx = 12.0), Extent.world(st.height, minPx = 10.0),
-                    fill = STORAGE_FILL, stroke = STORAGE_BORDER
-                )
-            )
-            cmds.add(
-                DrawCmd.Text(
-                    st.position.x, st.position.y, "${st.label ?: st.suspensionName} (${members.size})",
-                    RgbaColor.DARK_GRAY, screenOffsetY = -6.0
-                )
-            )
-            if (members.isEmpty()) continue
-
-            if (st.style == StorageStyle.COUNT || members.size > st.maxShown) {
-                // Degraded view: a proportional gauge instead of a crowd of glyphs.
-                val fraction = if (st.capacity > 0) (members.size.toDouble() / st.capacity).coerceIn(0.0, 1.0) else 1.0
-                cmds.add(
-                    DrawCmd.Rect(
-                        st.position.x, st.position.y,
-                        Extent.world(st.width * fraction), Extent.world(st.height * 0.35),
-                        fill = QUEUE_HEAD
+            val id = "storage/${st.suspensionName}"
+            val gauge = members.isNotEmpty() && (st.style == StorageStyle.COUNT || members.size > st.maxShown)
+            // Degraded view: a proportional gauge instead of a crowd of glyphs.
+            val level = if (!gauge) null
+                else if (st.capacity > 0) (members.size.toDouble() / st.capacity).coerceIn(0.0, 1.0) else 1.0
+            items.add(
+                WorldItem.Placed(
+                    PlacedObject(
+                        id, ObjectKind.STORAGE, st.position.x + st.width / 2, st.position.y + st.height / 2,
+                        width = st.width, depth = st.height, height = 0.0, color = STORAGE_FILL,
+                        caption = "${st.label ?: st.suspensionName} (${members.size})", level = level, count = members.size
                     )
                 )
-                continue
-            }
+            )
+            if (members.isEmpty() || gauge) continue
 
             val rad = st.growthDegrees.toRadians()
             val dx = cos(rad)
             val dy = sin(rad)
-            fun glyph(member: StorageMember, x: Double, y: Double) {
-                val key = model.entityTypeOf(member.entityId) ?: DEFAULT_TYPE
-                if (st.byType) cmds.add(glyphFor(key, x, y, STORAGE_GLYPH))
-                else cmds.add(DrawCmd.Circle(x, y, Extent.world(STORAGE_GLYPH / 2, minPx = 2.0), fill = QUEUE_HEAD))
+            fun member(m: StorageMember, x: Double, y: Double) {
+                val key = model.entityTypeOf(m.entityId) ?: DEFAULT_TYPE
+                items.add(
+                    WorldItem.Placed(
+                        if (st.byType) placed(entityId(m.entityId), ObjectKind.STORAGE_MEMBER, key, x, y, STORAGE_GLYPH, parent = id)
+                        else PlacedObject(entityId(m.entityId), ObjectKind.STORAGE_MEMBER, x, y, width = STORAGE_GLYPH, color = QUEUE_HEAD, parent = id)
+                    )
+                )
             }
             when (st.style) {
                 // Each member drifts from entry to exit as its delay elapses, so progress is visible.
                 StorageStyle.PROGRESS_BELT -> {
-                    cmds.add(
-                        DrawCmd.Polyline(
-                            listOf(st.position.x to st.position.y,
-                                (st.position.x + st.width * dx) to (st.position.y + st.width * dy)),
-                            BELT_EMPTY
+                    items.add(
+                        WorldItem.Flat(
+                            DrawCmd.Polyline(
+                                listOf(st.position.x to st.position.y,
+                                    (st.position.x + st.width * dx) to (st.position.y + st.width * dy)),
+                                BELT_EMPTY
+                            )
                         )
                     )
                     for (m in members) {
                         val span = m.arrivalTime - m.startTime
                         val progress = if (span > 0.0) ((t - m.startTime) / span).coerceIn(0.0, 1.0) else 0.0
-                        glyph(m, st.position.x + progress * st.width * dx, st.position.y + progress * st.width * dy)
+                        member(m, st.position.x + progress * st.width * dx, st.position.y + progress * st.width * dy)
                     }
                 }
                 StorageStyle.LINE ->
                     members.forEachIndexed { i, m ->
-                        glyph(m, st.position.x + i * st.spacing * dx, st.position.y + i * st.spacing * dy)
+                        member(m, st.position.x + i * st.spacing * dx, st.position.y + i * st.spacing * dy)
                     }
                 // Jittered by a hash of the entity id, so a pile looks like a pile and does not shimmer
                 // between frames the way a random offset would.
@@ -1297,19 +1343,19 @@ class SceneBuilder(
                         val h = (m.entityId * 1103515245L + 12345L) and 0x7fffffffL
                         val angle = (h % 360).toDouble() * PI / 180.0
                         val rr = ((h / 360) % 100).toDouble() / 100.0 * radius
-                        glyph(m, cx + rr * cos(angle), cy + rr * sin(angle))
+                        member(m, cx + rr * cos(angle), cy + rr * sin(angle))
                     }
                 }
                 else -> { // PACKED_REGION
                     val cell = (STORAGE_GLYPH + st.spacing * 0.4).coerceAtLeast(STORAGE_GLYPH + 1.0)
                     val cols = (st.width / cell).toInt().coerceAtLeast(1)
                     members.forEachIndexed { i, m ->
-                        glyph(m, st.position.x + (i % cols + 0.5) * cell, st.position.y + (i / cols + 0.5) * cell)
+                        member(m, st.position.x + (i % cols + 0.5) * cell, st.position.y + (i / cols + 0.5) * cell)
                     }
                 }
             }
         }
-        return cmds
+        return items
     }
 
     /** Per-element name and value labels, honoring the layout's overrides. */
@@ -1466,13 +1512,16 @@ class SceneBuilder(
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────────────────
 
-    private fun glyphFor(typeName: String, cx: Double, cy: Double, size: Double, colorOverride: RgbaColor? = null): DrawCmd =
-        DrawCmd.Glyph(
-            cx, cy, Extent.world(size, minPx = 3.0),
-            style.objectShape(typeName),
-            colorOverride ?: style.objectColor(typeName),
-            style.objectImageRef(typeName)
-        )
+    /** An object drawn as its type's glyph, in its type's colour unless [colorOverride] is given. */
+    private fun placed(
+        id: String, kind: ObjectKind, typeName: String, cx: Double, cy: Double, size: Double,
+        colorOverride: RgbaColor? = null, parent: String? = null
+    ): PlacedObject = PlacedObject(
+        id, kind, cx, cy, width = size, shape = style.objectShape(typeName),
+        color = colorOverride ?: style.objectColor(typeName), imageRef = style.objectImageRef(typeName), parent = parent
+    )
+
+    private fun entityId(id: Long): String = "entity/$id"
 
     private fun Double.toRadians(): Double = this * PI / 180.0
 
