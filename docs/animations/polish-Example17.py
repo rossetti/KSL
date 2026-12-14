@@ -14,6 +14,7 @@ a thing you can see by looking at a resource: a blocked server and a busy server
 whole polish is naming the three queues so that the blockage is readable, because in this model each queue
 means something quite different and none of them is what its name says.
 """
+import polishkit as kit
 import json, pathlib, collections
 
 SRC = pathlib.Path("build/showcase/Example17TandemBlocking.lay.json")
@@ -99,6 +100,12 @@ d["plots"] = [
      "windowDuration": None}
 ]
 
+# Seen from one corner, a queue waits on the far side of its station, so a block as tall as it is wide would
+# stand in front of the parts waiting for it. Work stations are benches: a third of their width high.
+d["appearance"] = [kit.look("RESOURCE", r["resourceName"], height=round(SIZE / 3, 1)) for r in d["resources"]]
+# From above, where a replay opens, and from above one corner, with things standing up.
+kit.plan_and_isometric(d, captions=(
+    "waiting to start", "finished stage 1 —", "stage 1 is blocked", "in the buffer,", "waiting for stage 2"))
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(d, indent=1))
 print(f"wrote {OUT}  ({int(W)}x{int(H)}, queue peaks "

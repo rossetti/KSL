@@ -1,6 +1,6 @@
 package ksl.examples.general.animationbundle.showcase
 
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.LayoutDocument
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipFile
@@ -23,8 +23,8 @@ import kotlin.io.path.name
  *
  * TOML, not JSON, because `.lay.toml` is what the animation app writes when a student saves a layout: ours
  * and theirs should be the same kind of file, and it is the readable one to open in an editor. The
- * conversion goes through `AnimationLayout` itself, so the shipped form is by construction something the
- * app can read back.
+ * conversion goes through the app's own layout document, so the shipped form is by construction something
+ * the app can read back, with the layers, areas, views and appearance the polished document states.
  */
 object LayoutPublisher {
 
@@ -41,7 +41,8 @@ object LayoutPublisher {
                 continue
             }
             val out = target.resolve("$modelId.lay.toml")
-            AnimationLayout.read(source).writeTomlToFile(out)
+            // The whole document: the layout, and its layers, areas, views and appearance.
+            LayoutDocument.read(source).write(out)
             written.add(out)
         }
 

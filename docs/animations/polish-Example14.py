@@ -45,4 +45,6 @@ d["background"] = [
 d["bars"] = [
     kit.bar("Nurse:WIP", 36.0, 330.0, 330.0, 24.0, facts.scale_for("Nurse:WIP"), "Patients in the clinic"),
 ]
+# From above, where a replay opens, and from above one corner, with things standing up.
+kit.plan_and_isometric(d)
 kit.save(d, "Example14AnnotatedClinic")

@@ -13,23 +13,23 @@ storages = [  ]
 processColors = {  }
 conveyors = [  ]
 spaceGeometry = [  ]
+guidedPaths = [  ]
+guidedTransporters = [  ]
+areas = [  ]
+appearance = [  ]
 
 [[objectClasses]]
 typeName = "Part"
 shape = "CIRCLE"
 color = "#1f77b4"
 size = 19.8
-imageRef = null
-label = null
 
 [[background]]
 kind = "TEXT"
 text = "Parts flow left to right: Diagnostics → tests → Repair."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.9
-fontFamily = null
 
 [[background.points]]
 x = 30.0
@@ -41,9 +41,7 @@ kind = "TEXT"
 text = "Station spacing is the model's own distance matrix; triangles are the 3 transport workers."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.9
-fontFamily = null
 
 [[background.points]]
 x = 30.0
@@ -216,10 +214,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -234,10 +228,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -252,10 +242,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -270,10 +256,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -288,10 +270,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -327,44 +305,22 @@ name = "TransportWorkerPool:R1"
 shape = "TRIANGLE"
 color = "#ff7f0e"
 size = 25.1
-imageRef = null
-label = null
-position = null
-busyColor = null
-idleImage = null
-busyImage = null
-homeBase = null
 
 [[movableResources]]
 name = "TransportWorkerPool:R2"
 shape = "TRIANGLE"
 color = "#9467bd"
 size = 25.1
-imageRef = null
-label = null
-position = null
-busyColor = null
-idleImage = null
-busyImage = null
-homeBase = null
 
 [[movableResources]]
 name = "TransportWorkerPool:R3"
 shape = "TRIANGLE"
 color = "#17becf"
 size = 25.1
-imageRef = null
-label = null
-position = null
-busyColor = null
-idleImage = null
-busyImage = null
-homeBase = null
 
 [[labels]]
 kind = "LOCATION"
 name = "DiagnosticStation"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -375,7 +331,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "TestStation1"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -386,7 +341,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "TestStation2"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -397,7 +351,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "RepairStation"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -408,7 +361,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "TestStation3"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -474,7 +426,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "DiagnosticWorkers:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -485,7 +436,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "Test1:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -496,7 +446,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "Test2:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -507,7 +456,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "Test3:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -518,7 +466,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "RepairWorkers:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -529,7 +476,6 @@ valueVisible = true
 [[labels]]
 kind = "MOVABLE_RESOURCE"
 name = "TransportWorkerPool:R1"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -540,7 +486,6 @@ valueVisible = true
 [[labels]]
 kind = "MOVABLE_RESOURCE"
 name = "TransportWorkerPool:R2"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -551,7 +496,6 @@ valueVisible = true
 [[labels]]
 kind = "MOVABLE_RESOURCE"
 name = "TransportWorkerPool:R3"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -603,3 +547,38 @@ label = "TestStation3"
 x = 703.1
 y = 190.0
 z = 0.0
+
+[[layers]]
+name = "Notes"
+visible = true
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "0"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "1"
+
+[[layers]]
+name = "Read-outs"
+visible = true
+
+[[layers.members]]
+kind = "BAR"
+name = "NumInSystem"
+
+[[views]]
+name = "Plan"
+projection = "PLAN"
+hiddenLayers = [  ]
+collapsedAreas = [  ]
+
+[[views]]
+name = "Isometric"
+projection = "ISOMETRIC"
+hiddenLayers = [
+    "Notes",
+    "Read-outs"
+]
+collapsedAreas = [  ]

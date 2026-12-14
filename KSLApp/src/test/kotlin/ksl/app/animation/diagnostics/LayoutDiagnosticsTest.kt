@@ -120,6 +120,28 @@ class LayoutDiagnosticsTest {
     }
 
     @Test
+    @DisplayName("queue-under-resource: a queue that, at a length it reaches, runs under another machine")
+    fun aQueueRunsUnderAnotherMachine() {
+        // Polisher:Q grows left from 505 twelve apart: its 21st to 23rd members fall on Cutter (230 to 270).
+        val long = clean.queue("Polisher:Q") { it.copy(maxShown = 30) }
+        val reaches = { n: Int -> run(AnimationEvent.QueueLengthChanged(6.0, "Polisher:Q", n), AnimationEvent.QueueLengthChanged(7.0, "Polisher:Q", 0)) }
+        val found = of(LayoutCheck.QUEUE_UNDER_RESOURCE, long, reaches(30)).single()
+        assertEquals("Polisher:Q", found.name)
+        assertEquals("Cutter", found.other)
+        assertEquals(null, found.fix, "whether to turn, shorten or move it is the author's call")
+        assertTrue(of(LayoutCheck.QUEUE_UNDER_RESOURCE, long, reaches(20)).isEmpty(), "twenty stay clear of the Cutter")
+        assertTrue(
+            of(LayoutCheck.QUEUE_UNDER_RESOURCE, long.queue("Polisher:Q") { it.copy(maxShown = 20) }, reaches(30)).isEmpty(),
+            "only the members drawn count"
+        )
+        // A queue grown back across its own machine is the queue-direction defect, reported there with its fix.
+        val inward = clean.queue("Cutter:Q") { it.copy(growthDegrees = 0.0, maxShown = 6) }
+        val cutterReaches = run(AnimationEvent.QueueLengthChanged(6.0, "Cutter:Q", 6), AnimationEvent.QueueLengthChanged(7.0, "Cutter:Q", 0))
+        assertTrue(of(LayoutCheck.QUEUE_UNDER_RESOURCE, inward, cutterReaches).isEmpty(), "its own machine is not another's")
+        assertEquals(1, of(LayoutCheck.QUEUE_DIRECTION, inward, cutterReaches).size)
+    }
+
+    @Test
     @DisplayName("mover-on-resource: a place where movers stand inside a machine, fixed by moving the machine and its queue")
     fun moverOnResource() {
         val withMover = clean.copy(

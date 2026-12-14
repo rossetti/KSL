@@ -30,13 +30,15 @@ form cannot drift from what the app reads. The bundle's manifest decides which m
 added to the bundle fails that step until it has a layout.
 
 These are **documents, not code**. A layout is deliberately not expressed in the `AnimationBuilder` DSL,
-because the DSL cannot express three of the things polishing depends on most:
+because the DSL cannot express five of the things polishing depends on most:
 
 | Layout section | Swing editor / MCP | `AnimationBuilder` DSL |
 |---|---|---|
 | `labels` — retitle, offset, or hide a label | yes | **no** |
 | `processColors` — tint entities by current process | yes | **no** |
 | `conveyors` — authored belt routes and waypoints | yes | **no** |
+| `layers`, `areas`, `views` — a part of the system at a time, from above or from one corner | yes | **no** |
+| `appearance`, `worldScale` — how tall a thing stands and which way it is turned; metres per unit | yes | **no** |
 
 Label overrides alone account for most of the difference between a layout that is legible and one that is
 not, because a station typically attracts four labels at the same point.
@@ -52,7 +54,9 @@ blob, so every change carries its reason and the layout can be regenerated if th
   -Pframes=6 -Pout=build/showcase/sheet -Pw=1000 -Ph=700
 ```
 
-One PNG per frame, spread across the run, each cropped to its own content. Render several and look at
+One PNG per frame, spread across the run, each cropped to its own content. `-Pview=<name>` draws one of the
+layout's views (its framing, hidden layers and projection), and `-Pprojection=isometric` draws the view from
+one corner whatever the view says. Render several and look at
 them together: a layout that reads well at `t = 0`, with everything idle and every queue empty, can be
 unreadable at steady state. The gallery in the [Animation app guide](../guides/apps/animation.md) is
 built from frames chosen this way.

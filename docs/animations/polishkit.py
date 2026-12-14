@@ -49,6 +49,7 @@ class TraceFacts:
     def __init__(self, atf):
         self.capacity, self.queue_peak, self.response_peak = {}, Counter(), defaultdict(float)
         self.states, self.agents, self.entity_types = set(), set(), set()
+        self.agent_type, self.placed_agents = {}, set()
         self.t_max, self.conveyor = 0.0, None
         self._delays = defaultdict(list)
         self._open = {}  # entity -> (storage, index of its latest span)
@@ -65,7 +66,9 @@ class TraceFacts:
             elif kind == "AgentStateEntered":
                 self.states.add(e["stateName"]); self.agents.add(e["agentName"])
             elif kind == "AgentPositionChanged":
-                self.agents.add(e["agentName"])
+                self.agents.add(e["agentName"]); self.placed_agents.add(e["agentName"])
+            elif kind == "AgentRegistered":
+                self.agent_type[e["agentName"]] = e["agentType"]
             elif kind == "EntityCreated":
                 self.entity_types.add(e["entityType"])
             elif kind == "DelayStarted" and e.get("suspensionName"):
@@ -267,6 +270,78 @@ def style_carts(layout, size, colors=None, labels=None, loaded=None):
 def drop_types(layout, *names):
     """Remove object classes that are not things a reader should look for (an arrival generator, say)."""
     layout["objectClasses"] = [c for c in layout["objectClasses"] if c["typeName"] not in names]
+
+
+def queue_down(layout, facts, queue, x, top, spacing):
+    """Turn [queue] to grow straight down from (x, top), drawn as long as it gets.
+
+    For the queue of a station whose line, grown back along the row, would run under the station before it.
+    Down is also toward the viewer of the isometric view, so nothing stands in front of it.
+    """
+    for q in layout["queues"]:
+        if q["queueName"] == queue:
+            q["position"] = {"x": x, "y": top, "z": 0.0}
+            q["growthDegrees"] = 90.0
+            q["spacing"] = spacing
+            q["maxShown"] = facts.max_shown(queue)
+            return top + spacing * (q["maxShown"] - 1)
+    raise SystemExit(f"no queue {queue}")
+
+
+def member(kind, name):
+    """One element of a layout, named as a layer, an area or an appearance names it."""
+    return {"kind": kind, "name": str(name)}
+
+
+PLAN = {"name": "Plan"}
+ISOMETRIC = {"name": "Isometric", "projection": "ISOMETRIC"}
+
+
+def plan_and_isometric(layout, captions=()):
+    """The layout from above, where a replay opens, and from above one corner with things standing up.
+
+    The notes and keys go in a "Notes" layer and the bars and plots in a "Read-outs" layer. Both are laid out
+    as panels beside the system for the plan view; lying on the floor in the isometric view they slide into one
+    diagonal band, the displays over one another and the upright clock over the text. So the isometric view
+    hides both and shows the system standing up, with the clock; a reader can turn either layer back on.
+
+    [captions] are the texts that name something on the floor (a place, what a queue holds) rather than explain
+    the picture: they belong to the system, so they stay in every view.
+    """
+    texts = [b["text"] for b in layout.get("background", []) if b["kind"] == "TEXT"]
+    missing = set(captions) - set(texts)
+    if missing:
+        raise SystemExit(f"no background text {sorted(missing)}")
+    notes = [member("BACKGROUND", i) for i, b in enumerate(layout.get("background", []))
+             if b["kind"] == "TEXT" and b["text"] not in captions]
+    readouts = [member(kind, e["responseName"])
+                for key, kind in (("bars", "BAR"), ("plots", "PLOT"), ("histograms", "HISTOGRAM"))
+                for e in layout.get(key, [])]
+    layout["layers"] = [layer for layer in ({"name": "Notes", "members": notes},
+                                            {"name": "Read-outs", "members": readouts}) if layer["members"]]
+    layout["views"] = [PLAN, {**ISOMETRIC, "hiddenLayers": [layer["name"] for layer in layout["layers"]]}]
+
+
+def look(kind, name, height=None, rotation=None):
+    """How tall one element stands, and which way it faces, beyond what the layout says."""
+    entry = member(kind, name)
+    if height is not None:
+        entry["height"] = height
+    if rotation is not None:
+        entry["rotation"] = rotation
+    return entry
+
+
+def keep_placed_agent_classes(layout, facts):
+    """Drop the object classes of agent types that never take a place, such as a controller or a dispatcher.
+
+    The generator declares a class for every agent type a run registers; one that is never anywhere is never
+    drawn, and its class only clutters the layout (and the legend's list of what the picture holds).
+    """
+    placed = {facts.agent_type.get(a) for a in facts.placed_agents}
+    registered = set(facts.agent_type.values())
+    layout["objectClasses"] = [c for c in layout["objectClasses"]
+                               if c["typeName"] not in registered or c["typeName"] in placed]
 
 
 def drop_queues(layout, *names):

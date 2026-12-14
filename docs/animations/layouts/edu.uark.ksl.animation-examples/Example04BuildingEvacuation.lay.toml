@@ -1,5 +1,4 @@
 title = "Building evacuation on a grid"
-baseTimeUnit = null
 width = 28.1
 height = 16.6
 paths = [  ]
@@ -15,23 +14,23 @@ storages = [  ]
 movableResources = [  ]
 processColors = {  }
 conveyors = [  ]
+guidedPaths = [  ]
+guidedTransporters = [  ]
+areas = [  ]
+appearance = [  ]
 
 [[objectClasses]]
 typeName = "Pedestrian"
 shape = "CIRCLE"
 color = "#1f77b4"
 size = 0.62
-imageRef = null
-label = null
 
 [[background]]
 kind = "TEXT"
 text = "People step from cell to cell down a distance"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 0.46
-fontFamily = null
 
 [[background.points]]
 x = 16.6
@@ -43,9 +42,7 @@ kind = "TEXT"
 text = "field toward whichever exit is nearer."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 0.46
-fontFamily = null
 
 [[background.points]]
 x = 16.6
@@ -57,9 +54,7 @@ kind = "TEXT"
 text = "The grey cells are walls, taken from the"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 0.42
-fontFamily = null
 
 [[background.points]]
 x = 16.6
@@ -71,9 +66,7 @@ kind = "TEXT"
 text = "model's own grid graph rather than drawn"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 0.42
-fontFamily = null
 
 [[background.points]]
 x = 16.6
@@ -85,9 +78,7 @@ kind = "TEXT"
 text = "to match it."
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 0.42
-fontFamily = null
 
 [[background.points]]
 x = 16.6
@@ -99,9 +90,7 @@ kind = "TEXT"
 text = "Compare Example 05: the same emptying room"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 0.42
-fontFamily = null
 
 [[background.points]]
 x = 16.6
@@ -113,9 +102,7 @@ kind = "TEXT"
 text = "under continuous social forces instead."
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 0.42
-fontFamily = null
 
 [[background.points]]
 x = 16.6
@@ -185,9 +172,6 @@ torus = false
 movementRule = "MOORE"
 allowCornerCutting = false
 cellCosts = [  ]
-originX = null
-originY = null
-cellSize = null
 
 [[spaceGeometry.blockedCells]]
 col = 4
@@ -239,7 +223,6 @@ row = 11
 
 [[locations]]
 locationName = "Exit 1"
-label = null
 
 [locations.position]
 x = 0.5
@@ -248,9 +231,63 @@ z = 0.0
 
 [[locations]]
 locationName = "Exit 2"
-label = null
 
 [locations.position]
 x = 14.5
 y = 14.5
 z = 0.0
+
+[[layers]]
+name = "Notes"
+visible = true
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "0"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "1"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "2"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "3"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "4"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "5"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "6"
+
+[[layers]]
+name = "Read-outs"
+visible = true
+
+[[layers.members]]
+kind = "BAR"
+name = "PopulationInBuilding"
+
+[[views]]
+name = "Plan"
+projection = "PLAN"
+hiddenLayers = [  ]
+collapsedAreas = [  ]
+
+[[views]]
+name = "Isometric"
+projection = "ISOMETRIC"
+hiddenLayers = [
+    "Notes",
+    "Read-outs"
+]
+collapsedAreas = [  ]

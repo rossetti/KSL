@@ -1,5 +1,4 @@
 title = "Pedestrian crossing"
-baseTimeUnit = null
 width = 820.0
 height = 483.2
 paths = [  ]
@@ -16,23 +15,21 @@ processColors = {  }
 conveyors = [  ]
 spaceGeometry = [  ]
 locations = [  ]
+areas = [  ]
+appearance = [  ]
+worldScale = 0.0381
 
 [[objectClasses]]
 typeName = "Walker"
 shape = "CIRCLE"
 color = "#2ca02c"
 size = 9.6
-imageRef = null
-label = null
 
 [[background]]
 kind = "LINE"
-text = null
 color = "#d9d9d9"
 strokeWidth = 5.0
-imageRef = null
 fontSize = 12.0
-fontFamily = null
 
 [[background.points]]
 x = 362.4
@@ -46,12 +43,9 @@ z = 0.0
 
 [[background]]
 kind = "LINE"
-text = null
 color = "#d9d9d9"
 strokeWidth = 5.0
-imageRef = null
 fontSize = 12.0
-fontFamily = null
 
 [[background.points]]
 x = 362.4
@@ -65,12 +59,9 @@ z = 0.0
 
 [[background]]
 kind = "LINE"
-text = null
 color = "#d9d9d9"
 strokeWidth = 5.0
-imageRef = null
 fontSize = 12.0
-fontFamily = null
 
 [[background.points]]
 x = 362.4
@@ -84,12 +75,9 @@ z = 0.0
 
 [[background]]
 kind = "LINE"
-text = null
 color = "#d9d9d9"
 strokeWidth = 5.0
-imageRef = null
 fontSize = 12.0
-fontFamily = null
 
 [[background.points]]
 x = 362.4
@@ -103,12 +91,9 @@ z = 0.0
 
 [[background]]
 kind = "LINE"
-text = null
 color = "#d9d9d9"
 strokeWidth = 5.0
-imageRef = null
 fontSize = 12.0
-fontFamily = null
 
 [[background.points]]
 x = 362.4
@@ -122,12 +107,9 @@ z = 0.0
 
 [[background]]
 kind = "LINE"
-text = null
 color = "#d9d9d9"
 strokeWidth = 5.0
-imageRef = null
 fontSize = 12.0
-fontFamily = null
 
 [[background.points]]
 x = 362.4
@@ -141,12 +123,9 @@ z = 0.0
 
 [[background]]
 kind = "LINE"
-text = null
 color = "#d9d9d9"
 strokeWidth = 5.0
-imageRef = null
 fontSize = 12.0
-fontFamily = null
 
 [[background.points]]
 x = 362.4
@@ -160,12 +139,9 @@ z = 0.0
 
 [[background]]
 kind = "LINE"
-text = null
 color = "#d9d9d9"
 strokeWidth = 5.0
-imageRef = null
 fontSize = 12.0
-fontFamily = null
 
 [[background.points]]
 x = 362.4
@@ -182,9 +158,7 @@ kind = "TEXT"
 text = "Waiting to cross"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 412.0
@@ -196,9 +170,7 @@ kind = "TEXT"
 text = "A crossing two populations want"
 color = "#333333"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 22.0
-fontFamily = null
 
 [[background.points]]
 x = 60.0
@@ -210,9 +182,7 @@ kind = "TEXT"
 text = "A cart runs up and down the aisle; pedestrians cross it. While walkers are on the crossing it is closed"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 60.0
@@ -224,9 +194,7 @@ kind = "TEXT"
 text = "to the cart (shaded amber), and the discipline decides when it reopens. This run lets walkers across in"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 60.0
@@ -238,9 +206,7 @@ kind = "TEXT"
 text = "bounded batches; two of the other three disciplines starve one side outright."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 60.0
@@ -252,9 +218,7 @@ kind = "TEXT"
 text = "Red ring: blocked by another cart"
 color = "#d62728"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 60.0
@@ -266,9 +230,7 @@ kind = "TEXT"
 text = "Grey ring: halted (breakdown, battery, gate)"
 color = "#7f7f7f"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 60.0
@@ -319,7 +281,6 @@ spacing = 10.0
 capacity = 0
 maxShown = 30
 byType = true
-label = null
 
 [storages.position]
 x = 396.0
@@ -329,7 +290,6 @@ z = 0.0
 [[labels]]
 kind = "QUEUE"
 name = "WalkQ"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -340,13 +300,11 @@ valueVisible = true
 [[guidedPaths]]
 spaceName = "Sys"
 scale = 8.0
-floorOffsetPerZ = null
 linkColor = "#7f7f7f"
 linkWidth = 3.0
 showZones = true
 showIntersections = true
 closureColor = "#f2a900"
-label = null
 
 [guidedPaths.offset]
 x = 348.0
@@ -358,8 +316,54 @@ name = "Cart"
 shape = "SQUARE"
 size = 33.6
 color = "#1f77b4"
-loadedColor = null
-blockedColor = null
-haltedColor = null
-imageRef = null
-label = null
+
+[[layers]]
+name = "Notes"
+visible = true
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "9"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "10"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "11"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "12"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "13"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "14"
+
+[[layers]]
+name = "Read-outs"
+visible = true
+
+[[layers.members]]
+kind = "BAR"
+name = "Walkway:NumWaitingToCross"
+
+[[views]]
+name = "Plan"
+projection = "PLAN"
+hiddenLayers = [  ]
+collapsedAreas = [  ]
+
+[[views]]
+name = "Isometric"
+projection = "ISOMETRIC"
+hiddenLayers = [
+    "Notes",
+    "Read-outs"
+]
+collapsedAreas = [  ]

@@ -3,6 +3,7 @@ package ksl.app.swing.animation.examples
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
 import ksl.app.animation.replay.autoLayout
+import ksl.app.animation.layout.ViewProjection
 import ksl.app.swing.animation.view.SimulationCanvas
 import java.awt.image.BufferedImage
 import java.io.File
@@ -15,10 +16,11 @@ import ksl.app.animation.io.load
  * (and optional layout) to PNGs, headless. Used to produce the animation visuals in the
  * `docs/guides/apps/animation.md` guide. Not part of the app.
  *
- * System properties: -Dtrace=<path.atf> [-Dlayout=<path.lay.json|.toml>] [-Dframes=N]
- *   [-Dtimes=t1,t2,...] [-Dout=<dir>] [-Dw=<px>] [-Dh=<px>]
+ * System properties: -Dtrace=<path.atf>, required; optionally -Dlayout=<path.lay.json|.toml>, -Dframes=N,
+ *   -Dtimes=t1,t2,..., -Dout=<dir>, -Dw=<px>, -Dh=<px>, -Dview=<name> (one of the layout's views) and
+ *   -Dprojection=plan|isometric (overriding the view's).
  *
- * `times` renders those simulated instants instead of [n] evenly spaced ones: polishing looks at the moments a
+ * `times` renders those simulated instants instead of `frames` evenly spaced ones: polishing looks at the moments a
  * trace says are interesting (a queue at its longest, a cart blocked), which an even spacing rarely lands on.
  */
 fun main() {
@@ -40,7 +42,13 @@ fun main() {
     val canvas = SimulationCanvas()
     canvas.setSize(w, h)
     canvas.replay = replay
+    // Its layers, views and each element's appearance: without them a stated height or a hidden layer is lost.
+    canvas.presentation = source.presentation
     canvas.showLegend = true
+    System.getProperty("view")?.let { name ->
+        canvas.layoutView = requireNotNull(source.presentation.view(name)) { "the layout has no view named '$name'" }
+    }
+    System.getProperty("projection")?.let { canvas.projection = ViewProjection.valueOf(it.uppercase()) }
 
     val t0 = replay.timeRange.start
     val t1 = replay.timeRange.endInclusive

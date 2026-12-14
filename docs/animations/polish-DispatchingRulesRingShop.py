@@ -58,4 +58,6 @@ layout["bars"] = [
 layout["title"] = "Dispatching rules on a ring"
 layout["width"] = round(px + 380.0, 1)
 layout["height"] = round(max(y1, TOP + 450.0) + 70.0, 1)
+# From above, where a replay opens, and from above one corner, with things standing up.
+plan_and_isometric(layout)
 save(layout, NAME)

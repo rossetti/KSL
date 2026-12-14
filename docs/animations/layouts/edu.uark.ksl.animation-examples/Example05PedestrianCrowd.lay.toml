@@ -1,5 +1,4 @@
 title = "Crowd evacuating a room through a three-cell doorway"
-baseTimeUnit = null
 width = 40.2
 height = 26.4
 paths = [  ]
@@ -15,23 +14,24 @@ storages = [  ]
 movableResources = [  ]
 processColors = {  }
 conveyors = [  ]
+guidedPaths = [  ]
+guidedTransporters = [  ]
+areas = [  ]
+appearance = [  ]
+worldScale = 1.0
 
 [[objectClasses]]
 typeName = "Pedestrian"
 shape = "CIRCLE"
 color = "#1f77b4"
 size = 0.62
-imageRef = null
-label = null
 
 [[background]]
 kind = "TEXT"
 text = "40 pedestrians under Helbing social-force"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 0.66
-fontFamily = null
 
 [[background.points]]
 x = 26.8
@@ -43,9 +43,7 @@ kind = "TEXT"
 text = "dynamics. Blue is where one is going; orange"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 0.66
-fontFamily = null
 
 [[background.points]]
 x = 26.8
@@ -57,9 +55,7 @@ kind = "TEXT"
 text = "is the force of the crowd pushing on it."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 0.66
-fontFamily = null
 
 [[background.points]]
 x = 26.8
@@ -71,9 +67,7 @@ kind = "TEXT"
 text = "The wash behind them is the flow field: green"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 0.58
-fontFamily = null
 
 [[background.points]]
 x = 26.8
@@ -85,9 +79,7 @@ kind = "TEXT"
 text = "is near the exit, red is far. It is the gradient"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 0.58
-fontFamily = null
 
 [[background.points]]
 x = 26.8
@@ -99,9 +91,7 @@ kind = "TEXT"
 text = "they steer down, and the reason the crowd"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 0.58
-fontFamily = null
 
 [[background.points]]
 x = 26.8
@@ -113,9 +103,7 @@ kind = "TEXT"
 text = "funnels rather than spreads out."
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 0.58
-fontFamily = null
 
 [[background.points]]
 x = 26.8
@@ -170,7 +158,6 @@ torus = false
 [[labels]]
 kind = "LOCATION"
 name = "Door 1"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -192,7 +179,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Door 3"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -208,9 +194,6 @@ torus = false
 movementRule = "MOORE"
 allowCornerCutting = false
 cellCosts = [  ]
-originX = null
-originY = null
-cellSize = null
 
 [[spaceGeometry.blockedCells]]
 col = 15
@@ -302,7 +285,6 @@ row = 24
 
 [[locations]]
 locationName = "Door 1"
-label = null
 
 [locations.position]
 x = 16.5
@@ -311,7 +293,6 @@ z = 0.0
 
 [[locations]]
 locationName = "Door 2"
-label = null
 
 [locations.position]
 x = 16.5
@@ -320,9 +301,67 @@ z = 0.0
 
 [[locations]]
 locationName = "Door 3"
-label = null
 
 [locations.position]
 x = 16.5
 y = 13.5
 z = 0.0
+
+[[layers]]
+name = "Notes"
+visible = true
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "0"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "1"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "2"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "3"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "4"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "5"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "6"
+
+[[layers]]
+name = "Read-outs"
+visible = true
+
+[[layers.members]]
+kind = "BAR"
+name = "PopulationInRoom"
+
+[[layers.members]]
+kind = "BAR"
+name = "NumEvacuated"
+
+[[views]]
+name = "Plan"
+projection = "PLAN"
+hiddenLayers = [  ]
+collapsedAreas = [  ]
+
+[[views]]
+name = "Isometric"
+projection = "ISOMETRIC"
+hiddenLayers = [
+    "Notes",
+    "Read-outs"
+]
+collapsedAreas = [  ]

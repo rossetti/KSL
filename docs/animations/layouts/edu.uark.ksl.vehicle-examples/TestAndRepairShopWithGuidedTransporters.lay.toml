@@ -1,5 +1,4 @@
 title = "Test and repair shop"
-baseTimeUnit = null
 width = 1180.0
 height = 753.0
 paths = [  ]
@@ -15,23 +14,22 @@ movableResources = [  ]
 processColors = {  }
 conveyors = [  ]
 spaceGeometry = [  ]
+areas = [  ]
+appearance = [  ]
+worldScale = 0.142857
 
 [[objectClasses]]
 typeName = "Part"
 shape = "CIRCLE"
 color = "#ff7f0e"
 size = 14.0
-imageRef = null
-label = null
 
 [[background]]
 kind = "TEXT"
 text = "Test and repair, carried by hand"
 color = "#333333"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 22.0
-fontFamily = null
 
 [[background.points]]
 x = 800.0
@@ -43,9 +41,7 @@ kind = "TEXT"
 text = "The textbook shop, with workers carrying parts along"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 800.0
@@ -57,9 +53,7 @@ kind = "TEXT"
 text = "a one-way aisle: diagnostics, three test stations,"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 800.0
@@ -71,9 +65,7 @@ kind = "TEXT"
 text = "repair, and back. A worker can be held up by the"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 800.0
@@ -85,9 +77,7 @@ kind = "TEXT"
 text = "worker in front of it, which the movable-resource"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 800.0
@@ -99,9 +89,7 @@ kind = "TEXT"
 text = "version of this shop cannot show. Idle workers park"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 800.0
@@ -113,9 +101,7 @@ kind = "TEXT"
 text = "on the spurs beside diagnostics."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 800.0
@@ -127,9 +113,7 @@ kind = "TEXT"
 text = "■ Worker 1"
 color = "#1f77b4"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 14.0
-fontFamily = null
 
 [[background.points]]
 x = 800.0
@@ -141,9 +125,7 @@ kind = "TEXT"
 text = "■ Worker 2"
 color = "#9467bd"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 14.0
-fontFamily = null
 
 [[background.points]]
 x = 800.0
@@ -155,9 +137,7 @@ kind = "TEXT"
 text = "■ Worker 3"
 color = "#17becf"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 14.0
-fontFamily = null
 
 [[background.points]]
 x = 800.0
@@ -169,9 +149,7 @@ kind = "TEXT"
 text = "Red ring: blocked by another cart"
 color = "#d62728"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 800.0
@@ -183,9 +161,7 @@ kind = "TEXT"
 text = "Grey ring: halted (breakdown, battery, gate)"
 color = "#7f7f7f"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 800.0
@@ -197,9 +173,7 @@ kind = "TEXT"
 text = "Station cells: dark green busy, light green idle."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 800.0
@@ -221,7 +195,7 @@ z = 0.0
 queueName = "RepairWorkers:Q"
 growthDegrees = 180.0
 spacing = 13.2
-maxShown = 4
+maxShown = 3
 
 [queues.position]
 x = 388.8
@@ -268,10 +242,6 @@ idleColor = "#c7e9c0"
 busyColor = "#31a354"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -286,10 +256,6 @@ idleColor = "#c7e9c0"
 busyColor = "#31a354"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -304,10 +270,6 @@ idleColor = "#c7e9c0"
 busyColor = "#31a354"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -322,10 +284,6 @@ idleColor = "#c7e9c0"
 busyColor = "#31a354"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -340,10 +298,6 @@ idleColor = "#c7e9c0"
 busyColor = "#31a354"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -403,10 +357,10 @@ z = 0.0
 [[labels]]
 kind = "RESOURCE"
 name = "DiagnosticWorkers"
-text = null
+text = "Diagnostics"
 dx = 0.0
-dy = -12.0
-visible = false
+dy = -21.0
+visible = true
 valueDx = 0.0
 valueDy = 14.0
 valueVisible = true
@@ -414,32 +368,10 @@ valueVisible = true
 [[labels]]
 kind = "RESOURCE"
 name = "Test1"
-text = null
+text = "Test 1"
 dx = 0.0
-dy = -12.0
-visible = false
-valueDx = 0.0
-valueDy = 14.0
-valueVisible = true
-
-[[labels]]
-kind = "RESOURCE"
-name = "Test2"
-text = null
-dx = 0.0
-dy = -12.0
-visible = false
-valueDx = 0.0
-valueDy = 14.0
-valueVisible = true
-
-[[labels]]
-kind = "RESOURCE"
-name = "Test3"
-text = null
-dx = 0.0
-dy = -12.0
-visible = false
+dy = -21.0
+visible = true
 valueDx = 0.0
 valueDy = 14.0
 valueVisible = true
@@ -447,10 +379,32 @@ valueVisible = true
 [[labels]]
 kind = "RESOURCE"
 name = "RepairWorkers"
-text = null
+text = "Repair"
 dx = 0.0
-dy = -12.0
-visible = false
+dy = -21.0
+visible = true
+valueDx = 0.0
+valueDy = 14.0
+valueVisible = true
+
+[[labels]]
+kind = "RESOURCE"
+name = "Test2"
+text = "Test 2"
+dx = 17.0
+dy = -13.0
+visible = true
+valueDx = 0.0
+valueDy = 14.0
+valueVisible = true
+
+[[labels]]
+kind = "RESOURCE"
+name = "Test3"
+text = "Test 3"
+dx = 17.0
+dy = -13.0
+visible = true
 valueDx = 0.0
 valueDy = 14.0
 valueVisible = true
@@ -458,7 +412,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "DiagnosticWorkers:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -469,7 +422,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "Test1:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -480,7 +432,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "Test2:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -491,7 +442,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "Test3:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -502,7 +452,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "RepairWorkers:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -513,10 +462,9 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "DiagnosticStation"
-text = "Diagnostics"
-dx = -72.0
-dy = 4.0
-visible = true
+dx = 0.0
+dy = -12.0
+visible = false
 valueDx = 0.0
 valueDy = 14.0
 valueVisible = true
@@ -524,10 +472,9 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "TestStation1"
-text = "Test 1"
 dx = 0.0
-dy = -14.0
-visible = true
+dy = -12.0
+visible = false
 valueDx = 0.0
 valueDy = 14.0
 valueVisible = true
@@ -535,10 +482,9 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "TestStation2"
-text = "Test 2"
-dx = 10.0
-dy = -14.0
-visible = true
+dx = 0.0
+dy = -12.0
+visible = false
 valueDx = 0.0
 valueDy = 14.0
 valueVisible = true
@@ -546,10 +492,9 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "TestStation3"
-text = "Test 3"
-dx = 10.0
-dy = -14.0
-visible = true
+dx = 0.0
+dy = -12.0
+visible = false
 valueDx = 0.0
 valueDy = 14.0
 valueVisible = true
@@ -557,10 +502,9 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "RepairStation"
-text = "Repair"
 dx = 0.0
-dy = -14.0
-visible = true
+dy = -12.0
+visible = false
 valueDx = 0.0
 valueDy = 14.0
 valueVisible = true
@@ -568,7 +512,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Park1"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -579,7 +522,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Park2"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -590,7 +532,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Park3"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -646,13 +587,11 @@ z = 0.0
 [[guidedPaths]]
 spaceName = "ShopTransport"
 scale = 7.0
-floorOffsetPerZ = null
 linkColor = "#7f7f7f"
 linkWidth = 3.0
 showZones = true
 showIntersections = true
 closureColor = "#d62728"
-label = null
 
 [guidedPaths.offset]
 x = 260.0
@@ -664,30 +603,102 @@ name = "Worker1"
 shape = "SQUARE"
 size = 24.5
 color = "#1f77b4"
-loadedColor = null
-blockedColor = null
-haltedColor = null
-imageRef = null
-label = null
 
 [[guidedTransporters]]
 name = "Worker2"
 shape = "SQUARE"
 size = 24.5
 color = "#9467bd"
-loadedColor = null
-blockedColor = null
-haltedColor = null
-imageRef = null
-label = null
 
 [[guidedTransporters]]
 name = "Worker3"
 shape = "SQUARE"
 size = 24.5
 color = "#17becf"
-loadedColor = null
-blockedColor = null
-haltedColor = null
-imageRef = null
-label = null
+
+[[layers]]
+name = "Notes"
+visible = true
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "0"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "1"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "2"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "3"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "4"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "5"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "6"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "7"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "8"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "9"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "10"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "11"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "12"
+
+[[layers]]
+name = "Read-outs"
+visible = true
+
+[[layers.members]]
+kind = "BAR"
+name = "ShopTransport:NumTransportersBlocked"
+
+[[layers.members]]
+kind = "BAR"
+name = "TransportWorkerPool:Q:NumInQ"
+
+[[layers.members]]
+kind = "BAR"
+name = "NumInSystem"
+
+[[views]]
+name = "Plan"
+projection = "PLAN"
+hiddenLayers = [  ]
+collapsedAreas = [  ]
+
+[[views]]
+name = "Isometric"
+projection = "ISOMETRIC"
+hiddenLayers = [
+    "Notes",
+    "Read-outs"
+]
+collapsedAreas = [  ]

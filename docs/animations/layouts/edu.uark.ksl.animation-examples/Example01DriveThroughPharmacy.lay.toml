@@ -1,5 +1,4 @@
 title = "Drive-through pharmacy — one queue, one server"
-baseTimeUnit = null
 width = 900.0
 height = 470.0
 paths = [  ]
@@ -15,23 +14,23 @@ processColors = {  }
 conveyors = [  ]
 spaceGeometry = [  ]
 locations = [  ]
+guidedPaths = [  ]
+guidedTransporters = [  ]
+areas = [  ]
+appearance = [  ]
 
 [[objectClasses]]
 typeName = "Customer"
 shape = "CIRCLE"
 color = "#1f77b4"
 size = 21.8
-imageRef = null
-label = null
 
 [[background]]
 kind = "TEXT"
 text = "Cars arrive, wait in one line, and are served by whichever pharmacist is free."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 36.0
@@ -43,9 +42,7 @@ kind = "TEXT"
 text = "A dot is a car; a red cell is a pharmacist serving one; green is free."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 36.0
@@ -57,9 +54,7 @@ kind = "TEXT"
 text = "Nothing moves here — position carries no meaning, only occupancy."
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 36.0
@@ -84,10 +79,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -112,7 +103,6 @@ z = 0.0
 responseName = "DriveThrough:NumInSystem"
 width = 390.0
 height = 92.0
-windowDuration = null
 color = "#1f77b4"
 label = "Cars in the system over time"
 
@@ -145,10 +135,52 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "Pharmacists:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
 valueDx = -6.0
 valueDy = 32.24
 valueVisible = true
+
+[[layers]]
+name = "Notes"
+visible = true
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "0"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "1"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "2"
+
+[[layers]]
+name = "Read-outs"
+visible = true
+
+[[layers.members]]
+kind = "BAR"
+name = "DriveThrough:NumInSystem"
+
+[[layers.members]]
+kind = "PLOT"
+name = "DriveThrough:NumInSystem"
+
+[[views]]
+name = "Plan"
+projection = "PLAN"
+hiddenLayers = [  ]
+collapsedAreas = [  ]
+
+[[views]]
+name = "Isometric"
+projection = "ISOMETRIC"
+hiddenLayers = [
+    "Notes",
+    "Read-outs"
+]
+collapsedAreas = [  ]

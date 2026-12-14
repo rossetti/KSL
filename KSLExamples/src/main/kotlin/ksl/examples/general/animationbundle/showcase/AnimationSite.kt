@@ -1,6 +1,6 @@
 package ksl.examples.general.animationbundle.showcase
 
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.LayoutDocument
 import net.peanuuutz.tomlkt.Toml
 import net.peanuuutz.tomlkt.TomlArray
 import net.peanuuutz.tomlkt.TomlTable
@@ -125,10 +125,12 @@ object AnimationSite {
             written.add("traces/${gz.fileName}")
 
             // JSON, not a copy of the .lay.toml. The browser carries its own layout reader and it parses
-            // JSON only; handed TOML it fails with "Expected start of the object '{'" and draws nothing.
-            val layout = AnimationLayout.read(layoutsRoot.resolve(bundleOf.getValue(modelId)).resolve("$modelId.lay.toml"))
+            // JSON only; handed TOML it fails with "Expected start of the object '{'" and draws nothing. The
+            // whole document, so its layers, views and appearance reach the page too.
+            val document = LayoutDocument.read(layoutsRoot.resolve(bundleOf.getValue(modelId)).resolve("$modelId.lay.toml"))
+            val layout = document.layout
             val layoutFile = siteTraces.resolve("$modelId.lay.json")
-            Files.writeString(layoutFile, layout.toJson())
+            Files.writeString(layoutFile, document.toJson())
             bytes += Files.size(layoutFile)
             written.add("traces/${layoutFile.fileName}")
 

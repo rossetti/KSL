@@ -74,4 +74,8 @@ layout["bars"] = [
 layout["title"] = "Pedestrian crossing"
 layout["width"] = round(max(x1, px + 700.0) + 60.0, 1)
 layout["height"] = round(by + 90.0, 1)
+# Zones are measured in feet and drawn SCALE layout units to the foot.
+layout["worldScale"] = round(0.3048 / SCALE, 6)
+# From above, where a replay opens, and from above one corner, with things standing up.
+plan_and_isometric(layout, captions=("Waiting to cross",))
 save(layout, NAME)

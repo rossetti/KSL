@@ -58,4 +58,6 @@ layout["bars"] = [
 layout["title"] = "Active fleet shop"
 layout["width"] = round(px + 360.0, 1)
 layout["height"] = round(y1 + 90.0, 1)
+# From above, where a replay opens, and from above one corner, with things standing up.
+plan_and_isometric(layout, captions=("Waiting to be collected",))
 save(layout, NAME)

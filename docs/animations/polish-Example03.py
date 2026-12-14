@@ -11,6 +11,7 @@ the agents carry their own cell coordinates, and the generator already frames bo
 comes out blue and Susceptible green, which is not merely arbitrary but actively misleading. The rest is
 composition: an agent field on its own is a picture with no scale and no clock attached to it.
 """
+import polishkit as kit
 import json, pathlib, collections
 
 SRC = pathlib.Path("build/showcase/Example03GridEpidemic.lay.json")
@@ -95,6 +96,8 @@ d["background"] = [
     text("Their crossover is the epidemic peaking.", PANEL_X, PANEL_TOP + 11.0, 0.52, "#999999"),
 ]
 
+# From above, where a replay opens, and from above one corner, with things standing up.
+kit.plan_and_isometric(d)
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(d, indent=1))
 print(f"wrote {OUT}  ({d['width']}x{d['height']}, {int(GRID)}x{int(GRID)} grid, "

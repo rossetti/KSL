@@ -72,14 +72,17 @@ drop_queues(layout, "TransportWorkerPool:Q")
 
 shown = {"DiagnosticStation": "Diagnostics", "TestStation1": "Test 1", "TestStation2": "Test 2",
          "TestStation3": "Test 3", "RepairStation": "Repair"}
+# Each station is named on its machine, just behind it: seen from one corner, a name at the station's place on
+# the aisle would land on the face of the block standing beside it, while a machine's own name rides on its top.
+shown = {"DiagnosticWorkers": "Diagnostics", "Test1": "Test 1", "Test2": "Test 2", "Test3": "Test 3",
+         "RepairWorkers": "Repair"}
 layout["labels"] = (
-    [hide("RESOURCE", r) for r, _, _ in plan.values()]
+    # Test 2 and Test 3 have queues running up and down from them, so their names sit to the upper right.
+    [rename("RESOURCE", r, shown[r], dy=-(CELL / 2 + 10.0)) for r, _, growth in plan.values() if growth == 180.0]
+    + [rename("RESOURCE", r, shown[r], dx=CELL / 2 + 6.0, dy=-(CELL / 2 + 2.0)) for r, _, growth in plan.values()
+       if growth != 180.0]
     + [count_only("QUEUE", f"{r}:Q", dx=-8.0, dy=22.0) for r, _, _ in plan.values()]
-    + [rename("LOCATION", "DiagnosticStation", "Diagnostics", dx=-72.0, dy=4.0),
-       rename("LOCATION", "TestStation1", "Test 1", dy=-14.0),
-       rename("LOCATION", "TestStation2", "Test 2", dx=10.0, dy=-14.0),
-       rename("LOCATION", "TestStation3", "Test 3", dx=10.0, dy=-14.0),
-       rename("LOCATION", "RepairStation", "Repair", dy=-14.0)]
+    + [hide("LOCATION", station) for station in plan]
     + [hide("LOCATION", f"Park{i}") for i in range(1, 4)]
 )
 
@@ -108,4 +111,8 @@ layout["bars"] = [
 layout["title"] = "Test and repair shop"
 layout["width"] = round(px + 380.0, 1)
 layout["height"] = round(max(y1 + GAP + 60.0, TOP + 490.0) + 40.0, 1)
+# The shop is measured in metres and drawn SCALE layout units to the metre.
+layout["worldScale"] = round(1.0 / SCALE, 6)
+# From above, where a replay opens, and from above one corner, with things standing up.
+plan_and_isometric(layout)
 save(layout, NAME)

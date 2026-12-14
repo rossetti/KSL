@@ -13,6 +13,7 @@ the renderer interpolates students along them. The *stopping* is not: where a st
 delay, which has no geometry, and between them the two stops hold most of the people in the building.
 Storages are what make those visible, which is why the model names those two delays.
 """
+import polishkit as kit
 import json, pathlib, collections
 
 SRC = pathlib.Path("build/showcase/Example12StemFairStorage.lay.json")
@@ -196,6 +197,8 @@ for oc in d["objectClasses"]:
     oc["size"] = 13.0
     oc["color"] = "#1f77b4"
 
+# From above, where a replay opens, and from above one corner, with things standing up.
+kit.plan_and_isometric(d, captions=("Entrance", "Recruiting", "Exit"))
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(d, indent=1))
 print(f"wrote {OUT}  ({W}x{int(H)}, {len(routes)} corridor segments, "

@@ -14,6 +14,7 @@ to where it started, so a part that wants the station it just left has to ride m
 Drawn as a line, the return leg is a jump from the right-hand end back to the left. Drawn as a loop, it is
 the lap it actually is, and the reason a test plan's ordering matters becomes visible.
 """
+import polishkit as kit
 import json, pathlib, collections
 
 SRC = pathlib.Path("build/showcase/Example18ConveyorTestRepair.lay.json")
@@ -164,20 +165,24 @@ def text(s, x, y, size=15.0, color="#666666"):
             "strokeWidth": 1.0, "imageRef": None, "fontSize": size, "fontFamily": None}
 
 INNER_X = X0 + 105.0
-d["clocks"] = [{"position": {"x": INNER_X, "y": Y0 + 95.0, "z": 0.0}, "format": "0.0", "label": "Time",
+# The clock sits under the bar, low in the loop: anchored near the loop's top, its upright text in the
+# isometric view would rise onto the far belt.
+d["clocks"] = [{"position": {"x": INNER_X, "y": Y0 + 320.0, "z": 0.0}, "format": "0.0", "label": "Time",
                 "fontSize": 24.0}]
 d["background"] = [
-    text("The same job shop as the movable-resource version, with the transport replaced by an", INNER_X, Y0 + 145.0),
-    text("accumulating loop belt. Each part rides to whichever station its test plan calls for next.", INNER_X, Y0 + 170.0),
-    text(f"The belt runs one way, so a part that wants the station it just left rides {LAP} cells", INNER_X, Y0 + 215.0, 13.5, "#999999"),
-    text("round to reach it. Segment lengths here are drawn to the cell counts the model", INNER_X, Y0 + 236.0, 13.5, "#999999"),
-    text("declares, so a ride takes as long on screen as it does in the run.", INNER_X, Y0 + 257.0, 13.5, "#999999"),
+    text("The same job shop as the movable-resource version, with the transport replaced by an", INNER_X, Y0 + 95.0),
+    text("accumulating loop belt. Each part rides to whichever station its test plan calls for next.", INNER_X, Y0 + 120.0),
+    text(f"The belt runs one way, so a part that wants the station it just left rides {LAP} cells", INNER_X, Y0 + 165.0, 13.5, "#999999"),
+    text("round to reach it. Segment lengths here are drawn to the cell counts the model", INNER_X, Y0 + 186.0, 13.5, "#999999"),
+    text("declares, so a ride takes as long on screen as it does in the run.", INNER_X, Y0 + 207.0, 13.5, "#999999"),
 ]
 d["bars"] = [
-    {"responseName": "ConveyorTestRepair:NumInSystem", "position": {"x": INNER_X, "y": Y0 + 295.0, "z": 0.0},
+    {"responseName": "ConveyorTestRepair:NumInSystem", "position": {"x": INNER_X, "y": Y0 + 245.0, "z": 0.0},
      "width": 380.0, "height": 24.0, "maxValue": 24.0, "color": "#1f77b4", "label": "Number in system"}
 ]
 
+# From above, where a replay opens, and from above one corner, with things standing up.
+kit.plan_and_isometric(d)
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(d, indent=1))
 print(f"wrote {OUT}  ({W}x{H}, {LAP}-cell loop, anchors "

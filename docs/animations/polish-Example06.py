@@ -26,6 +26,10 @@ d["width"], d["height"] = round(W, 1), round(H, 1)
 STATES = {"Idle": "#9aa5b1", "Bidding": "#1f77b4", "Working": "#ff7f0e", "Charging": "#d62728"}
 assert facts.states == set(STATES), f"model reports {sorted(facts.states)}, not {sorted(STATES)}"
 d["agentStateColors"] = STATES
+kit.keep_placed_agent_classes(d, facts)
+# An AGV's movement queue is the agent waiting on its own travel, not a line of anything on the floor: where
+# each AGV is already says it.
+d["queues"] = []
 for oc in d["objectClasses"]:
     oc["size"] = 1.15
     oc["color"] = STATES["Idle"]
@@ -55,4 +59,6 @@ d["bars"] = [
     kit.bar("NumChargingEvents", PANEL_X, PANEL_TOP + 13.4, PANEL_W, 1.4,
             facts.scale_for("NumChargingEvents"), "Charging stops", color="#d62728"),
 ]
+# From above, where a replay opens, and from above one corner, with things standing up.
+kit.plan_and_isometric(d)
 kit.save(d, "Example06WarehouseAGV")

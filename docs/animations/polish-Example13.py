@@ -7,6 +7,7 @@ the layout can be regenerated if the model's own geometry changes.
 Input:  build/showcase/Example13MovableResources.dsl.lay.json  (the example's own layout, via showcaseCapture)
 Output: build/showcase/polished/Example13MovableResources.lay.json
 """
+import polishkit as kit
 import json, math, pathlib
 
 SRC = pathlib.Path("build/showcase/Example13MovableResources.dsl.lay.json")
@@ -227,6 +228,8 @@ d["background"] = [
      "color": "#666666", "strokeWidth": 1.0, "imageRef": None, "fontSize": round(STATION * 0.42, 1), "fontFamily": None},
 ]
 
+# From above, where a replay opens, and from above one corner, with things standing up.
+kit.plan_and_isometric(d)
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(d, indent=1))
 print(f"wrote {OUT}  ({d['width']}x{d['height']}, {len(labels)} label overrides, "

@@ -41,4 +41,6 @@ d["bars"] = [
     kit.bar("PopulationInBuilding", PANEL_X, PANEL_TOP + 3.4, PANEL_W, 0.9,
             facts.scale_for("PopulationInBuilding", 1.0), "Still inside"),
 ]
+# From above, where a replay opens, and from above one corner, with things standing up.
+kit.plan_and_isometric(d)
 kit.save(d, "Example04BuildingEvacuation")

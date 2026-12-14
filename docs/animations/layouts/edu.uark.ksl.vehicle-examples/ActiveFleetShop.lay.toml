@@ -1,5 +1,4 @@
 title = "Active fleet shop"
-baseTimeUnit = null
 width = 916.0
 height = 592.0
 paths = [  ]
@@ -16,23 +15,21 @@ movableResources = [  ]
 processColors = {  }
 conveyors = [  ]
 spaceGeometry = [  ]
+areas = [  ]
+appearance = [  ]
 
 [[objectClasses]]
 typeName = "Part"
 shape = "CIRCLE"
 color = "#2ca02c"
 size = 13.2
-imageRef = null
-label = null
 
 [[background]]
 kind = "TEXT"
 text = "Active: the dispatcher decides"
 color = "#333333"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 22.0
-fontFamily = null
 
 [[background.points]]
 x = 556.0
@@ -44,9 +41,7 @@ kind = "TEXT"
 text = "Each part posts a task and waits to be collected."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 556.0
@@ -58,9 +53,7 @@ kind = "TEXT"
 text = "A dispatcher commits the cart to a task, and the cart"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 556.0
@@ -72,9 +65,7 @@ kind = "TEXT"
 text = "carries it out. Turn on Show assignments to see each"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 556.0
@@ -86,9 +77,7 @@ kind = "TEXT"
 text = "commitment as a line to the cart's next stop."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 556.0
@@ -100,9 +89,7 @@ kind = "TEXT"
 text = "Waiting to be collected"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 13.599999999999994
@@ -114,9 +101,7 @@ kind = "TEXT"
 text = "Red ring: blocked by another cart"
 color = "#d62728"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 556.0
@@ -128,9 +113,7 @@ kind = "TEXT"
 text = "Grey ring: halted (breakdown, battery, gate)"
 color = "#7f7f7f"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 556.0
@@ -187,7 +170,6 @@ z = 0.0
 [[labels]]
 kind = "QUEUE"
 name = "Agv:AwaitingPickupHoldQ"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -258,13 +240,11 @@ z = 0.0
 [[guidedPaths]]
 spaceName = "Agv:Space"
 scale = 4.0
-floorOffsetPerZ = null
 linkColor = "#7f7f7f"
 linkWidth = 3.0
 showZones = true
 showIntersections = true
 closureColor = "#d62728"
-label = null
 
 [guidedPaths.offset]
 x = 190.0
@@ -276,8 +256,62 @@ name = "Cart:Body"
 shape = "SQUARE"
 size = 24.2
 color = "#1f77b4"
-loadedColor = null
-blockedColor = null
-haltedColor = null
-imageRef = null
-label = null
+
+[[layers]]
+name = "Notes"
+visible = true
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "0"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "1"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "2"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "3"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "4"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "6"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "7"
+
+[[layers]]
+name = "Read-outs"
+visible = true
+
+[[layers.members]]
+kind = "BAR"
+name = "Agv:NumVehiclesOnTask"
+
+[[layers.members]]
+kind = "BAR"
+name = "Agv:Dispatcher:TaskQ:NumInQ"
+
+[[views]]
+name = "Plan"
+projection = "PLAN"
+hiddenLayers = [  ]
+collapsedAreas = [  ]
+
+[[views]]
+name = "Isometric"
+projection = "ISOMETRIC"
+hiddenLayers = [
+    "Notes",
+    "Read-outs"
+]
+collapsedAreas = [  ]

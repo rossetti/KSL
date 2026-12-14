@@ -65,4 +65,8 @@ layout["bars"] = [
 layout["title"] = "Simple AGV shop"
 layout["width"] = round(px + 330.0, 1)
 layout["height"] = round(y1 + 90.0, 1)
+# The loop is measured in feet and drawn SCALE layout units to the foot.
+layout["worldScale"] = round(0.3048 / SCALE, 6)
+# From above, where a replay opens, and from above one corner, with things standing up.
+plan_and_isometric(layout, captions=("Waiting for a cart", "Cart on its way"))
 save(layout, NAME)

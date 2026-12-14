@@ -1,5 +1,4 @@
 title = "Two-lane warehouse"
-baseTimeUnit = null
 width = 1192.0
 height = 640.0
 paths = [  ]
@@ -17,23 +16,21 @@ movableResources = [  ]
 processColors = {  }
 conveyors = [  ]
 spaceGeometry = [  ]
+areas = [  ]
+appearance = [  ]
 
 [[objectClasses]]
 typeName = "Pallet"
 shape = "SQUARE"
 color = "#8c564b"
 size = 12.7
-imageRef = null
-label = null
 
 [[background]]
 kind = "TEXT"
 text = "Two lanes per aisle"
 color = "#333333"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 22.0
-fontFamily = null
 
 [[background.points]]
 x = 832.0
@@ -45,9 +42,7 @@ kind = "TEXT"
 text = "Each aisle is a pair of one-way lanes, drawn side"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 832.0
@@ -59,9 +54,7 @@ kind = "TEXT"
 text = "by side, so carts going opposite ways pass instead"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 832.0
@@ -73,9 +66,7 @@ kind = "TEXT"
 text = "of waiting for each other. Pallets go from the three"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 832.0
@@ -87,9 +78,7 @@ kind = "TEXT"
 text = "pick faces to the dock; idle carts park on spurs"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 832.0
@@ -101,9 +90,7 @@ kind = "TEXT"
 text = "so they are out of the traffic."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 832.0
@@ -115,9 +102,7 @@ kind = "TEXT"
 text = "■ Cart 1"
 color = "#1f77b4"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 14.0
-fontFamily = null
 
 [[background.points]]
 x = 832.0
@@ -129,9 +114,7 @@ kind = "TEXT"
 text = "■ Cart 2"
 color = "#ff7f0e"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 14.0
-fontFamily = null
 
 [[background.points]]
 x = 832.0
@@ -143,9 +126,7 @@ kind = "TEXT"
 text = "■ Cart 3"
 color = "#9467bd"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 14.0
-fontFamily = null
 
 [[background.points]]
 x = 832.0
@@ -157,9 +138,7 @@ kind = "TEXT"
 text = "■ Cart 4"
 color = "#17becf"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 14.0
-fontFamily = null
 
 [[background.points]]
 x = 832.0
@@ -171,9 +150,7 @@ kind = "TEXT"
 text = "Red ring: blocked by another cart"
 color = "#d62728"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 832.0
@@ -185,9 +162,7 @@ kind = "TEXT"
 text = "Grey ring: halted (breakdown, battery, gate)"
 color = "#7f7f7f"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 832.0
@@ -326,13 +301,11 @@ z = 0.0
 [[guidedPaths]]
 spaceName = "Fleet:Space"
 scale = 2.8
-floorOffsetPerZ = null
 linkColor = "#7f7f7f"
 linkWidth = 2.5
 showZones = true
 showIntersections = true
 closureColor = "#d62728"
-label = null
 
 [guidedPaths.offset]
 x = 70.0
@@ -344,41 +317,104 @@ name = "Cart1:Body"
 shape = "SQUARE"
 size = 22.9
 color = "#1f77b4"
-loadedColor = null
-blockedColor = null
-haltedColor = null
-imageRef = null
-label = null
 
 [[guidedTransporters]]
 name = "Cart2:Body"
 shape = "SQUARE"
 size = 22.9
 color = "#ff7f0e"
-loadedColor = null
-blockedColor = null
-haltedColor = null
-imageRef = null
-label = null
 
 [[guidedTransporters]]
 name = "Cart3:Body"
 shape = "SQUARE"
 size = 22.9
 color = "#9467bd"
-loadedColor = null
-blockedColor = null
-haltedColor = null
-imageRef = null
-label = null
 
 [[guidedTransporters]]
 name = "Cart4:Body"
 shape = "SQUARE"
 size = 22.9
 color = "#17becf"
-loadedColor = null
-blockedColor = null
-haltedColor = null
-imageRef = null
-label = null
+
+[[layers]]
+name = "Notes"
+visible = true
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "0"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "1"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "2"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "3"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "4"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "5"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "6"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "7"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "8"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "9"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "10"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "11"
+
+[[layers]]
+name = "Read-outs"
+visible = true
+
+[[layers.members]]
+kind = "BAR"
+name = "Fleet:NumVehiclesOnTask"
+
+[[layers.members]]
+kind = "BAR"
+name = "Fleet:AwaitingPickupHoldQ:NumInQ"
+
+[[layers.members]]
+kind = "BAR"
+name = "Fleet:Space:NumTransportersBlocked"
+
+[[views]]
+name = "Plan"
+projection = "PLAN"
+hiddenLayers = [  ]
+collapsedAreas = [  ]
+
+[[views]]
+name = "Isometric"
+projection = "ISOMETRIC"
+hiddenLayers = [
+    "Notes",
+    "Read-outs"
+]
+collapsedAreas = [  ]

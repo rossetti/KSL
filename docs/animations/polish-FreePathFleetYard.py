@@ -71,4 +71,6 @@ layout["bars"] = [
 layout["title"] = "Free-path fleet yard"
 layout["width"] = 540.0
 layout["height"] = 222.0
+# From above, where a replay opens, and from above one corner, with things standing up.
+plan_and_isometric(layout, captions=("Pallets waiting",))
 save(layout, NAME)

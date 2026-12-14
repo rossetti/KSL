@@ -10,6 +10,7 @@ map), the doorway locations, the pedestrians with heading indicators, and the fl
 down all come out of the capture without help. What is missing is everything that says what is being looked
 at — no clock, no counts, and three doorway markers labelled "Door 1/2/3" stacked on top of each other.
 """
+import polishkit as kit
 import json, pathlib
 
 SRC = pathlib.Path("build/showcase/Example05PedestrianCrowd.lay.json")
@@ -86,6 +87,10 @@ d["background"] = [
     text("funnels rather than spreads out.", PANEL_X, PANEL_TOP + 13.1, 0.58, "#999999"),
 ]
 
+# The model's world is 25 m by 25 m with one-metre cells, and the layout draws it as it is.
+d["worldScale"] = 1.0
+# From above, where a replay opens, and from above one corner, with things standing up.
+kit.plan_and_isometric(d)
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(d, indent=1))
 print(f"wrote {OUT}  ({d['width']}x{d['height']}, {int(POPULATION)} pedestrians, "

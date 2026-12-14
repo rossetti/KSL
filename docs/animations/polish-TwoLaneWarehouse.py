@@ -53,4 +53,6 @@ layout["bars"] = [
 layout["title"] = "Two-lane warehouse"
 layout["width"] = round(px + 360.0, 1)
 layout["height"] = round(max(y1, TOP + 500.0) + 60.0, 1)
+# From above, where a replay opens, and from above one corner, with things standing up.
+plan_and_isometric(layout)
 save(layout, NAME)

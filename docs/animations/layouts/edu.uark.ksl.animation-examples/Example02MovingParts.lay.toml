@@ -1,5 +1,4 @@
 title = "Moving parts — walking between two stations"
-baseTimeUnit = null
 width = 1000.0
 height = 640.0
 stations = [  ]
@@ -13,23 +12,23 @@ movableResources = [  ]
 processColors = {  }
 conveyors = [  ]
 spaceGeometry = [  ]
+guidedPaths = [  ]
+guidedTransporters = [  ]
+areas = [  ]
+appearance = [  ]
 
 [[objectClasses]]
 typeName = "Part"
 shape = "CIRCLE"
 color = "#1f77b4"
 size = 15.0
-imageRef = null
-label = null
 
 [[background]]
 kind = "TEXT"
 text = "A part walks from the entrance to each station in turn, and out."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 34.0
@@ -41,9 +40,7 @@ kind = "TEXT"
 text = "The dots on the grey lines are parts in transit — the renderer interpolates each one along"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 34.0
@@ -55,9 +52,7 @@ kind = "TEXT"
 text = "the straight line between the coordinates the move reported. The lines themselves are the"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 34.0
@@ -69,9 +64,7 @@ kind = "TEXT"
 text = "routes parts actually took, read off the trace."
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 34.0
@@ -146,10 +139,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -164,10 +153,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -192,7 +177,6 @@ z = 0.0
 responseName = "MovingParts:NumInSystem"
 width = 400.0
 height = 86.0
-windowDuration = null
 color = "#1f77b4"
 label = "Parts in the system over time"
 
@@ -236,7 +220,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "Worker1:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -247,7 +230,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "Worker2:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -258,7 +240,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Station1"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -269,7 +250,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Station2"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -312,3 +292,50 @@ label = "Station2"
 x = 560.0
 y = 258.0
 z = 0.0
+
+[[layers]]
+name = "Notes"
+visible = true
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "0"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "1"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "2"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "3"
+
+[[layers]]
+name = "Read-outs"
+visible = true
+
+[[layers.members]]
+kind = "BAR"
+name = "MovingParts:NumInSystem"
+
+[[layers.members]]
+kind = "PLOT"
+name = "MovingParts:NumInSystem"
+
+[[views]]
+name = "Plan"
+projection = "PLAN"
+hiddenLayers = [  ]
+collapsedAreas = [  ]
+
+[[views]]
+name = "Isometric"
+projection = "ISOMETRIC"
+hiddenLayers = [
+    "Notes",
+    "Read-outs"
+]
+collapsedAreas = [  ]

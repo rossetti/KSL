@@ -218,9 +218,20 @@ for real positions, falling back to the model scaffold), or **Layout from Model*
   the area's boundary too.
 - **Views** — **Views ▾ → Save this framing as a view…** keeps what the canvas shows now
   under a name; the same menu removes a view. The first view is the one a replay and an
-  exported page open on.
+  exported page open on. A view saved here shows the layout from above; a view in the file
+  can also say `projection = "ISOMETRIC"`, to open on the isometric view (see
+  [Replay](#replay)).
+- **Appearance** — **Appearance ▾**, or right-click an element → **Appearance…**, sets how
+  tall it stands, which way it is turned (degrees, clockwise from the layout's x axis) and the
+  name of the 3D model that stands for it (for a resource, one for each state as well). A
+  blank field states nothing: an element with no stated height is as tall as it is wide, and
+  one with no stated turn is not turned. The turn shows in both views and the height in
+  the isometric view; neither view draws the 3D model. In the **Canvas** strip, **metres per
+  unit** says how long one layout unit is, for a layout drawn to scale; leave it blank for one
+  that is not.
 - **Save/Open** — `.lay.toml` (default) or `.lay.json`, under `<Model>/layouts/`. The
-  layers, areas and views are saved in the same file, after the layout.
+  layers, areas, views, appearances and metres per unit are saved in the same file, after
+  the layout.
 
 ![The Layout tab — the layout toolbar (New, Auto Layout, from Model, Open/Save), the Add▸ element palette, and the grid canvas holding the auto-derived tandem-queue layout (two workers with queues, the Enter/Station/Exit markers, and a Customer style chip)](images/animation/layout-tab.png)
 
@@ -235,8 +246,18 @@ station contents, and fit/zoom. When the layout has views, **View:** picks one: 
 what the view frames, hides its hidden layers, collapses its collapsed areas and plays its
 part of the run; **Whole layout** shows everything. **Layers ▾** shows or hides each layer
 and **Areas ▾** collapses or expands each area, for the view shown. A label is left out
-while its element is drawn too small to read it by. **Export to HTML…** writes a page
-that opens on the view as it is set.
+while its element is drawn too small to read it by. Anything drawn as a triangle (an entity,
+an agent, a mover) points the way it is going, and keeps facing that way when it stops.
+
+**Isometric** shows the layout from above one corner. Each resource unit stands up as a
+block (as tall as its stated height, or as wide as it is), with its shadow on the floor;
+entities, agents, movers and transporters stand upright, the ones in service on top of the
+unit serving them; and the floor's lines, shapes, pictures, notes and displays lie on the
+floor. What stands up is drawn back to front, so a nearer block hides what is behind it;
+labels are drawn over everything. Pan, zoom, the coordinate read-out and the tooltips work as
+in the view from above. The box follows the view shown, and ticking it overrides the view.
+The Layout tab always edits from above. **Export to HTML…** writes a page that opens on the
+view as it is set, from above or isometric.
 
 ---
 
@@ -363,6 +384,13 @@ drawn as the loop it is, with each segment's length proportional to the cells th
 model declares, so a ride takes as long on screen as it does in the run.
 
 ![The same test and repair shop with a 130-cell accumulating loop conveyor drawn as a rectangle, stations arranged around it, and parts riding the belt between them](images/animation/showcase-test-repair-conveyor.png)
+
+Every shipped layout opens on the view from above and has an isometric view as well.
+That view leaves out the notes and the displays, which are laid out as panels for the view
+from above (tick them back on under **Layers ▾**), and shows the system standing up: here,
+the same shop at the same moment.
+
+![The loop conveyor shop seen from above one corner: the belt as a diamond on the floor, each station a raised block with its shadow, parts standing on the units serving them and waiting in line at Diagnostics](images/animation/showcase-test-repair-conveyor-isometric.png)
 
 **STEM career fair** — students walk a five-location venue. Where they *stop* is a
 bare `delay()` with no geometry of its own; a **storage** bound to the delay's name

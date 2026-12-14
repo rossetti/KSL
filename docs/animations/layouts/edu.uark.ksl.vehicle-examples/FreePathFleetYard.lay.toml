@@ -1,5 +1,4 @@
 title = "Free-path fleet yard"
-baseTimeUnit = null
 width = 540.0
 height = 222.0
 paths = [  ]
@@ -17,23 +16,20 @@ conveyors = [  ]
 spaceGeometry = [  ]
 guidedPaths = [  ]
 guidedTransporters = [  ]
+areas = [  ]
+appearance = [  ]
 
 [[objectClasses]]
 typeName = "Pallet"
 shape = "SQUARE"
 color = "#8c564b"
 size = 8.0
-imageRef = null
-label = null
 
 [[background]]
 kind = "LINE"
-text = null
 color = "#e3e3e3"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 12.0
-fontFamily = null
 
 [[background.points]]
 x = 0.0
@@ -47,12 +43,9 @@ z = 0.0
 
 [[background]]
 kind = "LINE"
-text = null
 color = "#e3e3e3"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 12.0
-fontFamily = null
 
 [[background.points]]
 x = 300.0
@@ -66,12 +59,9 @@ z = 0.0
 
 [[background]]
 kind = "LINE"
-text = null
 color = "#e3e3e3"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 12.0
-fontFamily = null
 
 [[background.points]]
 x = 0.0
@@ -88,9 +78,7 @@ kind = "TEXT"
 text = "Pallets waiting"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 7.0
-fontFamily = null
 
 [[background.points]]
 x = 314.0
@@ -102,9 +90,7 @@ kind = "TEXT"
 text = "An open yard"
 color = "#333333"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 11.0
-fontFamily = null
 
 [[background.points]]
 x = 360.0
@@ -116,9 +102,7 @@ kind = "TEXT"
 text = "No guide path and nothing that blocks: carts drive"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 7.0
-fontFamily = null
 
 [[background.points]]
 x = 360.0
@@ -130,9 +114,7 @@ kind = "TEXT"
 text = "straight between points, so the fleet's limit is"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 7.0
-fontFamily = null
 
 [[background.points]]
 x = 360.0
@@ -144,9 +126,7 @@ kind = "TEXT"
 text = "how many carts there are, not where they can go."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 7.0
-fontFamily = null
 
 [[background.points]]
 x = 360.0
@@ -158,9 +138,7 @@ kind = "TEXT"
 text = "A cart carries up to four pallets from the press"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 7.0
-fontFamily = null
 
 [[background.points]]
 x = 360.0
@@ -172,9 +150,7 @@ kind = "TEXT"
 text = "to shipping; the count beside it is how many."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 7.0
-fontFamily = null
 
 [[background.points]]
 x = 360.0
@@ -186,9 +162,7 @@ kind = "TEXT"
 text = "■ Cart 1"
 color = "#1f77b4"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 8.0
-fontFamily = null
 
 [[background.points]]
 x = 360.0
@@ -200,9 +174,7 @@ kind = "TEXT"
 text = "■ Cart 2"
 color = "#9467bd"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 8.0
-fontFamily = null
 
 [[background.points]]
 x = 360.0
@@ -214,9 +186,7 @@ kind = "TEXT"
 text = "A ring in the cart's colour: carrying pallets."
 color = "#7f7f7f"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 6.5
-fontFamily = null
 
 [[background.points]]
 x = 360.0
@@ -228,9 +198,7 @@ kind = "TEXT"
 text = "An orange ring: charging. Grey: out of service."
 color = "#7f7f7f"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 6.5
-fontFamily = null
 
 [[background.points]]
 x = 360.0
@@ -289,12 +257,7 @@ name = "Cart1:Body"
 shape = "SQUARE"
 color = "#1f77b4"
 size = 18.0
-imageRef = null
-label = null
 busyColor = "#1f77b4"
-idleImage = null
-busyImage = null
-homeBase = null
 
 [movableResources.position]
 x = 0.0
@@ -306,12 +269,7 @@ name = "Cart2:Body"
 shape = "SQUARE"
 color = "#9467bd"
 size = 18.0
-imageRef = null
-label = null
 busyColor = "#9467bd"
-idleImage = null
-busyImage = null
-homeBase = null
 
 [movableResources.position]
 x = 0.0
@@ -321,7 +279,6 @@ z = 0.0
 [[labels]]
 kind = "MOVABLE_RESOURCE"
 name = "Cart1:Body"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -332,7 +289,6 @@ valueVisible = true
 [[labels]]
 kind = "MOVABLE_RESOURCE"
 name = "Cart2:Body"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -343,7 +299,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "Yard:AwaitingPickupHoldQ"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -410,3 +365,74 @@ label = "Ship"
 x = 0.0
 y = 200.0
 z = 0.0
+
+[[layers]]
+name = "Notes"
+visible = true
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "4"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "5"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "6"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "7"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "8"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "9"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "10"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "11"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "12"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "13"
+
+[[layers]]
+name = "Read-outs"
+visible = true
+
+[[layers.members]]
+kind = "BAR"
+name = "Yard:NumVehiclesOnTask"
+
+[[layers.members]]
+kind = "BAR"
+name = "Yard:AwaitingPickupHoldQ:NumInQ"
+
+[[views]]
+name = "Plan"
+projection = "PLAN"
+hiddenLayers = [  ]
+collapsedAreas = [  ]
+
+[[views]]
+name = "Isometric"
+projection = "ISOMETRIC"
+hiddenLayers = [
+    "Notes",
+    "Read-outs"
+]
+collapsedAreas = [  ]

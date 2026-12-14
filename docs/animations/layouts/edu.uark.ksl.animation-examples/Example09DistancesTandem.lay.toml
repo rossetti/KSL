@@ -1,7 +1,6 @@
 title = "Tandem queue on a distance model — named places, no coordinates"
-baseTimeUnit = null
 width = 1000.0
-height = 470.0
+height = 580.0
 stations = [  ]
 spaces = [  ]
 values = [  ]
@@ -13,23 +12,22 @@ movableResources = [  ]
 processColors = {  }
 conveyors = [  ]
 spaceGeometry = [  ]
+guidedPaths = [  ]
+guidedTransporters = [  ]
+areas = [  ]
 
 [[objectClasses]]
 typeName = "Customer"
 shape = "CIRCLE"
 color = "#1f77b4"
-size = 15.0
-imageRef = null
-label = null
+size = 12.9
 
 [[background]]
 kind = "TEXT"
 text = "The same walk as the moving-parts example, on a model with no coordinates at all."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 34.0
@@ -41,9 +39,7 @@ kind = "TEXT"
 text = "Its moves report NaN positions and the names of the places they run between. The layout"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 34.0
@@ -55,9 +51,7 @@ kind = "TEXT"
 text = "supplies a position for each name — here from the model's distance matrix, turned so the"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 34.0
@@ -69,9 +63,7 @@ kind = "TEXT"
 text = "process reads left to right — and every move resolves against them."
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 34.0
@@ -130,13 +122,13 @@ z = 0.0
 
 [[queues]]
 queueName = "worker2:Q"
-growthDegrees = 180.0
-spacing = 21.1
+growthDegrees = 90.0
+spacing = 15.0
 maxShown = 16
 
 [queues.position]
-x = 434.0
-y = 276.0
+x = 468.0
+y = 328.0
 z = 0.0
 
 [[resources]]
@@ -146,10 +138,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -164,10 +152,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -192,7 +176,6 @@ z = 0.0
 responseName = "WalkTQ:NumInSystem"
 width = 400.0
 height = 86.0
-windowDuration = null
 color = "#1f77b4"
 label = "Customers in the system over time"
 
@@ -236,7 +219,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "worker1:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -247,18 +229,16 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "worker2:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
-valueDx = -6.0
-valueDy = 22.44
+valueDx = 14.0
+valueDy = 4.0
 valueVisible = true
 
 [[labels]]
 kind = "LOCATION"
 name = "Station1"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -269,7 +249,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Station2"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -312,3 +291,60 @@ label = "Station2"
 x = 468.0
 y = 310.0
 z = 0.0
+
+[[layers]]
+name = "Notes"
+visible = true
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "0"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "1"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "2"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "3"
+
+[[layers]]
+name = "Read-outs"
+visible = true
+
+[[layers.members]]
+kind = "BAR"
+name = "WalkTQ:NumInSystem"
+
+[[layers.members]]
+kind = "PLOT"
+name = "WalkTQ:NumInSystem"
+
+[[views]]
+name = "Plan"
+projection = "PLAN"
+hiddenLayers = [  ]
+collapsedAreas = [  ]
+
+[[views]]
+name = "Isometric"
+projection = "ISOMETRIC"
+hiddenLayers = [
+    "Notes",
+    "Read-outs"
+]
+collapsedAreas = [  ]
+
+[[appearance]]
+kind = "RESOURCE"
+name = "worker1"
+height = 11.3
+
+[[appearance]]
+kind = "RESOURCE"
+name = "worker2"
+height = 11.3

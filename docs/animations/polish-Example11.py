@@ -17,6 +17,7 @@ W, H = PANEL_X + PANEL_W + 6.0, SIDE + 8.0
 d["title"] = "Flocking on a torus"
 d["width"], d["height"] = round(W, 1), round(H, 1)
 
+kit.keep_placed_agent_classes(d, facts)
 for oc in d["objectClasses"]:
     oc["size"] = 1.9
     oc["color"] = "#1f77b4"
@@ -37,4 +38,6 @@ d["bars"] = [
     kit.bar("AvgNeighborCount", PANEL_X, PANEL_TOP + 27.0, PANEL_W, 4.6,
             facts.scale_for("AvgNeighborCount"), "Neighbours in view", color="#2ca02c"),
 ]
+# From above, where a replay opens, and from above one corner, with things standing up.
+kit.plan_and_isometric(d)
 kit.save(d, "Example11Flocking")

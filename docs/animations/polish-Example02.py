@@ -52,4 +52,6 @@ d["bars"] = [
 d["plots"] = [
     kit.plot("MovingParts:NumInSystem", 520.0, 500.0, 400.0, 86.0, "Parts in the system over time"),
 ]
+# From above, where a replay opens, and from above one corner, with things standing up.
+kit.plan_and_isometric(d)
 kit.save(d, "Example02MovingParts")

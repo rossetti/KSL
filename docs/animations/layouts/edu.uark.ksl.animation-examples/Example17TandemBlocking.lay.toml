@@ -1,5 +1,4 @@
 title = "Tandem queue with blocking — one buffer space between two stations"
-baseTimeUnit = null
 width = 1080.0
 height = 470.0
 paths = [  ]
@@ -15,23 +14,22 @@ processColors = {  }
 conveyors = [  ]
 spaceGeometry = [  ]
 locations = [  ]
+guidedPaths = [  ]
+guidedTransporters = [  ]
+areas = [  ]
 
 [[objectClasses]]
 typeName = "Customer"
 shape = "CIRCLE"
 color = "#1f77b4"
 size = 24.2
-imageRef = null
-label = null
 
 [[background]]
 kind = "TEXT"
 text = "A part must take the buffer before it can let go of stage 1, and take stage 2 before it can let go of the buffer."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 36.0
@@ -43,9 +41,7 @@ kind = "TEXT"
 text = "So when the buffer is full, stage 1 finishes its work and then just stands there holding the part: blocked, not busy."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 36.0
@@ -57,9 +53,7 @@ kind = "TEXT"
 text = "waiting to start"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.5
-fontFamily = null
 
 [[background.points]]
 x = 100.0
@@ -71,9 +65,7 @@ kind = "TEXT"
 text = "finished stage 1 —"
 color = "#d62728"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.5
-fontFamily = null
 
 [[background.points]]
 x = 410.0
@@ -85,9 +77,7 @@ kind = "TEXT"
 text = "stage 1 is blocked"
 color = "#d62728"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.5
-fontFamily = null
 
 [[background.points]]
 x = 410.0
@@ -99,9 +89,7 @@ kind = "TEXT"
 text = "in the buffer,"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.5
-fontFamily = null
 
 [[background.points]]
 x = 720.0
@@ -113,9 +101,7 @@ kind = "TEXT"
 text = "waiting for stage 2"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.5
-fontFamily = null
 
 [[background.points]]
 x = 720.0
@@ -162,10 +148,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -180,10 +162,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -198,10 +176,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -226,7 +200,6 @@ z = 0.0
 responseName = "TandemBlocking:NumInSystem"
 width = 420.0
 height = 84.0
-windowDuration = null
 color = "#1f77b4"
 label = "Number in system over time"
 
@@ -281,7 +254,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "worker1:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -292,7 +264,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "buffer:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -303,10 +274,63 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "worker2:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
 valueDx = -6.0
 valueDy = 26.0
 valueVisible = true
+
+[[layers]]
+name = "Notes"
+visible = true
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "0"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "1"
+
+[[layers]]
+name = "Read-outs"
+visible = true
+
+[[layers.members]]
+kind = "BAR"
+name = "TandemBlocking:NumInSystem"
+
+[[layers.members]]
+kind = "PLOT"
+name = "TandemBlocking:NumInSystem"
+
+[[views]]
+name = "Plan"
+projection = "PLAN"
+hiddenLayers = [  ]
+collapsedAreas = [  ]
+
+[[views]]
+name = "Isometric"
+projection = "ISOMETRIC"
+hiddenLayers = [
+    "Notes",
+    "Read-outs"
+]
+collapsedAreas = [  ]
+
+[[appearance]]
+kind = "RESOURCE"
+name = "worker1"
+height = 14.7
+
+[[appearance]]
+kind = "RESOURCE"
+name = "buffer"
+height = 14.7
+
+[[appearance]]
+kind = "RESOURCE"
+name = "worker2"
+height = 14.7

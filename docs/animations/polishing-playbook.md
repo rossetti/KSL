@@ -189,6 +189,23 @@ green one looks like a state.
 length the queue actually reaches. A queue's extent line is `spacing × maxShown`, so a generous `maxShown`
 advertises a capacity that never occurs and dominates the frame.
 
+### 10. Seen from one corner, things hide and panels collide
+
+**Symptom.** In the isometric view a queue disappears behind the block of its own station, a station's name
+lands on the face of the block beside it, and the notes, keys and bars beside the system slide over one
+another with the clock on top.
+
+**Cause.** The isometric view looks from the corner where x and y are largest, so whatever lies behind a
+block (at smaller x or y) is hidden by it, the more the taller the block. A queue growing back from its station
+lies exactly there. Text and displays lie on the floor, so a column of panels laid out for the view from
+above becomes one diagonal band.
+
+**Fix.** Make work stations as low as benches (a stated height of about a third of their width) or turn a
+queue toward the viewer. Name a station on its resource, whose label rides on top of the block, not on
+its place on the floor. Put the notes and keys in one layer and the displays in another, and hide both in
+the isometric view (`plan_and_isometric` in `polishkit.py` does this); keep the captions that name things on
+the floor out of the notes layer.
+
 ---
 
 ## Checking your work
@@ -203,7 +220,7 @@ advertises a capacity that never occurs and dominates the frame.
   |---|---|
   | `flow-direction` | the flow's first resource drawn to the right of its last (1) |
   | `queue-direction` | a queue growing towards or across its resource instead of away (2) |
-  | `queue-under-resource` | a queue's head inside a resource's block (4) |
+  | `queue-under-resource` | a queue's head inside a resource's block (4), or its line, at the longest the queue gets, running under another resource's block |
   | `mover-on-resource` | a location, or a mover at rest, inside a resource's block (5) |
   | `elements-overlap` | two elements drawn over one another |
   | `display-over-elements` | a bar, plot or read-out covering an element |
@@ -214,6 +231,11 @@ advertises a capacity that never occurs and dominates the frame.
   | `missing-route` | two places entities travel between with nothing drawn between them (6) |
   | `outside-its-area` | something an area holds drawn outside the area's boundary |
   | `inside-another-area` | something inside an area's region that the area does not hold, which vanishes when the area is collapsed |
+  | `hidden-behind` | in the isometric view only: an entity or agent (in a queue, a storage or on its way), a mover, a vehicle, a station or a place mostly hidden behind a nearer block (10) |
+
+  The checks judge the layout from above. An isometric view is judged from above as well and, on top of that,
+  for what stands in front of what: pass `projection: isometric` to `check_animation_layout`, or name an
+  isometric view.
 
   Without a run, what needs the run is not judged: the flow's direction, queue lengths and directions, labels
   and displays during the run, entity colours and routes. Check with a run whenever there is one.
@@ -241,7 +263,7 @@ folder; it is often not the model's id in its bundle.
 | 1. Capture | `run_model` with `tracing=true` | The trace every later step reads. |
 | 2. Starting layout | `auto_layout`, then `save_animation_layout` | Pass the run's `resultId` so the trace is mined for real positions, flow order and mover homes; saving makes it the working layout. |
 | 3. Read the facts | `get_trace_facts` | Capacities, flow order, each queue's peak and when it happens, routes, storage crowds, quiet stretches. |
-| 4. Look at it moving | `render_animation_frames` with `model` and `layoutName` | Frames at chosen times: pick the moments the facts point to (a queue at its peak), not only evenly spread ones. A few come back as images, all as links to show the modeler. |
+| 4. Look at it moving | `render_animation_frames` with `model` and `layoutName` | Frames at chosen times: pick the moments the facts point to (a queue at its peak), not only evenly spread ones. A few come back as images, all as links to show the modeler. `projection: isometric` draws the view from one corner. |
 | 5. Keep a version | `save_layout_version` | Before each round of changes, so "I liked the previous one" is one call: `restore_layout_version`. `list_animation_layouts` lists them. |
 | 6. Edit | `edit_animation_layout` | One named change per operation (move, label, queue, resource, storage, display, bar, plot, caption, clock, colours, title, canvas), applied all or none. Its list of changes is the account to give the modeler. |
 | 7. Check the edit | `validate_animation_layout`, then `check_animation_layout` | The first catches names that do not exist in the model; a misspelt element name silently draws nothing. The second, given the run's `resultId`, lists the defects across the run, each with the `edit_animation_layout` operations that fix it. |

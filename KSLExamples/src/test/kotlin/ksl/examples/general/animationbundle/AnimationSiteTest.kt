@@ -1,5 +1,6 @@
 package ksl.examples.general.animationbundle
 
+import ksl.app.animation.layout.LayoutDocument
 import ksl.examples.general.animationbundle.showcase.AnimationSite
 import ksl.examples.general.animationbundle.showcase.FeaturedVehicles
 import org.junit.jupiter.api.DisplayName
@@ -127,6 +128,17 @@ class AnimationSiteTest {
             // A copied .lay.toml starts with 'title = ...' and fails in the browser with
             // "Expected start of the object '{'" -- a blank canvas and no other clue.
             assertEquals('{', first, "${entry.id}: layout is not JSON; it starts '$first'")
+        }
+    }
+
+    @Test
+    @DisplayName("a layout's layers, views and appearance reach the site with it")
+    fun layoutsKeepTheirPresentation(@TempDir root: Path) {
+        val (out, result) = generate(root)
+        for (entry in result.entries) {
+            val shipped = Files.walk(layoutRoot, 2).use { p -> p.filter { it.fileName.toString() == "${entry.id}.lay.toml" }.findFirst().get() }
+            val written = LayoutDocument.read(out.resolve("traces/${entry.id}.lay.json"))
+            assertEquals(LayoutDocument.read(shipped).presentation, written.presentation, "${entry.id}: its presentation was lost")
         }
     }
 

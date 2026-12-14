@@ -73,8 +73,11 @@ enum class LayoutCheck(val id: String, val title: String) {
     /** A queue grows toward or across its own resource instead of away from it. */
     QUEUE_DIRECTION("queue-direction", "a queue grows toward its resource"),
 
-    /** A queue's head is inside a resource's block, so its first members are hidden. */
-    QUEUE_UNDER_RESOURCE("queue-under-resource", "a queue starts under a resource"),
+    /**
+     * A queue's head is inside a resource's block, so its first members are hidden; or, at the longest it gets, its
+     * line runs under another resource's block.
+     */
+    QUEUE_UNDER_RESOURCE("queue-under-resource", "a queue is drawn under a resource"),
 
     /** A place where movers stand is inside a resource's block, so a mover hides what the resource holds. */
     MOVER_ON_RESOURCE("mover-on-resource", "movers park on a resource"),
@@ -480,6 +483,27 @@ object LayoutDiagnostics {
                         "Queue ${q.queueName} starts inside resource $resource's block, so its first members are " +
                             "drawn under the resource.",
                         LayoutFix.moveBy(layout, ElementKind.QUEUE, q.queueName, cos(g) * s, sin(g) * s),
+                        other = resource
+                    )
+                }
+                if (resourceBlocks.values.any { it.contains(q.position.x, q.position.y) }) continue // its head: above
+                // The members it draws at the longest it gets must stay clear of every block on their line, not
+                // just the first; how long it gets needs the run.
+                if (facts.lastActivity == null) continue
+                val peak = facts.queues.firstOrNull { it.name == q.queueName }?.peak ?: continue
+                val drawn = minOf(peak, q.maxShown)
+                val g = q.growthDegrees.toRadians()
+                for ((resource, block) in resourceBlocks) {
+                    // Across its own machine is the queue growing the wrong way, which queue-direction reports.
+                    if (queueOfResource[resource] == q.queueName) continue
+                    val first = (1 until drawn).firstOrNull { i ->
+                        block.contains(q.position.x + cos(g) * q.spacing * i, q.position.y + sin(g) * q.spacing * i)
+                    } ?: continue
+                    add(
+                        LayoutCheck.QUEUE_UNDER_RESOURCE, FindingSeverity.WARNING, "queue", q.queueName,
+                        "Queue ${q.queueName} gets $drawn long, and from its member ${first + 1} on its line runs " +
+                            "under resource $resource's block, so those members are drawn under the resource; turn " +
+                            "the queue, close its spacing or move one of them.",
                         other = resource
                     )
                 }

@@ -1,5 +1,4 @@
 title = "Drone delivery — a 3D airspace in plan view"
-baseTimeUnit = null
 width = 492.0
 height = 324.0
 paths = [  ]
@@ -15,23 +14,24 @@ storages = [  ]
 movableResources = [  ]
 processColors = {  }
 conveyors = [  ]
+guidedPaths = [  ]
+guidedTransporters = [  ]
+areas = [  ]
+appearance = [  ]
+worldScale = 1.0
 
 [[objectClasses]]
 typeName = "Drone"
 shape = "CIRCLE"
 color = "#1f77b4"
 size = 6.5
-imageRef = null
-label = null
 
 [[background]]
 kind = "TEXT"
 text = "Drones fly between a depot and delivery"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 8.2
-fontFamily = null
 
 [[background.points]]
 x = 324.0
@@ -43,9 +43,7 @@ kind = "TEXT"
 text = "points, routing around no-fly zones."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 8.2
-fontFamily = null
 
 [[background.points]]
 x = 324.0
@@ -57,9 +55,7 @@ kind = "TEXT"
 text = "This is the plan view of a 300 x 300 x 100 m"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 6.8
-fontFamily = null
 
 [[background.points]]
 x = 324.0
@@ -71,9 +67,7 @@ kind = "TEXT"
 text = "airspace. Altitude is carried in the trace and"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 6.8
-fontFamily = null
 
 [[background.points]]
 x = 324.0
@@ -85,9 +79,7 @@ kind = "TEXT"
 text = "is not drawn, so two drones crossing here are"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 6.8
-fontFamily = null
 
 [[background.points]]
 x = 324.0
@@ -99,9 +91,7 @@ kind = "TEXT"
 text = "not necessarily near one another."
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 6.8
-fontFamily = null
 
 [[background.points]]
 x = 324.0
@@ -216,9 +206,6 @@ torus = false
 movementRule = "MOORE"
 allowCornerCutting = false
 cellCosts = [  ]
-originX = null
-originY = null
-cellSize = null
 
 [[spaceGeometry.blockedCells]]
 col = 8
@@ -358,7 +345,6 @@ row = 20
 
 [[locations]]
 locationName = "Depot"
-label = null
 
 [locations.position]
 x = 15.0
@@ -367,7 +353,6 @@ z = 0.0
 
 [[locations]]
 locationName = "Drop 1"
-label = null
 
 [locations.position]
 x = 255.0
@@ -376,7 +361,6 @@ z = 0.0
 
 [[locations]]
 locationName = "Drop 2"
-label = null
 
 [locations.position]
 x = 55.0
@@ -385,7 +369,6 @@ z = 0.0
 
 [[locations]]
 locationName = "Drop 3"
-label = null
 
 [locations.position]
 x = 285.0
@@ -394,9 +377,63 @@ z = 0.0
 
 [[locations]]
 locationName = "Drop 4"
-label = null
 
 [locations.position]
 x = 155.0
 y = 285.0
 z = 0.0
+
+[[layers]]
+name = "Notes"
+visible = true
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "0"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "1"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "2"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "3"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "4"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "5"
+
+[[layers]]
+name = "Read-outs"
+visible = true
+
+[[layers.members]]
+kind = "BAR"
+name = "NumDeliveries"
+
+[[layers.members]]
+kind = "BAR"
+name = "NumIdleDrones"
+
+[[views]]
+name = "Plan"
+projection = "PLAN"
+hiddenLayers = [  ]
+collapsedAreas = [  ]
+
+[[views]]
+name = "Isometric"
+projection = "ISOMETRIC"
+hiddenLayers = [
+    "Notes",
+    "Read-outs"
+]
+collapsedAreas = [  ]

@@ -17,6 +17,7 @@ W, H = PANEL_X + PANEL_W + 18.0, SIDE + 24.0
 d["title"] = "Drone delivery — a 3D airspace in plan view"
 d["width"], d["height"] = round(W, 1), round(H, 1)
 
+kit.keep_placed_agent_classes(d, facts)
 for oc in d["objectClasses"]:
     oc["size"] = 6.5
     oc["color"] = "#1f77b4"
@@ -44,4 +45,8 @@ d["bars"] = [
     kit.bar("NumIdleDrones", PANEL_X, PANEL_TOP + 82.0, PANEL_W, 13.0,
             facts.scale_for("NumIdleDrones", 1.0), "Drones idle"),
 ]
+# The airspace is 300 m by 300 m, drawn as it is: one layout unit is a metre.
+d["worldScale"] = 1.0
+# From above, where a replay opens, and from above one corner, with things standing up.
+kit.plan_and_isometric(d)
 kit.save(d, "Example15DroneDelivery")

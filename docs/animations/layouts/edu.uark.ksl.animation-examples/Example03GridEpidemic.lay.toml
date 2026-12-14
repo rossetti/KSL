@@ -1,5 +1,4 @@
 title = "SIR epidemic on a 20x20 grid torus"
-baseTimeUnit = null
 width = 33.0
 height = 21.4
 paths = [  ]
@@ -17,6 +16,10 @@ conveyors = [  ]
 labels = [  ]
 spaceGeometry = [  ]
 locations = [  ]
+guidedPaths = [  ]
+guidedTransporters = [  ]
+areas = [  ]
+appearance = [  ]
 
 [agentStateColors]
 Susceptible = "#1f77b4"
@@ -28,17 +31,13 @@ typeName = "Person"
 shape = "CIRCLE"
 color = "#1f77b4"
 size = 0.62
-imageRef = null
-label = null
 
 [[background]]
 kind = "TEXT"
 text = "Each dot is a person wandering a torus"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 0.56
-fontFamily = null
 
 [[background.points]]
 x = 21.4
@@ -50,9 +49,7 @@ kind = "TEXT"
 text = "grid, infecting the neighbours they meet."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 0.56
-fontFamily = null
 
 [[background.points]]
 x = 21.4
@@ -64,9 +61,7 @@ kind = "TEXT"
 text = "One scale, all three bars: 50 people."
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 0.52
-fontFamily = null
 
 [[background.points]]
 x = 21.4
@@ -78,9 +73,7 @@ kind = "TEXT"
 text = "Their crossover is the epidemic peaking."
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 0.52
-fontFamily = null
 
 [[background.points]]
 x = 21.4
@@ -145,3 +138,54 @@ cellSize = 1.0
 originX = 0.0
 originY = 0.0
 torus = true
+
+[[layers]]
+name = "Notes"
+visible = true
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "0"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "1"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "2"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "3"
+
+[[layers]]
+name = "Read-outs"
+visible = true
+
+[[layers.members]]
+kind = "BAR"
+name = "NumSusceptible"
+
+[[layers.members]]
+kind = "BAR"
+name = "NumInfected"
+
+[[layers.members]]
+kind = "BAR"
+name = "NumRecovered"
+
+[[views]]
+name = "Plan"
+projection = "PLAN"
+hiddenLayers = [  ]
+collapsedAreas = [  ]
+
+[[views]]
+name = "Isometric"
+projection = "ISOMETRIC"
+hiddenLayers = [
+    "Notes",
+    "Read-outs"
+]
+collapsedAreas = [  ]

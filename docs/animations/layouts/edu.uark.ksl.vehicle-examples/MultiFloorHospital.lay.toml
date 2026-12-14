@@ -1,5 +1,4 @@
 title = "Two-floor hospital"
-baseTimeUnit = null
 width = 1215.2
 height = 640.0
 paths = [  ]
@@ -17,23 +16,20 @@ movableResources = [  ]
 processColors = {  }
 conveyors = [  ]
 spaceGeometry = [  ]
+appearance = [  ]
 
 [[objectClasses]]
 typeName = "Order"
 shape = "CIRCLE"
 color = "#2ca02c"
 size = 12.0
-imageRef = null
-label = null
 
 [[background]]
 kind = "TEXT"
 text = "First floor"
 color = "#333333"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 20.0
@@ -45,9 +41,7 @@ kind = "TEXT"
 text = "Ground floor"
 color = "#333333"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 20.0
@@ -59,9 +53,7 @@ kind = "TEXT"
 text = "Shaft down"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 75.02459033712734
@@ -73,9 +65,7 @@ kind = "TEXT"
 text = "Shaft up"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 737.2
@@ -87,9 +77,7 @@ kind = "TEXT"
 text = "Porters between two floors"
 color = "#333333"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 22.0
-fontFamily = null
 
 [[background.points]]
 x = 835.2
@@ -101,9 +89,7 @@ kind = "TEXT"
 text = "Porters carry orders between the lobby, a ward and"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 835.2
@@ -115,9 +101,7 @@ kind = "TEXT"
 text = "a pharmacy upstairs. Each shaft is a single zone, so"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 835.2
@@ -129,9 +113,7 @@ kind = "TEXT"
 text = "one porter at a time can use it; the queue for the"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 835.2
@@ -143,9 +125,7 @@ kind = "TEXT"
 text = "upper floor forms at the foot of the shaft, not at"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 835.2
@@ -157,9 +137,7 @@ kind = "TEXT"
 text = "the pharmacy. Idle porters park in the bays below"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 835.2
@@ -171,9 +149,7 @@ kind = "TEXT"
 text = "the lobby."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 835.2
@@ -185,9 +161,7 @@ kind = "TEXT"
 text = "■ Porter 1"
 color = "#1f77b4"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 14.0
-fontFamily = null
 
 [[background.points]]
 x = 835.2
@@ -199,9 +173,7 @@ kind = "TEXT"
 text = "■ Porter 2"
 color = "#ff7f0e"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 14.0
-fontFamily = null
 
 [[background.points]]
 x = 835.2
@@ -213,9 +185,7 @@ kind = "TEXT"
 text = "■ Porter 3"
 color = "#9467bd"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 14.0
-fontFamily = null
 
 [[background.points]]
 x = 835.2
@@ -227,9 +197,7 @@ kind = "TEXT"
 text = "Red ring: blocked by another cart"
 color = "#d62728"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 835.2
@@ -241,9 +209,7 @@ kind = "TEXT"
 text = "Grey ring: halted (breakdown, battery, gate)"
 color = "#7f7f7f"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 835.2
@@ -302,7 +268,6 @@ z = 0.0
 [[labels]]
 kind = "LOCATION"
 name = "Park1"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -313,7 +278,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Park2"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -324,7 +288,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Park3"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -335,7 +298,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Park4"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -346,7 +308,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Park5"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -357,7 +318,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Park6"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -368,7 +328,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Park7"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -379,7 +338,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Park8"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -527,7 +485,6 @@ linkWidth = 3.0
 showZones = true
 showIntersections = true
 closureColor = "#d62728"
-label = null
 
 [guidedPaths.offset]
 x = 245.2
@@ -544,113 +501,212 @@ name = "Porter1:Body"
 shape = "SQUARE"
 size = 20.0
 color = "#1f77b4"
-loadedColor = null
-blockedColor = null
-haltedColor = null
-imageRef = null
-label = null
 
 [[guidedTransporters]]
 name = "Porter2:Body"
 shape = "SQUARE"
 size = 20.0
 color = "#ff7f0e"
-loadedColor = null
-blockedColor = null
-haltedColor = null
-imageRef = null
-label = null
 
 [[guidedTransporters]]
 name = "Porter3:Body"
 shape = "SQUARE"
 size = 20.0
 color = "#9467bd"
-loadedColor = null
-blockedColor = null
-haltedColor = null
-imageRef = null
-label = null
 
 [[layers]]
 name = "Notes"
 visible = true
-members = [
-    { kind = "BACKGROUND", name = "4" },
-    { kind = "BACKGROUND", name = "5" },
-    { kind = "BACKGROUND", name = "6" },
-    { kind = "BACKGROUND", name = "7" },
-    { kind = "BACKGROUND", name = "8" },
-    { kind = "BACKGROUND", name = "9" },
-    { kind = "BACKGROUND", name = "10" },
-    { kind = "BACKGROUND", name = "11" },
-    { kind = "BACKGROUND", name = "12" },
-    { kind = "BACKGROUND", name = "13" },
-    { kind = "BACKGROUND", name = "14" },
-    { kind = "BACKGROUND", name = "15" },
-]
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "4"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "5"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "6"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "7"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "8"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "9"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "10"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "11"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "12"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "13"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "14"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "15"
 
 [[layers]]
 name = "Read-outs"
 visible = true
-members = [
-    { kind = "BAR", name = "Agv:NumVehiclesOnTask" },
-    { kind = "BAR", name = "Agv:AwaitingPickupHoldQ:NumInQ" },
-    { kind = "BAR", name = "Agv:Space:NumTransportersBlocked" },
-    { kind = "CLOCK", name = "0" },
-]
+
+[[layers.members]]
+kind = "BAR"
+name = "Agv:NumVehiclesOnTask"
+
+[[layers.members]]
+kind = "BAR"
+name = "Agv:AwaitingPickupHoldQ:NumInQ"
+
+[[layers.members]]
+kind = "BAR"
+name = "Agv:Space:NumTransportersBlocked"
 
 [[areas]]
 name = "First floor"
 title = "First floor"
 outlined = false
-members = [
-    { kind = "BACKGROUND", name = "0" },
-    { kind = "LOCATION", name = "Pharmacy" },
-]
-boundary = { minX = 10.0, minY = 40.0, maxX = 800.0, maxY = 190.0 }
+
+[areas.boundary]
+minX = 10.0
+minY = 40.0
+maxX = 800.0
+maxY = 190.0
+
+[[areas.members]]
+kind = "BACKGROUND"
+name = "0"
+
+[[areas.members]]
+kind = "LOCATION"
+name = "Pharmacy"
 
 [[areas]]
 name = "Ground floor"
 title = "Ground floor"
 outlined = false
-members = [
-    { kind = "BACKGROUND", name = "1" },
-    { kind = "LOCATION", name = "Lobby" },
-    { kind = "LOCATION", name = "WardA" },
-]
-boundary = { minX = 10.0, minY = 290.0, maxX = 800.0, maxY = 425.0 }
+
+[areas.boundary]
+minX = 10.0
+minY = 290.0
+maxX = 800.0
+maxY = 425.0
+
+[[areas.members]]
+kind = "BACKGROUND"
+name = "1"
+
+[[areas.members]]
+kind = "LOCATION"
+name = "Lobby"
+
+[[areas.members]]
+kind = "LOCATION"
+name = "WardA"
 
 [[areas]]
 name = "Parking"
 parent = "Ground floor"
 title = "Parking bays"
-boundary = { minX = 160.0, minY = 337.0, maxX = 331.0, maxY = 410.0 }
-members = [
-    { kind = "LOCATION", name = "Park1" },
-    { kind = "LOCATION", name = "Park2" },
-    { kind = "LOCATION", name = "Park3" },
-    { kind = "LOCATION", name = "Park4" },
-    { kind = "LOCATION", name = "Park5" },
-    { kind = "LOCATION", name = "Park6" },
-    { kind = "LOCATION", name = "Park7" },
-    { kind = "LOCATION", name = "Park8" },
-]
+outlined = false
+
+[areas.boundary]
+minX = 160.0
+minY = 337.0
+maxX = 331.0
+maxY = 410.0
+
+[[areas.members]]
+kind = "LOCATION"
+name = "Park1"
+
+[[areas.members]]
+kind = "LOCATION"
+name = "Park2"
+
+[[areas.members]]
+kind = "LOCATION"
+name = "Park3"
+
+[[areas.members]]
+kind = "LOCATION"
+name = "Park4"
+
+[[areas.members]]
+kind = "LOCATION"
+name = "Park5"
+
+[[areas.members]]
+kind = "LOCATION"
+name = "Park6"
+
+[[areas.members]]
+kind = "LOCATION"
+name = "Park7"
+
+[[areas.members]]
+kind = "LOCATION"
+name = "Park8"
 
 [[views]]
 name = "Whole hospital"
+projection = "PLAN"
+hiddenLayers = [  ]
+collapsedAreas = [  ]
+
+[[views]]
+name = "Whole hospital, isometric"
+projection = "ISOMETRIC"
+hiddenLayers = [
+    "Notes",
+    "Read-outs"
+]
+collapsedAreas = [  ]
 
 [[views]]
 name = "First floor"
 area = "First floor"
-hiddenLayers = [ "Notes" ]
+projection = "PLAN"
+hiddenLayers = [
+    "Notes"
+]
+collapsedAreas = [  ]
 
 [[views]]
 name = "Ground floor"
 area = "Ground floor"
-hiddenLayers = [ "Notes" ]
+projection = "PLAN"
+hiddenLayers = [
+    "Notes"
+]
+collapsedAreas = [  ]
 
 [[views]]
 name = "Floors at a glance"
-hiddenLayers = [ "Notes" ]
-collapsedAreas = [ "Parking" ]
+projection = "PLAN"
+hiddenLayers = [
+    "Notes"
+]
+collapsedAreas = [
+    "Parking"
+]

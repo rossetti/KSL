@@ -1,5 +1,4 @@
 title = "Test & repair shop — parts riding a loop conveyor"
-baseTimeUnit = null
 width = 1185.0
 height = 710.0
 paths = [  ]
@@ -14,27 +13,27 @@ storages = [  ]
 movableResources = [  ]
 processColors = {  }
 spaceGeometry = [  ]
+guidedPaths = [  ]
+guidedTransporters = [  ]
+areas = [  ]
+appearance = [  ]
 
 [[objectClasses]]
 typeName = "Part"
 shape = "CIRCLE"
 color = "#1f77b4"
 size = 15.0
-imageRef = null
-label = null
 
 [[background]]
 kind = "TEXT"
 text = "The same job shop as the movable-resource version, with the transport replaced by an"
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 255.0
-y = 315.0
+y = 265.0
 z = 0.0
 
 [[background]]
@@ -42,13 +41,11 @@ kind = "TEXT"
 text = "accumulating loop belt. Each part rides to whichever station its test plan calls for next."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 255.0
-y = 340.0
+y = 290.0
 z = 0.0
 
 [[background]]
@@ -56,13 +53,11 @@ kind = "TEXT"
 text = "The belt runs one way, so a part that wants the station it just left rides 130 cells"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.5
-fontFamily = null
 
 [[background.points]]
 x = 255.0
-y = 385.0
+y = 335.0
 z = 0.0
 
 [[background]]
@@ -70,13 +65,11 @@ kind = "TEXT"
 text = "round to reach it. Segment lengths here are drawn to the cell counts the model"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.5
-fontFamily = null
 
 [[background.points]]
 x = 255.0
-y = 406.0
+y = 356.0
 z = 0.0
 
 [[background]]
@@ -84,13 +77,11 @@ kind = "TEXT"
 text = "declares, so a ride takes as long on screen as it does in the run."
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.5
-fontFamily = null
 
 [[background.points]]
 x = 255.0
-y = 427.0
+y = 377.0
 z = 0.0
 
 [[queues]]
@@ -155,10 +146,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -173,10 +160,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -191,10 +174,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -209,10 +188,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -227,10 +202,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -248,7 +219,7 @@ label = "Number in system"
 
 [bars.position]
 x = 255.0
-y = 465.0
+y = 415.0
 z = 0.0
 
 [[clocks]]
@@ -258,7 +229,7 @@ fontSize = 24.0
 
 [clocks.position]
 x = 255.0
-y = 265.0
+y = 490.0
 z = 0.0
 
 [[conveyors]]
@@ -266,7 +237,6 @@ conveyorName = "LoopConveyor"
 width = 29.1
 color = "#5b6470"
 showDirection = true
-label = null
 
 [[conveyors.segments]]
 entryLocation = "Diagnostics"
@@ -363,7 +333,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "Diagnostics:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -374,7 +343,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "Test1:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -385,7 +353,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "Test2:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -396,7 +363,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "Test3:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -407,7 +373,6 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "Repair:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -418,7 +383,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Diagnostics"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -429,7 +393,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Test1"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -440,7 +403,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Test2"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -451,7 +413,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Test3"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -462,7 +423,6 @@ valueVisible = true
 [[labels]]
 kind = "LOCATION"
 name = "Repair"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
@@ -514,3 +474,50 @@ label = "Test3"
 x = 268.5
 y = 550.0
 z = 0.0
+
+[[layers]]
+name = "Notes"
+visible = true
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "0"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "1"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "2"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "3"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "4"
+
+[[layers]]
+name = "Read-outs"
+visible = true
+
+[[layers.members]]
+kind = "BAR"
+name = "ConveyorTestRepair:NumInSystem"
+
+[[views]]
+name = "Plan"
+projection = "PLAN"
+hiddenLayers = [  ]
+collapsedAreas = [  ]
+
+[[views]]
+name = "Isometric"
+projection = "ISOMETRIC"
+hiddenLayers = [
+    "Notes",
+    "Read-outs"
+]
+collapsedAreas = [  ]

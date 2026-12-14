@@ -1,5 +1,4 @@
 title = "Annotated clinic — declared entity types, styled apart"
-baseTimeUnit = null
 width = 900.0
 height = 450.0
 paths = [  ]
@@ -16,31 +15,29 @@ processColors = {  }
 conveyors = [  ]
 spaceGeometry = [  ]
 locations = [  ]
+guidedPaths = [  ]
+guidedTransporters = [  ]
+areas = [  ]
+appearance = [  ]
 
 [[objectClasses]]
 typeName = "Patient"
 shape = "CIRCLE"
 color = "#1f77b4"
 size = 21.8
-imageRef = null
-label = null
 
 [[objectClasses]]
 typeName = "VipPatient"
 shape = "TRIANGLE"
 color = "#9467bd"
 size = 21.8
-imageRef = null
-label = null
 
 [[background]]
 kind = "TEXT"
 text = "Blue circles are ordinary patients, purple triangles are VIPs, and they queue together."
 color = "#666666"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 15.0
-fontFamily = null
 
 [[background.points]]
 x = 36.0
@@ -52,9 +49,7 @@ kind = "TEXT"
 text = "The app knew both classes existed before the model was ever run: they are declared with"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 36.0
@@ -66,9 +61,7 @@ kind = "TEXT"
 text = "entityType<T>() and the processes carry @KSLAnimatedProcess, so they appear in the"
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 36.0
@@ -80,9 +73,7 @@ kind = "TEXT"
 text = "Object Styles list ready to be given a look, rather than being discovered from a trace."
 color = "#999999"
 strokeWidth = 1.0
-imageRef = null
 fontSize = 13.0
-fontFamily = null
 
 [[background.points]]
 x = 36.0
@@ -107,10 +98,6 @@ idleColor = "#2ca02c"
 busyColor = "#d62728"
 failedColor = "#7f7f7f"
 inactiveColor = "#cccccc"
-idleImage = null
-busyImage = null
-failedImage = null
-inactiveImage = null
 showValue = false
 
 [resources.position]
@@ -155,10 +142,52 @@ valueVisible = true
 [[labels]]
 kind = "QUEUE"
 name = "Nurse:Q"
-text = null
 dx = 0.0
 dy = -12.0
 visible = false
 valueDx = -6.0
 valueDy = 32.24
 valueVisible = true
+
+[[layers]]
+name = "Notes"
+visible = true
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "0"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "1"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "2"
+
+[[layers.members]]
+kind = "BACKGROUND"
+name = "3"
+
+[[layers]]
+name = "Read-outs"
+visible = true
+
+[[layers.members]]
+kind = "BAR"
+name = "Nurse:WIP"
+
+[[views]]
+name = "Plan"
+projection = "PLAN"
+hiddenLayers = [  ]
+collapsedAreas = [  ]
+
+[[views]]
+name = "Isometric"
+projection = "ISOMETRIC"
+hiddenLayers = [
+    "Notes",
+    "Read-outs"
+]
+collapsedAreas = [  ]

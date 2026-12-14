@@ -43,7 +43,7 @@ tasks.test {
 // Doc tooling: render real animation frames from a captured `.atf` trace through the app's own
 // SimulationCanvas, headless — used to produce the canvas images in docs/guides/apps/animation.md.
 // Usage: ./gradlew :KSLAppSwingAnimation:renderFrames -Ptrace=<run.atf> [-PlayoutFile=<run.lay.json>
-//          -Pframes=N -Pout=<dir> -Pw=1200 -Ph=820]
+//          -Pframes=N -Pout=<dir> -Pw=1200 -Ph=820 -Pview=<name> -Pprojection=isometric]
 // One still per animation for the published gallery's cards, taken from the middle of each run.
 // Usage: ./gradlew :KSLAppSwingAnimation:renderAnimationPosters -Pout=../KSL-Animations
 tasks.register<JavaExec>("renderAnimationPosters") {
@@ -72,7 +72,7 @@ tasks.register<JavaExec>("renderFrames") {
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("ksl.app.swing.animation.examples.RenderFramesKt")
     jvmArgs("-Xmx4g", "-Djava.awt.headless=true")
-    listOf("trace", "frames", "times", "out", "w", "h").forEach { p ->
+    listOf("trace", "frames", "times", "out", "w", "h", "view", "projection").forEach { p ->
         if (project.hasProperty(p)) systemProperty(p, project.property(p)!!)
     }
     // The renderer accepts an authored layout, but it cannot be passed as -Playout: Gradle's Project

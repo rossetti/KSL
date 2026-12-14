@@ -14,7 +14,7 @@ import polishkit as kit
 d, facts = kit.load("Example09DistancesTandem")
 
 SIZE = 34.0
-W, H = 1000.0, 470.0
+W, H = 1000.0, 580.0
 d["title"] = "Tandem queue on a distance model — named places, no coordinates"
 d["width"], d["height"] = W, H
 
@@ -22,14 +22,18 @@ d["width"], d["height"] = W, H
 kit.shift(d, 0.0, 60.0)
 place = {r["resourceName"]: (r["position"]["x"], r["position"]["y"]) for r in d["resources"]}
 kit.station_row(d, facts, place, SIZE)
+# Station 2's queue reaches fourteen: grown back toward station 1 it would run under it, so it hangs straight
+# down from station 2, below the walkway, in the gap between the bar and the plot.
+x2, y2 = place["worker2"]
+kit.queue_down(d, facts, "worker2:Q", x2, y2 + 52.0, 15.0)
 for oc in d["objectClasses"]:
-    oc["size"] = round(SIZE * 0.44, 1)
+    oc["size"] = round(SIZE * 0.38, 1)
     oc["color"] = "#1f77b4"
 
 SHORT = {"worker1": "Station 1", "worker2": "Station 2"}
 d["labels"] = (
     [kit.rename("RESOURCE", n, t, -(SIZE / 2 + 13)) for n, t in SHORT.items()]
-    + [kit.count_only("QUEUE", f"{n}:Q", dy=SIZE * 0.66) for n in SHORT]
+    + [kit.count_only("QUEUE", "worker1:Q", dy=SIZE * 0.66), kit.count_only("QUEUE", "worker2:Q", dx=14.0, dy=4.0)]
     # The two working places are already named by the machine standing on them; Enter and Exit are not.
     + [kit.hide("LOCATION", n) for n in ("Station1", "Station2")]
 )
@@ -51,4 +55,9 @@ d["bars"] = [
 d["plots"] = [
     kit.plot("WalkTQ:NumInSystem", 520.0, 350.0, 400.0, 86.0, "Customers in the system over time"),
 ]
+# Seen from one corner, a queue waits on the far side of its station, so a block as tall as it is wide would
+# stand in front of the parts waiting for it. Work stations are benches: a third of their width high.
+d["appearance"] = [kit.look("RESOURCE", r["resourceName"], height=round(SIZE / 3, 1)) for r in d["resources"]]
+# From above, where a replay opens, and from above one corner, with things standing up.
+kit.plan_and_isometric(d)
 kit.save(d, "Example09DistancesTandem")

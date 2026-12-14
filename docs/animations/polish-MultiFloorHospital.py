@@ -66,6 +66,32 @@ layout["bars"] = [
         float(max(3, facts.response_peak.get("Agv:AwaitingPickupHoldQ:NumInQ", 3))), "Orders waiting for a porter", "#2ca02c"),
     bar("Agv:Space:NumTransportersBlocked", px, TOP + 465, 220.0, 18.0, 3.0, "Porters blocked", "#d62728"),
 ]
+# Layers, areas and views, so a reader can look at one floor at a time. The floor captions come first in the
+# background and the explanatory notes and keys after the two shaft captions; the notes are hidden on a floor's
+# own view, where they would crowd the picture they explain.
+notes = range(4, len(layout["background"]))
+layout["layers"] = [
+    {"name": "Notes", "members": [member("BACKGROUND", i) for i in notes]},
+    {"name": "Read-outs", "members": [member("BAR", b["responseName"]) for b in layout["bars"]]},
+]
+layout["areas"] = [
+    {"name": "First floor", "title": "First floor", "boundary": {"minX": 10.0, "minY": 40.0, "maxX": 800.0, "maxY": 190.0},
+     "members": [member("BACKGROUND", 0), member("LOCATION", "Pharmacy")]},
+    {"name": "Ground floor", "title": "Ground floor", "boundary": {"minX": 10.0, "minY": 290.0, "maxX": 800.0, "maxY": 425.0},
+     "members": [member("BACKGROUND", 1), member("LOCATION", "Lobby"), member("LOCATION", "WardA")]},
+    {"name": "Parking", "parent": "Ground floor", "title": "Parking bays",
+     "boundary": {"minX": 160.0, "minY": 337.0, "maxX": 331.0, "maxY": 410.0},
+     "members": [member("LOCATION", f"Park{i}") for i in range(1, 9)]},
+]
+layout["views"] = [
+    {"name": "Whole hospital"},
+    # Its notes and read-outs are panels for the plan view; on the floor seen from one corner they slide over
+    # one another, so the isometric view shows the hospital alone, with the clock.
+    {**ISOMETRIC, "name": "Whole hospital, isometric", "hiddenLayers": ["Notes", "Read-outs"]},
+    {"name": "First floor", "area": "First floor", "hiddenLayers": ["Notes"]},
+    {"name": "Ground floor", "area": "Ground floor", "hiddenLayers": ["Notes"]},
+    {"name": "Floors at a glance", "hiddenLayers": ["Notes"], "collapsedAreas": ["Parking"]},
+]
 layout["title"] = "Two-floor hospital"
 layout["width"] = round(px + 380.0, 1)
 layout["height"] = round(max(y1, TOP + 500.0) + 60.0, 1)

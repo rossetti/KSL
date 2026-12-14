@@ -41,4 +41,6 @@ d["bars"] = [
 d["plots"] = [
     kit.plot("DriveThrough:NumInSystem", 470.0, 300.0, 390.0, 92.0, "Cars in the system over time"),
 ]
+# From above, where a replay opens, and from above one corner, with things standing up.
+kit.plan_and_isometric(d)
 kit.save(d, "Example01DriveThroughPharmacy")
