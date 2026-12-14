@@ -118,11 +118,13 @@ class Java2dSurface(
                 val x = px(command.x) - if (command.centered) w / 2 else 0.0
                 val y = py(command.y) - if (command.centered) h / 2 else 0.0
                 val shape = Rectangle2D.Double(x, y, w, h)
-                command.fill?.let { g2.color = it.awt(); g2.fill(shape) }
-                command.stroke?.let {
-                    g2.color = it.awt()
-                    g2.stroke = BasicStroke(command.strokeWidth.toFloat())
-                    g2.draw(shape)
+                turned(command.rotation, x + w / 2, y + h / 2) {
+                    command.fill?.let { g2.color = it.awt(); g2.fill(shape) }
+                    command.stroke?.let {
+                        g2.color = it.awt()
+                        g2.stroke = BasicStroke(command.strokeWidth.toFloat())
+                        g2.draw(shape)
+                    }
                 }
             }
 
@@ -131,11 +133,13 @@ class Java2dSurface(
                 val cy = py(command.cy)
                 val d = len(command.size).coerceAtLeast(1.0)
                 val image = command.imageRef?.let { images(it) }
-                if (command.shape == LayoutShape.IMAGE && image != null) {
-                    g2.drawImage(image, (cx - d / 2).toInt(), (cy - d / 2).toInt(), d.toInt().coerceAtLeast(1), d.toInt().coerceAtLeast(1), null)
-                } else {
-                    g2.color = command.fill.awt()
-                    g2.fill(glyphShape(cx, cy, d, command.shape))
+                turned(command.rotation, cx, cy) {
+                    if (command.shape == LayoutShape.IMAGE && image != null) {
+                        g2.drawImage(image, (cx - d / 2).toInt(), (cy - d / 2).toInt(), d.toInt().coerceAtLeast(1), d.toInt().coerceAtLeast(1), null)
+                    } else {
+                        g2.color = command.fill.awt()
+                        g2.fill(glyphShape(cx, cy, d, command.shape))
+                    }
                 }
             }
 
@@ -156,10 +160,14 @@ class Java2dSurface(
                 val image = images(command.ref)
                 if (image == null) {
                     val fill = command.fallbackFill ?: return
-                    draw(DrawCmd.Rect(command.x, command.y, command.width, command.height, fill = fill, stroke = RgbaColor.BLACK))
+                    draw(DrawCmd.Rect(command.x, command.y, command.width, command.height, fill = fill, stroke = RgbaColor.BLACK, rotation = command.rotation))
                     return
                 }
-                g2.drawImage(image, px(command.x).toInt(), py(command.y).toInt(), len(command.width).toInt(), len(command.height).toInt(), null)
+                val w = len(command.width)
+                val h = len(command.height)
+                turned(command.rotation, px(command.x) + w / 2, py(command.y) + h / 2) {
+                    g2.drawImage(image, px(command.x).toInt(), py(command.y).toInt(), w.toInt(), h.toInt(), null)
+                }
             }
 
             is DrawCmd.ArrowHead -> {
@@ -181,6 +189,18 @@ class Java2dSurface(
                 g2.stroke = BasicStroke(command.strokeWidth.toFloat())
                 g2.draw(Ellipse2D.Double(px(command.cx) - r, py(command.cy) - r, 2 * r, 2 * r))
             }
+        }
+    }
+
+    /** Runs [block] with the drawing turned by [rotation] radians about ([cx], [cy]), clockwise on screen. */
+    private inline fun turned(rotation: Double, cx: Double, cy: Double, block: () -> Unit) {
+        if (rotation == 0.0) return block()
+        val before = g2.transform
+        g2.rotate(rotation, cx, cy)
+        try {
+            block()
+        } finally {
+            g2.transform = before
         }
     }
 

@@ -696,7 +696,11 @@ object LayoutDiagnostics {
                 val h = px(c.height)
                 val x = view.toScreenX(c.x)
                 val y = view.toScreenY(c.y)
-                if (c.centered) Box(x - w / 2, y - h / 2, x + w / 2, y + h / 2) else Box(x, y, x + w, y + h)
+                val (mx, my) = if (c.centered) x to y else (x + w / 2) to (y + h / 2)
+                // A turned rectangle covers the box around its turned corners.
+                val hw = (abs(w * cos(c.rotation)) + abs(h * sin(c.rotation))) / 2
+                val hh = (abs(w * sin(c.rotation)) + abs(h * cos(c.rotation))) / 2
+                Box(mx - hw, my - hh, mx + hw, my + hh)
             }
             else -> null
         }

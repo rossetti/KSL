@@ -175,10 +175,12 @@ class VehicleSceneParts(
             if (blocked && s.blockedColor == null) marks.add(StateMark(ObjectState.BLOCKED, BLOCKED_RING))
             if (halted && s.haltedColor == null) marks.add(StateMark(ObjectState.HALTED, HALTED_RING))
             val id = "transporter/$name"
+            val heading = if (static) null else vehicles.transporterHeadingAt(name, t)
             items.add(
                 WorldItem.Placed(
                     PlacedObject(
-                        id, ObjectKind.TRANSPORTER, p.x, p.y, p.z, width = size, shape = s.shape, color = color, imageRef = s.imageRef,
+                        id, ObjectKind.TRANSPORTER, p.x, p.y, p.z, heading = heading, moving = !static && vehicles.transporterMovingAt(name, t),
+                        width = size, shape = s.shape, color = color, imageRef = s.imageRef,
                         state = when {
                             snap == null -> null
                             halted -> ObjectState.HALTED
@@ -190,7 +192,7 @@ class VehicleSceneParts(
                     )
                 )
             )
-            if (loads.isNotEmpty()) items.add(WorldItem.Placed(loadOn(loads, p, size, id)))
+            if (loads.isNotEmpty()) items.add(WorldItem.Placed(loadOn(loads, p, size, id).copy(heading = heading)))
             s.label?.let { items.add(WorldItem.Flat(DrawCmd.Text(p.x, p.y, it, LABEL, anchor = TextAnchor.MIDDLE, screenOffsetY = -12.0), follows = id)) }
         }
         return items

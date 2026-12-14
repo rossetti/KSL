@@ -758,7 +758,8 @@ class SceneBuilder(
                 items.add(
                     WorldItem.Placed(
                         PlacedObject(
-                            "conveyor/$name/$cell", ObjectKind.CONVEYOR_CELL, p.x, p.y, width = side, height = 0.0,
+                            "conveyor/$name/$cell", ObjectKind.CONVEYOR_CELL, p.x, p.y, heading = model.conveyorCellHeading(name, cell),
+                            width = side, height = 0.0,
                             color = if (taken) full else BELT_EMPTY,
                             state = if (static) null else if (taken) ObjectState.OCCUPIED else ObjectState.EMPTY,
                             parent = "conveyor/$name"
@@ -892,6 +893,8 @@ class SceneBuilder(
             val members = model.queueMembersAt(q.queueName, t).filter { model.vehicles.vehicleCarryingAt(it, t) == null }
             val length = if (members.isNotEmpty()) members.size
                 else if (model.vehicles.isVehicleHoldQueue(q.queueName)) 0 else model.queueLengthAt(q.queueName, t)
+            // Those waiting face the head of the line, against the way it grows.
+            val facing = atan2(-dy, -dx)
             for (i in 0 until minOf(length, q.maxShown)) {
                 val cx = q.position.x + i * q.spacing * dx
                 val cy = q.position.y + i * q.spacing * dy
@@ -904,10 +907,10 @@ class SceneBuilder(
                 items.add(
                     WorldItem.Placed(
                         if (key != null) {
-                            placed(entityId(id), ObjectKind.QUEUE_MEMBER, key, cx, cy, dot, parent = parent)
+                            placed(entityId(id), ObjectKind.QUEUE_MEMBER, key, cx, cy, dot, parent = parent).copy(heading = facing)
                         } else {
                             // Length known but membership not identified: an anonymous dot still shows the queue filling.
-                            PlacedObject("$parent/$i", ObjectKind.QUEUE_MEMBER, cx, cy, width = dot, color = QUEUE_HEAD, parent = parent)
+                            PlacedObject("$parent/$i", ObjectKind.QUEUE_MEMBER, cx, cy, heading = facing, width = dot, color = QUEUE_HEAD, parent = parent)
                         }
                     )
                 )
@@ -952,7 +955,7 @@ class SceneBuilder(
                         )
                     )
                 )
-                units.firstOrNull()?.let { items.add(WorldItem.Placed(unitOccupant(it, res.position.x, res.position.y, res.size, id))) }
+                units.firstOrNull()?.let { items.add(WorldItem.Placed(unitOccupant(it, res.position.x, res.position.y, res.size, id, t))) }
             } else {
                 // Units laid out in a row centered on the element's position.
                 val x0 = res.position.x - capacity * res.size / 2
@@ -980,7 +983,7 @@ class SceneBuilder(
                             )
                         )
                     )
-                    units.getOrNull(i)?.let { items.add(WorldItem.Placed(unitOccupant(it, cx, res.position.y, res.size, id))) }
+                    units.getOrNull(i)?.let { items.add(WorldItem.Placed(unitOccupant(it, cx, res.position.y, res.size, id, t))) }
                 }
             }
         }
@@ -988,9 +991,10 @@ class SceneBuilder(
     }
 
     /** The entity in a busy unit, drawn as its typed glyph inside the cell. */
-    private fun unitOccupant(id: Long, cx: Double, cy: Double, cell: Double, unit: String): PlacedObject {
+    private fun unitOccupant(id: Long, cx: Double, cy: Double, cell: Double, unit: String, t: Double): PlacedObject {
         val key = model.entityTypeOf(id) ?: model.networkEntityTypeOf(id) ?: DEFAULT_TYPE
-        return placed(entityId(id), ObjectKind.OCCUPANT, key, cx, cy, cell * 0.6, parent = unit)
+        // In service it keeps the way it came in.
+        return placed(entityId(id), ObjectKind.OCCUPANT, key, cx, cy, cell * 0.6, parent = unit).copy(heading = model.entityHeadingAt(id, t))
     }
 
     // ── entities ────────────────────────────────────────────────────────────────────────────────────
@@ -1015,7 +1019,10 @@ class SceneBuilder(
                     items.add(
                         WorldItem.Placed(
                             placed(entityId(e.id), ObjectKind.ENTITY, e.typeName, pos.x, pos.y, size, processColorOf(e.id, t))
-                                .copy(state = ObjectState.BLOCKED, marks = listOf(StateMark(ObjectState.BLOCKED, RgbaColor.RED)))
+                                .copy(
+                                    heading = model.entityHeadingAt(e.id, t), state = ObjectState.BLOCKED,
+                                    marks = listOf(StateMark(ObjectState.BLOCKED, RgbaColor.RED))
+                                )
                         )
                     )
                     continue
@@ -1028,7 +1035,12 @@ class SceneBuilder(
             if (storageKey != null && layout?.storages?.any { it.suspensionName == storageKey } == true) continue
             val p = model.entityPositionAt(e.id, t) ?: continue
             if (p.x.isNaN() || p.y.isNaN()) continue
-            items.add(WorldItem.Placed(placed(entityId(e.id), ObjectKind.ENTITY, e.typeName, p.x, p.y, style.objectSize(e.typeName), processColorOf(e.id, t))))
+            items.add(
+                WorldItem.Placed(
+                    placed(entityId(e.id), ObjectKind.ENTITY, e.typeName, p.x, p.y, style.objectSize(e.typeName), processColorOf(e.id, t))
+                        .copy(heading = model.entityHeadingAt(e.id, t), moving = model.entityMovingAt(e.id, t))
+                )
+            )
         }
         return items
     }
@@ -1060,6 +1072,7 @@ class SceneBuilder(
                 WorldItem.Placed(
                     placed(entityId(id), ObjectKind.NETWORK_ENTITY, key, pos.x, pos.y, style.objectSize(key),
                         parent = stationName?.let { "station/$it" })
+                        .copy(heading = model.networkEntityHeadingAt(id, t), moving = stationName == null)
                 )
             )
         }
@@ -1087,8 +1100,9 @@ class SceneBuilder(
             val key = model.agentTypeOf(name) ?: name
             val color = style.agentStateColor(model.agentStateAt(name, t)) ?: style.objectColor(key)
             val wrapped = model.torusBounds?.wrap(WorldPoint(p.x, p.y, p.z)) ?: p
-            val heading = if (continuous) model.agentVelocityAt(name, t)?.takeIf { hypot(it.x, it.y) > 0.0 }?.let { atan2(it.y, it.x) } else null
-            drawn.add(DrawnAgent(name, key, color, WorldPoint(wrapped.x + gridOffset, wrapped.y + gridOffset, wrapped.z), heading))
+            val heading = if (continuous) model.agentHeadingAt(name, t) else null
+            val moving = continuous && model.agentMovingAt(name, t)
+            drawn.add(DrawnAgent(name, key, color, WorldPoint(wrapped.x + gridOffset, wrapped.y + gridOffset, wrapped.z), heading, moving))
         }
         for (group in coLocatedGroups(drawn, { it.pos }, { style.objectSize(it.key) })) {
             group.forEachIndexed { j, a ->
@@ -1097,7 +1111,7 @@ class SceneBuilder(
                 items.add(
                     WorldItem.Placed(
                         PlacedObject(
-                            "agent/${a.name}", ObjectKind.AGENT, a.pos.x + ox, a.pos.y + oy, a.pos.z, heading = a.heading,
+                            "agent/${a.name}", ObjectKind.AGENT, a.pos.x + ox, a.pos.y + oy, a.pos.z, heading = a.heading, moving = a.moving,
                             width = size, shape = style.objectShape(a.key), color = a.color, imageRef = style.objectImageRef(a.key)
                         )
                     )
@@ -1112,7 +1126,8 @@ class SceneBuilder(
         val key: String,
         val color: RgbaColor,
         val pos: WorldPoint,
-        val heading: Double?
+        val heading: Double?,
+        val moving: Boolean,
     )
 
     /**
@@ -1150,6 +1165,7 @@ class SceneBuilder(
                 val cx = pos.x + ox
                 val cy = pos.y + oy
                 val id = "mover/${mr.name}"
+                val heading = if (static) null else model.spatialElementHeadingAt(mr.name, t)
                 val color = RgbaColor.parse((if (transporting) mr.busyColor else null) ?: mr.color)
                 val image = (if (transporting) mr.busyImage else mr.idleImage) ?: mr.imageRef
                 val marks = ArrayList<StateMark>()
@@ -1159,7 +1175,8 @@ class SceneBuilder(
                 items.add(
                     WorldItem.Placed(
                         PlacedObject(
-                            id, ObjectKind.MOVER, cx, cy, width = mr.size, shape = mr.shape, color = color, imageRef = image,
+                            id, ObjectKind.MOVER, cx, cy, heading = heading, moving = !static && model.spatialElementMovingAt(mr.name, t),
+                            width = mr.size, shape = mr.shape, color = color, imageRef = image,
                             state = when {
                                 static -> null
                                 fleet != null -> fleet.state
@@ -1175,10 +1192,10 @@ class SceneBuilder(
                     val ms = model.moverStateAt(mr.name, t)
                     val key = ms?.carriedEntityId?.let { model.entityTypeOf(it) } ?: ms?.carriedEntityType ?: DEFAULT_TYPE
                     val carriedId = ms?.carriedEntityId?.let { entityId(it) } ?: "$id/carried"
-                    items.add(WorldItem.Placed(placed(carriedId, ObjectKind.OCCUPANT, key, cx, cy, mr.size * 0.55, parent = id)))
+                    items.add(WorldItem.Placed(placed(carriedId, ObjectKind.OCCUPANT, key, cx, cy, mr.size * 0.55, parent = id).copy(heading = heading)))
                 }
                 // A fleet vehicle's loads are known from boarding, whatever its mover mode says.
-                if (aboard.isNotEmpty()) items.add(WorldItem.Placed(vehicleParts.loadOn(aboard, WorldPoint(cx, cy), mr.size, id)))
+                if (aboard.isNotEmpty()) items.add(WorldItem.Placed(vehicleParts.loadOn(aboard, WorldPoint(cx, cy), mr.size, id).copy(heading = heading)))
             }
         }
         return items
@@ -1561,7 +1578,11 @@ class SceneBuilder(
                 items.add(
                     WorldItem.Placed(
                         if (st.byType) placed(entityId(m.entityId), ObjectKind.STORAGE_MEMBER, key, x, y, STORAGE_GLYPH, parent = id)
-                        else PlacedObject(entityId(m.entityId), ObjectKind.STORAGE_MEMBER, x, y, width = STORAGE_GLYPH, color = QUEUE_HEAD, parent = id)
+                            .copy(heading = model.entityHeadingAt(m.entityId, t))
+                        else PlacedObject(
+                            entityId(m.entityId), ObjectKind.STORAGE_MEMBER, x, y, heading = model.entityHeadingAt(m.entityId, t),
+                            width = STORAGE_GLYPH, color = QUEUE_HEAD, parent = id
+                        )
                     )
                 )
             }

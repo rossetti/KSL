@@ -23,6 +23,7 @@ import ksl.animation.LayoutShape
 import ksl.app.animation.layout.MemberKind
 import ksl.app.animation.layout.MemberRef
 import ksl.app.animation.style.RgbaColor
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -99,7 +100,10 @@ data class StateMark(val state: ObjectState, val color: RgbaColor)
  * @property x the object's centre on the floor, in world units
  * @property y the object's centre on the floor, in world units
  * @property z its height above the floor, in world units
- * @property heading the direction it faces, in radians, or null when it has none
+ * @property heading the direction it faces on the floor, in radians from the world's x axis toward its y axis
+ *   (clockwise on screen, since y grows down), or null when it has none: the way it last moved, so a thing at
+ *   rest keeps the heading it arrived with; a queue's members face its head; a belt's cells lie along the belt
+ * @property moving whether it is moving at this time, rather than resting with the heading it last moved with
  * @property width its size on the floor along x, in world units; zero for a marker drawn at a fixed screen size
  * @property depth its size on the floor along y, in world units
  * @property height its size above the floor, derived from its size where the layout states none
@@ -124,6 +128,7 @@ data class PlacedObject(
     val y: Double,
     val z: Double = 0.0,
     val heading: Double? = null,
+    val moving: Boolean = false,
     val width: Double,
     val depth: Double = width,
     val height: Double = width,
@@ -205,11 +210,12 @@ internal class PlanProjector(private val options: SceneOptions) {
                 )
             }
             ObjectKind.CONVEYOR_CELL -> {
-                val half = o.width / 2
+                // Centred and turned square to the belt, so a cell on a slanting belt lies along it.
                 val side = Extent.world(o.width, minPx = 3.0)
+                val turn = o.heading ?: 0.0
                 cmds.add(
-                    if (o.state == ObjectState.OCCUPIED) DrawCmd.Rect(o.x - half, o.y - half, side, side, fill = o.color)
-                    else DrawCmd.Rect(o.x - half, o.y - half, side, side, stroke = o.color)
+                    if (o.state == ObjectState.OCCUPIED) DrawCmd.Rect(o.x, o.y, side, side, fill = o.color, centered = true, rotation = turn)
+                    else DrawCmd.Rect(o.x, o.y, side, side, stroke = o.color, centered = true, rotation = turn)
                 )
             }
             ObjectKind.STORAGE -> {
@@ -242,7 +248,7 @@ internal class PlanProjector(private val options: SceneOptions) {
             ObjectKind.AGENT -> {
                 cmds.add(glyph(o, o.shape ?: LayoutShape.CIRCLE, 3.0))
                 val h = o.heading
-                if (h != null && options.showHeadings) {
+                if (h != null && o.moving && options.showHeadings) {
                     cmds.add(
                         DrawCmd.Polyline(
                             listOf(o.x to o.y, (o.x + cos(h) * o.width) to (o.y + sin(h) * o.width)),
@@ -267,7 +273,16 @@ internal class PlanProjector(private val options: SceneOptions) {
     }
 
     private fun glyph(o: PlacedObject, shape: LayoutShape, minPx: Double): DrawCmd =
-        DrawCmd.Glyph(o.x, o.y, Extent.world(o.width, minPx = minPx), shape, o.color, o.imageRef)
+        DrawCmd.Glyph(o.x, o.y, Extent.world(o.width, minPx = minPx), shape, o.color, o.imageRef, rotation = facing(o, shape))
+
+    /**
+     * How far to turn [o]'s glyph so it points where it faces. Only a triangle shows a facing; it points up the
+     * page unturned, a heading of minus a quarter turn. Other shapes, and images, are drawn unturned.
+     */
+    private fun facing(o: PlacedObject, shape: LayoutShape): Double {
+        val h = o.heading ?: return 0.0
+        return if (shape == LayoutShape.TRIANGLE) h + PI / 2 else 0.0
+    }
 
     /** Each of [marks] as a ring about the object, sized for its kind as the plan view always drew it. */
     private fun marks(o: PlacedObject, cmds: MutableList<DrawCmd>, marks: List<StateMark>) {

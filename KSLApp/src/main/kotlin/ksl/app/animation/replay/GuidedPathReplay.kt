@@ -249,6 +249,15 @@ class VehicleReplay internal constructor(
     fun transporterPositionAt(name: String, t: Double): WorldPoint? = transporterMotion[name]?.positionAt(t)
 
     /**
+     * The way transporter [name] faces at [t]: along the link it is travelling, whichever way it travels it, else
+     * the way it last travelled; null before it has moved.
+     */
+    fun transporterHeadingAt(name: String, t: Double): Double? = transporterMotion[name]?.headingAt(t)
+
+    /** Whether transporter [name] is travelling at [t]. */
+    fun transporterMovingAt(name: String, t: Double): Boolean = transporterMotion[name]?.isMovingAt(t) == true
+
+    /**
      * The transporter's body at [t] as a polyline from its front back along the path it came by, covering up to
      * [zones] zone entries (its length in zones by default). A one-zone vehicle yields its front and the point it
      * was last at, which is enough to orient a glyph along the path.

@@ -93,8 +93,8 @@ sealed interface DrawCmd {
     ) : DrawCmd
 
     /**
-     * An axis-aligned rectangle whose top-left corner is ([x], [y]), or which is **centered** on ([x], [y])
-     * when [centered] is set.
+     * A rectangle whose top-left corner is ([x], [y]), or which is **centered** on ([x], [y]) when [centered] is
+     * set, turned by [rotation] radians about its middle (clockwise on screen, since the world's y grows down).
      *
      * A caller drawing a world-sized box can centre it itself by subtracting half the side. A caller drawing
      * a **screen**-sized box anchored to a world point cannot: half of an [Extent.Px] is a number of pixels,
@@ -109,12 +109,14 @@ sealed interface DrawCmd {
         val fill: RgbaColor? = null,
         val stroke: RgbaColor? = null,
         val strokeWidth: Double = 1.0,
-        val centered: Boolean = false
+        val centered: Boolean = false,
+        val rotation: Double = 0.0
     ) : DrawCmd
 
     /**
-     * An entity, agent or mover glyph of [shape], centered at ([cx], [cy]) with diameter [size]. When
-     * [imageRef] is set and the surface can resolve it, the image is drawn instead of the shape.
+     * An entity, agent or mover glyph of [shape], centered at ([cx], [cy]) with diameter [size], turned by
+     * [rotation] radians about its centre (clockwise on screen). When [imageRef] is set and the surface can
+     * resolve it, the image is drawn instead of the shape.
      */
     data class Glyph(
         val cx: Double,
@@ -122,7 +124,8 @@ sealed interface DrawCmd {
         val size: Extent,
         val shape: LayoutShape,
         val fill: RgbaColor,
-        val imageRef: String? = null
+        val imageRef: String? = null,
+        val rotation: Double = 0.0
     ) : DrawCmd
 
     /**
@@ -147,8 +150,9 @@ sealed interface DrawCmd {
     ) : DrawCmd
 
     /**
-     * An image filling the rectangle whose top-left corner is ([x], [y]). If it cannot load, the rectangle is
-     * filled with [fallbackFill] and outlined in black, or skipped when there is none.
+     * An image filling the rectangle whose top-left corner is ([x], [y]), turned by [rotation] radians about the
+     * rectangle's middle (clockwise on screen). If it cannot load, the rectangle is filled with [fallbackFill]
+     * and outlined in black, or skipped when there is none.
      */
     data class Image(
         val x: Double,
@@ -156,7 +160,8 @@ sealed interface DrawCmd {
         val width: Extent,
         val height: Extent,
         val ref: String,
-        val fallbackFill: RgbaColor? = null
+        val fallbackFill: RgbaColor? = null,
+        val rotation: Double = 0.0
     ) : DrawCmd
 
     /** An arrowhead at ([x], [y]) pointing along the direction ([dx], [dy]). */

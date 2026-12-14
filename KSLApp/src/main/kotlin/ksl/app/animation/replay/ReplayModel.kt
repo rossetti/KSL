@@ -116,6 +116,33 @@ class ConveyorGeometry private constructor(private val segments: List<Seg>) {
         return pointAlongPolyline(seg.poly, if (span <= 0) 0.0 else (cell - seg.startCell).toDouble() / span)
     }
 
+    /**
+     * The belt's direction on the floor at [cell], in radians: the way an item there travels. Null when the belt
+     * goes nowhere on the floor.
+     */
+    fun headingAt(cell: Int): Double? {
+        if (segments.isEmpty()) return null
+        val first = segments.first().startCell
+        return headings[(cell - first).coerceIn(0, headings.size - 1)]
+    }
+
+    /**
+     * Each cell's direction from the first cell to the last, worked out once when the geometry is built (a belt
+     * does not turn during a run), so the model stays unchanged by being read.
+     */
+    private val headings: List<Double?> =
+        if (segments.isEmpty()) emptyList()
+        else (segments.first().startCell..maxOf(segments.first().startCell, segments.last().endCell)).map { directionAt(it) }
+
+    private fun directionAt(cell: Int): Double? {
+        if (segments.isEmpty()) return null
+        if (cell <= segments.first().startCell) return headingAlongPolyline(segments.first().poly, 0.0)
+        if (cell >= segments.last().endCell) return headingAlongPolyline(segments.last().poly, 1.0)
+        val seg = segments.firstOrNull { cell in it.startCell..it.endCell } ?: return null
+        val span = seg.endCell - seg.startCell
+        return headingAlongPolyline(seg.poly, if (span <= 0) 0.0 else (cell - seg.startCell).toDouble() / span)
+    }
+
     companion object {
         /** Builds geometry from cell-indexed named anchors and an optional authored [route] (its waypoints). */
         fun build(anchors: List<Triple<String, Int, WorldPoint>>, route: ksl.animation.ConveyorLayoutElement?): ConveyorGeometry {
@@ -267,8 +294,20 @@ class ReplayModel(
     /** The interpolated position of an entity (by id) at [t], or null if it has no moves. */
     fun entityPositionAt(id: Long, t: Double): WorldPoint? = entityMotion[id]?.positionAt(t)
 
+    /** The way entity [id] faces at [t]: the way it is moving, else the way it last moved; null before it has moved. */
+    fun entityHeadingAt(id: Long, t: Double): Double? = entityMotion[id]?.headingAt(t)
+
+    /** Whether entity [id] is moving at [t]. */
+    fun entityMovingAt(id: Long, t: Double): Boolean = entityMotion[id]?.isMovingAt(t) == true
+
     /** The interpolated position of a movable/transport resource (by name) at [t], or null (8K.5). */
     fun spatialElementPositionAt(name: String, t: Double): WorldPoint? = spatialMotion[name]?.positionAt(t)
+
+    /** The way the spatial element [name] (a movable resource) faces at [t], as [entityHeadingAt] says for an entity. */
+    fun spatialElementHeadingAt(name: String, t: Double): Double? = spatialMotion[name]?.headingAt(t)
+
+    /** Whether the spatial element [name] is moving at [t]. */
+    fun spatialElementMovingAt(name: String, t: Double): Boolean = spatialMotion[name]?.isMovingAt(t) == true
 
     /** The movable resource [name]'s mode + carried entity at time [t] (10.8/C2), or null if unknown/at rest. */
     fun moverStateAt(name: String, t: Double): MoverState? = moverStates[name]?.valueAt(t)
@@ -314,18 +353,11 @@ class ReplayModel(
     /** The interpolated position of an agent (by name) at [t], or null if it has no samples. */
     fun agentPositionAt(name: String, t: Double): WorldPoint? = agentMotion[name]?.positionAt(t)
 
-    /**
-     * Approximate agent velocity (world units / time) at [t] by central difference on its motion
-     * track, or null if it has no samples or is effectively stationary (for heading display, 8F.5).
-     */
-    fun agentVelocityAt(name: String, t: Double, h: Double = 1e-3): WorldPoint? {
-        val track = agentMotion[name] ?: return null
-        val a = track.positionAt(t - h) ?: return null
-        val b = track.positionAt(t + h) ?: return null
-        val vx = (b.x - a.x) / (2 * h)
-        val vy = (b.y - a.y) / (2 * h)
-        return if (vx * vx + vy * vy < 1e-9) null else WorldPoint(vx, vy)
-    }
+    /** The way agent [name] faces at [t], as [entityHeadingAt] says for an entity. */
+    fun agentHeadingAt(name: String, t: Double): Double? = agentMotion[name]?.headingAt(t)
+
+    /** Whether agent [name] is moving at [t]. */
+    fun agentMovingAt(name: String, t: Double): Boolean = agentMotion[name]?.isMovingAt(t) == true
 
     /** Names of agents that have recorded positions. */
     val agentNames: Set<String> get() = agentMotion.keys
@@ -426,6 +458,25 @@ class ReplayModel(
         return pointAlongPolyline(listOf(seg.from) + seg.via + seg.to, f)
     }
 
+    /**
+     * The way network entity [id] faces at [t]: along its transfer while in transit, else the way its last
+     * transfer brought it; null before its first.
+     */
+    fun networkEntityHeadingAt(id: Long, t: Double): Double? {
+        val segs = networkTransit[id] ?: return null
+        // From the latest transfer begun by t back, the first that goes somewhere on the floor.
+        var i = segs.indexOfLast { it.tStart <= t }
+        while (i >= 0) {
+            val seg = segs[i]
+            val poly = listOf(seg.from) + seg.via + seg.to
+            val under = t < seg.tEnd && seg.tEnd > seg.tStart
+            val h = if (under) headingAlongPolyline(poly, (t - seg.tStart) / (seg.tEnd - seg.tStart)) else headingAlongPolyline(poly, 1.0)
+            if (h != null) return h
+            i--
+        }
+        return null
+    }
+
     /** The conveyor entry location an entity is blocked at (waiting to board) at [t], else null (8G.8). */
     fun entityBlockedLocationAt(id: Long, t: Double): String? =
         conveyorBlocked[id]?.valueAt(t)?.takeIf { it.isNotEmpty() }
@@ -435,6 +486,9 @@ class ReplayModel(
 
     /** The world position of cell [cell] on conveyor [name], or null if unknown. */
     fun conveyorCellPosition(name: String, cell: Int): WorldPoint? = conveyorGeom[name]?.positionAt(cell)
+
+    /** The direction conveyor [name]'s belt runs at [cell], in radians on the floor, or null when it is unknown. */
+    fun conveyorCellHeading(name: String, cell: Int): Double? = conveyorGeom[name]?.headingAt(cell)
 
     /** The highest cell index on conveyor [name] (its belt length in cells). */
     fun conveyorMaxCellOf(name: String): Int = conveyorMaxCell[name] ?: 0

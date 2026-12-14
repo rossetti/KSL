@@ -122,11 +122,13 @@ internal class Canvas2dSurface(
                 // point cannot be centred by its caller (see DrawCmd.Rect.centered).
                 val x = px(command.x) - if (command.centered) w / 2 else 0.0
                 val y = py(command.y) - if (command.centered) h / 2 else 0.0
-                command.fill?.let { ctx.fillStyle = it.toCssRgba(); ctx.fillRect(x, y, w, h) }
-                command.stroke?.let {
-                    ctx.strokeStyle = it.toCssRgba()
-                    ctx.lineWidth = command.strokeWidth
-                    ctx.strokeRect(x, y, w, h)
+                turned(command.rotation, x + w / 2, y + h / 2) {
+                    command.fill?.let { ctx.fillStyle = it.toCssRgba(); ctx.fillRect(x, y, w, h) }
+                    command.stroke?.let {
+                        ctx.strokeStyle = it.toCssRgba()
+                        ctx.lineWidth = command.strokeWidth
+                        ctx.strokeRect(x, y, w, h)
+                    }
                 }
             }
 
@@ -135,11 +137,13 @@ internal class Canvas2dSurface(
                 val cy = py(command.cy)
                 val d = len(command.size).coerceAtLeast(1.0)
                 val image = command.imageRef?.let { images.get(it) }
-                if (command.shape == LayoutShape.IMAGE && image != null) {
-                    ctx.drawImage(image, cx - d / 2, cy - d / 2, d, d)
-                } else {
-                    ctx.fillStyle = command.fill.toCssRgba()
-                    fillShape(cx, cy, d, command.shape)
+                turned(command.rotation, cx, cy) {
+                    if (command.shape == LayoutShape.IMAGE && image != null) {
+                        ctx.drawImage(image, cx - d / 2, cy - d / 2, d, d)
+                    } else {
+                        ctx.fillStyle = command.fill.toCssRgba()
+                        fillShape(cx, cy, d, command.shape)
+                    }
                 }
             }
 
@@ -165,10 +169,14 @@ internal class Canvas2dSurface(
                 val image = images.get(command.ref)
                 if (image == null) { // a missing image costs its picture, not the thing it stands for
                     val fill = command.fallbackFill ?: return
-                    draw(DrawCmd.Rect(command.x, command.y, command.width, command.height, fill = fill, stroke = RgbaColor.BLACK))
+                    draw(DrawCmd.Rect(command.x, command.y, command.width, command.height, fill = fill, stroke = RgbaColor.BLACK, rotation = command.rotation))
                     return
                 }
-                ctx.drawImage(image, px(command.x), py(command.y), len(command.width), len(command.height))
+                val w = len(command.width)
+                val h = len(command.height)
+                turned(command.rotation, px(command.x) + w / 2, py(command.y) + h / 2) {
+                    ctx.drawImage(image, px(command.x), py(command.y), w, h)
+                }
             }
 
             is DrawCmd.ArrowHead -> {
@@ -196,6 +204,20 @@ internal class Canvas2dSurface(
                 ctx.lineWidth = command.strokeWidth
                 ctx.stroke()
             }
+        }
+    }
+
+    /** Runs [block] with the drawing turned by [rotation] radians about ([cx], [cy]), clockwise on screen. */
+    private inline fun turned(rotation: Double, cx: Double, cy: Double, block: () -> Unit) {
+        if (rotation == 0.0) return block()
+        ctx.save()
+        try {
+            ctx.translate(cx, cy)
+            ctx.rotate(rotation)
+            ctx.translate(-cx, -cy)
+            block()
+        } finally {
+            ctx.restore()
         }
     }
 

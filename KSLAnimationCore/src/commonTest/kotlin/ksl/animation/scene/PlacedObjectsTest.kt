@@ -87,7 +87,8 @@ class PlacedObjectsTest {
 
         val walking = byId.getValue("entity/4")
         assertEquals(listOf(140.0, 100.0, 0.0), listOf(walking.x, walking.y, walking.z), "four tenths of the way at t = 5")
-        assertNull(walking.heading, "a heading is not derived yet")
+        assertEquals(0.0, walking.heading, "walking east")
+        assertTrue(walking.moving)
     }
 
     @Test
