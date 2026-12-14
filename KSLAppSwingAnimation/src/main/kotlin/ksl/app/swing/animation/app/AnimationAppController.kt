@@ -18,6 +18,10 @@
 
 package ksl.app.swing.animation.app
 
+import ksl.app.animation.layout.MemberKind
+import ksl.app.animation.layout.afterIndexRemoved
+import ksl.app.animation.layout.prunedTo
+import ksl.app.animation.layout.withoutPlacesInLists
 import ksl.app.animation.io.AnimationWorkspace
 import ksl.app.animation.layout.*
 import kotlinx.coroutines.CoroutineScope
@@ -293,6 +297,9 @@ class AnimationAppController(
     val layoutFile: StateFlow<Path?> = layoutLifecycle.currentFile
     /** True when [layout] differs from its saved file. */
     val layoutDirty: StateFlow<Boolean> = layoutLifecycle.isDirty
+    private val myPresentation = MutableStateFlow(LayoutPresentation())
+    /** The layers, areas and views of [layout], saved in the same file. */
+    val presentation: StateFlow<LayoutPresentation> = myPresentation.asStateFlow()
 
     init {
         if (modelName.isNotBlank()) {
@@ -434,16 +441,31 @@ class AnimationAppController(
 
     // ── Layout document (separate from the config) ──────────────────────────
 
-    /** Replace the in-memory [layout]; marks the layout document dirty. */
+    /** Replace the in-memory [layout]; marks the layout document dirty. Its layers, areas and views are kept. */
     fun setLayout(newLayout: AnimationLayout) {
         myLayout.value = newLayout
+        // A layer or area no longer names what the layout has lost.
+        myPresentation.value = myPresentation.value.prunedTo(newLayout)
         layoutLifecycle.markDirty()
+    }
+
+    /** Replace the layout's layers, areas and views; marks the layout document dirty. */
+    fun setPresentation(newPresentation: LayoutPresentation) {
+        if (newPresentation == myPresentation.value) return
+        myPresentation.value = newPresentation
+        layoutLifecycle.markDirty()
+    }
+
+    /** Sets the whole layout document as read from a file. */
+    private fun adoptDocument(document: LayoutDocument) {
+        myLayout.value = withMoverHomeBases(withStationsMigratedToLocations(document.layout))
+        myPresentation.value = document.presentation
     }
 
     /** Build a starter layout from a fresh probe model ([Model.scaffoldLayout]) and set it. No-op on build failure. */
     fun scaffoldLayout() {
         if (!hasModel) return // no model selected yet — nothing to scaffold
-        buildScaffoldLayout()?.let { setLayout(it) }
+        buildAutoDocument(AutoLayoutSource.MODEL)?.let { adoptGenerated(it) }
     }
 
     /**
@@ -456,10 +478,27 @@ class AnimationAppController(
     fun buildScaffoldLayout(): AnimationLayout? =
         runCatching { modelBuilder.build(null, null).buildAutoLayout(source = AutoLayoutSource.MODEL) }.getOrNull()
 
-    /** Generate and apply an auto-layout from the richest available source (see [buildAutoLayout]). */
+    /**
+     * Generate and apply an auto-layout from the richest available source (see [buildAutoLayout]), with the areas
+     * the model's structure suggests in place of the layout's areas; its layers and views are kept.
+     */
     fun autoLayout(source: AutoLayoutSource = AutoLayoutSource.AUTO) {
         if (!hasModel) return
-        buildAutoLayout(source)?.let { setLayout(it) }
+        buildAutoDocument(source)?.let { adoptGenerated(it) }
+    }
+
+    /** A generated layout, with the areas its model suggests, from one probe model; null on build failure. */
+    fun buildAutoDocument(source: AutoLayoutSource = AutoLayoutSource.AUTO): LayoutDocument? = runCatching {
+        val model = modelBuilder.build(null, null)
+        val layout = model.buildAutoLayout(latestTraceSource(source), source)
+        LayoutDocument(layout, LayoutPresentation(areas = model.proposedAreas(layout)))
+    }.getOrNull()
+
+    /** Sets a generated layout and its proposed areas, keeping the layers and views there are. */
+    private fun adoptGenerated(document: LayoutDocument) {
+        setLayout(document.layout)
+        // The proposed areas replace the areas; the layers and views kept name nothing the new layout lacks.
+        setPresentation(myPresentation.value.copy(areas = document.presentation.areas).withoutPlacesInLists().prunedTo(document.layout))
     }
 
     /**
@@ -493,7 +532,7 @@ class AnimationAppController(
     fun loadLayout(path: Path) {
         // Upgrade legacy layouts (locations saved as stations, Phase 7) before backfilling mover home bases so at-rest
         // movers still anchor to their home, matching what the replay draws.
-        myLayout.value = withMoverHomeBases(withStationsMigratedToLocations(AnimationLayout.read(path)))
+        adoptDocument(LayoutDocument.read(path))
         layoutLifecycle.markSaved(path)
         myLayoutStamp = fileStamp(path)
     }
@@ -546,7 +585,8 @@ class AnimationAppController(
         val current = layout.value ?: return
         path.parent?.let { Files.createDirectories(it) }
         // Default to TOML (the convention across the KSL apps); write JSON only when the path is explicitly .json.
-        if (path.fileName.toString().endsWith(".json", ignoreCase = true)) current.writeToFile(path) else current.writeTomlToFile(path)
+        val toml = !path.fileName.toString().endsWith(".json", ignoreCase = true)
+        Files.writeString(path, LayoutDocument(current, myPresentation.value).encode(toml))
         layoutLifecycle.markSaved(path)
         myLayoutStamp = fileStamp(path)
     }
@@ -565,7 +605,7 @@ class AnimationAppController(
      */
     fun useShippedLayout(): Boolean {
         val path = shippedLayout() ?: return false
-        myLayout.value = withMoverHomeBases(withStationsMigratedToLocations(AnimationLayout.read(path)))
+        adoptDocument(LayoutDocument.read(path))
         layoutLifecycle.reset()     // it is the suite's file, not this document's…
         layoutLifecycle.markDirty() // …so this is unsaved content the student owns
         return true
@@ -574,6 +614,7 @@ class AnimationAppController(
     /** Start a new, empty layout (default canvas, no elements); becomes the active, unsaved, unbound document. */
     fun newBlankLayout() {
         myLayout.value = blankLayout()
+        myPresentation.value = LayoutPresentation()
         layoutLifecycle.reset()   // unbind any saved file — this is a new document…
         layoutLifecycle.markDirty() // …with unsaved content
     }
@@ -674,7 +715,11 @@ class AnimationAppController(
         setLayout(activeOrBlank().withBackgroundText(x, y, text, color, fontSize, fontFamily))
 
     /** Remove the background element at [index]. */
-    fun removeBackgroundAt(index: Int) = setLayout(activeOrBlank().withBackgroundRemovedAt(index))
+    fun removeBackgroundAt(index: Int) {
+        // The shapes after it are named by their place in the list, so their layers and areas move down with them.
+        myPresentation.value = myPresentation.value.afterIndexRemoved(MemberKind.BACKGROUND, index)
+        setLayout(activeOrBlank().withBackgroundRemovedAt(index))
+    }
 
     /** Translate the background element (shape) at [index] by ([dx],[dy]) — canvas drag-to-move. */
     fun moveBackgroundAt(index: Int, dx: Double, dy: Double) = setLayout(activeOrBlank().withBackgroundMovedAt(index, dx, dy))
@@ -688,7 +733,10 @@ class AnimationAppController(
         setLayout(activeOrBlank().withClock(x, y, label, format, fontSize))
 
     /** Remove the clock at [index]. */
-    fun removeClockAt(index: Int) = setLayout(activeOrBlank().withClockRemovedAt(index))
+    fun removeClockAt(index: Int) {
+        myPresentation.value = myPresentation.value.afterIndexRemoved(MemberKind.CLOCK, index)
+        setLayout(activeOrBlank().withClockRemovedAt(index))
+    }
 
     /** Translate the clock at [index] by ([dx],[dy]) — canvas drag-to-move. */
     fun moveClockAt(index: Int, dx: Double, dy: Double) = setLayout(activeOrBlank().withClockMovedAt(index, dx, dy))
@@ -966,6 +1014,7 @@ class AnimationAppController(
         myCaptureSpec.value = CaptureSpec()
         configLifecycle.reset()
         myLayout.value = null
+        myPresentation.value = LayoutPresentation()
         layoutLifecycle.reset()
     }
 

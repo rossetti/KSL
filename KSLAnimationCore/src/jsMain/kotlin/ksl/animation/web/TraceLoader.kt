@@ -20,6 +20,7 @@ package ksl.animation.web
 
 import ksl.animation.AnimationEvent
 import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.LayoutPresentation
 import ksl.animation.AnimationTraceHeader
 import ksl.app.animation.io.AnimationSource
 import kotlinx.browser.window
@@ -69,18 +70,18 @@ internal class TraceLoader(private val onProgress: (LoadProgress) -> Unit = {}) 
                     onError("could not fetch trace: $traceUrl")
                     return@fetchText
                 }
-                val layout = layoutText?.let {
+                val (layout, presentation) = layoutText?.let {
                     try {
-                        AnimationLayout.fromJson(it)
+                        AnimationLayout.fromJson(it) to LayoutPresentation.fromLayoutJson(it)
                     } catch (e: Exception) {
                         onError("could not parse layout: ${e.message}")
                         return@fetchText
                     }
-                }
+                } ?: (null to LayoutPresentation())
                 parseChunked(
                     traceText,
                     onDone = { header, events ->
-                        onDone(AnimationSource(layout, header, events, assetBase ?: layoutUrl?.parentUrl()))
+                        onDone(AnimationSource(layout, header, events, assetBase ?: layoutUrl?.parentUrl(), presentation))
                     },
                     onError = onError
                 )
@@ -96,17 +97,17 @@ internal class TraceLoader(private val onProgress: (LoadProgress) -> Unit = {}) 
         onDone: (AnimationSource) -> Unit,
         onError: (String) -> Unit
     ) {
-        val layout = layoutJson?.let {
+        val (layout, presentation) = layoutJson?.let {
             try {
-                AnimationLayout.fromJson(it)
+                AnimationLayout.fromJson(it) to LayoutPresentation.fromLayoutJson(it)
             } catch (e: Exception) {
                 onError("could not parse inline layout: ${e.message}")
                 return
             }
-        }
+        } ?: (null to LayoutPresentation())
         parseChunked(
             traceText,
-            onDone = { header, events -> onDone(AnimationSource(layout, header, events, assetBase)) },
+            onDone = { header, events -> onDone(AnimationSource(layout, header, events, assetBase, presentation)) },
             onError = onError
         )
     }

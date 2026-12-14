@@ -207,7 +207,20 @@ for real positions, falling back to the model scaffold), or **Layout from Model*
 - **Style** — resource idle/busy images, a response shown as value/bar/plot/summary/
   histogram, per-entity-type object colors and shapes, agent state colors, spaces and
   obstacles (in the **⊞ Elements…** dialog).
-- **Save/Open** — `.lay.toml` (default) or `.lay.json`, under `<Model>/layouts/`.
+- **Layers and areas** — right-click a selection: **Put in layer** or **Put in area**
+  (an existing one, or a new one), or **Take out of layers and areas**. A layer is drawn
+  over the things in no layer, in the order the layers were made, and a view can hide it.
+  An area is a part of the system, such as a floor or a department: a view can collapse
+  it to a block that shows its title and how many entities are in it. Auto Layout and
+  Layout from Model propose an area for each part of the model that holds what the
+  layout draws. **Areas ▾** draws a new area, or an area's boundary, as a dragged
+  rectangle, and removes an area or a layer. Moving every member of an area together moves
+  the area's boundary too.
+- **Views** — **Views ▾ → Save this framing as a view…** keeps what the canvas shows now
+  under a name; the same menu removes a view. The first view is the one a replay and an
+  exported page open on.
+- **Save/Open** — `.lay.toml` (default) or `.lay.json`, under `<Model>/layouts/`. The
+  layers, areas and views are saved in the same file, after the layout.
 
 ![The Layout tab — the layout toolbar (New, Auto Layout, from Model, Open/Save), the Add▸ element palette, and the grid canvas holding the auto-derived tandem-queue layout (two workers with queues, the Enter/Station/Exit markers, and a Customer style chip)](images/animation/layout-tab.png)
 
@@ -218,7 +231,12 @@ Pairs a **trace** with a **layout** (bind by name, so mix and match) and plays i
 two line up. The **transport bar** (Play/Pause, Stop, scrubber, Speed, Loop, in/out
 focus, time read-out) drives a `PlaybackController` that advances the canvas through
 the trace's time range. The **View** bar toggles grid, paths, vectors, pulses,
-station contents, and fit/zoom.
+station contents, and fit/zoom. When the layout has views, **View:** picks one: it frames
+what the view frames, hides its hidden layers, collapses its collapsed areas and plays its
+part of the run; **Whole layout** shows everything. **Layers ▾** shows or hides each layer
+and **Areas ▾** collapses or expands each area, for the view shown. A label is left out
+while its element is drawn too small to read it by. **Export to HTML…** writes a page
+that opens on the view as it is set.
 
 ---
 

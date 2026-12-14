@@ -18,7 +18,8 @@
 
 package ksl.app.animation.io
 
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.LayoutDocument
+import ksl.app.animation.layout.LayoutPresentation
 import ksl.animation.TraceFileReader
 import java.nio.file.Path
 
@@ -40,10 +41,11 @@ import java.nio.file.Path
  * layout resolve next to the layout rather than next to the working directory.
  */
 fun AnimationSource.Companion.load(layoutFile: Path?, traceFile: Path): AnimationSource {
-    val layout = layoutFile?.let { AnimationLayout.read(it) } // .lay.json or .lay.toml
+    val document = layoutFile?.let { LayoutDocument.read(it) } // .lay.json or .lay.toml
     val (header, events) = TraceFileReader.readAll(traceFile)
     return AnimationSource(
-        layout, header, events,
-        assetBase = layoutFile?.toAbsolutePath()?.parent?.toString()
+        document?.layout, header, events,
+        assetBase = layoutFile?.toAbsolutePath()?.parent?.toString(),
+        presentation = document?.presentation ?: LayoutPresentation(),
     )
 }

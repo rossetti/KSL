@@ -1,0 +1,116 @@
+package ksl.service.capability.layout
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.jsonArray
+import ksl.animation.AnimationLayout
+import ksl.animation.BackgroundElement
+import ksl.animation.BackgroundKind
+import ksl.animation.LayoutPoint
+import ksl.animation.QueueLayoutElement
+import ksl.animation.ResourceLayoutElement
+import ksl.app.animation.layout.LayoutDocument
+import ksl.app.animation.layout.MemberKind
+import ksl.app.animation.layout.MemberRef
+import ksl.app.animation.layout.TimeWindow
+import ksl.app.animation.layout.WorldRect
+import ksl.app.animation.layout.validate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The edit operations on a layout's layers, areas and views. */
+class PresentationEditOpsTest {
+
+    private val layout = AnimationLayout(
+        queues = listOf(QueueLayoutElement("Nurse:Q", LayoutPoint(100.0, 100.0))),
+        resources = listOf(ResourceLayoutElement("Nurse", LayoutPoint(150.0, 100.0)), ResourceLayoutElement("Clerk", LayoutPoint(400.0, 100.0))),
+        background = listOf(BackgroundElement(BackgroundKind.TEXT, listOf(LayoutPoint(10.0, 10.0)), text = "Floor")),
+    )
+    private val nurse = MemberRef(MemberKind.RESOURCE, "Nurse")
+    private val line = MemberRef(MemberKind.QUEUE, "Nurse:Q")
+
+    private fun ops(json: String): JsonArray = Json.parseToJsonElement(json).jsonArray
+
+    private val authored = ops(
+        """[
+        {"op":"layer","name":"Staff","members":[{"kind":"resource","name":"Nurse"},{"kind":"resource","name":"Clerk"}]},
+        {"op":"layer","name":"Notes","members":[{"kind":"background","name":"0"}],"visible":false},
+        {"op":"area","name":"Clinic","members":[{"kind":"resource","name":"Nurse"},{"kind":"queue","name":"Nurse:Q"}],
+            "boundary":{"minX":50,"minY":50,"maxX":200,"maxY":150},"title":"Nurse station","outlined":true},
+        {"op":"area","name":"Desk","members":[{"kind":"resource","name":"Clerk"}],"parent":"Clinic"},
+        {"op":"view","name":"Morning","area":"Clinic","hiddenLayers":["Notes"],"collapsedAreas":["Desk"],"start":0,"end":240}
+        ]"""
+    )
+
+    @Test
+    fun `layers, areas and views are made, and the result is valid`() {
+        val out = LayoutEdits.apply(LayoutDocument(layout), authored)
+        val p = out.document.presentation
+        assertEquals(5, out.changes.size)
+        assertEquals(listOf("Staff", "Notes"), p.layers.map { it.name })
+        assertEquals(false, p.layer("Notes")!!.visible)
+        assertEquals(listOf(nurse, line), p.area("Clinic")!!.members)
+        assertEquals(WorldRect(50.0, 50.0, 200.0, 150.0), p.area("Clinic")!!.boundary)
+        assertEquals("Clinic", p.area("Desk")!!.parent)
+        val view = p.view("Morning")!!
+        assertEquals(TimeWindow(0.0, 240.0), view.timeWindow)
+        assertEquals(listOf("Desk"), view.collapsedAreas)
+        assertEquals(emptyList(), p.validate(layout))
+    }
+
+    @Test
+    fun `removing things keeps nothing naming them`() {
+        val made = LayoutEdits.apply(LayoutDocument(layout), authored).document
+        val out = LayoutEdits.apply(
+            made, ops(
+                """[{"op":"remove","kind":"resource","name":"Clerk"},
+                    {"op":"removeLayer","name":"Notes"},
+                    {"op":"takeOut","members":[{"kind":"queue","name":"Nurse:Q"}]},
+                    {"op":"removeArea","name":"Clinic"}]"""
+            )
+        ).document
+        val p = out.presentation
+        assertEquals(listOf(nurse), p.layer("Staff")!!.members, "a removed element leaves its layer")
+        assertEquals(emptyList(), p.area("Desk")!!.members, "and its area")
+        assertNull(p.area("Desk")!!.parent, "an area's sub-areas move up when it is removed")
+        val view = p.view("Morning")!!
+        assertEquals(emptyList(), view.hiddenLayers)
+        assertNull(view.area)
+        assertEquals(WorldRect(50.0, 50.0, 200.0, 150.0), view.frame, "the view frames the place the area covered")
+        assertEquals(emptyList(), p.validate(out.layout))
+    }
+
+    @Test
+    fun `a view frames a rectangle or an area, not both`() {
+        val made = LayoutEdits.apply(LayoutDocument(layout), authored).document
+        val framed = LayoutEdits.apply(made, ops("""[{"op":"view","name":"Morning","frame":{"minX":0,"minY":0,"maxX":10,"maxY":10}}]""")).document
+        assertNull(framed.presentation.view("Morning")!!.area, "a frame given replaces the area framed")
+        val back = LayoutEdits.apply(framed, ops("""[{"op":"view","name":"Morning","area":"Clinic"}]""")).document
+        assertNull(back.presentation.view("Morning")!!.frame, "and an area given replaces the frame")
+        assertEquals(emptyList(), back.presentation.validate(layout))
+        val empty = ksl.app.animation.layout.LayoutPresentation(views = listOf(ksl.app.animation.layout.LayoutView("V", timeWindow = TimeWindow(5.0, 5.0))))
+        assertEquals(1, empty.validate(layout).size, "an empty part of the run is refused by validation as by the edit")
+    }
+
+    @Test
+    fun `an operation naming what is not there changes nothing`() {
+        val doc = LayoutDocument(layout)
+        val bad = listOf(
+            """[{"op":"layer","name":"L","members":[{"kind":"resource","name":"Nobody"}]}]""",
+            """[{"op":"layer","name":"L","members":[{"kind":"widget","name":"Nurse"}]}]""",
+            """[{"op":"area","name":"A","parent":"Nowhere"}]""",
+            """[{"op":"area","name":"A"},{"op":"area","name":"B","parent":"A"},{"op":"area","name":"A","parent":"B"}]""",
+            """[{"op":"view","name":"V","hiddenLayers":["Nope"]}]""",
+            """[{"op":"view","name":"V","start":5}]""",
+            """[{"op":"view","name":"V","frame":{"minX":5,"minY":0,"maxX":1,"maxY":1}}]""",
+            """[{"op":"removeView","name":"V"}]""",
+        )
+        for (b in bad) {
+            assertFailsWith<LayoutEditException>(b) { LayoutEdits.apply(doc, ops(b)) }
+        }
+        assertTrue(LayoutEdits.apply(doc, ops("""[{"op":"view","name":"V","start":1,"end":2}]""")).document.presentation.view("V") != null)
+    }
+}

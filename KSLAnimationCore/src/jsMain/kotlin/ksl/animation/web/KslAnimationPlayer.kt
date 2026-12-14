@@ -49,7 +49,9 @@ internal data class PlayerOptions(
     /** How long the whole run should take to watch when no speed is given. Matches the desktop viewer. */
     val fitSeconds: Double = PlaybackController.DEFAULT_TARGET_SECONDS,
     val assetBase: String? = null,
-    val background: RgbaColor = RgbaColor.WHITE
+    val background: RgbaColor = RgbaColor.WHITE,
+    /** The name of the layout's view to show; null, or a name the layout has no view of, shows its home view. */
+    val view: String? = null,
 )
 
 /**
@@ -128,10 +130,18 @@ internal class KslAnimationPlayer(
         val replay = scaffoldIfNeeded(ReplayModel.build(source), source)
         model = replay
         images = ImageCache(source.assetBase)
-        builder = SceneBuilder(replay, SceneOptions(showLegend = options.showLegend, showAssignments = options.showAssignments))
+        val presentation = source.presentation
+        val shown = options.view?.let { presentation.view(it) } ?: presentation.initialView()
+        val b = SceneBuilder(
+            replay, SceneOptions(showLegend = options.showLegend, showAssignments = options.showAssignments),
+            presentation = presentation, view = shown,
+        )
+        builder = b
+        // A view plays its own part of the run.
+        val range = b.viewTimeRange()
 
-        controller = PlaybackController(replay.timeRange).also { c ->
-            val span = replay.timeRange.endInclusive - replay.timeRange.start
+        controller = PlaybackController(range).also { c ->
+            val span = range.endInclusive - range.start
             // The same tidy rate the desktop would pick, so the two viewers open a run at one speed and the
             // transport bar can show it as one of its listed values rather than an odd fraction.
             c.speed = options.speed ?: PlaybackController.autoSpeedFor(span, options.fitSeconds)
@@ -156,7 +166,7 @@ internal class KslAnimationPlayer(
 
         loop?.stop()
         loop = AnimationLoop(controller).also { it.start() }
-        if (options.autoPlay) controller.play() else render(replay.timeRange.start)
+        if (options.autoPlay) controller.play() else render(range.start)
         transport?.showTime(controller.currentTime, controller)
     }
 
@@ -271,7 +281,7 @@ internal class KslAnimationPlayer(
      * ratio drift and set the observer oscillating.
      */
     private fun publishAspect(b: SceneBuilder) {
-        val world = b.worldBounds()
+        val world = b.viewWorld()
         val width = world.maxX - world.minX
         val height = world.maxY - world.minY
         if (width <= 0.0 || height <= 0.0) return
@@ -283,7 +293,7 @@ internal class KslAnimationPlayer(
     private fun render(t: Double) {
         val b = builder ?: return
         val s = surface ?: return
-        SceneRenderer.render(b.build(t, viewport), s, view, options.background)
+        SceneRenderer.render(b.build(t, viewport, view.scale), s, view, options.background)
     }
 
     // ── view controls ───────────────────────────────────────────────────────────────────────────────

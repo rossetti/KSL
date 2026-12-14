@@ -20,6 +20,7 @@ package ksl.app.animation.web
 
 import ksl.animation.AnimationLayout
 import ksl.app.animation.io.AnimationSource
+import ksl.app.animation.layout.LayoutDocument
 import ksl.app.animation.io.load
 import ksl.app.animation.replay.ReplayModel
 import ksl.app.animation.replay.autoLayout
@@ -147,7 +148,9 @@ class SelfContainedHtmlExporter private constructor(private val player: String) 
         // Whether the run restarts when it reaches the end. The desktop offers this as a checkbox and the
         // web player now does too; this sets where that control starts.
         loop: Boolean = true,
-        fitSeconds: Double = DEFAULT_FIT_SECONDS
+        fitSeconds: Double = DEFAULT_FIT_SECONDS,
+        // The name of the layout's view the page opens on; null opens on the layout's home view.
+        view: String? = null,
     ): ExportSizeReport {
         val traceText = readTraceText(trace)
         // Scaffold a layout when none was supplied. Without one a process-view model draws nothing at all:
@@ -156,7 +159,8 @@ class SelfContainedHtmlExporter private constructor(private val player: String) 
         // `read`, not `readFromFile`: the latter parses JSON only, and the animation app SAVES layouts as
         // .lay.toml by default -- so exporting a layout a user had just saved failed outright. Whatever the
         // file is, the page carries JSON, because that is what the browser player reads.
-        val layoutJson = (layout?.let { AnimationLayout.read(it) } ?: scaffoldFor(trace))?.toJson()
+        // The whole document, so the page's player sees the layout's layers, areas and views too.
+        val layoutJson = layout?.let { LayoutDocument.read(it).toJson() } ?: scaffoldFor(trace)?.toJson()
 
         val html = buildString {
             append(pageHead(title))
@@ -169,7 +173,7 @@ class SelfContainedHtmlExporter private constructor(private val player: String) 
                 |       ${if (layoutJson != null) """data-ksl-inline-layout="ksl-layout"""" else ""}
                 |       data-ksl-autoplay="$autoPlay"
                 |       data-ksl-loop="$loop"
-                |       data-ksl-fit="$fitSeconds"
+                |       data-ksl-fit="$fitSeconds"${view?.let { "\n                |       data-ksl-view=\"${escapeHtml(it)}\"" } ?: ""}
                 |       style="height:70vh;min-height:420px"></div>
                 |  <p class="foot">
                 |    Produced by the <a href="https://github.com/rossetti/KSL">Kotlin Simulation Library</a>.

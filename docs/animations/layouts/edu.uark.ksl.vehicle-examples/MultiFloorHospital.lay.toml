@@ -571,3 +571,86 @@ blockedColor = null
 haltedColor = null
 imageRef = null
 label = null
+
+[[layers]]
+name = "Notes"
+visible = true
+members = [
+    { kind = "BACKGROUND", name = "4" },
+    { kind = "BACKGROUND", name = "5" },
+    { kind = "BACKGROUND", name = "6" },
+    { kind = "BACKGROUND", name = "7" },
+    { kind = "BACKGROUND", name = "8" },
+    { kind = "BACKGROUND", name = "9" },
+    { kind = "BACKGROUND", name = "10" },
+    { kind = "BACKGROUND", name = "11" },
+    { kind = "BACKGROUND", name = "12" },
+    { kind = "BACKGROUND", name = "13" },
+    { kind = "BACKGROUND", name = "14" },
+    { kind = "BACKGROUND", name = "15" },
+]
+
+[[layers]]
+name = "Read-outs"
+visible = true
+members = [
+    { kind = "BAR", name = "Agv:NumVehiclesOnTask" },
+    { kind = "BAR", name = "Agv:AwaitingPickupHoldQ:NumInQ" },
+    { kind = "BAR", name = "Agv:Space:NumTransportersBlocked" },
+    { kind = "CLOCK", name = "0" },
+]
+
+[[areas]]
+name = "First floor"
+title = "First floor"
+outlined = false
+members = [
+    { kind = "BACKGROUND", name = "0" },
+    { kind = "LOCATION", name = "Pharmacy" },
+]
+boundary = { minX = 10.0, minY = 40.0, maxX = 800.0, maxY = 190.0 }
+
+[[areas]]
+name = "Ground floor"
+title = "Ground floor"
+outlined = false
+members = [
+    { kind = "BACKGROUND", name = "1" },
+    { kind = "LOCATION", name = "Lobby" },
+    { kind = "LOCATION", name = "WardA" },
+]
+boundary = { minX = 10.0, minY = 290.0, maxX = 800.0, maxY = 425.0 }
+
+[[areas]]
+name = "Parking"
+parent = "Ground floor"
+title = "Parking bays"
+boundary = { minX = 160.0, minY = 337.0, maxX = 331.0, maxY = 410.0 }
+members = [
+    { kind = "LOCATION", name = "Park1" },
+    { kind = "LOCATION", name = "Park2" },
+    { kind = "LOCATION", name = "Park3" },
+    { kind = "LOCATION", name = "Park4" },
+    { kind = "LOCATION", name = "Park5" },
+    { kind = "LOCATION", name = "Park6" },
+    { kind = "LOCATION", name = "Park7" },
+    { kind = "LOCATION", name = "Park8" },
+]
+
+[[views]]
+name = "Whole hospital"
+
+[[views]]
+name = "First floor"
+area = "First floor"
+hiddenLayers = [ "Notes" ]
+
+[[views]]
+name = "Ground floor"
+area = "Ground floor"
+hiddenLayers = [ "Notes" ]
+
+[[views]]
+name = "Floors at a glance"
+hiddenLayers = [ "Notes" ]
+collapsedAreas = [ "Parking" ]

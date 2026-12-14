@@ -131,4 +131,70 @@ class McpAnimationFramesTest {
         })
         assertEquals(true, reply.isError)
     }
+
+    @Test
+    fun aViewOfTheLayoutIsDrawnAndJudgedAsItShowsIt() {
+        val proposed = tools.autoLayout(buildJsonObject {
+            put("bundleId", "ksl.examples.mm1"); put("modelId", "MM1"); put("resultId", resultId); put("format", "toml")
+        })
+        assertEquals(false, proposed.isError ?: false, proposed.content.toString())
+        val auto = (proposed.content.first() as io.modelcontextprotocol.kotlin.sdk.types.TextContent).text
+        val document = ksl.app.animation.layout.LayoutDocument.parse(auto)
+        val members = document.layout.queues.map { """{"kind":"queue","name":"${it.queueName}"}""" } +
+            document.layout.resources.map { """{"kind":"resource","name":"${it.resourceName}"}""" }
+        val edited = tools.editAnimationLayout(buildJsonObject {
+            put("layout", auto)
+            put("operations", kotlinx.serialization.json.Json.parseToJsonElement(
+                """[{"op":"area","name":"Server","members":[${members.joinToString()}]},
+                    {"op":"view","name":"Collapsed","collapsedAreas":["Server"]}]"""
+            ))
+        })
+        assertEquals(false, edited.isError ?: false, edited.content.toString())
+        val layout = edited.structuredContent!!["layout"]!!.jsonPrimitive.content
+        val busy = busiestTime()
+
+        fun frameAt(view: String?, with: String = layout): java.awt.image.BufferedImage {
+            val reply = tools.renderAnimationFrames(buildJsonObject {
+                put("resultId", resultId); put("layout", with); putJsonArray("times") { add(busy) }
+                view?.let { put("view", it) }
+            })
+            assertEquals(false, reply.isError ?: false, reply.content.toString())
+            return ImageIO.read(framePaths().single().toFile())
+        }
+        val whole = frameAt(null) // the home view is the first listed, Collapsed
+        val collapsed = frameAt("Collapsed")
+        fun differing(a: java.awt.image.BufferedImage, b: java.awt.image.BufferedImage): Int {
+            var n = 0
+            for (y in 0 until minOf(a.height, b.height)) for (x in 0 until minOf(a.width, b.width)) if (a.getRGB(x, y) != b.getRGB(x, y)) n++
+            return n
+        }
+        assertEquals(0, differing(whole, collapsed), "without a view the frames show the home view")
+        assertTrue(differing(frameAt(null, auto), collapsed) > 500, "the collapsed area is drawn as a block, not as the server and its queue")
+
+        val unknown = tools.renderAnimationFrames(buildJsonObject { put("resultId", resultId); put("layout", layout); put("view", "Nope") })
+        assertEquals(true, unknown.isError)
+        assertTrue("Collapsed" in unknown.content.toString(), "the refusal names the views there are")
+
+        val windowed = tools.editAnimationLayout(buildJsonObject {
+            put("layout", layout)
+            put("operations", kotlinx.serialization.json.Json.parseToJsonElement("""[{"op":"view","name":"Collapsed","start":20,"end":60}]"""))
+        }).structuredContent!!["layout"]!!.jsonPrimitive.content
+        val spread = tools.renderAnimationFrames(buildJsonObject { put("resultId", resultId); put("layout", windowed); put("count", 3) })
+        assertEquals(false, spread.isError ?: false, spread.content.toString())
+        val times = spread.structuredContent!!["frames"]!!.jsonArray.map { it.jsonObject["time"]!!.jsonPrimitive.content.toDouble() }
+        assertEquals(listOf(20.0, 40.0, 60.0), times, "frames are spread over the view's part of the run")
+        val late = tools.renderAnimationFrames(buildJsonObject {
+            put("resultId", resultId); put("layout", windowed); putJsonArray("times") { add(100.0) }
+        })
+        assertEquals(true, late.isError, "a time outside the view's part of the run is refused")
+
+        val page = tools.renderAnimationHtml(buildJsonObject { put("resultId", resultId); put("layout", layout); put("view", "Nope") })
+        assertEquals(true, page.isError)
+        assertTrue("no view named" in page.content.toString(), page.content.toString())
+
+        val checked = tools.checkAnimationLayout(buildJsonObject { put("layout", layout); put("resultId", resultId); put("view", "Collapsed") })
+        assertEquals(false, checked.isError ?: false, checked.content.toString())
+        val badView = tools.checkAnimationLayout(buildJsonObject { put("layout", layout); put("view", "Nope") })
+        assertEquals(true, badView.isError)
+    }
 }

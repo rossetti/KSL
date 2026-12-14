@@ -1570,4 +1570,58 @@ class KslMcpToolsTest {
         assertTrue(java.nio.file.Files.exists(java.nio.file.Path.of(reportPath)), "the report file should exist")
         java.nio.file.Files.deleteIfExists(java.nio.file.Path.of(reportPath))
     }
+
+    @Test
+    fun `every layout tool that saves keeps the layout's layers, areas and views`() {
+        val presentation = ksl.app.animation.layout.LayoutPresentation(
+            layers = listOf(ksl.app.animation.layout.LayoutLayer("Front", members = listOf(
+                ksl.app.animation.layout.MemberRef(ksl.app.animation.layout.MemberKind.QUEUE, "S:Q")))),
+            areas = listOf(ksl.app.animation.layout.LayoutArea("Shop", members = listOf(
+                ksl.app.animation.layout.MemberRef(ksl.app.animation.layout.MemberKind.RESOURCE, "S")))),
+            views = listOf(ksl.app.animation.layout.LayoutView("Home", collapsedAreas = listOf("Shop"))),
+        )
+        val layout = ksl.animation.AnimationLayout(
+            queues = listOf(ksl.animation.QueueLayoutElement("S:Q", ksl.animation.LayoutPoint(100.0, 100.0))),
+            resources = listOf(ksl.animation.ResourceLayoutElement("S", ksl.animation.LayoutPoint(150.0, 100.0))),
+        )
+        val text = ksl.app.animation.layout.LayoutDocument(layout, presentation).toToml()
+        fun ok(r: io.modelcontextprotocol.kotlin.sdk.types.CallToolResult) = assertNotEquals(true, r.isError, firstText(r))
+        fun named(vararg more: Pair<String, String>) = buildJsonObject {
+            put("model", "Shop"); put("name", "main"); more.forEach { (k, v) -> put(k, v) }
+        }
+        fun kept(what: String) = assertEquals(
+            presentation, ksl.app.animation.layout.LayoutDocument.parse(firstText(tools.openAnimationLayout(named()))).presentation, what)
+
+        ok(tools.saveAnimationLayout(named("layout" to text)))
+        kept("saved")
+        ok(tools.editAnimationLayout(buildJsonObject {
+            put("model", "Shop"); put("name", "main")
+            put("operations", Json.parseToJsonElement("""[{"op": "move", "kind": "resource", "name": "S", "x": 160, "y": 100}]"""))
+        }))
+        kept("edited")
+        ok(tools.tidyAnimationLayout(named()))
+        kept("tidied")
+        ok(tools.saveLayoutVersion(named("version" to "v1")))
+        ok(tools.saveAnimationLayout(named("layout" to layout.toToml())))
+        kept("saved again as text without them, which keeps the ones there")
+        ok(tools.restoreLayoutVersion(named("version" to "v1")))
+        kept("restored")
+
+        val edited = tools.editAnimationLayout(buildJsonObject {
+            put("layout", text)
+            put("operations", Json.parseToJsonElement("""[{"op": "title", "title": "Shop"}]"""))
+        })
+        ok(edited)
+        assertEquals(presentation, ksl.app.animation.layout.LayoutDocument.parse(
+            structured(edited)["layout"]!!.jsonPrimitive.content).presentation, "edited as text")
+
+        // Saved again without the queue, the file's layer no longer names it.
+        ok(tools.saveAnimationLayout(named("layout" to layout.copy(queues = emptyList()).toToml())))
+        val reopened = ksl.app.animation.layout.LayoutDocument.parse(firstText(tools.openAnimationLayout(named())))
+        assertEquals(emptyList(), reopened.presentation.layer("Front")!!.members, "a layer does not keep what the layout lost")
+
+        val dir = java.nio.file.Files.createTempDirectory("mcp-export-layout")
+        ok(tools.exportLayout(buildJsonObject { put("layout", text); put("name", "shop"); put("dir", dir.toString()) }))
+        assertEquals(presentation, ksl.app.animation.layout.LayoutDocument.read(dir.resolve("shop.lay.toml")).presentation, "exported")
+    }
 }

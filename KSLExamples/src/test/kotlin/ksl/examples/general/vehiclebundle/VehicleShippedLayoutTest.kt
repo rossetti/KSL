@@ -3,6 +3,7 @@ package ksl.examples.general.vehiclebundle
 import ksl.animation.AnimationLayout
 import ksl.animation.animationInventory
 import ksl.animation.validateAgainst
+import ksl.app.animation.layout.validate
 import ksl.app.settings.WorkspaceLayout
 import ksl.simulation.ExperimentRunParametersIfc
 import ksl.simulation.ModelBuilderIfc
@@ -75,6 +76,9 @@ class VehicleShippedLayoutTest {
             val paths = model.animationInventory().guidedPaths.map { it.spaceName }.toSet()
             val styled = layout.guidedPaths.map { it.spaceName }.toSet()
             if (paths != styled) problems.appendLine("$modelId: guide paths $paths, styled $styled")
+            // Its layers, areas and views, when it has them, name only what it holds and one another.
+            val presentation = ksl.app.animation.layout.LayoutDocument.read(file).presentation
+            presentation.validate(layout).forEach { problems.appendLine("$modelId: ${it.message}") }
         }
         assertTrue(problems.isEmpty(), "Shipped vehicle layouts with problems:\n$problems")
     }

@@ -18,6 +18,16 @@
 
 package ksl.app.swing.animation.app
 
+import ksl.app.animation.layout.addToArea
+import ksl.app.animation.layout.addToLayer
+import ksl.app.animation.layout.memberRefOf
+import ksl.app.animation.layout.moveAreasWith
+import ksl.app.animation.layout.putArea
+import ksl.app.animation.layout.putView
+import ksl.app.animation.layout.removeArea
+import ksl.app.animation.layout.removeLayer
+import ksl.app.animation.layout.removeView
+import ksl.app.animation.layout.takeOut
 import ksl.app.animation.layout.*
 import kotlinx.coroutines.launch
 import ksl.animation.AnchorKind
@@ -185,7 +195,153 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
             toolTipText = "When on, drag to pan; when off, drag to move elements"
             addActionListener { panMode = isSelected; canvas.panEnabled = panMode }
         })
+        add(JButton("Areas ▾").apply {
+            toolTipText = "Draw an area or its boundary, or remove an area or a layer"
+            addActionListener { areasMenu().show(this, 0, height) }
+        })
+        add(JButton("Views ▾").apply {
+            toolTipText = "Save what the preview frames as a view of the layout, or remove a view"
+            addActionListener { viewsMenu().show(this, 0, height) }
+        })
         add(coordLabel)
+    }
+
+    // ── Layers, areas and views ─────────────────────────────────────────────────
+
+    private var areaArm: String? = null
+    private var areaStart: Pair<Double, Double>? = null
+
+    /** Arms drawing the boundary of area [name], made when there is none: the next dragged rectangle is it. */
+    internal fun armArea(name: String) {
+        clearArmState()
+        areaArm = name
+        canvas.cursor = crosshair
+        coordLabel.text = "Drag a rectangle for the boundary of area \"$name\"  (Esc to cancel)"
+    }
+
+    private fun disarmArea() {
+        areaArm = null; areaStart = null
+        canvas.cursor = java.awt.Cursor.getDefaultCursor()
+    }
+
+    /** Sets the armed area's boundary to the dragged rectangle (ignoring a negligible drag). */
+    internal fun placeAreaBoundary(wx1: Double, wy1: Double, wx2: Double, wy2: Double) {
+        val name = areaArm ?: return
+        val rect = ksl.app.animation.layout.WorldRect(minOf(wx1, wx2), minOf(wy1, wy2), maxOf(wx1, wx2), maxOf(wy1, wy2))
+        disarmArea()
+        if (rect.width < 4.0 || rect.height < 4.0) return // a stray click, not a rectangle
+        val p = controller.presentation.value
+        val area = p.area(name) ?: ksl.app.animation.layout.LayoutArea(name)
+        controller.setPresentation(p.putArea(area.copy(boundary = rect)))
+        afterEdit()
+    }
+
+    private fun areasMenu(): javax.swing.JPopupMenu = javax.swing.JPopupMenu().apply {
+        val p = controller.presentation.value
+        add(javax.swing.JMenuItem("Draw a new area…").apply {
+            addActionListener {
+                val name = JOptionPane.showInputDialog(this@LayoutPanel, "Name of the area:", "New area", JOptionPane.PLAIN_MESSAGE)
+                    ?.trim()?.takeIf { it.isNotEmpty() } ?: return@addActionListener
+                armArea(name)
+            }
+        })
+        if (p.areas.isNotEmpty()) {
+            add(javax.swing.JMenu("Draw the boundary of").apply {
+                p.areas.forEach { a -> add(javax.swing.JMenuItem(a.name).apply { addActionListener { armArea(a.name) } }) }
+            })
+            add(javax.swing.JMenu("Remove area").apply {
+                p.areas.forEach { a ->
+                    add(javax.swing.JMenuItem(a.name).apply {
+                        addActionListener {
+                            controller.setPresentation(controller.presentation.value.removeArea(a.name, controller.layout.value)); afterEdit()
+                        }
+                    })
+                }
+            })
+        }
+        if (p.layers.isNotEmpty()) {
+            add(javax.swing.JMenu("Remove layer").apply {
+                p.layers.forEach { l ->
+                    add(javax.swing.JMenuItem(l.name).apply {
+                        addActionListener { controller.setPresentation(controller.presentation.value.removeLayer(l.name)); afterEdit() }
+                    })
+                }
+            })
+        }
+    }
+
+    /** The world rectangle the preview shows now. */
+    private fun framedWorld(): ksl.app.animation.layout.WorldRect {
+        val a = canvas.screenToWorld(0.0, 0.0)
+        val b = canvas.screenToWorld(canvas.width.toDouble(), canvas.height.toDouble())
+        return ksl.app.animation.layout.WorldRect(minOf(a.x, b.x), minOf(a.y, b.y), maxOf(a.x, b.x), maxOf(a.y, b.y))
+    }
+
+    /** Saves what the preview frames as view [name], replacing a view of that name. */
+    internal fun saveFramingAsView(name: String) {
+        val p = controller.presentation.value
+        val kept = p.view(name) ?: ksl.app.animation.layout.LayoutView(name)
+        // A preview not yet drawn shows nothing to frame; the view then frames the whole layout.
+        val frame = framedWorld().takeIf { it.width > 0.0 && it.height > 0.0 }
+        controller.setPresentation(p.putView(kept.copy(frame = frame, area = null)))
+        afterEdit()
+    }
+
+    private fun viewsMenu(): javax.swing.JPopupMenu = javax.swing.JPopupMenu().apply {
+        add(javax.swing.JMenuItem("Save this framing as a view…").apply {
+            addActionListener {
+                val name = JOptionPane.showInputDialog(this@LayoutPanel, "Name of the view:", "Save view", JOptionPane.PLAIN_MESSAGE)
+                    ?.trim()?.takeIf { it.isNotEmpty() } ?: return@addActionListener
+                saveFramingAsView(name)
+            }
+        })
+        val views = controller.presentation.value.views
+        if (views.isNotEmpty()) {
+            addSeparator()
+            views.forEach { v ->
+                add(javax.swing.JMenuItem("Remove view ${v.name}").apply {
+                    addActionListener { controller.setPresentation(controller.presentation.value.removeView(v.name)); afterEdit() }
+                })
+            }
+        }
+    }
+
+    /** The layer and area members [targets] stand for; an element the layout has no member for is left out. */
+    private fun membersOf(targets: Collection<Pair<ElementKind, String>>): List<ksl.app.animation.layout.MemberRef> {
+        val layout = controller.layout.value ?: return emptyList()
+        return targets.mapNotNull { (k, n) -> layout.memberRefOf(k, n) }
+    }
+
+    /** Puts [targets] in layer [name], made when there is none. */
+    internal fun addToLayer(name: String, targets: Collection<Pair<ElementKind, String>>) {
+        controller.setPresentation(controller.presentation.value.addToLayer(name, membersOf(targets)))
+        afterEdit()
+    }
+
+    /** Puts [targets] in area [name], made when there is none. */
+    internal fun addToArea(name: String, targets: Collection<Pair<ElementKind, String>>) {
+        controller.setPresentation(controller.presentation.value.addToArea(name, membersOf(targets)))
+        afterEdit()
+    }
+
+    /** The "Layer" and "Area" submenus of an element's context menu, for [targets]. */
+    private fun membershipItems(menu: javax.swing.JPopupMenu, targets: List<Pair<ElementKind, String>>) {
+        if (membersOf(targets).isEmpty()) return
+        val p = controller.presentation.value
+        fun ask(what: String): String? =
+            JOptionPane.showInputDialog(this, "Name of the new $what:", "New $what", JOptionPane.PLAIN_MESSAGE)?.trim()?.takeIf { it.isNotEmpty() }
+        menu.addSeparator()
+        menu.add(javax.swing.JMenu("Put in layer").apply {
+            p.layers.forEach { l -> add(javax.swing.JMenuItem(l.name).apply { addActionListener { addToLayer(l.name, targets) } }) }
+            add(javax.swing.JMenuItem("New layer…").apply { addActionListener { ask("layer")?.let { addToLayer(it, targets) } } })
+        })
+        menu.add(javax.swing.JMenu("Put in area").apply {
+            p.areas.forEach { a -> add(javax.swing.JMenuItem(a.name).apply { addActionListener { addToArea(a.name, targets) } }) }
+            add(javax.swing.JMenuItem("New area…").apply { addActionListener { ask("area")?.let { addToArea(it, targets) } } })
+        })
+        menu.add(javax.swing.JMenuItem("Take out of layers and areas").apply {
+            addActionListener { controller.setPresentation(controller.presentation.value.takeOut(membersOf(targets))); afterEdit() }
+        })
     }
 
     // ── Element toolbar: click-to-place (10.3) ────────────────────────────────────
@@ -313,6 +469,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         bgArmRef = null; bgStart = null
         conveyorRouteName = null; conveyorRouteSeg = -1; conveyorWaypoints.clear()
         storageArm = null; storageStart = null
+        areaArm = null; areaStart = null
         textArm = false
         clockArm = false
     }
@@ -390,6 +547,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         if (bgArmRef != null) disarmBackground()
         if (conveyorRouteName != null) disarmConveyorRoute()
         if (storageArm != null) disarmStorage()
+        if (areaArm != null) disarmArea()
         if (textArm) disarmText()
     }
 
@@ -1192,6 +1350,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                     afterEdit()
                 }
             })
+            membershipItems(this, targets)
         }.show(canvas, e.x, e.y)
         return true
     }
@@ -1652,6 +1811,10 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                     bgStart = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble()).let { it.x to it.y }
                     return
                 }
+                if (areaArm != null) { // an area's boundary: press starts the rectangle
+                    areaStart = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble()).let { it.x to it.y }
+                    return
+                }
                 if (storageArm != null) { // storage: press starts the rectangle (#15)
                     storageStart = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble()).let { it.x to it.y }
                     return
@@ -1778,6 +1941,8 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                     val dx = w.x - last.first; val dy = w.y - last.second
                     val layout = controller.layout.value
                     selected.forEach { (k, n) -> layout?.positionOf(k, n)?.let { controller.moveLayoutElement(k, n, it.x + dx, it.y + dy) } }
+                    // An area whose members all move goes with them.
+                    controller.setPresentation(controller.presentation.value.moveAreasWith(membersOf(selected), dx, dy))
                     groupDragLast = w.x to w.y
                     updateSelectionHandles() // rings follow the moved selection
                 }
@@ -1789,6 +1954,9 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                     val w = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble())
                     placeBackgroundRect(start.first, start.second, w.x, w.y)
                 }
+                areaStart?.let { s -> // an area's boundary: release completes the rectangle
+                    if (areaArm != null) { val w = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble()); placeAreaBoundary(s.first, s.second, w.x, w.y) }
+                }
                 storageStart?.let { s -> // storage: release completes the rectangle (#15)
                     if (storageArm != null) { val w = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble()); placeStorageRect(s.first, s.second, w.x, w.y) }
                 }
@@ -1798,6 +1966,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                 }
                 groupDragLast = null; qRotateDrag = null; labelDrag = null
                 storageStart = null; storageMoveDrag = null; storageResizeDrag = null
+                areaStart = null
                 shapeMoveDrag = null; shapeDragLast = null; shapeResizeDrag = null
                 clockMoveDrag = null; clockDragLast = null
                 marqueeStartScreen = null; marqueeStartWorld = null; canvas.marqueeScreen = null
@@ -2810,6 +2979,9 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         // An edit keeps the view where it is, so a placed or dragged element does not make the picture jump; a
         // different layout (another file, title or sheet size) is opened afresh, framed on its own world.
         val key = layout?.let { listOf(controller.layoutFile.value, it.title, it.width, it.height) }
+        // The editor shows every layer and every area expanded, with the areas' outlines, whatever the views say.
+        canvas.presentation = controller.presentation.value
+        canvas.layoutView = EDITING_VIEW
         if (key == previewKey) canvas.replaceReplay(model) else canvas.replay = model
         previewKey = key
         canvas.currentTime = 0.0
@@ -3171,6 +3343,9 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     private companion object {
         /** Screen-space grab radius (px) for the drag-to-move hit-test. */
         const val HIT_RADIUS_PX = 16.0
+
+        /** What the editor shows: every layer, every area expanded, the whole layout. */
+        val EDITING_VIEW = ksl.app.animation.layout.LayoutView("")
     }
 }
 

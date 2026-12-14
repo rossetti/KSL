@@ -84,6 +84,9 @@ val sharedSources = listOf(
     "ksl/app/animation/scene/DrawCmd.kt",
     "ksl/app/animation/scene/DrawSurface.kt",
     "ksl/app/animation/scene/SceneOptions.kt",
+    // ── layers, areas and views: plain data and the JSON reading, and where a layout's things are (KSLApp) ──
+    "ksl/app/animation/layout/LayoutPresentation.kt",
+    "ksl/app/animation/layout/LayoutMembers.kt",
     // ── the replay engine: index a trace, query state at a time (KSLApp) ──
     "ksl/app/animation/io/AnimationSource.kt",
     "ksl/app/animation/replay/AnchorResolver.kt",

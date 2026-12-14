@@ -568,7 +568,9 @@ object KslMcpServer {
                 "homes, conveyor anchors and storages, and stamps the model's faithful obstacle/grid geometry and " +
                 "located anchors; without a trace it returns the static model scaffold. 'source' is AUTO (default: " +
                 "trace when available, else scaffold) or MODEL (force the scaffold). 'format' is json (default) or " +
-                "toml. The text is the editable layout document; check edits with validate_animation_layout and " +
+                "toml. The layout comes with an area for each part of the model that holds what it draws, nested as " +
+                "the parts are, for a viewer to outline or collapse. The text is the editable layout document; check " +
+                "edits with validate_animation_layout and " +
                 "preview with render_animation_layout, then render_animation_html to make it playable.",
             inputSchema = ToolSchema(
                 properties = buildJsonObject {
@@ -589,7 +591,10 @@ object KslMcpServer {
                 "unmatched queue / resource / movable-resource / response / selector bindings, each with a " +
                 "nearest-name 'did you mean' hint, so a binding that would silently animate nothing is caught " +
                 "at author time. Station and objectClass names are NOT checked here — they bind to a produced " +
-                "trace, not static structure. 'layout' is a JSON or TOML AnimationLayout.",
+                "trace, not static structure. It also checks the layout's layers, areas and views: names used twice, " +
+                "a member the layout lacks or listed twice, an area held by one that is missing or that it holds, a " +
+                "view naming a layer or area there is not, and an empty frame or part of the run. 'layout' is a JSON " +
+                "or TOML AnimationLayout.",
             inputSchema = ToolSchema(
                 properties = buildJsonObject {
                     putJsonObject("bundleId") { put("type", "string") }
@@ -707,7 +712,19 @@ object KslMcpServer {
                 "- mover {name, color}; transporter {name, color}; route {from, to}: a straight route between two " +
                 "placed locations or stations\n" +
                 "kind is queue, resource, station, location, response, counter or movable_resource; move and " +
-                "remove also take storage. A field left out keeps its value. Colours are #rrggbb.",
+                "remove also take storage. A field left out keeps its value. Colours are #rrggbb.\n" +
+                "Layers, areas and views, for a viewer to hide, collapse and frame parts of a large layout. A member is " +
+                "{kind, name} with kind queue, resource, station, location, storage, conveyor, mover, guide_path, " +
+                "transporter, entity_type, route, space, background, clock, bar, plot, value, summary or histogram (a " +
+                "background shape or clock is named by its place in its list, from 0); a rectangle is {minX, minY, " +
+                "maxX, maxY}:\n" +
+                "- layer {name, members, visible}: members join it and leave any other layer; layers draw in order\n" +
+                "- area {name, members, parent, boundary, title, outlined}: likewise for areas; an area held by another " +
+                "names it as parent; a collapsed area is drawn as a block with its title and entity count\n" +
+                "- view {name, frame, area, hiddenLayers, collapsedAreas, start, end}: what a viewer shows; it frames " +
+                "its frame, else its area; the first view is the home view\n" +
+                "- takeOut {members}; removeLayer {name}; removeArea {name}; removeView {name}\n" +
+                "Removing an element takes it out of its layer and area.",
             inputSchema = ToolSchema(
                 properties = buildJsonObject {
                     modelAndLayout.forEach { (k, v) -> put(k, v) }
@@ -735,12 +752,20 @@ object KslMcpServer {
                 "its resource, starts under it, or is drawn shorter or far longer than it gets, a colour that means a " +
                 "state, a route travelled but not drawn, elements too small for the arrangement. Each finding has a " +
                 "message for the modeler and, where one can be worked out, its fix as edit_animation_layout operations, " +
-                "so any one fix can be made on its own. Give 'model' and 'name' (a working layout) or 'layout' text.",
+                "so any one fix can be made on its own. It also finds an area's member drawn outside the area's " +
+                "boundary, and a thing inside an area that the area does not hold. Give 'model' and 'name' (a working " +
+                "layout) or 'layout' text.",
             inputSchema = ToolSchema(
                 properties = buildJsonObject {
                     modelAndLayout.forEach { (k, v) -> put(k, v) }
                     putJsonObject("layout") { put("type", "string"); put("description", "Instead of model and name: a JSON or TOML AnimationLayout.") }
                     put("resultId", diagnosticRun)
+                    putJsonObject("view") {
+                        put("type", "string")
+                        put("description", "Optional: the name of one of the layout's views, to judge the layout as that view " +
+                            "shows it (its frame, its part of the run, without what it hides or collapses). Without it the " +
+                            "whole layout is judged.")
+                    }
                 },
                 required = emptyList(),
             ),
@@ -836,6 +861,12 @@ object KslMcpServer {
                     putJsonObject("layoutName") { put("type", "string"); put("description", "Optional, with model: the working layout's name.") }
                     putJsonObject("width") { put("type", "integer"); put("description", "Optional: image width in pixels (200 to 4000).") }
                     putJsonObject("height") { put("type", "integer"); put("description", "Optional: image height in pixels (200 to 4000).") }
+                    putJsonObject("view") {
+                        put("type", "string")
+                        put("description", "Optional: the name of one of the layout's views to draw as it shows the layout: " +
+                            "its frame, without its hidden layers, its collapsed areas as blocks. Default: the home view, " +
+                            "the first listed, or the whole layout when it has no views.")
+                    }
                 },
                 required = listOf("resultId"),
             ),
@@ -858,6 +889,7 @@ object KslMcpServer {
                     putJsonObject("layout") { put("type", "string"); put("description", "A JSON or TOML AnimationLayout; omit to scaffold one from the trace.") }
                     putJsonObject("title") { put("type", "string"); put("description", "Page title; defaults to the resultId.") }
                     putJsonObject("autoPlay") { put("type", "string"); put("description", "\"false\" to open paused; defaults to playing.") }
+                    putJsonObject("view") { put("type", "string"); put("description", "Optional: the name of the layout's view the page opens on; defaults to its home view, the first listed.") }
                 },
                 required = listOf("resultId"),
             ),

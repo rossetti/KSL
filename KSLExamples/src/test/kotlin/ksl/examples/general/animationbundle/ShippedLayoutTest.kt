@@ -2,6 +2,7 @@ package ksl.examples.general.animationbundle
 
 import ksl.animation.AnimationLayout
 import ksl.animation.validateAgainst
+import ksl.app.animation.layout.validate
 import ksl.app.settings.WorkspaceLayout
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -69,6 +70,9 @@ class ShippedLayoutTest {
             // still drawn, just never bound to anything, so nothing moves and nothing says why.
             val report = layout.validateAgainst(builderFor(modelId).build(null, null))
             if (!report.isValid) problems.append("$modelId:\n").append(report).append('\n')
+            // Its layers, areas and views, when it has them, name only what it holds and one another.
+            ksl.app.animation.layout.LayoutDocument.read(file).presentation.validate(layout)
+                .forEach { problems.appendLine("$modelId: ${it.message}") }
         }
         assertTrue(problems.isEmpty(), "Shipped layouts with unbound names:\n$problems")
     }

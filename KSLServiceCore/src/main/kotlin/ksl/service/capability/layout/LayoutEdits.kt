@@ -28,6 +28,25 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import ksl.animation.AnchorRef
+import ksl.app.animation.layout.LayoutDocument
+import ksl.app.animation.layout.LayoutPresentation
+import ksl.app.animation.layout.LayoutView
+import ksl.app.animation.layout.MemberKind
+import ksl.app.animation.layout.MemberRef
+import ksl.app.animation.layout.TimeWindow
+import ksl.app.animation.layout.WorldRect
+import ksl.app.animation.layout.addToArea
+import ksl.app.animation.layout.addToLayer
+import ksl.app.animation.layout.areaChain
+import ksl.app.animation.layout.memberRefs
+import ksl.app.animation.layout.prunedTo
+import ksl.app.animation.layout.putArea
+import ksl.app.animation.layout.putLayer
+import ksl.app.animation.layout.putView
+import ksl.app.animation.layout.removeArea
+import ksl.app.animation.layout.removeLayer
+import ksl.app.animation.layout.removeView
+import ksl.app.animation.layout.takeOut
 import ksl.animation.AnimationLayout
 import ksl.animation.ClockDisplayElement
 import ksl.animation.ElementKind
@@ -69,6 +88,9 @@ class LayoutEditException(val index: Int, message: String) : IllegalArgumentExce
 /** A layout after a list of edits, and one line per edit saying what it changed. */
 data class LayoutEditOutcome(val layout: AnimationLayout, val changes: List<String>)
 
+/** A layout with its layers, areas and views after a list of edits, and one line per edit saying what it changed. */
+data class LayoutDocumentEditOutcome(val document: LayoutDocument, val changes: List<String>)
+
 /**
  * One change at a time to an animation layout, named the way a person asks for it: move this, retitle or hide
  * that label, restyle, resize or recolour something. Each operation is a JSON object whose `op` names it; the
@@ -102,6 +124,21 @@ data class LayoutEditOutcome(val layout: AnimationLayout, val changes: List<Stri
  * canvas       width, height
  * title        title (empty removes it)
  * </pre>
+ *
+ * Applied to a whole layout document, the operations also change its layers, areas and views. A member is an
+ * object with a kind (queue, resource, station, location, storage, conveyor, mover, guide_path, transporter,
+ * entity_type, route, space, background, clock, bar, plot, value, summary, histogram) and a name (a background shape
+ * or clock is named by its place in its list, from 0). A rectangle is an object with minX, minY, maxX and maxY.
+ * <pre>
+ * layer        name, members, visible                  members are put in it and taken out of any other layer
+ * area         name, members, parent, boundary, title, outlined   likewise for areas; a null boundary is dropped
+ * view         name, frame, area, hiddenLayers, collapsedAreas, start, end   the first view listed is the home view
+ * takeOut      members                                 out of every layer and area
+ * removeLayer  name
+ * removeArea   name                                    its sub-areas go to its parent
+ * removeView   name
+ * </pre>
+ * Removing an element takes it out of its layer and area too.
  */
 object LayoutEdits {
 
@@ -110,6 +147,121 @@ object LayoutEdits {
         "move", "add", "remove", "label", "queue", "resource", "storage", "display", "entityStyle",
         "stateColor", "processColor", "bar", "plot", "caption", "clock", "mover", "transporter", "route", "canvas", "title"
     )
+
+    /** A member's kind, by the word an operation uses for it. */
+    private val MEMBER_KINDS: Map<String, MemberKind> = mapOf(
+        "queue" to MemberKind.QUEUE, "resource" to MemberKind.RESOURCE, "station" to MemberKind.STATION,
+        "location" to MemberKind.LOCATION, "storage" to MemberKind.STORAGE, "conveyor" to MemberKind.CONVEYOR,
+        "mover" to MemberKind.MOVABLE_RESOURCE, "movable_resource" to MemberKind.MOVABLE_RESOURCE,
+        "guide_path" to MemberKind.GUIDED_PATH, "transporter" to MemberKind.GUIDED_TRANSPORTER,
+        "entity_type" to MemberKind.OBJECT_CLASS, "route" to MemberKind.PATH, "space" to MemberKind.SPACE,
+        "background" to MemberKind.BACKGROUND, "clock" to MemberKind.CLOCK, "bar" to MemberKind.BAR,
+        "plot" to MemberKind.PLOT, "value" to MemberKind.VALUE, "summary" to MemberKind.SUMMARY, "histogram" to MemberKind.HISTOGRAM,
+    )
+
+    /** The operations on a layout's layers, areas and views. */
+    val PRESENTATION_OPERATIONS: List<String> = listOf("layer", "area", "view", "takeOut", "removeLayer", "removeArea", "removeView")
+
+    /**
+     * Applies [operations] to [document] in order, all or none, the layout's operations and those on its layers,
+     * areas and views alike; throws [LayoutEditException] naming the first that fails.
+     */
+    fun apply(document: LayoutDocument, operations: JsonArray): LayoutDocumentEditOutcome {
+        var current = document
+        val changes = ArrayList<String>()
+        operations.forEachIndexed { i, element ->
+            val op = (element as? JsonObject) ?: throw LayoutEditException(i, "expected an object with an 'op'")
+            val (next, change) = try {
+                val f = Fields(op)
+                if (f.text("op") in PRESENTATION_OPERATIONS) {
+                    val (p, c) = applyToPresentation(current, f)
+                    current.copy(presentation = p) to c
+                } else {
+                    val (layout, c) = applyOne(current.layout, f)
+                    // Removing an element takes it out of its layer and area. (No operation removes a background
+                    // shape or clock, whose members are named by their place in a list.)
+                    current.copy(layout = layout, presentation = current.presentation.prunedTo(layout)) to c
+                }
+            } catch (e: LayoutEditException) {
+                throw e
+            } catch (e: IllegalArgumentException) {
+                throw LayoutEditException(i, e.message ?: "invalid operation")
+            }
+            current = next
+            changes += change
+        }
+        return LayoutDocumentEditOutcome(current, changes)
+    }
+
+    private fun applyToPresentation(document: LayoutDocument, f: Fields): Pair<LayoutPresentation, String> {
+        val p = document.presentation
+        val layout = document.layout
+        val name = if (f.text("op") == "takeOut") "" else f.required("name")
+        return when (val op = f.required("op")) {
+            "layer" -> {
+                val members = f.members(layout)
+                val added = p.addToLayer(name, members)
+                val layer = added.layer(name)!!.let { l -> f.bool("visible")?.let { l.copy(visible = it) } ?: l }
+                val made = if (p.layer(name) == null) "made layer $name" else "changed layer $name"
+                added.putLayer(layer) to "$made (${f.given("members", "visible")})"
+            }
+            "area" -> {
+                val parent = if (f.has("parent")) f.text("parent") else p.area(name)?.parent
+                parent?.let { requireNotNull(p.area(it)) { "there is no area '$it' to hold area '$name'" } }
+                require(parent == null || parent != name && p.areaChain(parent).none { it.name == name }) {
+                    "area '$name' cannot be held by '$parent', which it holds"
+                }
+                val added = p.addToArea(name, f.members(layout))
+                val old = added.area(name)!!
+                val area = old.copy(
+                    parent = parent,
+                    boundary = if (f.has("boundary")) f.rect("boundary") else old.boundary,
+                    title = if (f.has("title")) f.text("title") else old.title,
+                    outlined = f.bool("outlined") ?: old.outlined,
+                )
+                val made = if (p.area(name) == null) "made area $name" else "changed area $name"
+                added.putArea(area) to "$made (${f.given("members", "parent", "boundary", "title", "outlined")})"
+            }
+            "view" -> {
+                val old = p.view(name) ?: LayoutView(name)
+                val area = if (f.has("area")) f.text("area") else old.area
+                area?.let { requireNotNull(p.area(it)) { "there is no area '$it' for view '$name' to frame" } }
+                val hidden = f.names("hiddenLayers") ?: old.hiddenLayers
+                hidden.forEach { requireNotNull(p.layer(it)) { "there is no layer '$it' for view '$name' to hide" } }
+                val collapsed = f.names("collapsedAreas") ?: old.collapsedAreas
+                collapsed.forEach { requireNotNull(p.area(it)) { "there is no area '$it' for view '$name' to collapse" } }
+                val start = if (f.has("start")) f.number("start") else old.timeWindow?.start
+                val end = if (f.has("end")) f.number("end") else old.timeWindow?.end
+                require((start == null) == (end == null)) { "give both 'start' and 'end' for a view's part of the run, or neither" }
+                if (start != null && end != null) require(start < end) { "a view's 'start' must come before its 'end'" }
+                // A view frames a rectangle or an area: the one given replaces the other.
+                val givenFrame = if (f.has("frame")) f.rect("frame") else null
+                require(givenFrame == null || !f.has("area") || area == null) { "give view '$name' a frame or an area, not both" }
+                val frame = when {
+                    f.has("frame") -> givenFrame
+                    f.has("area") && area != null -> null
+                    else -> old.frame
+                }
+                val view = old.copy(
+                    frame = frame,
+                    area = if (givenFrame != null) null else area,
+                    hiddenLayers = hidden,
+                    collapsedAreas = collapsed,
+                    timeWindow = if (start != null && end != null) TimeWindow(start, end) else null,
+                )
+                val made = if (p.view(name) == null) "made view $name" else "changed view $name"
+                p.putView(view) to "$made (${f.given("frame", "area", "hiddenLayers", "collapsedAreas", "start", "end")})"
+            }
+            "takeOut" -> {
+                val members = f.members(layout)
+                p.takeOut(members) to "took ${members.joinToString()} out of their layers and areas"
+            }
+            "removeLayer" -> { requireNotNull(p.layer(name)) { "there is no layer '$name'" }; p.removeLayer(name) to "removed layer $name" }
+            "removeArea" -> { requireNotNull(p.area(name)) { "there is no area '$name'" }; p.removeArea(name, layout) to "removed area $name" }
+            "removeView" -> { requireNotNull(p.view(name)) { "there is no view '$name'" }; p.removeView(name) to "removed view $name" }
+            else -> throw IllegalArgumentException("unknown op '$op'")
+        }
+    }
 
     /** Applies [operations] to [layout] in order, all or none; throws [LayoutEditException] naming the first that fails. */
     fun apply(layout: AnimationLayout, operations: JsonArray): LayoutEditOutcome {
@@ -377,6 +529,38 @@ object LayoutEdits {
                         ksl.app.animation.layout.SUPPORTED_LAYOUT_KINDS.joinToString { it.name.lowercase() } + ", or storage where noted)"
                 )
         }
+        /** The members listed under "members", each of which [layout] must hold; none when the field is absent. */
+        fun members(layout: AnimationLayout): List<MemberRef> {
+            val list = o["members"]?.takeIf { it !is JsonNull } ?: return emptyList()
+            require(list is JsonArray) { "'members' must be a list of objects with a kind and a name" }
+            val present = layout.memberRefs().toSet()
+            return list.map { m ->
+                val obj = m as? JsonObject ?: throw IllegalArgumentException("each member must be an object with a kind and a name")
+                val k = (obj["kind"] as? JsonPrimitive)?.content ?: throw IllegalArgumentException("a member is missing 'kind'")
+                val n = (obj["name"] as? JsonPrimitive)?.content ?: throw IllegalArgumentException("a member is missing 'name'")
+                val kind = MEMBER_KINDS[k.lowercase().replace(' ', '_')]
+                    ?: throw IllegalArgumentException("'$k' is not a kind of member (one of ${MEMBER_KINDS.keys.joinToString()})")
+                MemberRef(kind, n).also { require(it in present) { "the layout has no $it" } }
+            }
+        }
+
+        /** The rectangle under [key], or null when it is given as null. */
+        fun rect(key: String): WorldRect? {
+            val r = o[key]?.takeIf { it !is JsonNull } ?: return null
+            require(r is JsonObject) { "'$key' must be an object with minX, minY, maxX and maxY" }
+            fun side(s: String): Double = (r[s] as? JsonPrimitive)?.doubleOrNull ?: throw IllegalArgumentException("'$key' is missing '$s'")
+            val rect = WorldRect(side("minX"), side("minY"), side("maxX"), side("maxY"))
+            require(rect.maxX > rect.minX && rect.maxY > rect.minY) { "'$key' must have maxX above minX and maxY above minY" }
+            return rect
+        }
+
+        /** The list of names under [key], or null when it is absent. */
+        fun names(key: String): List<String>? {
+            val l = o[key]?.takeIf { it !is JsonNull } ?: return if (key in o) emptyList() else null
+            require(l is JsonArray) { "'$key' must be a list of names" }
+            return l.map { (it as? JsonPrimitive)?.content ?: throw IllegalArgumentException("'$key' must be a list of names") }
+        }
+
         /** The fields of [keys] this operation gave, for its account of the change. */
         fun given(vararg keys: String): String = keys.filter { it in o }.joinToString(", ").ifEmpty { "nothing given" }
     }

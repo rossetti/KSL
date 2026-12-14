@@ -169,6 +169,20 @@ class LayoutDiagnosticsTest {
     }
 
     @Test
+    @DisplayName("label-overlap: judged in a view, a label its hidden layer leaves out of the picture is not judged")
+    fun labelOverlapInAView() {
+        val named = clean.copy(locations = listOf(LocationLayoutElement("CutterBay", LayoutPoint(250.0, 200.0))))
+        val bay = ksl.app.animation.layout.MemberRef(ksl.app.animation.layout.MemberKind.LOCATION, "CutterBay")
+        val presentation = ksl.app.animation.layout.LayoutPresentation(
+            layers = listOf(ksl.app.animation.layout.LayoutLayer("Bays", members = listOf(bay))),
+            views = listOf(ksl.app.animation.layout.LayoutView("Machines", hiddenLayers = listOf("Bays"))),
+        )
+        val source = AnimationSource(named, AnimationTraceHeader(), run(), presentation = presentation)
+        assertEquals(1, LayoutDiagnostics.check(source).count { it.check == LayoutCheck.LABEL_OVERLAP }, "the whole layout has it")
+        assertTrue(LayoutDiagnostics.check(source, "Machines").none { it.check == LayoutCheck.LABEL_OVERLAP }, "the view hides the bay")
+    }
+
+    @Test
     @DisplayName("label-overlap: two different collisions between the same two elements are two findings")
     fun labelOverlapsBetweenOnePairAreApart() {
         // The queue's name lands on the machine's count, and the queue's count on the machine's name, far apart.
@@ -321,5 +335,31 @@ class LayoutDiagnosticsTest {
         assertTrue(outcome.applied.isEmpty(), "the fix would cover the queue with the bar: ${outcome.applied}")
         assertEquals(crowded, outcome.layout)
         assertNotNull(outcome.remaining.single().fix, "the finding stays, with its fix for a person to weigh")
+    }
+
+    @Test
+    @DisplayName("an area's member drawn outside its boundary, and a thing inside an area it is not in, are found")
+    fun areaMembership() {
+        val layout = AnimationLayout(
+            queues = listOf(QueueLayoutElement("A:Q", LayoutPoint(100.0, 100.0)), QueueLayoutElement("B:Q", LayoutPoint(150.0, 110.0))),
+            resources = listOf(ResourceLayoutElement("A", LayoutPoint(400.0, 100.0))),
+        )
+        val a = ksl.app.animation.layout.MemberRef(ksl.app.animation.layout.MemberKind.QUEUE, "A:Q")
+        val r = ksl.app.animation.layout.MemberRef(ksl.app.animation.layout.MemberKind.RESOURCE, "A")
+        val presentation = ksl.app.animation.layout.LayoutPresentation(
+            areas = listOf(
+                ksl.app.animation.layout.LayoutArea("Shop", members = listOf(a, r),
+                    boundary = ksl.app.animation.layout.WorldRect(50.0, 50.0, 200.0, 150.0)),
+            )
+        )
+        val findings = LayoutDiagnostics.check(AnimationSource(layout, AnimationTraceHeader(), emptyList(), presentation = presentation))
+        val outside = findings.single { it.check == LayoutCheck.OUTSIDE_ITS_AREA }
+        assertEquals("resource" to "A", outside.kind to outside.name)
+        val inside = findings.single { it.check == LayoutCheck.INSIDE_ANOTHER_AREA }
+        assertEquals("queue" to "B:Q", inside.kind to inside.name)
+        assertEquals("Shop", inside.other)
+
+        val none = LayoutDiagnostics.check(AnimationSource(layout, AnimationTraceHeader(), emptyList()))
+        assertTrue(none.none { it.check == LayoutCheck.OUTSIDE_ITS_AREA || it.check == LayoutCheck.INSIDE_ANOTHER_AREA })
     }
 }

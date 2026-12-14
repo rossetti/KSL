@@ -212,6 +212,8 @@ advertises a capacity that never occurs and dominates the frame.
   | `too-small` | the widest block under a twenty-fifth of the arrangement's width (3) |
   | `queue-too-short`, `queue-too-long` | a queue that shows fewer than it holds, or far more |
   | `missing-route` | two places entities travel between with nothing drawn between them (6) |
+  | `outside-its-area` | something an area holds drawn outside the area's boundary |
+  | `inside-another-area` | something inside an area's region that the area does not hold, which vanishes when the area is collapsed |
 
   Without a run, what needs the run is not judged: the flow's direction, queue lengths and directions, labels
   and displays during the run, entity colours and routes. Check with a run whenever there is one.

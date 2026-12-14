@@ -82,7 +82,7 @@ object AnimationLayoutRenderer {
     ): BufferedImage {
         val builder = builderFor(layout, modelEvents)
         val (w, h) = imageSize(builder, widthPx, heightPx)
-        return draw(builder, w, h) { builder.buildStatic(it) }
+        return draw(builder, w, h) { viewport, _ -> builder.buildStatic(viewport) }
     }
 
     /**
@@ -90,29 +90,44 @@ object AnimationLayoutRenderer {
      * framed alike so they can be compared side by side. This is what a viewer shows at those moments, drawn
      * through the same scene; the frames carry the layout's title and legend, as the layout image does.
      *
+     * A frame shows the layout as one of its views does: [view], the name of one of [source]'s views, or its home
+     * view when null; it frames what the view frames, hides its hidden layers and collapses its collapsed areas.
+     *
      * @param widthPx the images' width; [DEFAULT_WIDTH] when null
      * @param heightPx the images' height; when null, the height that fits the world at that width
+     * @throws IllegalArgumentException when the layout has no view named [view]
      */
     fun renderFrames(
         source: AnimationSource,
         times: List<Double>,
         widthPx: Int? = null,
-        heightPx: Int? = null
+        heightPx: Int? = null,
+        view: String? = null,
     ): List<BufferedImage> {
-        val builder = SceneBuilder(ReplayModel.build(source), SceneOptions(showLegend = true, showTitle = true))
+        val presentation = source.presentation
+        val shown = if (view == null) presentation.initialView()
+        else requireNotNull(presentation.view(view)) {
+            "the layout has no view named '$view'" +
+                if (presentation.views.isEmpty()) "; it has no views" else "; its views are ${presentation.views.joinToString { "'${it.name}'" }}"
+        }
+        val builder = SceneBuilder(
+            ReplayModel.build(source), SceneOptions(showLegend = true, showTitle = true),
+            presentation = presentation, view = shown,
+        )
         val (w, h) = imageSize(builder, widthPx, heightPx)
-        return times.map { t -> draw(builder, w, h) { builder.build(t, it) } }
+        return times.map { t -> draw(builder, w, h) { viewport, scale -> builder.build(t, viewport, scale) } }
     }
 
     /** Draws the scene [build] makes for a [w] by [h] viewport, framed on [builder]'s home view. */
-    private fun draw(builder: SceneBuilder, w: Int, h: Int, build: (Viewport) -> ksl.app.animation.scene.Scene): BufferedImage {
+    private fun draw(builder: SceneBuilder, w: Int, h: Int, build: (Viewport, Double) -> ksl.app.animation.scene.Scene): BufferedImage {
         val img = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
         val g = img.createGraphics()
         try {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
-            val scene = build(Viewport(w.toDouble(), h.toDouble()))
-            SceneRenderer.render(scene, Java2dSurface(g, w.toDouble(), h.toDouble()), builder.homeView(w.toDouble(), h.toDouble()))
+            val view = builder.homeView(w.toDouble(), h.toDouble())
+            val scene = build(Viewport(w.toDouble(), h.toDouble()), view.scale)
+            SceneRenderer.render(scene, Java2dSurface(g, w.toDouble(), h.toDouble()), view)
         } finally {
             g.dispose()
         }
@@ -143,7 +158,7 @@ object AnimationLayoutRenderer {
     private fun imageSize(builder: SceneBuilder, widthPx: Int?, heightPx: Int?): Pair<Int, Int> {
         val w = (widthPx ?: DEFAULT_WIDTH).coerceIn(MIN_SIDE, MAX_SIDE)
         if (heightPx != null) return w to heightPx.coerceIn(MIN_SIDE, MAX_SIDE)
-        val world = builder.worldBounds()
+        val world = builder.viewWorld()
         val legend = builder.legendFootprint()
         val reserved = (legend?.widthPx ?: 0.0).coerceAtMost(w * SceneBuilder.MAX_LEGEND_SHARE)
         val margin = ViewTransform.DEFAULT_MARGIN

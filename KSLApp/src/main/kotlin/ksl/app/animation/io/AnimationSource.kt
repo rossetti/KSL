@@ -21,6 +21,7 @@ package ksl.app.animation.io
 import ksl.animation.AnimationEvent
 import ksl.animation.AnimationLayout
 import ksl.animation.AnimationTraceHeader
+import ksl.app.animation.layout.LayoutPresentation
 
 /**
  * The loaded inputs for a replay: the optional [layout] (`.lay.json`), the trace [header], and the
@@ -36,12 +37,14 @@ import ksl.animation.AnimationTraceHeader
  * @param header the trace header (format version, base time unit)
  * @param events the trace's events, in time order
  * @param assetBase directory path or URL prefix that relative image references resolve against
+ * @param presentation the layout's layers, areas and views, none when the layout has none or there is no layout
  */
 class AnimationSource(
     val layout: AnimationLayout?,
     val header: AnimationTraceHeader,
     val events: List<AnimationEvent>,
-    val assetBase: String? = null
+    val assetBase: String? = null,
+    val presentation: LayoutPresentation = LayoutPresentation(),
 ) {
     companion object
 }

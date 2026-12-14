@@ -59,9 +59,16 @@ class VehicleSceneParts(
         model.layout?.guidedTransporters?.firstOrNull { it.name == name }
 
     /** The guide paths: links, zone ticks, direction arrows, intersections, and (when not static) closures. */
-    fun guidePathCommands(t: Double, static: Boolean): List<DrawCmd> {
+    fun guidePathCommands(t: Double, static: Boolean): List<DrawCmd> = guidePathParts(t, static).flatMap { it.second }
+
+    /** The guide paths' drawing, each with the name of the guide path it draws. */
+    internal fun guidePathParts(t: Double, static: Boolean): List<Pair<String, List<DrawCmd>>> =
+        vehicles.guidePaths.keys.map { key -> key to guidePathCommands(key, t, static) }
+
+    private fun guidePathCommands(key: String, t: Double, static: Boolean): List<DrawCmd> {
         val cmds = ArrayList<DrawCmd>()
-        for ((key, geom) in vehicles.guidePaths) {
+        val geom = vehicles.guidePaths.getValue(key)
+        run {
             val s = pathStyle(key)
             val color = RgbaColor.parse(s.linkColor)
             val spurColor = color.fade(0.5)
@@ -159,7 +166,9 @@ class VehicleSceneParts(
             val color = RgbaColor.parse(colorHex)
             if (!static && (vehicles.transporterDef(name)?.lengthInZones ?: 1) > 1) {
                 val body = vehicles.transporterBodyAt(name, t)
-                if (body.size >= 2) items.add(WorldItem.Flat(DrawCmd.Polyline(body.map { it.x to it.y }, color.fade(0.6), BODY_WIDTH)))
+                if (body.size >= 2) {
+                    items.add(WorldItem.Flat(DrawCmd.Polyline(body.map { it.x to it.y }, color.fade(0.6), BODY_WIDTH), follows = "transporter/$name"))
+                }
             }
             // A state with no colour of its own in the layout is shown by a mark instead.
             val marks = ArrayList<StateMark>()
@@ -182,7 +191,7 @@ class VehicleSceneParts(
                 )
             )
             if (loads.isNotEmpty()) items.add(WorldItem.Placed(loadOn(loads, p, size, id)))
-            s.label?.let { items.add(WorldItem.Flat(DrawCmd.Text(p.x, p.y, it, LABEL, anchor = TextAnchor.MIDDLE, screenOffsetY = -12.0))) }
+            s.label?.let { items.add(WorldItem.Flat(DrawCmd.Text(p.x, p.y, it, LABEL, anchor = TextAnchor.MIDDLE, screenOffsetY = -12.0), follows = id)) }
         }
         return items
     }

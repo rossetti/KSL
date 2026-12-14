@@ -19,7 +19,10 @@
 
 package ksl.service.capability.layout
 
+import ksl.app.animation.layout.prunedTo
 import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.LayoutDocument
+import ksl.app.animation.layout.LayoutPresentation
 import ksl.app.animation.io.AnimationWorkspace
 import ksl.service.store.DocumentStore
 import java.nio.file.AtomicMoveNotSupportedException
@@ -69,17 +72,29 @@ class LayoutWorkbench(private val workspace: () -> Path, private val documents: 
     }
 
     /** The model's layout [name]; an error when there is none. */
-    fun read(modelName: String, name: String): AnimationLayout =
-        AnimationLayout.read(fileOf(modelName, name) ?: throw IllegalArgumentException(noLayout(modelName, name)))
+    fun read(modelName: String, name: String): AnimationLayout = readDocument(modelName, name).layout
+
+    /** The model's layout [name] with its layers, areas and views; an error when there is none. */
+    fun readDocument(modelName: String, name: String): LayoutDocument =
+        LayoutDocument.read(fileOf(modelName, name) ?: throw IllegalArgumentException(noLayout(modelName, name)))
 
     /**
-     * Writes [layout] as the model's layout [name], in the format of the file already there (TOML for a new one),
-     * replacing it in one step where the file system allows, so the app never reads half a file. Returns the file.
+     * Writes [layout] as the model's layout [name], keeping the layers, areas and views the file already has, less
+     * what they name that [layout] lacks. Returns the file. See [writeDocument].
      */
     fun write(modelName: String, name: String, layout: AnimationLayout): Path {
+        val kept = fileOf(modelName, name)?.let { runCatching { LayoutDocument.read(it).presentation }.getOrNull() }
+        return writeDocument(modelName, name, LayoutDocument(layout, (kept ?: LayoutPresentation()).prunedTo(layout)))
+    }
+
+    /**
+     * Writes [document] as the model's layout [name], in the format of the file already there (TOML for a new one),
+     * replacing it in one step where the file system allows, so the app never reads half a file. Returns the file.
+     */
+    fun writeDocument(modelName: String, name: String, document: LayoutDocument): Path {
         val file = fileOf(modelName, name) ?: layoutsDir(modelName).resolve(baseName(name) + TOML)
         Files.createDirectories(file.parent)
-        val text = if (file.fileName.toString().endsWith(JSON)) layout.toJson() else layout.toToml()
+        val text = document.encode(toml = !file.fileName.toString().endsWith(JSON))
         val temp = Files.createTempFile(file.parent, ".editing-", ".tmp")
         try {
             Files.writeString(temp, text)
@@ -97,7 +112,7 @@ class LayoutWorkbench(private val workspace: () -> Path, private val documents: 
     /** Saves the model's working layout [name] as version [version], replacing a version of that name. */
     fun saveVersion(modelName: String, name: String, version: String): LayoutVersion {
         checkName(version, "version")
-        val text = read(modelName, name).toJson()
+        val text = readDocument(modelName, name).toJson()
         val key = key(name, version)
         // A file system that ignores case keeps the first spelling of a name; drop a version that is the same file
         // under another spelling, so the version is listed as it was named now. Elsewhere the two are kept apart.
@@ -122,7 +137,7 @@ class LayoutWorkbench(private val workspace: () -> Path, private val documents: 
     fun restore(modelName: String, name: String, version: String): Path {
         val text = documents.load(kindOf(modelName), key(name, checkName(version, "version")))
             ?: throw IllegalArgumentException("layout '$name' of model '$modelName' has no version '$version'")
-        return write(modelName, name, AnimationLayout.fromJson(text))
+        return writeDocument(modelName, name, LayoutDocument.fromJson(text))
     }
 
     private fun kindOf(modelName: String): String = KIND + "." + AnimationWorkspace.modelFolderName(modelName)

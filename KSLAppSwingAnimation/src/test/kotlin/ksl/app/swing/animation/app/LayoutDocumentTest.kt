@@ -117,4 +117,29 @@ class LayoutDocumentTest {
             assertFalse(c.layoutDirty.value, "a freshly loaded layout is clean")
         } finally { c.close(); ws.toFile().deleteRecursively() }
     }
+
+    @Test
+    fun `layers, areas and views are saved with the layout and read back, in both formats`() {
+        val ws = Files.createTempDirectory(tempRoot, "anim-lay")
+        val c = controller(ws)
+        try {
+            c.addLayoutElement(ElementKind.RESOURCE, "Test1")
+            val p = LayoutPresentation(
+                layers = listOf(LayoutLayer("Machines", members = listOf(MemberRef(MemberKind.RESOURCE, "Test1")))),
+                areas = listOf(LayoutArea("Test", members = listOf(MemberRef(MemberKind.RESOURCE, "Test1")))),
+                views = listOf(LayoutView("Test only", area = "Test")),
+            )
+            c.setPresentation(p)
+            assertTrue(c.layoutDirty.value)
+            for (name in listOf("a.lay.toml", "a.lay.json")) {
+                val file = ws.resolve(name)
+                c.saveLayout(file)
+                c.newBlankLayout()
+                assertTrue(c.presentation.value.isEmpty, "a new layout has none")
+                c.loadLayout(file)
+                assertEquals(p, c.presentation.value, name)
+                assertFalse(c.layoutDirty.value)
+            }
+        } finally { c.close(); ws.toFile().deleteRecursively() }
+    }
 }

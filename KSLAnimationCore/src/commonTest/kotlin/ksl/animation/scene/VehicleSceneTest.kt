@@ -88,6 +88,20 @@ class VehicleSceneTest {
     }
 
     @Test
+    fun aCartsLabelGoesWithItsLayer() {
+        val layout = AnimationLayout(guidedTransporters = listOf(GuidedTransporterLayoutElement("Cart", label = "Cart 1")))
+        val p = ksl.app.animation.layout.LayoutPresentation(layers = listOf(ksl.app.animation.layout.LayoutLayer("Fleet",
+            members = listOf(ksl.app.animation.layout.MemberRef(ksl.app.animation.layout.MemberKind.GUIDED_TRANSPORTER, "Cart")))))
+        fun at(view: ksl.app.animation.layout.LayoutView): Scene =
+            SceneBuilder(ReplayModel.build(AnimationSource(layout, AnimationTraceHeader(), base)), presentation = p, view = view).build(15.0)
+        val shown = at(ksl.app.animation.layout.LayoutView(""))
+        assertTrue(shown.commandsOf("transporters@Fleet").any { it is DrawCmd.Text && it.text == "Cart 1" }, "the label is drawn with its cart's layer")
+        assertTrue(shown.commandsOf("transporters").none { it is DrawCmd.Text }, "not with the things in no layer")
+        val hidden = at(ksl.app.animation.layout.LayoutView("", hiddenLayers = listOf("Fleet")))
+        assertTrue(hidden.layers.flatMap { it.commands }.none { it is DrawCmd.Text && it.text == "Cart 1" }, "a hidden layer hides the cart's label")
+    }
+
+    @Test
     fun aBlockedCartIsRingedUnlessTheLayoutGivesItABlockedColour() {
         val events = base + state(10.0, "BLOCKED")
         val ringed = scene(events, 15.0).commandsOf("transporters")

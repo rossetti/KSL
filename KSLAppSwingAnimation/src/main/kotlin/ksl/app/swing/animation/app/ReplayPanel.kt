@@ -19,6 +19,9 @@
 package ksl.app.swing.animation.app
 
 import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.LayoutDocument
+import ksl.app.animation.layout.LayoutPresentation
+import ksl.app.animation.layout.LayoutView
 import ksl.app.animation.web.SelfContainedHtmlExporter
 import ksl.animation.AnimationTraceHeader
 import ksl.animation.AnimationEvent
@@ -36,6 +39,8 @@ import java.nio.file.Path
 import javax.swing.BorderFactory
 import javax.swing.JButton
 import javax.swing.JCheckBox
+import javax.swing.JCheckBoxMenuItem
+import javax.swing.JPopupMenu
 import javax.swing.JComponent
 import javax.swing.JComboBox
 import javax.swing.JFileChooser
@@ -73,6 +78,9 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
     private val pulsesToggle = JCheckBox("Show pulses", true)
     private val stationItemsToggle = JCheckBox("Show station items") // off by default; the per-station glyphs are noisy
     private val panToggle = JToggleButton("Pan", true)
+    private val viewCombo = JComboBox<String>()
+    private val layersButton = JButton("Layers ▾")
+    private val areasButton = JButton("Areas ▾")
     private val coordLabel = JLabel(" ")
 
     private var cachedHeader: AnimationTraceHeader? = null
@@ -186,7 +194,79 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
             toolTipText = "Drag to pan the view"
             addActionListener { canvas.panEnabled = isSelected }
         })
+        add(JLabel("   View:"))
+        add(viewCombo.apply {
+            toolTipText = "Show one of the layout's views: what it frames, the layers it hides, the areas it collapses and its part of the run"
+            addActionListener { if (!updating) showView(selectedIndex) }
+        })
+        add(layersButton.apply {
+            toolTipText = "Show or hide each of the layout's layers"
+            addActionListener { layersMenu().show(this, 0, height) }
+        })
+        add(areasButton.apply {
+            toolTipText = "Collapse an area to a block with its count of entities, or expand it"
+            addActionListener { areasMenu().show(this, 0, height) }
+        })
+        syncViewControls()
         add(coordLabel)
+    }
+
+    // ── Views, layers and areas ─────────────────────────────────────────────────
+
+    /** The view with nothing framed but the whole layout, and only the layers set invisible hidden. */
+    private fun wholeLayout(): LayoutView =
+        LayoutView("", hiddenLayers = canvas.presentation.layers.filter { !it.visible }.map { it.name })
+
+    /** Shows the view at [index] of the picker: the whole layout first, then the layout's views. */
+    private fun showView(index: Int) {
+        val views = canvas.presentation.views
+        canvas.layoutView = if (index <= 0) wholeLayout() else views.getOrNull(index - 1) ?: return
+        applyViewTime()
+    }
+
+    /** Plays the shown view's part of the run. */
+    private fun applyViewTime() {
+        val range = canvas.viewTimeRange() ?: return
+        playbackController.timeRange = range
+        if (playbackController.currentTime !in range) playbackController.seek(range.start)
+    }
+
+    /** Fills the picker from the presentation, selecting the shown view, and enables what the layout has. */
+    private fun syncViewControls() = withUpdating {
+        val p = canvas.presentation
+        viewCombo.removeAllItems()
+        viewCombo.addItem(WHOLE_LAYOUT)
+        p.views.forEach { viewCombo.addItem(it.name) }
+        val shown = canvas.shownView.name
+        viewCombo.selectedIndex = (p.views.indexOfFirst { it.name == shown } + 1).coerceAtLeast(0)
+        viewCombo.isEnabled = p.views.isNotEmpty()
+        layersButton.isEnabled = p.layers.isNotEmpty()
+        areasButton.isEnabled = p.areas.isNotEmpty()
+    }
+
+    private fun layersMenu(): JPopupMenu = JPopupMenu().apply {
+        val shown = canvas.shownView
+        for (layer in canvas.presentation.layers) {
+            add(JCheckBoxMenuItem(layer.name, layer.name !in shown.hiddenLayers).apply {
+                addActionListener {
+                    val v = canvas.shownView
+                    canvas.layoutView = v.copy(hiddenLayers = if (isSelected) v.hiddenLayers - layer.name else v.hiddenLayers + layer.name)
+                }
+            })
+        }
+    }
+
+    private fun areasMenu(): JPopupMenu = JPopupMenu().apply {
+        val shown = canvas.shownView
+        for (area in canvas.presentation.areas) {
+            val label = if (area.parent != null) "${area.name} (in ${area.parent})" else area.name
+            add(JCheckBoxMenuItem("Collapse $label", area.name in shown.collapsedAreas).apply {
+                addActionListener {
+                    val v = canvas.shownView
+                    canvas.layoutView = v.copy(collapsedAreas = if (isSelected) v.collapsedAreas + area.name else v.collapsedAreas - area.name)
+                }
+            })
+        }
     }
 
     /** Compact coordinate formatter (drops trailing ".0"). */
@@ -270,17 +350,22 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
         val header = cachedHeader ?: return
         if (cachedEvents.isEmpty()) return
         val choice = layoutCombo.selectedItem as? LayoutChoice ?: LayoutChoice.AutoLayout
-        val layout: AnimationLayout? = when (choice) {
+        val document: LayoutDocument? = when (choice) {
             // The unified generator — trace positions + model geometry, the SAME path the Layout tab uses.
             // null (e.g. no model / probe failure) → loadSource's trace-only safety net still renders elements.
-            LayoutChoice.AutoLayout -> app.buildAutoLayout()
-            LayoutChoice.Active -> app.layout.value // may be null → behaves like the auto fallback
-            is LayoutChoice.Saved -> runCatching { AnimationLayout.read(choice.path) }
+            LayoutChoice.AutoLayout -> app.buildAutoDocument()
+            // may be null → behaves like the auto fallback
+            LayoutChoice.Active -> app.layout.value?.let { LayoutDocument(it, app.presentation.value) }
+            is LayoutChoice.Saved -> runCatching { LayoutDocument.read(choice.path) }
                 .getOrElse { showError("Failed to open layout: ${it.message}"); return }
         }
+        val layout = document?.layout
         appliedChoice = choice
         appliedSavedStamp = (choice as? LayoutChoice.Saved)?.let { fileStamp(it.path) }
-        loadSource(AnimationSource(layout, header, cachedEvents, currentTraceFile?.toAbsolutePath()?.parent?.toString()))
+        appliedPresentation = document?.presentation ?: LayoutPresentation()
+        canvas.presentation = appliedPresentation
+        canvas.layoutView = null
+        loadSource(AnimationSource(layout, header, cachedEvents, currentTraceFile?.toAbsolutePath()?.parent?.toString(), appliedPresentation))
         updateCompatibility(layout)
         updateLoadedLabel(choice)
     }
@@ -292,6 +377,22 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
     private var appliedSavedStamp: Pair<Long, Long>? = null
 
     /**
+     * The presentation an exported page carries: the replay's, with the view shown first as it is set now. The
+     * whole layout is named for the page; an empty presentation stays empty.
+     */
+    private fun exportedPresentation(): LayoutPresentation {
+        val p = canvas.presentation
+        if (p.isEmpty) return p
+        val taken = p.views.map { it.name }.toSet()
+        val wholeName = generateSequence(1) { it + 1 }.map { if (it == 1) WHOLE_LAYOUT else "$WHOLE_LAYOUT ($it)" }.first { it !in taken }
+        val shown = canvas.shownView.let { if (it.name.isEmpty()) it.copy(name = wholeName) else it }
+        return p.copy(views = listOf(shown) + p.views.filter { it.name != shown.name })
+    }
+
+    /** The layers, areas and views of the layout the replay is drawn with. */
+    private var appliedPresentation: LayoutPresentation = LayoutPresentation()
+
+    /**
      * Redraws the replay with its layout as it is now, when that layout changed while it was shown: the active
      * layout when [activeReloaded], or a saved layout file that was rewritten on disk. The time, the playback and
      * the view stay as they are, so watching the replay while the layout is edited shows each edit in place.
@@ -299,19 +400,34 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
     fun refreshChangedLayout(activeReloaded: Boolean) {
         val header = cachedHeader ?: return
         if (cachedEvents.isEmpty()) return
-        val layout: AnimationLayout = when (val choice = appliedChoice) {
-            LayoutChoice.Active -> if (activeReloaded) app.layout.value ?: return else return
+        val document: LayoutDocument = when (val choice = appliedChoice) {
+            LayoutChoice.Active ->
+                if (activeReloaded) LayoutDocument(app.layout.value ?: return, app.presentation.value) else return
             is LayoutChoice.Saved -> {
                 val now = fileStamp(choice.path) ?: return
                 if (now == appliedSavedStamp) return
                 appliedSavedStamp = now
                 // A file that does not read keeps the replay as it was; the next change is tried again.
-                runCatching { AnimationLayout.read(choice.path) }.getOrNull() ?: return
+                runCatching { LayoutDocument.read(choice.path) }.getOrNull() ?: return
             }
             else -> return
         }
-        canvas.replaceReplay(ReplayModel.build(AnimationSource(layout, header, cachedEvents, currentTraceFile?.toAbsolutePath()?.parent?.toString())))
+        val layout = document.layout
+        val before = appliedPresentation
+        appliedPresentation = document.presentation
+        // The view shown stays as it is set (its layers shown or hidden, its areas collapsed or not) while the file
+        // leaves it alone; a view the file changed is shown as the file now has it, and one it removed gives way to
+        // the layout's first view.
+        val shown = canvas.layoutView
+        canvas.presentation = appliedPresentation
+        if (shown != null && shown.name.isNotEmpty()) {
+            val now = appliedPresentation.view(shown.name)
+            if (now != before.view(shown.name)) canvas.layoutView = now
+        }
+        syncViewControls()
+        canvas.replaceReplay(ReplayModel.build(AnimationSource(layout, header, cachedEvents, currentTraceFile?.toAbsolutePath()?.parent?.toString(), appliedPresentation)))
         updateCompatibility(layout)
+        applyViewTime()
     }
 
     private fun updateLoadedLabel(choice: LayoutChoice) {
@@ -339,10 +455,12 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
         }
         canvas.replay = model
         syncOverlayToggles()
+        syncViewControls()
         playbackController.pause()
-        playbackController.timeRange = model.timeRange
-        playbackController.seek(model.timeRange.start)
-        playback.applyAutoSpeed(model.timeRange.endInclusive - model.timeRange.start)
+        val range = canvas.viewTimeRange() ?: model.timeRange
+        playbackController.timeRange = range
+        playbackController.seek(range.start)
+        playback.applyAutoSpeed(range.endInclusive - range.start)
     }
 
     // ── Browse ──────────────────────────────────────────────────────────────────
@@ -492,16 +610,20 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
 
         // Export the layout actually on screen, not whichever file happens to be selected: the user may
         // have auto-laid-out or edited it since, and the page should match what they are looking at.
+        // The view shown, with the layers and areas as they are set now, goes first so the page opens on it.
         val layout = canvas.replay?.layout
+        val exported = exportedPresentation()
         val layoutFile = layout?.let {
-            java.nio.file.Files.createTempFile("ksl-export-", ".lay.json").also { tmp -> it.writeToFile(tmp) }
+            java.nio.file.Files.createTempFile("ksl-export-", ".lay.json")
+                .also { tmp -> LayoutDocument(it, exported).write(tmp) }
         }
         try {
             val report = exporter.export(
                 trace = currentTraceFile ?: return,
                 layout = layoutFile,
                 out = out,
-                title = suggested
+                title = suggested,
+                view = exported.homeView?.name,
             )
             JOptionPane.showMessageDialog(
                 this,
@@ -570,6 +692,28 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
     /** The replay canvas (10.9 view-bar tests). */
     internal fun previewCanvasForTest(): SimulationCanvas = canvas
 
+    internal fun exportedPresentationForTest(): LayoutPresentation = exportedPresentation()
+
+    /** The picker's choices: the whole layout, then the layout's views. */
+    internal fun viewChoicesForTest(): List<String> = (0 until viewCombo.itemCount).map { viewCombo.getItemAt(it) }
+
+    /** Picks the view at [index] of the picker, as a click would. */
+    internal fun selectViewForTest(index: Int) { viewCombo.selectedIndex = index }
+
+    /** The part of the run the playback covers. */
+    internal fun playbackRangeForTest(): ClosedRange<Double> = playbackController.timeRange
+
+    /** The layers menu's and areas menu's items and whether each is ticked. */
+    internal fun layerItemsForTest(): List<Pair<String, Boolean>> =
+        layersMenu().subElements.map { (it as JCheckBoxMenuItem).let { m -> m.text to m.isSelected } }
+
+    internal fun areaItemsForTest(): List<Pair<String, Boolean>> =
+        areasMenu().subElements.map { (it as JCheckBoxMenuItem).let { m -> m.text to m.isSelected } }
+
+    /** Clicks the item at [index] of the layers or areas menu. */
+    internal fun clickLayerItemForTest(index: Int) = (layersMenu().subElements[index] as JCheckBoxMenuItem).doClick()
+    internal fun clickAreaItemForTest(index: Int) = (areasMenu().subElements[index] as JCheckBoxMenuItem).doClick()
+
     /** Clicks the grid toggle, as a user would. */
     internal fun clickGridForTest() = gridToggle.doClick()
 
@@ -593,4 +737,9 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
 
     internal fun traceChooserDirForTest(): Path = ensuredDir(app.tracesDir).toPath()
     internal fun layoutChooserDirForTest(): Path = ensuredDir(app.layoutsDir).toPath()
+
+    private companion object {
+        /** The name an exported page gives the whole layout when it is the view shown. */
+        const val WHOLE_LAYOUT = "Whole layout"
+    }
 }

@@ -18,6 +18,10 @@
 
 package ksl.server.mcp
 
+import ksl.app.animation.layout.LayoutDocument
+import ksl.app.animation.layout.LayoutPresentation
+import ksl.app.animation.layout.proposedAreas
+import ksl.app.animation.layout.validate
 import kotlin.math.roundToInt
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.ImageContent
@@ -456,7 +460,9 @@ class KslMcpTools(
             return error("could not build the auto-layout for '$modelId': ${e.message}")
         }
         val toml = arguments.string("format")?.equals("toml", ignoreCase = true) == true
-        val encoded = if (toml) layout.toToml() else layout.toJson()
+        // With the areas the model's structure suggests: one for each part that holds drawn things.
+        val proposed = LayoutPresentation(areas = model.proposedAreas(layout))
+        val encoded = LayoutDocument(layout, proposed).encode(toml)
         val structured = buildJsonObject {
             put("documentType", "AnimationLayout")
             put("source", if (trace != null) "trace" else "scaffold")
@@ -483,15 +489,17 @@ class KslMcpTools(
         } catch (e: Exception) {
             return error("failed to build model '$modelId' in bundle '$bundleId': ${e.message}")
         }
-        val layout = try {
-            if (layoutText.trimStart().startsWith("{")) AnimationLayout.fromJson(layoutText)
-            else AnimationLayout.fromToml(layoutText)
+        val document = try {
+            parseDocument(layoutText)
         } catch (e: Exception) {
             return error("could not parse the layout (expected a JSON or TOML AnimationLayout): ${e.message}")
         }
+        val layout = document.layout
         val report = layout.validateAgainst(model)
+        val presentationIssues = document.presentation.validate(layout)
+        val valid = report.isValid && presentationIssues.isEmpty()
         val structured = buildJsonObject {
-            put("isValid", report.isValid)
+            put("isValid", valid)
             putJsonArray("issues") {
                 report.issues.forEach { issue ->
                     add(buildJsonObject {
@@ -499,12 +507,23 @@ class KslMcpTools(
                     })
                 }
             }
+            putJsonArray("presentationIssues") {
+                presentationIssues.forEach { issue ->
+                    add(buildJsonObject { put("problem", issue.problem.name); put("message", issue.message) })
+                }
+            }
         }
-        val summary = if (report.isValid) {
-            "Animation layout is valid — every checked binding matches a model element."
-        } else {
-            "Animation layout has ${report.issues.size} unmatched binding(s):\n" +
-                report.issues.joinToString("\n") { "  - [${it.kind}] ${it.message}" }
+        val summary = buildString {
+            if (valid) append("Animation layout is valid — every checked binding matches a model element.")
+            if (!report.isValid) {
+                append("Animation layout has ${report.issues.size} unmatched binding(s):\n")
+                append(report.issues.joinToString("\n") { "  - [${it.kind}] ${it.message}" })
+            }
+            if (presentationIssues.isNotEmpty()) {
+                if (!report.isValid) append("\n")
+                append("Its layers, areas or views have ${presentationIssues.size} issue(s):\n")
+                append(presentationIssues.joinToString("\n") { "  - ${it.message}" })
+            }
         }
         return result(summary, structured)
     }
@@ -582,6 +601,14 @@ class KslMcpTools(
     fun renderAnimationHtml(arguments: JsonObject?): CallToolResult {
         val resultId = arguments.string("resultId")
             ?: return error("missing required argument 'resultId' (a run captured with tracing enabled)")
+        // A view the page is to open on must be one the layout has, or the page would silently open on another.
+        arguments.string("view")?.let { view ->
+            val views = arguments.string("layout")?.let { runCatching { parseDocument(it).presentation.views }.getOrNull() }.orEmpty()
+            if (views.none { it.name == view }) {
+                return error("the layout has no view named '$view'" +
+                    if (views.isEmpty()) "; it has no views" else "; its views are ${views.map { it.name }}")
+            }
+        }
         val exporter = SelfContainedHtmlExporter.bundled()
             ?: return error(SelfContainedHtmlExporter.MISSING_PLAYER_MESSAGE)
 
@@ -594,12 +621,12 @@ class KslMcpTools(
 
         // An explicit layout wins; otherwise the exporter scaffolds from the trace.
         val layoutFile = arguments.string("layout")?.let { text ->
-            val layout = try {
-                if (text.trimStart().startsWith("{")) AnimationLayout.fromJson(text) else AnimationLayout.fromToml(text)
+            val document = try {
+                parseDocument(text)
             } catch (e: Exception) {
                 return error("could not parse the layout (expected a JSON or TOML AnimationLayout): ${e.message}")
             }
-            java.nio.file.Files.createTempFile("ksl-mcp-layout-", ".lay.json").also { layout.writeToFile(it) }
+            java.nio.file.Files.createTempFile("ksl-mcp-layout-", ".lay.json").also { document.write(it) }
         }
 
         val out = artifactStore.dirFor(resultId).resolve("animation.html")
@@ -609,7 +636,8 @@ class KslMcpTools(
                 layout = layoutFile,
                 out = out,
                 title = arguments.string("title") ?: resultId,
-                autoPlay = arguments.string("autoPlay")?.toBoolean() ?: true
+                autoPlay = arguments.string("autoPlay")?.toBoolean() ?: true,
+                view = arguments.string("view"),
             )
         } catch (e: Exception) {
             return error("could not export the animation: ${e.message}")
@@ -664,22 +692,31 @@ class KslMcpTools(
         val working = arguments.string("model")?.let { model ->
             val name = arguments.string("layoutName") ?: return error("give 'layoutName' with 'model'")
             try {
-                layoutBench.read(model, name)
+                layoutBench.readDocument(model, name)
             } catch (e: Exception) {
                 return error("could not open the layout: ${e.message}")
             }
         }
-        val layout = working ?: arguments.string("layout")?.let { text ->
+        val document = working ?: arguments.string("layout")?.let { text ->
             try {
-                if (text.trimStart().startsWith("{")) AnimationLayout.fromJson(text) else AnimationLayout.fromToml(text)
+                parseDocument(text)
             } catch (e: Exception) {
                 return error("could not parse the layout (expected a JSON or TOML AnimationLayout): ${e.message}")
             }
         } ?: runCatching {
-            ksl.app.animation.replay.ReplayModel.build(traced).autoLayout(traced.events, traced.header.description)
+            LayoutDocument(ksl.app.animation.replay.ReplayModel.build(traced).autoLayout(traced.events, traced.header.description))
         }.getOrNull()
-        val source = AnimationSource(layout, traced.header, traced.events)
-        val span = ksl.app.animation.replay.ReplayModel.build(source).timeRange
+        val source = AnimationSource(document?.layout, traced.header, traced.events, presentation = document?.presentation ?: LayoutPresentation())
+        val viewName = arguments.string("view")
+        if (viewName != null && source.presentation.view(viewName) == null) {
+            val views = source.presentation.views.map { it.name }
+            return error("the layout has no view named '$viewName'" + if (views.isEmpty()) "; it has no views" else "; its views are $views")
+        }
+        // The part of the run the view shows: frames are spread over it, and a time outside it is refused.
+        val span = ksl.app.animation.scene.SceneBuilder(
+            ksl.app.animation.replay.ReplayModel.build(source), presentation = source.presentation,
+            view = viewName?.let { source.presentation.view(it) } ?: source.presentation.initialView(),
+        ).viewTimeRange()
 
         val asked = (arguments?.get("times") as? JsonArray)?.map { it.jsonPrimitive.doubleOrNull }
         if (asked != null && (asked.isEmpty() || asked.any { it == null || !it.isFinite() })) {
@@ -689,12 +726,12 @@ class KslMcpTools(
             ?: evenlySpread(span, (arguments.int("count") ?: DEFAULT_FRAMES).coerceIn(1, MAX_FRAMES))
         val outside = times.filter { it < span.start || it > span.endInclusive }
         if (outside.isNotEmpty()) {
-            return error("time(s) $outside fall outside the run, which spans ${span.start} to ${span.endInclusive}")
+            return error("time(s) $outside fall outside the part of the run shown, ${span.start} to ${span.endInclusive}")
         }
 
         val images = try {
             ksl.service.capability.render.AnimationLayoutRenderer.renderFrames(
-                source, times, arguments.double("width")?.roundToInt(), arguments.double("height")?.roundToInt()
+                source, times, arguments.double("width")?.roundToInt(), arguments.double("height")?.roundToInt(), viewName
             )
         } catch (e: Exception) {
             return error("could not render the frames: ${e.message}")
@@ -836,8 +873,10 @@ class KslMcpTools(
         return model to name
     }
 
-    private fun parseLayout(text: String): AnimationLayout =
-        if (text.trimStart().startsWith("{")) AnimationLayout.fromJson(text) else AnimationLayout.fromToml(text)
+    private fun parseLayout(text: String): AnimationLayout = parseDocument(text).layout
+
+    /** A layout file's text, JSON or TOML, with its layers, areas and views. */
+    private fun parseDocument(text: String): LayoutDocument = LayoutDocument.parse(text)
 
     /** `list_animation_layouts` — a model's working layouts, each with its saved versions. */
     fun listAnimationLayouts(arguments: JsonObject?): CallToolResult {
@@ -871,12 +910,12 @@ class KslMcpTools(
     /** `open_animation_layout` — a model's working layout, as TOML text, with its file. */
     fun openAnimationLayout(arguments: JsonObject?): CallToolResult {
         val (model, name) = modelAndName(arguments) ?: return error("missing required arguments 'model' and 'name'")
-        val layout = try {
-            layoutBench.read(model, name)
+        val document = try {
+            layoutBench.readDocument(model, name)
         } catch (e: Exception) {
             return error("could not open the layout: ${e.message}")
         }
-        val toml = layout.toToml()
+        val toml = document.toToml()
         return result(toml, buildJsonObject {
             put("model", model); put("name", name); put("path", layoutBench.fileOf(model, name).toString()); put("layout", toml)
         })
@@ -886,14 +925,16 @@ class KslMcpTools(
     fun saveAnimationLayout(arguments: JsonObject?): CallToolResult {
         val (model, name) = modelAndName(arguments) ?: return error("missing required arguments 'model' and 'name'")
         val text = arguments.string("layout") ?: return error("missing required argument 'layout' (a JSON or TOML AnimationLayout)")
-        val layout = try {
-            parseLayout(text)
+        val document = try {
+            parseDocument(text)
         } catch (e: Exception) {
             return error("could not parse the layout (expected a JSON or TOML AnimationLayout): ${e.message}")
         }
         val replaced = layoutBench.fileOf(model, name) != null
         val file = try {
-            layoutBench.write(model, name, layout)
+            // Text without layers, areas or views keeps the ones the working layout has.
+            if (document.presentation.isEmpty) layoutBench.write(model, name, document.layout)
+            else layoutBench.writeDocument(model, name, document)
         } catch (e: Exception) {
             return error("could not save the layout: ${e.message}")
         }
@@ -916,31 +957,32 @@ class KslMcpTools(
         if ((target == null) == (given == null)) {
             return error("give either 'model' and 'name' (a working layout) or 'layout' (layout text), not both")
         }
-        val layout = try {
-            if (target != null) layoutBench.read(target.first, target.second) else parseLayout(given!!)
+        val document = try {
+            if (target != null) layoutBench.readDocument(target.first, target.second) else parseDocument(given!!)
         } catch (e: Exception) {
             return error("could not read the layout: ${e.message}")
         }
         val outcome = try {
-            ksl.service.capability.layout.LayoutEdits.apply(layout, operations)
+            ksl.service.capability.layout.LayoutEdits.apply(document, operations)
         } catch (e: ksl.service.capability.layout.LayoutEditException) {
             return error("nothing was changed: ${e.message}")
         }
+        val edited = outcome.document
         val file = target?.let { (model, name) ->
             try {
-                layoutBench.write(model, name, outcome.layout)
+                layoutBench.writeDocument(model, name, edited)
             } catch (e: Exception) {
                 return error("could not save the edited layout: ${e.message}")
             }
         }
         val structured = buildJsonObject {
             putJsonArray("changes") { outcome.changes.forEach { add(it) } }
-            if (file != null) put("path", file.toString()) else put("layout", outcome.layout.toToml())
+            if (file != null) put("path", file.toString()) else put("layout", edited.toToml())
         }
         val text = buildString {
             appendLine("Applied ${outcome.changes.size} edit(s)" + (file?.let { " to $it" } ?: "") + ":")
             outcome.changes.forEach { appendLine("- $it") }
-            if (file == null) append(outcome.layout.toToml())
+            if (file == null) append(edited.toToml())
         }.trimEnd()
         return result(text, structured)
     }
@@ -950,15 +992,17 @@ class KslMcpTools(
      * and the trace of the run `resultId` names, when one is given. Without a run only what shows at rest can be
      * judged.
      */
-    private fun diagnosticSource(arguments: JsonObject?, layout: AnimationLayout): Pair<AnimationSource?, String?> {
-        val resultId = arguments.string("resultId") ?: return AnimationSource(layout, AnimationTraceHeader(), emptyList()) to null
+    private fun diagnosticSource(arguments: JsonObject?, document: LayoutDocument): Pair<AnimationSource?, String?> {
+        val layout = document.layout
+        val resultId = arguments.string("resultId")
+            ?: return AnimationSource(layout, AnimationTraceHeader(), emptyList(), presentation = document.presentation) to null
         val traceFile = artifactStore.list(resultId)
             .firstOrNull { it.name.endsWith(".atf") || it.name.endsWith(".atf.gz") }
             ?.let { java.nio.file.Path.of(it.path) }
             ?: return null to "run '$resultId' has no animation trace. Re-run it with tracing enabled so it produces a .atf."
         return try {
             val traced = AnimationSource.load(null, traceFile)
-            AnimationSource(layout, traced.header, traced.events) to null
+            AnimationSource(layout, traced.header, traced.events, presentation = document.presentation) to null
         } catch (e: Exception) {
             null to "could not read the run's animation trace: ${e.message}"
         }
@@ -989,15 +1033,15 @@ class KslMcpTools(
         if ((target == null) == (given == null)) {
             return error("give either 'model' and 'name' (a working layout) or 'layout' (layout text), not both")
         }
-        val layout = try {
-            if (target != null) layoutBench.read(target.first, target.second) else parseLayout(given!!)
+        val document = try {
+            if (target != null) layoutBench.readDocument(target.first, target.second) else parseDocument(given!!)
         } catch (e: Exception) {
             return error("could not read the layout: ${e.message}")
         }
-        val (source, problem) = diagnosticSource(arguments, layout)
+        val (source, problem) = diagnosticSource(arguments, document)
         if (source == null) return error(problem!!)
         val findings = try {
-            ksl.app.animation.diagnostics.LayoutDiagnostics.check(source)
+            ksl.app.animation.diagnostics.LayoutDiagnostics.check(source, arguments.string("view"))
         } catch (e: Exception) {
             return error("could not check the layout: ${e.message}")
         }
@@ -1022,12 +1066,12 @@ class KslMcpTools(
      */
     fun tidyAnimationLayout(arguments: JsonObject?): CallToolResult {
         val (model, name) = modelAndName(arguments) ?: return error("missing required arguments 'model' and 'name'")
-        val layout = try {
-            layoutBench.read(model, name)
+        val document = try {
+            layoutBench.readDocument(model, name)
         } catch (e: Exception) {
             return error("could not read the layout: ${e.message}")
         }
-        val (source, problem) = diagnosticSource(arguments, layout)
+        val (source, problem) = diagnosticSource(arguments, document)
         if (source == null) return error(problem!!)
         val outcome = try {
             ksl.app.animation.diagnostics.LayoutDiagnostics.tidy(source)
@@ -2197,9 +2241,8 @@ class KslMcpTools(
             "json" -> "json"
             else -> return error("'format' must be toml or json")
         }
-        val layout = try {
-            if (layoutText.trimStart().startsWith("{")) AnimationLayout.fromJson(layoutText)
-            else AnimationLayout.fromToml(layoutText)
+        val document = try {
+            parseDocument(layoutText)
         } catch (e: Exception) {
             return error("could not parse the layout (expected a JSON or TOML AnimationLayout): ${e.message}")
         }
@@ -2208,7 +2251,7 @@ class KslMcpTools(
             val dir = java.nio.file.Path.of(dirArg)
             java.nio.file.Files.createDirectories(dir)
             val p = dir.resolve("$base.lay.$format")
-            if (format == "toml") layout.writeTomlToFile(p) else layout.writeToFile(p)
+            java.nio.file.Files.writeString(p, document.encode(toml = format == "toml"))
             p
         } catch (e: Exception) {
             return error("could not write the layout file to '$dirArg': ${e.message}")

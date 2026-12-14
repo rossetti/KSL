@@ -33,6 +33,16 @@ import ksl.animation.ResourceLayoutElement
 import ksl.animation.SpatialSpaceDescriptor
 import ksl.animation.StorageStyle
 import ksl.app.animation.geom.BoundingBox
+import ksl.app.animation.layout.LayoutPresentation
+import ksl.app.animation.layout.LayoutView
+import ksl.app.animation.layout.MemberKind
+import ksl.app.animation.layout.MemberRef
+import ksl.app.animation.layout.memberKindOf
+import ksl.app.animation.layout.WorldRect
+import ksl.app.animation.layout.areaChain
+import ksl.app.animation.layout.areaOf
+import ksl.app.animation.layout.layerOf
+import ksl.app.animation.layout.regionOf
 import ksl.app.animation.geom.ViewTransform
 import ksl.app.animation.style.RgbaColor
 import ksl.app.animation.style.VisualStyle
@@ -63,14 +73,23 @@ import kotlin.math.sqrt
  * Layer order is back-to-front and mirrors the desktop canvas's paint order, so the two can be compared
  * one layer at a time.
  *
+ * The modeler's own layers group what is drawn: the things no layer lists are drawn first, then each layer in the
+ * order the layout lists them, and within each the order above. A view hides layers, collapses areas and frames a
+ * part of the world; a collapsed area is drawn as one block with its title and the number of entities inside it,
+ * and nothing inside its region is drawn.
+ *
  * @param model the indexed replay to query
  * @param options which layers to include
  * @param style visual resolution; defaults to the model's own layout
+ * @param presentation the layout's layers, areas and views
+ * @param view what is shown: which layers are hidden, which areas collapsed, what is framed
  */
 class SceneBuilder(
     private val model: ReplayModel,
     private val options: SceneOptions = SceneOptions(),
-    private val style: VisualStyle = VisualStyle(model.layout)
+    private val style: VisualStyle = VisualStyle(model.layout),
+    private val presentation: LayoutPresentation = LayoutPresentation(),
+    val view: LayoutView = presentation.initialView(),
 ) {
 
     private val layout: AnimationLayout? = model.layout
@@ -125,7 +144,7 @@ class SceneBuilder(
     fun homeView(
         widthPx: Double,
         heightPx: Double,
-        world: BoundingBox = worldBounds(),
+        world: BoundingBox = viewWorld(),
         labelsOf: SceneBuilder = this
     ): ViewTransform {
         val legend = if (options.showLegend) legendFootprint()?.widthPx ?: 0.0 else 0.0
@@ -342,51 +361,260 @@ class SceneBuilder(
     }
 
     /** The static skeleton only — every element at rest, with no replay state. */
-    fun buildStatic(viewport: Viewport? = null): Scene = build(STATIC_TIME, static = true, viewport = viewport)
+    fun buildStatic(viewport: Viewport? = null, scale: Double? = null): Scene =
+        build(STATIC_TIME, static = true, viewport = viewport, scale = scale)
 
     /**
      * The frame at simulated time [t]. [viewport] is only needed for edge-anchored screen chrome (the
-     * legend); without it the legend falls back to the top-left corner.
+     * legend); without it the legend falls back to the top-left corner. [scale], the view's pixels per world
+     * unit, lets a label go when its element is drawn too small to read it by; without it every label is drawn.
      */
-    fun build(t: Double, viewport: Viewport? = null): Scene = build(t, static = false, viewport = viewport)
+    fun build(t: Double, viewport: Viewport? = null, scale: Double? = null): Scene =
+        build(t, static = false, viewport = viewport, scale = scale)
 
-    private fun build(t: Double, static: Boolean, viewport: Viewport? = null): Scene {
+    private fun build(t: Double, static: Boolean, viewport: Viewport? = null, scale: Double? = null): Scene {
         val layers = ArrayList<Layer>()
-        fun layer(name: String, space: DrawSpace, cmds: List<DrawCmd>) {
-            if (cmds.isNotEmpty()) layers.add(Layer(name, space, cmds))
+        val parts = worldParts(t, static, scale)
+        val shown = Shown(parts)
+        for (group in shown.groups) {
+            for ((name, items) in parts) {
+                val kept = items.filter { shown.draws(it, group) }
+                if (kept.isNotEmpty()) {
+                    val cmds = plan.project(kept)
+                    if (cmds.isNotEmpty()) layers.add(Layer(if (group == null) name else "$name@${group.name}", DrawSpace.WORLD, cmds))
+                }
+            }
+        }
+        shown.collapsedCommands(static).takeIf { it.isNotEmpty() }?.let { layers.add(Layer("collapsedAreas", DrawSpace.WORLD, it)) }
+        if (options.showLegend) legendCommands(viewport).takeIf { it.isNotEmpty() }?.let { layers.add(Layer("legend", DrawSpace.SCREEN, it)) }
+        if (options.showTitle) titleCommands().takeIf { it.isNotEmpty() }?.let { layers.add(Layer("title", DrawSpace.SCREEN, it)) }
+        return Scene(layers, worldBounds(), t)
+    }
+
+    /**
+     * The world's parts at time [t], each named and in drawing order, every item tagged with the layout thing it
+     * belongs to. [scale], when known, drops the labels of elements drawn too small to read them by.
+     */
+    private fun worldParts(t: Double, static: Boolean, scale: Double?): List<Pair<String, List<WorldItem>>> = buildList {
+        fun flat(name: String, cmds: List<DrawCmd>, owner: MemberRef? = null) = add(name to cmds.map { WorldItem.Flat(it, owner) })
+        fun owned(name: String, parts: List<Pair<MemberRef?, List<DrawCmd>>>) =
+            add(name to parts.flatMap { (owner, cmds) -> cmds.map { WorldItem.Flat(it, owner) } })
+        owned("spaces", model.effectiveSpaces.map { MemberRef(MemberKind.SPACE, it.name) to spaceCommands(it) })
+        flat("terrain", terrainCommands())
+        flat("obstacles", obstacleCommands())
+        if (options.showFlowField && !static) flat("flowField", flowFieldCommands())
+        if (options.showPlannedPaths && !static) flat("plannedPaths", plannedPathCommands(t))
+        owned("background", layout?.background.orEmpty().mapIndexed { i, b ->
+            MemberRef(MemberKind.BACKGROUND, i.toString()) to listOfNotNull(backgroundCommand(b))
+        })
+        flat("areas", areaOutlineCommands())
+        owned("paths", layout?.paths.orEmpty().map { MemberRef(MemberKind.PATH, it.name) to listOfNotNull(pathCommand(it)) })
+        owned("guidePaths", vehicleParts.guidePathParts(t, static).map { (name, cmds) -> MemberRef(MemberKind.GUIDED_PATH, name) to cmds })
+        val objects = objectLayers(t, static).toMap()
+        fun objectPart(name: String) = objects[name]?.let { add(name to it) }
+        objectPart("conveyors")
+        objectPart("stations")
+        objectPart("locations")
+        objectPart("queues")
+        objectPart("storages")
+        objectPart("resources")
+        owned("displays", displays(t, static).map { MemberRef(it.kind, it.responseName) to it.commands })
+        objectPart("entities")
+        objectPart("stationContents")
+        objectPart("agents")
+        if (options.showVectors && !static) flat("vectors", vectorCommands(t))
+        if (options.showAssignments && !static) flat("assignments", vehicleParts.assignmentCommands(t))
+        objectPart("movers")
+        objectPart("transporters")
+        if (options.showMarkerPulses && !static) flat("pulses", pulseCommands(t))
+        add("labels" to labels(t, static).filter { scale == null || legible(it, scale) }.map { label ->
+            val ref = memberKindOf(label.kind)?.let { MemberRef(it, label.name) }
+            WorldItem.Flat(label.text, ref, follows = if (label.kind == ElementKind.MOVABLE_RESOURCE) "mover/${label.name}" else null)
+        })
+        owned("clock", clockCommands(t, static).mapIndexed { i, c -> MemberRef(MemberKind.CLOCK, i.toString()) to listOf(c) })
+    }
+
+    /** The world rectangle this builder's view frames: its frame, its area's region, or else the whole world. */
+    fun viewWorld(): BoundingBox {
+        view.frame?.let { return BoundingBox(it.minX, it.minY, it.maxX, it.maxY) }
+        val l = layout ?: return worldBounds()
+        val r = view.area?.let { presentation.regionOf(it, l) } ?: return worldBounds()
+        return BoundingBox(r.minX, r.minY, r.maxX, r.maxY)
+    }
+
+    /** The part of the run this builder's view shows: its time window within the run, or the whole run. */
+    fun viewTimeRange(): ClosedRange<Double> {
+        val run = model.timeRange
+        val w = view.timeWindow ?: return run
+        val start = w.start.coerceIn(run.start, run.endInclusive)
+        return start..w.end.coerceIn(start, run.endInclusive)
+    }
+
+    /** Whether [label]'s element is drawn large enough at [scale] for its label to be read by. */
+    private fun legible(label: ElementLabelText, scale: Double): Boolean {
+        val size = elementWorldSize(label.kind, label.name) ?: return true
+        return size * scale >= MIN_LABELLED_PX
+    }
+
+    /** How large an element is drawn in world units, or null for one drawn at a fixed size on screen. */
+    private fun elementWorldSize(kind: ElementKind, name: String): Double? {
+        val l = layout ?: return null
+        return when (kind) {
+            ElementKind.RESOURCE -> l.resources.firstOrNull { it.resourceName == name }?.size
+            ElementKind.QUEUE -> l.queues.firstOrNull { it.queueName == name }?.let { it.spacing * it.maxShown.coerceAtLeast(1) }
+            ElementKind.MOVABLE_RESOURCE -> l.movableResources.firstOrNull { it.name == name }?.size
+            else -> null
+        }
+    }
+
+
+    /** The layout things placed objects belong to, by the start of their ids: `queue/<name>`, `mover/<name>`, ... */
+    private val ownerByKey: Map<String, MemberRef> by lazy {
+        val l = layout ?: return@lazy emptyMap()
+        buildMap {
+            l.queues.forEach { put("queue/${it.queueName}", MemberRef(MemberKind.QUEUE, it.queueName)) }
+            l.resources.forEach { put("resource/${it.resourceName}", MemberRef(MemberKind.RESOURCE, it.resourceName)) }
+            l.stations.forEach { put("station/${it.stationName}", MemberRef(MemberKind.STATION, it.stationName)) }
+            l.locations.forEach { put("location/${it.locationName}", MemberRef(MemberKind.LOCATION, it.locationName)) }
+            l.storages.forEach { put("storage/${it.suspensionName}", MemberRef(MemberKind.STORAGE, it.suspensionName)) }
+            l.conveyors.forEach { put("conveyor/${it.conveyorName}", MemberRef(MemberKind.CONVEYOR, it.conveyorName)) }
+            l.movableResources.forEach { put("mover/${it.name}", MemberRef(MemberKind.MOVABLE_RESOURCE, it.name)) }
+            l.guidedTransporters.forEach { put("transporter/${it.name}", MemberRef(MemberKind.GUIDED_TRANSPORTER, it.name)) }
+        }
+    }
+
+    /** The object classes some layer lists: an entity of one of these goes with its class, not with what holds it. */
+    private val layeredClasses: Set<String> by lazy {
+        presentation.layers.flatMap { it.members }.filter { it.kind == MemberKind.OBJECT_CLASS }.map { it.name }.toSet()
+    }
+
+    /** The layout thing [o] belongs to: its object class when a layer lists it, else what holds it, else none. */
+    private fun ownerOf(o: PlacedObject): MemberRef? {
+        o.objectClass?.takeIf { it in layeredClasses }?.let { return MemberRef(MemberKind.OBJECT_CLASS, it) }
+        return holderOf(o)
+    }
+
+    /** The layout thing that holds [o] (its queue, resource, mover, ...), whatever layer its class is in; or none. */
+    private fun holderOf(o: PlacedObject): MemberRef? {
+        if (ownerByKey.isEmpty()) return null
+        for (start in listOfNotNull(o.parent, o.id)) {
+            var key = start
+            while (true) {
+                ownerByKey[key]?.let { return it }
+                val cut = key.lastIndexOf('/')
+                if (cut <= 0) break
+                key = key.substring(0, cut)
+            }
+        }
+        return null
+    }
+
+    /**
+     * What a frame shows of [parts] under this builder's view: the groups to draw (null for the things no layer
+     * lists, then each visible layer), what each draws, and the blocks of the collapsed areas.
+     */
+    private inner class Shown(private val parts: List<Pair<String, List<WorldItem>>>) {
+        private val hiddenLayers = view.hiddenLayers.toSet()
+        val groups: List<ksl.app.animation.layout.LayoutLayer?> = listOf(null) + presentation.layers.filter { it.name !in hiddenLayers }
+
+        /** Each collapsed area with no collapsed area around it, with its region. */
+        private val collapsed: List<Pair<String, WorldRect>> = run {
+            val names = view.collapsedAreas.toSet()
+            val l = layout
+            if (names.isEmpty() || l == null) emptyList()
+            else names.filter { n -> presentation.areaChain(n).drop(1).none { it.name in names } }
+                .mapNotNull { n -> presentation.regionOf(n, l)?.let { n to it } }
         }
 
-        layer("spaces", DrawSpace.WORLD, spaceCommands())
-        layer("terrain", DrawSpace.WORLD, terrainCommands())
-        layer("obstacles", DrawSpace.WORLD, obstacleCommands())
-        if (options.showFlowField && !static) layer("flowField", DrawSpace.WORLD, flowFieldCommands())
-        if (options.showPlannedPaths && !static) layer("plannedPaths", DrawSpace.WORLD, plannedPathCommands(t))
-        layer("background", DrawSpace.WORLD, backgroundCommands())
-        layer("paths", DrawSpace.WORLD, pathCommands())
-        layer("guidePaths", DrawSpace.WORLD, vehicleParts.guidePathCommands(t, static))
-        val objects = objectLayers(t, static).associate { it.first to plan.project(it.second) }
-        fun objectLayer(name: String) = objects[name]?.let { layer(name, DrawSpace.WORLD, it) }
-        objectLayer("conveyors")
-        objectLayer("stations")
-        objectLayer("locations")
-        objectLayer("queues")
-        objectLayer("storages")
-        objectLayer("resources")
-        layer("displays", DrawSpace.WORLD, displayCommands(t, static))
-        objectLayer("entities")
-        objectLayer("stationContents")
-        objectLayer("agents")
-        if (options.showVectors && !static) layer("vectors", DrawSpace.WORLD, vectorCommands(t))
-        if (options.showAssignments && !static) layer("assignments", DrawSpace.WORLD, vehicleParts.assignmentCommands(t))
-        objectLayer("movers")
-        objectLayer("transporters")
-        if (options.showMarkerPulses && !static) layer("pulses", DrawSpace.WORLD, pulseCommands(t))
-        layer("labels", DrawSpace.WORLD, labelCommands(t, static))
-        layer("clock", DrawSpace.WORLD, clockCommands(t, static))
-        if (options.showLegend) layer("legend", DrawSpace.SCREEN, legendCommands(viewport))
-        if (options.showTitle) layer("title", DrawSpace.SCREEN, titleCommands())
+        /** The collapsed area a layout thing is in, the outermost one, or null. */
+        private fun collapsedAreaOf(ref: MemberRef?): String? {
+            if (ref == null || collapsed.isEmpty()) return null
+            val chain = presentation.areaOf(ref)?.let { presentation.areaChain(it.name) } ?: return null
+            return chain.lastOrNull { a -> collapsed.any { it.first == a.name } }?.name
+        }
 
-        return Scene(layers, worldBounds(), t)
+        private fun regionHolding(x: Double, y: Double): String? = collapsed.firstOrNull { it.second.contains(x, y) }?.first
+
+        /** Each placed object's owner, by its id, so what follows it (a body, a label) goes where it goes. */
+        private val ownerOfId: Map<String, MemberRef?> by lazy {
+            buildMap { for ((_, items) in parts) for (item in items) if (item is WorldItem.Placed) put(item.obj.id, ownerOf(item.obj)) }
+        }
+
+        private val ownerOfItem = HashMap<WorldItem, MemberRef?>()
+        private fun owner(item: WorldItem): MemberRef? = ownerOfItem.getOrPut(item) {
+            when (item) {
+                is WorldItem.Flat -> item.owner ?: item.follows?.let { ownerOfId[it] }
+                is WorldItem.Placed -> ownerOf(item.obj)
+            }
+        }
+
+        /** The placed objects hidden by a collapsed area, by the area they are counted in. */
+        private val hiddenIn = HashMap<String, MutableList<PlacedObject>>()
+        private val hiddenIds = HashSet<String>()
+
+        init {
+            if (collapsed.isNotEmpty()) {
+                for ((_, items) in parts) for (item in items) {
+                    if (item !is WorldItem.Placed) continue
+                    val o = item.obj
+                    // What holds it decides first, so an entity whose class is in a layer stays with its queue.
+                    val area = collapsedAreaOf(holderOf(o)) ?: collapsedAreaOf(owner(item)) ?: regionHolding(o.x, o.y) ?: continue
+                    hiddenIn.getOrPut(area) { ArrayList() }.add(o)
+                    hiddenIds.add(o.id)
+                }
+            }
+        }
+
+        /** Whether [ref] is shown: not in a hidden layer and not in a collapsed area. */
+        fun shows(ref: MemberRef?): Boolean {
+            if (ref == null) return true
+            val layer = presentation.layerOf(ref)
+            if (layer != null && layer.name in hiddenLayers) return false
+            return collapsedAreaOf(ref) == null
+        }
+
+        /** Whether [item] is drawn in [group]. */
+        fun draws(item: WorldItem, group: ksl.app.animation.layout.LayoutLayer?): Boolean {
+            val ref = owner(item)
+            val itsGroup = ref?.let { presentation.layerOf(it) }
+            if (itsGroup?.name != group?.name) return false
+            if (collapsed.isEmpty()) return true
+            if (collapsedAreaOf(ref) != null) return false
+            return when (item) {
+                is WorldItem.Placed -> item.obj.id !in hiddenIds
+                is WorldItem.Flat -> item.follows == null || item.follows !in hiddenIds
+            }
+        }
+
+        /** Each collapsed area as a block over its region, with its title and, during the run, how many entities it holds. */
+        fun collapsedCommands(static: Boolean): List<DrawCmd> = collapsed.flatMap { (name, r) ->
+            val area = presentation.area(name)
+            val title = area?.title ?: name
+            val inside = hiddenIn[name].orEmpty()
+            val count = inside.filter { it.kind in COUNTED }.distinctBy { it.id }.sumOf { if (it.kind == ObjectKind.LOAD) it.count else 1 }
+            buildList {
+                add(DrawCmd.Rect(r.minX, r.minY, Extent.world(r.width), Extent.world(r.height), fill = AREA_FILL, stroke = AREA_EDGE, strokeWidth = 1.5))
+                add(DrawCmd.Text(r.minX, r.minY, title, RgbaColor.DARK_GRAY, bold = true, screenOffsetX = 6.0, screenOffsetY = 16.0))
+                if (!static) {
+                    add(DrawCmd.Text((r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2, if (count == 1) "1 entity" else "$count entities",
+                        RgbaColor.DARK_GRAY, anchor = TextAnchor.MIDDLE))
+                }
+            }
+        }
+    }
+
+    /** The outline and title of each expanded area that asks to be outlined and is not inside a collapsed one. */
+    private fun areaOutlineCommands(): List<DrawCmd> {
+        val l = layout ?: return emptyList()
+        val collapsedNames = view.collapsedAreas.toSet()
+        return presentation.areas.filter { a -> a.outlined && presentation.areaChain(a.name).none { it.name in collapsedNames } }
+            .flatMap { a ->
+                val r = presentation.regionOf(a.name, l) ?: return@flatMap emptyList()
+                listOf(
+                    DrawCmd.Rect(r.minX, r.minY, Extent.world(r.width), Extent.world(r.height), stroke = AREA_EDGE, strokeWidth = 1.0),
+                    DrawCmd.Text(r.minX, r.minY, a.title ?: a.name, AREA_EDGE, screenOffsetX = 4.0, screenOffsetY = -4.0),
+                )
+            }
     }
 
     /**
@@ -394,10 +622,16 @@ class SceneBuilder(
      * queue members, storages and their members, resource units and their occupants, entities in free space,
      * network entities (when station contents are shown), agents, movers with what they carry, and transporters
      * with their loads. The plan view draws exactly these; another view can draw them its own way. [static]
-     * gives the skeleton at rest, with no replay state.
+     * gives the skeleton at rest, with no replay state. What this builder's view hides (a hidden layer, a
+     * collapsed area's contents) is left out.
      */
-    fun placedObjects(t: Double, static: Boolean = false): List<PlacedObject> =
-        objectLayers(t, static).flatMap { (_, items) -> items.mapNotNull { (it as? WorldItem.Placed)?.obj } }
+    fun placedObjects(t: Double, static: Boolean = false): List<PlacedObject> {
+        val parts = objectLayers(t, static)
+        val shown = Shown(parts)
+        return parts.flatMap { (_, items) ->
+            items.filter { item -> shown.groups.any { shown.draws(item, it) } }.mapNotNull { (it as? WorldItem.Placed)?.obj }
+        }
+    }
 
     /** The world layers made of placed objects, each with its flat floor geometry, in drawing order. */
     private fun objectLayers(t: Double, static: Boolean): List<Pair<String, List<WorldItem>>> = buildList {
@@ -418,9 +652,9 @@ class SceneBuilder(
 
     // ── spatial context ─────────────────────────────────────────────────────────────────────────────
 
-    private fun spaceCommands(): List<DrawCmd> {
+    private fun spaceCommands(space: SpatialSpaceDescriptor): List<DrawCmd> {
         val cmds = ArrayList<DrawCmd>()
-        for (space in model.effectiveSpaces) {
+        run {
             when (space) {
                 is SpatialSpaceDescriptor.Continuous -> cmds.add(
                     // A faint fill plus a slightly stronger border, so a room or airspace reads as a region
@@ -462,9 +696,6 @@ class SceneBuilder(
         return cmds
     }
 
-    private fun backgroundCommands(): List<DrawCmd> =
-        layout?.background?.mapNotNull { backgroundCommand(it) } ?: emptyList()
-
     private fun backgroundCommand(b: BackgroundElement): DrawCmd? {
         val color = RgbaColor.parse(b.color)
         return when (b.kind) {
@@ -504,12 +735,10 @@ class SceneBuilder(
      * Authored paths. A functional path's endpoints bracket its waypoints, so an endpoints-only path is
      * visible at rest rather than only while something is moving along it.
      */
-    private fun pathCommands(): List<DrawCmd> {
-        val l = layout ?: return emptyList()
-        return l.paths.mapNotNull { path ->
-            val poly = l.pathPolyline(path)
-            if (poly.size < 2) null else DrawCmd.Polyline(poly.map { it.x to it.y }, PATH_LINE)
-        }
+    private fun pathCommand(path: ksl.animation.PathDefinition): DrawCmd? {
+        val l = layout ?: return null
+        val poly = l.pathPolyline(path)
+        return if (poly.size < 2) null else DrawCmd.Polyline(poly.map { it.x to it.y }, PATH_LINE)
     }
 
     // ── conveyors ───────────────────────────────────────────────────────────────────────────────────
@@ -544,7 +773,7 @@ class SceneBuilder(
                     val a = model.conveyorCellPosition(name, cell)
                     val b = model.conveyorCellPosition(name, cell + 1)
                     if (a != null && b != null) {
-                        items.add(WorldItem.Flat(DrawCmd.ArrowHead(a.x, a.y, b.x - a.x, b.y - a.y, full)))
+                        items.add(WorldItem.Flat(DrawCmd.ArrowHead(a.x, a.y, b.x - a.x, b.y - a.y, full), MemberRef(MemberKind.CONVEYOR, name)))
                     }
                     cell += step
                 }
@@ -557,12 +786,20 @@ class SceneBuilder(
             val color = RgbaColor.parse(c.color)
             for (route in conveyorRoutes(c)) {
                 items.add(
-                    WorldItem.Flat(DrawCmd.Polyline(route.map { it.x to it.y }, color, worldWidth = Extent.world(c.width, minPx = 2.0)))
+                    WorldItem.Flat(
+                        DrawCmd.Polyline(route.map { it.x to it.y }, color, worldWidth = Extent.world(c.width, minPx = 2.0)),
+                        MemberRef(MemberKind.CONVEYOR, c.conveyorName)
+                    )
                 )
                 if (c.showDirection) {
                     for (i in 0 until route.size - 1) {
                         val p = route[i]; val q = route[i + 1]
-                        items.add(WorldItem.Flat(DrawCmd.ArrowHead((p.x + q.x) / 2.0, (p.y + q.y) / 2.0, q.x - p.x, q.y - p.y, color)))
+                        items.add(
+                            WorldItem.Flat(
+                                DrawCmd.ArrowHead((p.x + q.x) / 2.0, (p.y + q.y) / 2.0, q.x - p.x, q.y - p.y, color),
+                                MemberRef(MemberKind.CONVEYOR, c.conveyorName)
+                            )
+                        )
                     }
                 }
             }
@@ -629,7 +866,8 @@ class SceneBuilder(
                         DrawCmd.Polyline(
                             listOf(q.position.x to q.position.y, (q.position.x + run * dx) to (q.position.y + run * dy)),
                             QUEUE_LINE
-                        )
+                        ),
+                        MemberRef(MemberKind.QUEUE, q.queueName)
                     )
                 )
                 // The head bar sits perpendicular to the growth direction, marking the front of the line.
@@ -644,7 +882,8 @@ class SceneBuilder(
                                 (q.position.x + px * half) to (q.position.y + py * half)
                             ),
                             QUEUE_HEAD, width = 1.5
-                        )
+                        ),
+                        MemberRef(MemberKind.QUEUE, q.queueName)
                     )
                 )
             }
@@ -983,8 +1222,14 @@ class SceneBuilder(
 
     // ── read-outs and text ──────────────────────────────────────────────────────────────────────────
 
-    /** The layout's live read-outs: bars, plots, histograms, summaries and plain values. */
-    private fun displayCommands(t: Double, static: Boolean): List<DrawCmd> = displays(t, static).flatMap { it.commands }
+
+    /**
+     * Whether this builder's view shows the layout thing [ref]: not in a hidden layer and not inside a collapsed
+     * area. A thing named by no member (null) is shown.
+     */
+    internal fun shows(ref: MemberRef?): Boolean = memberFilter.shows(ref)
+
+    private val memberFilter by lazy { Shown(emptyList()) }
 
     /** The response displays at time [t], each with the response it shows, in the order they are drawn. */
     internal fun displays(t: Double, static: Boolean): List<ResponseDisplayCommands> {
@@ -1021,13 +1266,13 @@ class SceneBuilder(
                     screenOffsetY = CHART_LABEL_OFFSET
                 )
             )
-            parts.add(ResponseDisplayCommands(bar.responseName, cmds))
+            parts.add(ResponseDisplayCommands(bar.responseName, MemberKind.BAR, cmds))
         }
         for (plot in l.plots) {
-            parts.add(ResponseDisplayCommands(plot.responseName, plotCommands(plot, t, static)))
+            parts.add(ResponseDisplayCommands(plot.responseName, MemberKind.PLOT, plotCommands(plot, t, static)))
         }
         for (h in l.histograms) {
-            parts.add(ResponseDisplayCommands(h.responseName, histogramCommands(h, t, static)))
+            parts.add(ResponseDisplayCommands(h.responseName, MemberKind.HISTOGRAM, histogramCommands(h, t, static)))
         }
         for (sum in l.summaries) {
             val cmds = ArrayList<DrawCmd>()
@@ -1049,7 +1294,7 @@ class SceneBuilder(
                 DrawCmd.Text(sum.position.x, sum.position.y + lineHeight, body,
                     RgbaColor.BLACK, size = summarySize)
             )
-            parts.add(ResponseDisplayCommands(sum.responseName, cmds))
+            parts.add(ResponseDisplayCommands(sum.responseName, MemberKind.SUMMARY, cmds))
         }
         for (v in l.values) {
             val value = if (static) null else model.responseValueAt(v.responseName, t)
@@ -1057,6 +1302,7 @@ class SceneBuilder(
             parts.add(
                 ResponseDisplayCommands(
                     v.responseName,
+                    MemberKind.VALUE,
                     listOf(DrawCmd.Text(v.position.x, v.position.y, "${v.label ?: v.responseName}: $shown",
                         RgbaColor.BLACK, size = textOnlySize()))
                 )
@@ -1328,7 +1574,8 @@ class SceneBuilder(
                                 listOf(st.position.x to st.position.y,
                                     (st.position.x + st.width * dx) to (st.position.y + st.width * dy)),
                                 BELT_EMPTY
-                            )
+                            ),
+                            MemberRef(MemberKind.STORAGE, st.suspensionName)
                         )
                     )
                     for (m in members) {
@@ -1534,7 +1781,8 @@ class SceneBuilder(
         colorOverride: RgbaColor? = null, parent: String? = null
     ): PlacedObject = PlacedObject(
         id, kind, cx, cy, width = size, shape = style.objectShape(typeName),
-        color = colorOverride ?: style.objectColor(typeName), imageRef = style.objectImageRef(typeName), parent = parent
+        color = colorOverride ?: style.objectColor(typeName), imageRef = style.objectImageRef(typeName), parent = parent,
+        objectClass = typeName
     )
 
     private fun entityId(id: Long): String = "entity/$id"
@@ -1610,6 +1858,17 @@ class SceneBuilder(
         /** How far co-located movers are fanned from their spot, as a share of their glyph size. */
         private const val MOVER_FAN_SHARE = 0.7
         private const val STATIC_TIME = 0.0
+
+        /** The least size on screen, in pixels, at which an element keeps its label. */
+        private const val MIN_LABELLED_PX = 8.0
+
+        /** What a collapsed area counts as an entity inside it. */
+        private val COUNTED = setOf(
+            ObjectKind.ENTITY, ObjectKind.NETWORK_ENTITY, ObjectKind.QUEUE_MEMBER, ObjectKind.STORAGE_MEMBER,
+            ObjectKind.OCCUPANT, ObjectKind.LOAD, ObjectKind.AGENT,
+        )
+        private val AREA_FILL = RgbaColor(236, 239, 244)
+        private val AREA_EDGE = RgbaColor(120, 130, 145)
         private const val DEFAULT_BELT_WIDTH = 8.0
         private const val QUEUE_DOT_SIZE = 8.0
         private const val STORAGE_GLYPH = 10.0

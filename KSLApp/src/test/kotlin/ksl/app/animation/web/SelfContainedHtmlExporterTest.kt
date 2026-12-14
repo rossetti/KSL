@@ -123,6 +123,26 @@ class SelfContainedHtmlExporterTest {
      * page always carries JSON, since that is what the browser player reads; the *source* may be either.
      */
     @Test
+    @DisplayName("a page carries the layout's layers, areas and views, and opens on the view asked for")
+    fun exportCarriesViews(@TempDir dir: Path) {
+        val layout = ksl.animation.AnimationLayout(
+            resources = listOf(ksl.animation.ResourceLayoutElement("Nurse", ksl.animation.LayoutPoint(430.0, 170.0)))
+        )
+        val presentation = ksl.app.animation.layout.LayoutPresentation(
+            views = listOf(ksl.app.animation.layout.LayoutView("Home"), ksl.app.animation.layout.LayoutView("Nurse \"station\""))
+        )
+        val file = dir.resolve("clinic.lay.toml").also { ksl.app.animation.layout.LayoutDocument(layout, presentation).write(it) }
+        val out = dir.resolve("views.html")
+        SelfContainedHtmlExporter.using(player(dir)).export(trace = trace(dir), layout = file, out = out, view = "Nurse \"station\"")
+        val html = Files.readString(out)
+        assertTrue("""data-ksl-view="Nurse &quot;station&quot;"""" in html, "the view is named, escaped: $html")
+        assertTrue("\"views\"" in html, "the views are embedded with the layout")
+        val plain = dir.resolve("plain.html")
+        SelfContainedHtmlExporter.using(player(dir)).export(trace = trace(dir), layout = file, out = plain)
+        assertTrue("data-ksl-view" !in Files.readString(plain), "without a view the page opens on the home view")
+    }
+
+    @Test
     @DisplayName("a layout saved as TOML exports as readily as one saved as JSON")
     fun exportAcceptsATomlLayout(@TempDir dir: Path) {
         val layout = ksl.animation.AnimationLayout(

@@ -51,6 +51,7 @@ import org.w3c.dom.get
  *  - `data-ksl-assignments` `true` to draw a line from each assigned fleet vehicle to its next stop
  *  - `data-ksl-assets`    URL prefix for the layout's relative image references
  *  - `data-ksl-background` a hex page color behind the animation
+ *  - `data-ksl-view`      the name of the layout's view to show (default: its home view, the first listed)
  */
 fun main() {
     if (document.readyState.toString() == "loading") {
@@ -94,7 +95,8 @@ private fun mount(element: HTMLElement) {
         // attribute. The same constant had grown three homes before anyone noticed.
         fitSeconds = element.getAttribute("data-ksl-fit")?.toDoubleOrNull() ?: PlayerOptions().fitSeconds,
         assetBase = element.getAttribute("data-ksl-assets"),
-        background = element.getAttribute("data-ksl-background")?.let { RgbaColor.parse(it) } ?: RgbaColor.WHITE
+        background = element.getAttribute("data-ksl-background")?.let { RgbaColor.parse(it) } ?: RgbaColor.WHITE,
+        view = element.getAttribute("data-ksl-view"),
     )
 
     val player = KslAnimationPlayer(element, options)

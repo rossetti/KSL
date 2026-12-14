@@ -21,6 +21,8 @@ package ksl.app.swing.animation.view
 import ksl.animation.ElementKind
 import ksl.app.animation.geom.BoundingBox
 import ksl.app.animation.geom.ViewTransform
+import ksl.app.animation.layout.LayoutPresentation
+import ksl.app.animation.layout.LayoutView
 import ksl.app.animation.layout.pickElement
 import ksl.app.animation.replay.ReplayModel
 import ksl.app.animation.scene.Java2dSurface
@@ -136,6 +138,32 @@ class SimulationCanvas : JPanel() {
     var showStationContents: Boolean = false
         set(value) { field = value; optionsChanged() }
 
+    /**
+     * The layout's layers, areas and views. Setting it redraws without moving the view, as an edit to the layout
+     * does; set it before [replay] when opening a replay afresh.
+     */
+    var presentation: LayoutPresentation = LayoutPresentation()
+        set(value) { field = value; optionsChanged() }
+
+    /**
+     * What is shown: the layers hidden, the areas collapsed and what is framed, or null for the presentation's
+     * own first view. Setting it frames the view afresh.
+     */
+    var layoutView: LayoutView? = null
+        set(value) {
+            val reframe = value?.frame != field?.frame || value?.area != field?.area
+            field = value
+            builder = null
+            if (reframe) { homeWorld = null; homeLabels = null; zoom = 1.0; panX = 0.0; panY = 0.0 }
+            repaint()
+        }
+
+    /** The view drawn: [layoutView], or the presentation's first view. */
+    val shownView: LayoutView get() = layoutView ?: presentation.initialView()
+
+    /** The part of the run the shown view covers, or null when nothing is loaded. */
+    fun viewTimeRange(): ClosedRange<Double>? = sceneBuilder()?.viewTimeRange()
+
     /** Whether to draw the authoring grid: light lines with their coordinate values. */
     var showGrid: Boolean = false
         set(value) { field = value; repaint() }
@@ -180,16 +208,18 @@ class SimulationCanvas : JPanel() {
                 showVectors = showVectors,
                 showFlowField = showFlowField,
                 showAssignments = showAssignments
-            )
+            ),
+            presentation = presentation,
+            view = shownView,
         ).also { builder = it }
     }
 
-    /** The world rectangle the home view frames: the scene's when first asked, or a default sheet when nothing is loaded. */
+    /** The world rectangle the home view frames: the shown view's when first asked, or a default sheet when nothing is loaded. */
     private fun worldBounds(): BoundingBox {
         homeWorld?.let { return it }
         val b = sceneBuilder() ?: return EMPTY_WORLD
         homeLabels = b
-        return b.worldBounds().also { homeWorld = it }
+        return b.viewWorld().also { homeWorld = it }
     }
 
     /** The world-to-screen mapping: the scene's home view for this panel's size, then the canvas's zoom and pan. */
@@ -222,7 +252,8 @@ class SimulationCanvas : JPanel() {
             val w = width.toDouble()
             val h = height.toDouble()
             val viewport = Viewport(w, h)
-            val scene = if (staticPreview) b.buildStatic(viewport) else b.build(currentTime, viewport)
+            // A replay drops the labels of elements drawn too small to be read by; the editor keeps every label.
+            val scene = if (staticPreview) b.buildStatic(viewport) else b.build(currentTime, viewport, view.scale)
             // The scene draws on its own copy of the graphics, so nothing it sets carries into the editor's overlays.
             val sceneGraphics = g2.create() as Graphics2D
             sceneGraphics.stroke = BasicStroke(1f)

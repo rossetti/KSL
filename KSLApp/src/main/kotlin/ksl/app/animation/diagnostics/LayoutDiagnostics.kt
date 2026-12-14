@@ -25,6 +25,15 @@ import ksl.animation.ElementKind
 import ksl.animation.LayoutPoint
 import ksl.app.animation.geom.ViewTransform
 import ksl.app.animation.io.AnimationSource
+import ksl.app.animation.layout.LayoutPresentation
+import ksl.app.animation.layout.LayoutView
+import ksl.app.animation.layout.MemberKind
+import ksl.app.animation.layout.MemberRef
+import ksl.app.animation.layout.memberRefOf
+import ksl.app.animation.layout.areaOf
+import ksl.app.animation.layout.memberRefs
+import ksl.app.animation.layout.pointsOf
+import ksl.app.animation.layout.regionOf
 import ksl.app.animation.replay.ReplayModel
 import ksl.app.animation.replay.TraceFacts
 import ksl.app.animation.scene.DrawCmd
@@ -91,6 +100,12 @@ enum class LayoutCheck(val id: String, val title: String) {
 
     /** Entities travel between two placed places with nothing drawn between them. */
     MISSING_ROUTE("missing-route", "a route travelled but not drawn"),
+
+    /** Something an area holds lies outside the area's drawn boundary. */
+    OUTSIDE_ITS_AREA("outside-its-area", "an area's member drawn outside it"),
+
+    /** Something lies inside an area's region but is not in the area, so it vanishes when the area is collapsed. */
+    INSIDE_ANOTHER_AREA("inside-another-area", "a thing inside an area it is not in"),
 }
 
 /**
@@ -173,10 +188,19 @@ object LayoutDiagnostics {
     private val HALTED = RgbaColor.parse("#7f7f7f")
     private val CHARGING = RgbaColor.parse("#ff7f0e")
 
-    /** The defects in [source]'s layout, judged against its run; none when it has no layout. */
-    fun check(source: AnimationSource): List<LayoutFinding> {
+    /**
+     * The defects in [source]'s layout, judged against its run; none when it has no layout. With [view], the name of
+     * one of the layout's views, the layout is judged as that view shows it: framed as it frames, over its part of
+     * the run, without the elements, labels and read-outs its hidden layers and collapsed areas leave out of the
+     * picture.
+     *
+     * @throws IllegalArgumentException when the layout has no view named [view]
+     */
+    fun check(source: AnimationSource, view: String? = null): List<LayoutFinding> {
         val layout = source.layout ?: return emptyList()
-        return Checker(layout, ReplayModel.build(source), TraceFacts.of(source.events.asSequence())).findings()
+        val shown = view?.let { requireNotNull(source.presentation.view(it)) { "the layout has no view named '$it'" } }
+        return Checker(layout, ReplayModel.build(source), TraceFacts.of(source.events.asSequence()), source.presentation, shown)
+            .findings()
     }
 
     /** [source]'s layout with the fixes made that leave it better; see [TidyOutcome]. */
@@ -184,8 +208,10 @@ object LayoutDiagnostics {
         val start = source.layout ?: return TidyOutcome(ksl.animation.AnimationLayout(), emptyList(), emptyList())
         val facts = TraceFacts.of(source.events.asSequence())
         fun findingsOf(layout: AnimationLayout): List<LayoutFinding> =
-            Checker(layout, ReplayModel.build(AnimationSource(layout, source.header, source.events, source.assetBase)), facts)
-                .findings()
+            Checker(
+                layout, ReplayModel.build(AnimationSource(layout, source.header, source.events, source.assetBase, source.presentation)),
+                facts, source.presentation
+            ).findings()
 
         var layout = start
         var findings = findingsOf(layout)
@@ -210,8 +236,13 @@ object LayoutDiagnostics {
     }
 
     /** One check of one layout against one run. */
-    private class Checker(val layout: AnimationLayout, val replay: ReplayModel, val facts: TraceFacts) {
-        val builder = SceneBuilder(replay, SceneOptions(showLegend = false))
+    private class Checker(
+        val layout: AnimationLayout, val replay: ReplayModel, val facts: TraceFacts,
+        val presentation: LayoutPresentation = LayoutPresentation(),
+        val shown: LayoutView? = null,
+    ) {
+        // Without a view, the whole layout: every layer, every area expanded.
+        val builder = SceneBuilder(replay, SceneOptions(showLegend = false), presentation = presentation, view = shown ?: LayoutView(""))
         val view: ViewTransform = builder.homeView(VIEW_WIDTH, VIEW_HEIGHT)
         val out = ArrayList<LayoutFinding>()
 
@@ -219,7 +250,7 @@ object LayoutDiagnostics {
         val times: List<Double?> = buildList {
             add(null)
             if (facts.lastActivity != null) {
-                val span = replay.timeRange
+                val span = builder.viewTimeRange()
                 val run = ArrayList<Double>()
                 for (i in 0 until SPREAD_FRAMES) run.add(span.start + (span.endInclusive - span.start) * i / (SPREAD_FRAMES - 1))
                 facts.queues.take(PEAK_FRAMES).forEach { if (it.peakTime in span) run.add(it.peakTime) }
@@ -259,7 +290,64 @@ object LayoutDiagnostics {
             tooSmall()
             queueLengths()
             missingRoutes()
+            areaMembers()
             return out.distinctBy { it.key }
+        }
+
+        // ── areas ───────────────────────────────────────────────────────────────────────────────────────
+
+        /**
+         * A member of an area drawn outside the area's boundary, and a thing that lies wholly inside an area's region
+         * without being in it (or in an area it holds), which would vanish with the area's contents when collapsed.
+         */
+        fun areaMembers() {
+            if (presentation.areas.isEmpty()) return
+            for (area in presentation.areas) {
+                val boundary = area.boundary ?: continue
+                for (m in area.members) {
+                    if (layout.pointsOf(m).any { !boundary.contains(it.x, it.y) }) {
+                        add(LayoutCheck.OUTSIDE_ITS_AREA, FindingSeverity.WARNING, kindWord(m.kind), m.name,
+                            "${kindWord(m.kind)} '${m.name}' is in area '${area.name}' but drawn outside its boundary.")
+                    }
+                }
+            }
+            val things = layout.memberRefs()
+            for (area in presentation.areas) {
+                val region = presentation.regionOf(area.name, layout) ?: continue
+                val within = HashSet<String>()
+                fun collect(name: String) { if (within.add(name)) presentation.subAreas(name).forEach { collect(it.name) } }
+                collect(area.name)
+                for (m in things) {
+                    val home = presentation.areaOf(m)?.name
+                    // What the area or an area inside it holds is where it belongs. What an area around it holds
+                    // is not: it vanishes with this area's contents all the same.
+                    if (home != null && home in within) continue
+                    val points = layout.pointsOf(m)
+                    if (points.isNotEmpty() && points.all { region.contains(it.x, it.y) }) {
+                        add(LayoutCheck.INSIDE_ANOTHER_AREA, FindingSeverity.ADVICE, kindWord(m.kind), m.name,
+                            "${kindWord(m.kind)} '${m.name}' lies inside area '${area.name}' but is not in it, so it " +
+                                "vanishes when the area is collapsed; add it to the area or move it out.", other = area.name)
+                    }
+                }
+            }
+        }
+
+        fun kindWord(kind: MemberKind): String = when (kind) {
+            MemberKind.QUEUE -> "queue"
+            MemberKind.RESOURCE -> "resource"
+            MemberKind.STATION -> "station"
+            MemberKind.LOCATION -> "location"
+            MemberKind.STORAGE -> "storage"
+            MemberKind.CONVEYOR -> "conveyor"
+            MemberKind.MOVABLE_RESOURCE -> "mover"
+            MemberKind.GUIDED_PATH -> "guide path"
+            MemberKind.GUIDED_TRANSPORTER -> "transporter"
+            MemberKind.OBJECT_CLASS -> "entity type"
+            MemberKind.PATH -> "route"
+            MemberKind.SPACE -> "space"
+            MemberKind.BACKGROUND -> "background"
+            MemberKind.CLOCK -> "clock"
+            MemberKind.BAR, MemberKind.PLOT, MemberKind.VALUE, MemberKind.SUMMARY, MemberKind.HISTOGRAM -> "response"
         }
 
         fun add(
@@ -398,8 +486,11 @@ object LayoutDiagnostics {
 
         fun displayOverElements() {
             val at = replay.timeRange.start
-            val parts = builder.displays(at, true).map { ("response" to it.responseName) to it.commands } +
-                builder.clockCommands(at, true).mapIndexed { i, c -> ("clock" to "clock${if (i > 0) " ${i + 1}" else ""}") to listOf(c) }
+            // Only what the view shows: a read-out or clock in a hidden layer or a collapsed area is not drawn.
+            val parts = builder.displays(at, true).filter { builder.shows(MemberRef(it.kind, it.responseName)) }
+                .map { ("response" to it.responseName) to it.commands } +
+                builder.clockCommands(at, true).mapIndexed { i, c -> i to c }.filter { (i, _) -> builder.shows(MemberRef(MemberKind.CLOCK, i.toString())) }
+                    .map { (i, c) -> ("clock" to "clock${if (i > 0) " ${i + 1}" else ""}") to listOf(c) }
             for ((element, commands) in parts) {
                 val boxes = commands.mapNotNull { screenBox(it) }
                 // One finding per element covered, so a change that covers one more is seen as a new defect.
@@ -416,7 +507,9 @@ object LayoutDiagnostics {
 
         fun labelOverlap() {
             for ((t, _) in frames) {
-                val labels = builder.labels(t ?: replay.timeRange.start, t == null).map { it to textBox(it.text) }
+                val labels = builder.labels(t ?: replay.timeRange.start, t == null)
+                    .filter { builder.shows(layout.memberRefOf(it.kind, it.name)) }
+                    .map { it to textBox(it.text) }
                 for (i in labels.indices) for (j in i + 1 until labels.size) {
                     val (a, boxA) = labels[i]
                     val (b, boxB) = labels[j]

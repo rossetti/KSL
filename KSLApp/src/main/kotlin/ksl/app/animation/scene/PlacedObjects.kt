@@ -20,6 +20,8 @@ package ksl.app.animation.scene
 
 import ksl.animation.ElementKind
 import ksl.animation.LayoutShape
+import ksl.app.animation.layout.MemberKind
+import ksl.app.animation.layout.MemberRef
 import ksl.app.animation.style.RgbaColor
 import kotlin.math.cos
 import kotlin.math.sin
@@ -113,6 +115,7 @@ data class StateMark(val state: ObjectState, val color: RgbaColor)
  * @property parent what it is in or on, or null: the id of a placed object (a resource unit, a mover, a
  *   transporter, a storage, a station), or the element whose parts are placed (`queue/<name>`,
  *   `resource/<name>`, `conveyor/<name>`)
+ * @property objectClass the object class it is drawn as, for an entity drawn by its type, or null
  */
 data class PlacedObject(
     val id: String,
@@ -134,6 +137,7 @@ data class PlacedObject(
     val level: Double? = null,
     val count: Int = 1,
     val parent: String? = null,
+    val objectClass: String? = null,
 )
 
 /**
@@ -142,13 +146,20 @@ data class PlacedObject(
  */
 internal data class ElementLabelText(val kind: ElementKind, val name: String, val isValue: Boolean, val text: DrawCmd.Text)
 
-/** A response display as drawn (a bar, plot, histogram, summary or value): the response it shows and its [commands]. */
-internal data class ResponseDisplayCommands(val responseName: String, val commands: List<DrawCmd>)
+/**
+ * A response display as drawn (a bar, plot, histogram, summary or value): the response it shows, which kind of
+ * display it is, and its [commands].
+ */
+internal data class ResponseDisplayCommands(val responseName: String, val kind: MemberKind, val commands: List<DrawCmd>)
 
-/** One item of a world layer: a placed object, or flat geometry on the floor drawn as it is. */
+/**
+ * One item of a world layer: a placed object, or flat geometry on the floor drawn as it is. A flat item names the
+ * layout thing it belongs to ([WorldItem.Flat.owner]) and, when it is part of a placed object (a vehicle's body, a label that
+ * rides on it), that object's id ([WorldItem.Flat.follows]), so it is shown and hidden with what it belongs to.
+ */
 internal sealed interface WorldItem {
     data class Placed(val obj: PlacedObject) : WorldItem
-    data class Flat(val cmd: DrawCmd) : WorldItem
+    data class Flat(val cmd: DrawCmd, val owner: MemberRef? = null, val follows: String? = null) : WorldItem
 }
 
 /**
