@@ -140,6 +140,12 @@ class SelfContainedHtmlExporterTest {
         val plain = dir.resolve("plain.html")
         SelfContainedHtmlExporter.using(player(dir)).export(trace = trace(dir), layout = file, out = plain)
         assertTrue("data-ksl-view" !in Files.readString(plain), "without a view the page opens on the home view")
+        assertTrue("data-ksl-projection" !in Files.readString(plain), "without a projection the page draws the view as it says")
+        val corner = dir.resolve("corner.html")
+        SelfContainedHtmlExporter.using(player(dir)).export(
+            trace = trace(dir), layout = file, out = corner, projection = ksl.app.animation.layout.ViewProjection.ISOMETRIC
+        )
+        assertTrue("""data-ksl-projection="isometric"""" in Files.readString(corner), "the page is told to draw isometric")
     }
 
     @Test

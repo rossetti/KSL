@@ -50,6 +50,7 @@ data class Viewport(val widthPx: Double, val heightPx: Double)
  *   across the drawing. A viewer turns it on to ask why a vehicle is heading where it is.
  * @property showTitle draw the layout's title in the top-left corner. Off by default: a viewer names the
  *   animation in its own frame; a standalone image, which has no frame, turns it on.
+ * @property projection plan or isometric in place of the projection the view states; null keeps the view's
  */
 data class SceneOptions(
     val showLegend: Boolean = true,
@@ -62,7 +63,8 @@ data class SceneOptions(
     val showVectors: Boolean = true,
     val showFlowField: Boolean = true,
     val showAssignments: Boolean = false,
-    val showTitle: Boolean = false
+    val showTitle: Boolean = false,
+    val projection: ksl.app.animation.layout.ViewProjection? = null
 ) {
     companion object {
         /** Everything off but the essentials — for a still image or a small embedded figure. */

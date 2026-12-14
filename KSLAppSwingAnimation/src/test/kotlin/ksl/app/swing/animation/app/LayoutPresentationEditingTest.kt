@@ -91,6 +91,27 @@ class LayoutPresentationEditingTest {
     }
 
     @Test
+    fun `a layout is edited in plan view, whatever projection its views state`() {
+        val c = AnimationAppController("Anim", builder).apply { workspaceOverride = Files.createTempDirectory(tempRoot, "ws") }
+        try {
+            onEdt {
+                val panel = LayoutPanel(c)
+                c.newBlankLayout()
+                c.addLayoutElement(ElementKind.RESOURCE, "Test1")
+                c.setPresentation(c.presentation.value.putView(
+                    ksl.app.animation.layout.LayoutView("Corner", projection = ksl.app.animation.layout.ViewProjection.ISOMETRIC)
+                ))
+                assertEquals("Corner", c.presentation.value.initialView().name)
+                panel.moveForTest(ElementKind.RESOURCE, "Test1", 50.0, 50.0) // an edit redraws the preview
+                assertEquals(c.presentation.value, panel.previewPresentationForTest(), "the preview has the views")
+                assertTrue(!panel.editorIsometricForTest(), "the editor draws plan though the home view is isometric")
+            }
+        } finally {
+            c.close()
+        }
+    }
+
+    @Test
     fun `an element is given a height, a turn and a model, and the layout a world scale`() {
         val c = AnimationAppController("Anim", builder).apply { workspaceOverride = Files.createTempDirectory(tempRoot, "ws") }
         try {

@@ -27,6 +27,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import ksl.service.usage.ToolUsageRecorder
 import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -774,6 +775,11 @@ object KslMcpServer {
                             "shows it (its frame, its part of the run, without what it hides or collapses). Without it the " +
                             "whole layout is judged.")
                     }
+                    putJsonObject("projection") {
+                        put("type", "string"); put("enum", buildJsonArray { add("plan"); add("isometric") })
+                        put("description", "Optional: \"isometric\" to judge the layout as the isometric view draws it, which also " +
+                            "finds things hidden behind a resource's raised block; default as the view says, plan without one.")
+                    }
                 },
                 required = emptyList(),
             ),
@@ -875,6 +881,12 @@ object KslMcpServer {
                             "its frame, without its hidden layers, its collapsed areas as blocks. Default: the home view, " +
                             "the first listed, or the whole layout when it has no views.")
                     }
+                    putJsonObject("projection") {
+                        put("type", "string"); put("enum", buildJsonArray { add("plan"); add("isometric") })
+                        put("description", "Optional: \"isometric\" to draw the frames from above one corner, with resources " +
+                            "as raised blocks and moving things standing up, or \"plan\" for straight above. Default: as the " +
+                            "view says, plan for a layout with no views.")
+                    }
                 },
                 required = listOf("resultId"),
             ),
@@ -898,6 +910,10 @@ object KslMcpServer {
                     putJsonObject("title") { put("type", "string"); put("description", "Page title; defaults to the resultId.") }
                     putJsonObject("autoPlay") { put("type", "string"); put("description", "\"false\" to open paused; defaults to playing.") }
                     putJsonObject("view") { put("type", "string"); put("description", "Optional: the name of the layout's view the page opens on; defaults to its home view, the first listed.") }
+                    putJsonObject("projection") {
+                        put("type", "string"); put("enum", buildJsonArray { add("plan"); add("isometric") })
+                        put("description", "Optional: \"isometric\" or \"plan\", how the page draws the view; default as the view says, plan for a layout with no views.")
+                    }
                 },
                 required = listOf("resultId"),
             ),

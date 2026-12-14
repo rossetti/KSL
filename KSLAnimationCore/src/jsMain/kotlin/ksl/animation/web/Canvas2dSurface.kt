@@ -158,6 +158,14 @@ internal class Canvas2dSurface(
                     TextAnchor.MIDDLE -> "center"
                     TextAnchor.END -> "end"
                 }
+                val skew = command.skew
+                if (skew != null) {
+                    ctx.save()
+                    ctx.transform(skew.a, skew.b, skew.c, skew.d, px(command.x) + command.screenOffsetX, py(command.y) + command.screenOffsetY)
+                    ctx.fillText(command.text, 0.0, 0.0)
+                    ctx.restore()
+                    return
+                }
                 ctx.fillText(
                     command.text,
                     px(command.x) + command.screenOffsetX,
@@ -167,6 +175,30 @@ internal class Canvas2dSurface(
 
             is DrawCmd.Image -> {
                 val image = images.get(command.ref)
+                val skew = command.skew
+                if (skew != null) {
+                    val w = len(command.width)
+                    val h = len(command.height)
+                    val x = px(command.x)
+                    val y = py(command.y)
+                    if (image == null) {
+                        val fill = command.fallbackFill ?: return
+                        ctx.beginPath()
+                        listOf(0.0 to 0.0, w to 0.0, w to h, 0.0 to h).forEachIndexed { i, (dx, dy) ->
+                            val (mx, my) = skew.map(dx, dy)
+                            if (i == 0) ctx.moveTo(x + mx, y + my) else ctx.lineTo(x + mx, y + my)
+                        }
+                        ctx.closePath()
+                        ctx.fillStyle = fill.toCssRgba(); ctx.fill()
+                        ctx.strokeStyle = RgbaColor.BLACK.toCssRgba(); ctx.lineWidth = 1.0; ctx.stroke()
+                        return
+                    }
+                    ctx.save()
+                    ctx.transform(skew.a, skew.b, skew.c, skew.d, x, y)
+                    ctx.drawImage(image, 0.0, 0.0, w, h)
+                    ctx.restore()
+                    return
+                }
                 if (image == null) { // a missing image costs its picture, not the thing it stands for
                     val fill = command.fallbackFill ?: return
                     draw(DrawCmd.Rect(command.x, command.y, command.width, command.height, fill = fill, stroke = RgbaColor.BLACK, rotation = command.rotation))

@@ -30,6 +30,7 @@ import org.w3c.dom.HTMLCanvasElement
 import kotlin.math.PI
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** A turned glyph or rectangle is drawn turned, about its own middle, clockwise on screen, as on the desktop. */
 class Canvas2dSurfaceRotationTest {
@@ -79,5 +80,22 @@ class Canvas2dSurfaceRotationTest {
         val turned = draw(DrawCmd.Image(30.0, 45.0, Extent.px(40.0), Extent.px(10.0), "absent.png", fallbackFill = RgbaColor.BLACK, rotation = PI / 2))
         assertEquals(black, turned(50, 65))
         assertEquals(white, turned(35, 50))
+    }
+
+    @Test
+    fun aSkewedImageOrLineLiesAlongTheSkew() {
+        // Width along (1, 1), height along (-1, 1): a 30 by 10 box from (40, 20) becomes a slanted strip.
+        val floor = ksl.app.animation.scene.Skew(1.0, 1.0, -1.0, 1.0)
+        val strip = draw(DrawCmd.Image(40.0, 20.0, Extent.px(30.0), Extent.px(10.0), "absent.png", fallbackFill = RgbaColor.BLACK, skew = floor))
+        assertEquals(black, strip(55, 40), "a point along the slant, inside the strip")
+        assertEquals(white, strip(68, 22), "a point where the unskewed box would have been")
+        val line = draw(DrawCmd.Text(20.0, 20.0, "MMMMMMMMMM", RgbaColor.BLACK, size = Extent.px(14.0), skew = floor))
+        var along = 0
+        var across = 0
+        for (d in 0 until 50) if (line(20 + d, 18 + d) != white || line(21 + d, 18 + d) != white) along++
+        // Where the line would run unskewed, along the top of its letters, the skewed one leaves the page blank.
+        for (d in 20 until 50) if (line(20 + d, 12) != white) across++
+        assertTrue(along > 10, "the text runs down the slant: $along")
+        assertEquals(0, across, "and not across the page")
     }
 }

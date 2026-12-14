@@ -3185,6 +3185,12 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     /** The replay the editor preview is drawing, to check what the pre-run preview contains. */
     internal fun previewReplayForTest(): ReplayModel? = canvas.replay
 
+    /** Whether the editor's canvas draws the isometric view. */
+    internal fun editorIsometricForTest(): Boolean = canvas.isometric
+
+    /** The presentation the editor's canvas draws with. */
+    internal fun previewPresentationForTest(): LayoutPresentation = canvas.presentation
+
     internal fun clickShippedForTest() = shippedButton.doClick()
 
     internal fun namesShownForTest(kind: ElementKind): List<String> =
@@ -3521,7 +3527,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         /** Screen-space grab radius (px) for the drag-to-move hit-test. */
         const val HIT_RADIUS_PX = 16.0
 
-        /** What the editor shows: every layer, every area expanded, the whole layout. */
+        /** What the editor shows: every layer, every area expanded, the whole layout, in plan view. */
         val EDITING_VIEW = ksl.app.animation.layout.LayoutView("")
 
         /** The appearance dialog's label for each of its fields. */

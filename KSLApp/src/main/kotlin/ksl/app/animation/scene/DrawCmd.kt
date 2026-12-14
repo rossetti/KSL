@@ -135,6 +135,9 @@ sealed interface DrawCmd {
      * been mapped to the screen. An element's label needs exactly this: it sits at its glyph's world
      * position but must keep a constant gap from it, which a world-unit offset cannot express because the
      * gap would grow and shrink with the zoom.
+     *
+     * With a [skew], the line is drawn mapped by it about its anchor, so it lies on a slanted surface such as
+     * the isometric floor.
      */
     data class Text(
         val x: Double,
@@ -146,13 +149,16 @@ sealed interface DrawCmd {
         val anchor: TextAnchor = TextAnchor.START,
         val bold: Boolean = false,
         val screenOffsetX: Double = 0.0,
-        val screenOffsetY: Double = 0.0
+        val screenOffsetY: Double = 0.0,
+        val skew: Skew? = null
     ) : DrawCmd
 
     /**
      * An image filling the rectangle whose top-left corner is ([x], [y]), turned by [rotation] radians about the
-     * rectangle's middle (clockwise on screen). If it cannot load, the rectangle is filled with [fallbackFill]
-     * and outlined in black, or skipped when there is none.
+     * rectangle's middle (clockwise on screen). With a [skew], the rectangle is instead mapped by it about its
+     * top-left corner, so the image lies on a slanted surface such as the isometric floor, and [rotation] is not
+     * used. If it cannot load, the shape it would fill is filled with [fallbackFill] and outlined in black, or
+     * skipped when there is none.
      */
     data class Image(
         val x: Double,
@@ -161,7 +167,8 @@ sealed interface DrawCmd {
         val height: Extent,
         val ref: String,
         val fallbackFill: RgbaColor? = null,
-        val rotation: Double = 0.0
+        val rotation: Double = 0.0,
+        val skew: Skew? = null
     ) : DrawCmd
 
     /** An arrowhead at ([x], [y]) pointing along the direction ([dx], [dy]). */
@@ -183,6 +190,15 @@ sealed interface DrawCmd {
         val color: RgbaColor,
         val strokeWidth: Double = 2.0
     ) : DrawCmd
+}
+
+/**
+ * A linear map of the plane about a point: an offset (dx, dy) from it goes to (a dx + c dy, b dx + d dy). It places
+ * an image on a slanted surface; being linear, it is the same in world units and in pixels.
+ */
+data class Skew(val a: Double, val b: Double, val c: Double, val d: Double) {
+    /** The offset ([dx], [dy]) mapped. */
+    fun map(dx: Double, dy: Double): Pair<Double, Double> = (a * dx + c * dy) to (b * dx + d * dy)
 }
 
 /**

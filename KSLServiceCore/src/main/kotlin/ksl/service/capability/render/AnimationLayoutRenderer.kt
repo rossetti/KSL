@@ -19,6 +19,7 @@
 package ksl.service.capability.render
 
 import ksl.app.animation.layout.LayoutView
+import ksl.app.animation.layout.ViewProjection
 import ksl.app.animation.layout.LayoutPresentation
 import ksl.animation.AnimationEvent
 import ksl.animation.AnimationLayout
@@ -98,6 +99,7 @@ object AnimationLayoutRenderer {
      *
      * A frame shows the layout as one of its views does: [view], the name of one of [source]'s views, or its home
      * view when null; it frames what the view frames, hides its hidden layers and collapses its collapsed areas.
+     * [projection], when given, draws it in plan or isometric in place of the view's own projection.
      *
      * @param widthPx the images' width; [DEFAULT_WIDTH] when null
      * @param heightPx the images' height; when null, the height that fits the world at that width
@@ -109,6 +111,7 @@ object AnimationLayoutRenderer {
         widthPx: Int? = null,
         heightPx: Int? = null,
         view: String? = null,
+        projection: ViewProjection? = null,
     ): List<BufferedImage> {
         val presentation = source.presentation
         val shown = if (view == null) presentation.initialView()
@@ -117,7 +120,7 @@ object AnimationLayoutRenderer {
                 if (presentation.views.isEmpty()) "; it has no views" else "; its views are ${presentation.views.joinToString { "'${it.name}'" }}"
         }
         val builder = SceneBuilder(
-            ReplayModel.build(source), SceneOptions(showLegend = true, showTitle = true),
+            ReplayModel.build(source), SceneOptions(showLegend = true, showTitle = true, projection = projection),
             presentation = presentation, view = shown,
         )
         val (w, h) = imageSize(builder, widthPx, heightPx)

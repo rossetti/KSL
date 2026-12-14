@@ -18,6 +18,7 @@
 
 package ksl.app.animation.web
 
+import ksl.app.animation.layout.ViewProjection
 import ksl.animation.AnimationLayout
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.layout.LayoutDocument
@@ -151,6 +152,8 @@ class SelfContainedHtmlExporter private constructor(private val player: String) 
         fitSeconds: Double = DEFAULT_FIT_SECONDS,
         // The name of the layout's view the page opens on; null opens on the layout's home view.
         view: String? = null,
+        // Plan or isometric in place of the view's own projection; null draws the view as it says.
+        projection: ViewProjection? = null,
     ): ExportSizeReport {
         val traceText = readTraceText(trace)
         // Scaffold a layout when none was supplied. Without one a process-view model draws nothing at all:
@@ -173,7 +176,7 @@ class SelfContainedHtmlExporter private constructor(private val player: String) 
                 |       ${if (layoutJson != null) """data-ksl-inline-layout="ksl-layout"""" else ""}
                 |       data-ksl-autoplay="$autoPlay"
                 |       data-ksl-loop="$loop"
-                |       data-ksl-fit="$fitSeconds"${view?.let { "\n                |       data-ksl-view=\"${escapeHtml(it)}\"" } ?: ""}
+                |       data-ksl-fit="$fitSeconds"${view?.let { "\n                |       data-ksl-view=\"${escapeHtml(it)}\"" } ?: ""}${projection?.let { "\n                |       data-ksl-projection=\"${it.name.lowercase()}\"" } ?: ""}
                 |       style="height:70vh;min-height:420px"></div>
                 |  <p class="foot">
                 |    Produced by the <a href="https://github.com/rossetti/KSL">Kotlin Simulation Library</a>.

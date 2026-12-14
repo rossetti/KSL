@@ -19,6 +19,7 @@
 package ksl.app.swing.animation.app
 
 import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.ViewProjection
 import ksl.app.animation.layout.LayoutDocument
 import ksl.app.animation.layout.LayoutPresentation
 import ksl.app.animation.layout.LayoutView
@@ -80,6 +81,7 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
     private val panToggle = JToggleButton("Pan", true)
     private val viewCombo = JComboBox<String>()
     private val layersButton = JButton("Layers ▾")
+    private val isometricToggle = JCheckBox("Isometric")
     private val areasButton = JButton("Areas ▾")
     private val coordLabel = JLabel(" ")
 
@@ -159,8 +161,8 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
         add(buildNavigationRow(), BorderLayout.SOUTH)
         canvas.addMouseMotionListener(object : java.awt.event.MouseAdapter() {
             override fun mouseMoved(e: java.awt.event.MouseEvent) {
-                val w = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble())
-                coordLabel.text = "x = ${fmt(w.x)}, y = ${fmt(w.y)}"
+                val (x, y) = canvas.floorAt(e.x.toDouble(), e.y.toDouble())
+                coordLabel.text = "x = ${fmt(x)}, y = ${fmt(y)}"
             }
         })
     }
@@ -199,6 +201,12 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
             toolTipText = "Show one of the layout's views: what it frames, the layers it hides, the areas it collapses and its part of the run"
             addActionListener { if (!updating) showView(selectedIndex) }
         })
+        add(isometricToggle.apply {
+            toolTipText = "Draw the shown view from above one corner, with things standing up, instead of from straight above"
+            addActionListener {
+                if (!updating) canvas.layoutView = canvas.shownView.copy(projection = if (isSelected) ViewProjection.ISOMETRIC else ViewProjection.PLAN)
+            }
+        })
         add(layersButton.apply {
             toolTipText = "Show or hide each of the layout's layers"
             addActionListener { layersMenu().show(this, 0, height) }
@@ -221,6 +229,7 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
     private fun showView(index: Int) {
         val views = canvas.presentation.views
         canvas.layoutView = if (index <= 0) wholeLayout() else views.getOrNull(index - 1) ?: return
+        withUpdating { isometricToggle.isSelected = canvas.shownView.projection == ViewProjection.ISOMETRIC }
         applyViewTime()
     }
 
@@ -240,6 +249,7 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
         val shown = canvas.shownView.name
         viewCombo.selectedIndex = (p.views.indexOfFirst { it.name == shown } + 1).coerceAtLeast(0)
         viewCombo.isEnabled = p.views.isNotEmpty()
+        isometricToggle.isSelected = canvas.shownView.projection == ViewProjection.ISOMETRIC
         layersButton.isEnabled = p.layers.isNotEmpty()
         areasButton.isEnabled = p.areas.isNotEmpty()
     }
@@ -624,6 +634,8 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
                 out = out,
                 title = suggested,
                 view = exported.homeView?.name,
+                // A layout with no views carries no projection, so the page is told the one on screen.
+                projection = ViewProjection.ISOMETRIC.takeIf { canvas.isometric },
             )
             JOptionPane.showMessageDialog(
                 this,
@@ -693,6 +705,10 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
     internal fun previewCanvasForTest(): SimulationCanvas = canvas
 
     internal fun exportedPresentationForTest(): LayoutPresentation = exportedPresentation()
+
+    /** Whether the Isometric box is ticked, and clicks it. */
+    internal fun isometricTickedForTest(): Boolean = isometricToggle.isSelected
+    internal fun clickIsometricForTest() = isometricToggle.doClick()
 
     /** The picker's choices: the whole layout, then the layout's views. */
     internal fun viewChoicesForTest(): List<String> = (0 until viewCombo.itemCount).map { viewCombo.getItemAt(it) }

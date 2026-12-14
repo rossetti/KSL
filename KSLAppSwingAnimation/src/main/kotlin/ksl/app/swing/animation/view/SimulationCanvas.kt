@@ -23,6 +23,7 @@ import ksl.app.animation.geom.BoundingBox
 import ksl.app.animation.geom.ViewTransform
 import ksl.app.animation.layout.LayoutPresentation
 import ksl.app.animation.layout.LayoutView
+import ksl.app.animation.layout.ViewProjection
 import ksl.app.animation.layout.pickElement
 import ksl.app.animation.replay.ReplayModel
 import ksl.app.animation.scene.Java2dSurface
@@ -151,12 +152,26 @@ class SimulationCanvas : JPanel() {
      */
     var layoutView: LayoutView? = null
         set(value) {
-            val reframe = value?.frame != field?.frame || value?.area != field?.area
+            val reframe = value?.frame != field?.frame || value?.area != field?.area || value?.projection != field?.projection
             field = value
             builder = null
             if (reframe) { homeWorld = null; homeLabels = null; zoom = 1.0; panX = 0.0; panY = 0.0 }
             repaint()
         }
+
+    /**
+     * The projection drawn in place of the shown view's own, or null to draw the view's.
+     */
+    var projection: ViewProjection? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            builder = null; homeWorld = null; homeLabels = null; zoom = 1.0; panX = 0.0; panY = 0.0
+            repaint()
+        }
+
+    /** Whether the canvas draws the isometric view. */
+    val isometric: Boolean get() = (projection ?: shownView.projection) == ViewProjection.ISOMETRIC
 
     /** The view drawn: [layoutView], or the presentation's first view. */
     val shownView: LayoutView get() = layoutView ?: presentation.initialView()
@@ -179,6 +194,9 @@ class SimulationCanvas : JPanel() {
 
     /** The scene whose element labels the home view makes room for, kept with [homeWorld] for the same reason. */
     private var homeLabels: SceneBuilder? = null
+
+    /** Whether [homeWorld] was taken in the isometric view; a world taken in the other projection is taken afresh. */
+    private var homeIsometric: Boolean = false
     private var zoom = 1.0
     private var panX = 0.0
     private var panY = 0.0
@@ -207,7 +225,8 @@ class SimulationCanvas : JPanel() {
                 showStationContents = showStationContents,
                 showVectors = showVectors,
                 showFlowField = showFlowField,
-                showAssignments = showAssignments
+                showAssignments = showAssignments,
+                projection = projection,
             ),
             presentation = presentation,
             view = shownView,
@@ -216,9 +235,11 @@ class SimulationCanvas : JPanel() {
 
     /** The world rectangle the home view frames: the shown view's when first asked, or a default sheet when nothing is loaded. */
     private fun worldBounds(): BoundingBox {
-        homeWorld?.let { return it }
+        homeWorld?.takeIf { homeIsometric == isometric }?.let { return it }
+        if (homeWorld != null) { zoom = 1.0; panX = 0.0; panY = 0.0 } // a zoom and pan in the other projection mean nothing here
         val b = sceneBuilder() ?: return EMPTY_WORLD
         homeLabels = b
+        homeIsometric = isometric
         return b.viewWorld().also { homeWorld = it }
     }
 
@@ -247,7 +268,8 @@ class SimulationCanvas : JPanel() {
         val tx = transformOf(view)
         // The grid is a spatial reference for authoring; draw it even with no loaded replay or layout so an
         // empty editor canvas still shows the coordinate frame. It lies under the scene.
-        if (showGrid) drawGrid(g2, tx)
+        // The grid is the plan's coordinate frame; the isometric view has no use for it.
+        if (showGrid && !isometric) drawGrid(g2, tx)
         sceneBuilder()?.let { b ->
             val w = width.toDouble()
             val h = height.toDouble()
@@ -274,10 +296,12 @@ class SimulationCanvas : JPanel() {
     override fun getToolTipText(event: MouseEvent): String? {
         val layout = replay?.layout ?: return null
         val view = view()
-        val wx = view.toWorldX(event.x.toDouble())
-        val wy = view.toWorldY(event.y.toDouble())
-        val radius = HOVER_RADIUS_PX / view.scale
-        val (kind, name) = layout.pickElement(wx, wy, radius) ?: return null
+        val drawnX = view.toWorldX(event.x.toDouble())
+        val drawnY = view.toWorldY(event.y.toDouble())
+        // In the isometric view a pixel up the screen is two floor units, so the reach is doubled to match across.
+        val radius = HOVER_RADIUS_PX / view.scale * if (isometric) 2.0 else 1.0
+        val points = sceneBuilder()?.floorPointsAt(drawnX, drawnY) ?: listOf(drawnX to drawnY)
+        val (kind, name) = points.firstNotNullOfOrNull { (wx, wy) -> layout.pickElement(wx, wy, radius) } ?: return null
         return "$name (${kindName(kind)})"
     }
 
@@ -469,6 +493,17 @@ class SimulationCanvas : JPanel() {
     fun screenToWorld(screenX: Double, screenY: Double): Point2D =
         runCatching { worldTransform().inverseTransform(Point2D.Double(screenX, screenY), null) }
             .getOrDefault(Point2D.Double(screenX, screenY))
+
+    /**
+     * The layout point under the screen point ([screenX], [screenY]): the world point there in plan view, and in the
+     * isometric view the point of the floor drawn there.
+     */
+    fun floorAt(screenX: Double, screenY: Double): Pair<Double, Double> {
+        val view = view()
+        val x = view.toWorldX(screenX)
+        val y = view.toWorldY(screenY)
+        return sceneBuilder()?.floorPointAt(x, y) ?: (x to y)
+    }
 
     /** Draws a light coordinate grid over the home view's world, with axis values along two edges. */
     private fun drawGrid(g2: Graphics2D, tx: AffineTransform) {

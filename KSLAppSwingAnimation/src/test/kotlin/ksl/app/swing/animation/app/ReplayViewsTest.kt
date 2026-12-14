@@ -9,6 +9,7 @@ import ksl.app.animation.layout.LayoutDocument
 import ksl.app.animation.layout.LayoutLayer
 import ksl.app.animation.layout.LayoutPresentation
 import ksl.app.animation.layout.LayoutView
+import ksl.app.animation.layout.ViewProjection
 import ksl.app.animation.layout.MemberKind
 import ksl.app.animation.layout.MemberRef
 import ksl.app.animation.layout.TimeWindow
@@ -110,6 +111,23 @@ class ReplayViewsTest {
                 panel.selectViewForTest(0)
                 val names = panel.exportedPresentationForTest().views.map { it.name }
                 assertEquals(3, names.toSet().size, "every view is kept: $names")
+
+                // A view stating isometric opens so, the box says so, and the box turns any view either way.
+                LayoutDocument(layout, presentation.copy(views = listOf(LayoutView("Corner", projection = ViewProjection.ISOMETRIC))))
+                    .write(file)
+                Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 15_000))
+                panel.refreshChangedLayout(activeReloaded = false)
+                panel.selectViewForTest(1)
+                assertEquals("Corner", canvas.shownView.name)
+                assertTrue(canvas.isometric && panel.isometricTickedForTest(), "the isometric view is drawn and ticked")
+                panel.clickIsometricForTest()
+                assertTrue(!canvas.isometric && canvas.shownView.projection == ViewProjection.PLAN, "unticked, the view is drawn in plan")
+                panel.selectViewForTest(0)
+                assertTrue(!canvas.isometric && !panel.isometricTickedForTest(), "the whole layout opens in plan")
+                panel.clickIsometricForTest()
+                assertTrue(canvas.isometric, "ticked, the whole layout is drawn isometric")
+                assertEquals(ViewProjection.ISOMETRIC, panel.exportedPresentationForTest().views.first().projection,
+                    "an exported page opens on the projection on screen")
 
             }
         } finally {

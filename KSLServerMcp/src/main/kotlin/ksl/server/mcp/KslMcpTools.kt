@@ -590,6 +590,19 @@ class KslMcpTools(
         )
     }
 
+    /**
+     * The 'projection' argument: plan or isometric, or null when it is not given. [fail] is called with the message
+     * for a value that is neither.
+     */
+    private inline fun projectionArgument(arguments: JsonObject?, fail: (String) -> Nothing): ksl.app.animation.layout.ViewProjection? {
+        val text = arguments.string("projection") ?: return null
+        return when (text.trim().lowercase()) {
+            "plan" -> ksl.app.animation.layout.ViewProjection.PLAN
+            "isometric" -> ksl.app.animation.layout.ViewProjection.ISOMETRIC
+            else -> fail("'projection' must be \"plan\" or \"isometric\", not \"$text\"")
+        }
+    }
+
     /** `render_animation_html` — turn a captured run into ONE self-contained web page: the animation, its
      *  layout and the player all inside a single file that opens with no server and no KSL install.
      *
@@ -601,6 +614,7 @@ class KslMcpTools(
     fun renderAnimationHtml(arguments: JsonObject?): CallToolResult {
         val resultId = arguments.string("resultId")
             ?: return error("missing required argument 'resultId' (a run captured with tracing enabled)")
+        val projection = projectionArgument(arguments) { return error(it) }
         // A view the page is to open on must be one the layout has, or the page would silently open on another.
         arguments.string("view")?.let { view ->
             val views = arguments.string("layout")?.let { runCatching { parseDocument(it).presentation.views }.getOrNull() }.orEmpty()
@@ -638,6 +652,7 @@ class KslMcpTools(
                 title = arguments.string("title") ?: resultId,
                 autoPlay = arguments.string("autoPlay")?.toBoolean() ?: true,
                 view = arguments.string("view"),
+                projection = projection,
             )
         } catch (e: Exception) {
             return error("could not export the animation: ${e.message}")
@@ -708,6 +723,7 @@ class KslMcpTools(
         }.getOrNull()
         val source = AnimationSource(document?.layout, traced.header, traced.events, presentation = document?.presentation ?: LayoutPresentation())
         val viewName = arguments.string("view")
+        val projection = projectionArgument(arguments) { return error(it) }
         if (viewName != null && source.presentation.view(viewName) == null) {
             val views = source.presentation.views.map { it.name }
             return error("the layout has no view named '$viewName'" + if (views.isEmpty()) "; it has no views" else "; its views are $views")
@@ -731,7 +747,7 @@ class KslMcpTools(
 
         val images = try {
             ksl.service.capability.render.AnimationLayoutRenderer.renderFrames(
-                source, times, arguments.double("width")?.roundToInt(), arguments.double("height")?.roundToInt(), viewName
+                source, times, arguments.double("width")?.roundToInt(), arguments.double("height")?.roundToInt(), viewName, projection
             )
         } catch (e: Exception) {
             return error("could not render the frames: ${e.message}")
@@ -1028,6 +1044,7 @@ class KslMcpTools(
      * comes with its fix, as edit operations, where one can be worked out.
      */
     fun checkAnimationLayout(arguments: JsonObject?): CallToolResult {
+        val projection = projectionArgument(arguments) { return error(it) }
         val target = modelAndName(arguments)
         val given = arguments.string("layout")
         if ((target == null) == (given == null)) {
@@ -1041,7 +1058,7 @@ class KslMcpTools(
         val (source, problem) = diagnosticSource(arguments, document)
         if (source == null) return error(problem!!)
         val findings = try {
-            ksl.app.animation.diagnostics.LayoutDiagnostics.check(source, arguments.string("view"))
+            ksl.app.animation.diagnostics.LayoutDiagnostics.check(source, arguments.string("view"), projection)
         } catch (e: Exception) {
             return error("could not check the layout: ${e.message}")
         }

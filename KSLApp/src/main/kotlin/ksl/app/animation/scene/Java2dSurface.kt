@@ -148,16 +148,51 @@ class Java2dSurface(
                 g2.color = command.color.awt()
                 g2.font = Font(command.family ?: Font.SANS_SERIF, if (command.bold) Font.BOLD else Font.PLAIN, 1).deriveFont(size.toFloat())
                 val width = g2.fontMetrics.stringWidth(command.text).toDouble()
-                val x = px(command.x) + command.screenOffsetX - when (command.anchor) {
+                val lead = when (command.anchor) {
                     TextAnchor.START -> 0.0
                     TextAnchor.MIDDLE -> width / 2
                     TextAnchor.END -> width
                 }
+                val skew = command.skew
+                if (skew != null) {
+                    val saved = g2.transform
+                    g2.transform(java.awt.geom.AffineTransform(skew.a, skew.b, skew.c, skew.d,
+                        px(command.x) + command.screenOffsetX, py(command.y) + command.screenOffsetY))
+                    g2.drawString(command.text, (-lead).toFloat(), 0f)
+                    g2.transform = saved
+                    return
+                }
+                val x = px(command.x) + command.screenOffsetX - lead
                 g2.drawString(command.text, x.toFloat(), (py(command.y) + command.screenOffsetY).toFloat())
             }
 
             is DrawCmd.Image -> {
                 val image = images(command.ref)
+                val skew = command.skew
+                if (skew != null) {
+                    val w = len(command.width)
+                    val h = len(command.height)
+                    val x = px(command.x)
+                    val y = py(command.y)
+                    if (image == null) {
+                        val fill = command.fallbackFill ?: return
+                        val shape = Path2D.Double().apply {
+                            listOf(0.0 to 0.0, w to 0.0, w to h, 0.0 to h).forEachIndexed { i, (dx, dy) ->
+                                val (mx, my) = skew.map(dx, dy)
+                                if (i == 0) moveTo(x + mx, y + my) else lineTo(x + mx, y + my)
+                            }
+                            closePath()
+                        }
+                        g2.color = fill.awt(); g2.fill(shape)
+                        g2.color = java.awt.Color.BLACK; g2.stroke = BasicStroke(1f); g2.draw(shape)
+                        return
+                    }
+                    val saved = g2.transform
+                    g2.transform(java.awt.geom.AffineTransform(skew.a, skew.b, skew.c, skew.d, x, y))
+                    g2.drawImage(image, 0, 0, w.toInt(), h.toInt(), null)
+                    g2.transform = saved
+                    return
+                }
                 if (image == null) {
                     val fill = command.fallbackFill ?: return
                     draw(DrawCmd.Rect(command.x, command.y, command.width, command.height, fill = fill, stroke = RgbaColor.BLACK, rotation = command.rotation))

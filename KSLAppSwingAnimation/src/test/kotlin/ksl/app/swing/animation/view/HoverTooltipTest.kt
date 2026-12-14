@@ -46,4 +46,31 @@ class HoverTooltipTest {
     fun `empty space shows no tooltip`() {
         assertNull(tipAt(280.0, 60.0))
     }
+
+    @Test
+    fun `in the isometric view the pointer names what is drawn under it, the top of a block included`() {
+        canvas.projection = ksl.app.animation.layout.ViewProjection.ISOMETRIC
+        val size = canvas.replay!!.layout!!.resources.single().size
+        fun tipAtDrawn(x: Double, y: Double, z: Double): String? {
+            val (u, v) = ksl.app.animation.scene.IsoProjection.project(x, y, z)
+            return tipAt(u, v)
+        }
+        assertEquals("Pharmacist (Resource)", tipAtDrawn(400.0, 200.0, size), "the middle of the block's top")
+        assertEquals("Pharmacist (Resource)", tipAtDrawn(400.0, 200.0, 0.0))
+        assertEquals("PharmacyQ (Queue)", tipAtDrawn(150.0, 200.0, 0.0))
+        assertNull(tipAtDrawn(280.0, 60.0, 0.0))
+    }
+
+    @Test
+    fun `a refreshed layout whose first view turns isometric is framed as the isometric view`() {
+        val replay = canvas.replay!!
+        canvas.view() // framed in plan
+        val corner = ksl.app.animation.layout.LayoutPresentation(
+            views = listOf(ksl.app.animation.layout.LayoutView("Corner", projection = ksl.app.animation.layout.ViewProjection.ISOMETRIC))
+        )
+        canvas.presentation = corner
+        canvas.replaceReplay(replay)
+        val fresh = SimulationCanvas().apply { setSize(600, 400); presentation = corner; this.replay = replay }
+        assertEquals(fresh.view(), canvas.view(), "framed afresh, not on the plan's world")
+    }
 }

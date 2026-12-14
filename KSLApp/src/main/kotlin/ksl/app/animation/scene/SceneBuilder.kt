@@ -39,6 +39,7 @@ import ksl.app.animation.layout.LayoutView
 import ksl.app.animation.layout.MemberKind
 import ksl.app.animation.layout.MemberRef
 import ksl.app.animation.layout.memberKindOf
+import ksl.app.animation.layout.ViewProjection
 import ksl.app.animation.layout.WorldRect
 import ksl.app.animation.layout.areaChain
 import ksl.app.animation.layout.areaOf
@@ -98,6 +99,41 @@ class SceneBuilder(
     private val layout: AnimationLayout? = model.layout
     private val vehicleParts = VehicleSceneParts(model, style, presentation)
     private val plan = PlanProjector(options)
+    private val iso = IsometricProjector(plan)
+
+    /** How this builder draws the world: the projection [options] asks for, else its view's. */
+    val projection: ViewProjection get() = options.projection ?: view.projection
+
+    private val isometric: Boolean get() = projection == ViewProjection.ISOMETRIC
+
+    /**
+     * The floor point under the drawn point ([x], [y]): the point itself in plan, and in the isometric view the point
+     * of the floor projected there, so a viewer can tell what is under its pointer.
+     */
+    fun floorPointAt(x: Double, y: Double): Pair<Double, Double> = if (isometric) IsoProjection.floorPoint(x, y) else x to y
+
+    /**
+     * The floor points that could be under the drawn point ([x], [y]), highest first: the point itself in plan; in
+     * the isometric view, the floor point under each height from the tallest thing's down to the floor, since what
+     * is drawn there may be the top of a block or the floor behind it.
+     */
+    fun floorPointsAt(x: Double, y: Double): List<Pair<Double, Double>> {
+        if (!isometric) return listOf(x to y)
+        return (PICK_HEIGHTS downTo 0).map { i -> IsoProjection.floorPoint(x, y + tallest * i / PICK_HEIGHTS * IsoProjection.Z) }
+    }
+
+    /**
+     * How high the tallest thing reaches in the isometric view, for framing it: a block with what stands on it, or an
+     * upright glyph. A glyph is drawn its size high on screen, which is its size over [IsoProjection.Z] in height.
+     */
+    private val tallest: Double by lazy {
+        val glyph = largestMovingGlyph() / IsoProjection.Z
+        val units = layout?.resources?.maxOfOrNull { lookOf(MemberKind.RESOURCE, it.resourceName)?.height ?: it.size } ?: 0.0
+        if (units > 0.0) units + glyph else glyph
+    }
+
+    /** [box] of the floor as drawn: itself in plan, and projected with what stands on it in the isometric view. */
+    private fun drawn(box: BoundingBox): BoundingBox = if (isometric) IsoProjection.bounds(box, tallest) else box
 
     /**
      * The world rectangle a view should frame.
@@ -186,7 +222,10 @@ class SceneBuilder(
 
     /** The element labels as drawn at rest: their text and anchors are what the framing has to make room for. */
     private val elementLabels: List<DrawCmd.Text> by lazy {
-        labelCommands(STATIC_TIME, static = true).filterIsInstance<DrawCmd.Text>()
+        if (!isometric) labelCommands(STATIC_TIME, static = true).filterIsInstance<DrawCmd.Text>()
+        else labels(STATIC_TIME, static = true).mapNotNull { label ->
+            isoLabel(WorldItem.Flat(label.text, memberKindOf(label.kind)?.let { MemberRef(it, label.name) })) as? DrawCmd.Text
+        }
     }
 
     /** A small margin so glyphs at the very edge of the content are not clipped. */
@@ -379,6 +418,7 @@ class SceneBuilder(
         build(t, static = false, viewport = viewport, scale = scale)
 
     private fun build(t: Double, static: Boolean, viewport: Viewport? = null, scale: Double? = null): Scene {
+        if (isometric) return buildIsometric(t, static, viewport, scale)
         val layers = ArrayList<Layer>()
         val parts = worldParts(t, static, scale)
         val shown = Shown(parts)
@@ -395,6 +435,75 @@ class SceneBuilder(
         if (options.showLegend) legendCommands(viewport).takeIf { it.isNotEmpty() }?.let { layers.add(Layer("legend", DrawSpace.SCREEN, it)) }
         if (options.showTitle) titleCommands().takeIf { it.isNotEmpty() }?.let { layers.add(Layer("title", DrawSpace.SCREEN, it)) }
         return Scene(layers, worldBounds(), t)
+    }
+
+    /**
+     * The frame at [t] in the isometric view. First the floor, each layer of what the view shows in turn (the parts
+     * of the world projected flat, with the notes and displays written on it, the shadows and what lies on the
+     * floor); then everything that stands up, of every layer, back to front, since what is nearer hides what is
+     * behind it whatever layer it is in; then the captions, the element labels and the clock, upright at their
+     * projected places, so a block in front cannot hide them.
+     */
+    private fun buildIsometric(t: Double, static: Boolean, viewport: Viewport?, scale: Double?): Scene {
+        val layers = ArrayList<Layer>()
+        val parts = worldParts(t, static, scale)
+        val shown = Shown(parts)
+        iso.begin(parts.flatMap { (_, items) -> items.mapNotNull { (it as? WorldItem.Placed)?.obj } })
+        val over = ArrayList<Layer>()
+        val pieces = ArrayList<IsometricProjector.Piece>()
+        val captions = ArrayList<Layer>()
+        for (group in shown.groups) {
+            fun named(name: String) = if (group == null) name else "$name@${group.name}"
+            val written = ArrayList<DrawCmd>()
+            for ((name, items) in parts) {
+                val kept = items.filter { shown.draws(it, group) }
+                if (kept.isEmpty()) continue
+                when (name) {
+                    "clock" -> over.add(Layer(named(name), DrawSpace.WORLD, kept.filterIsInstance<WorldItem.Flat>().map { iso.flat(it.cmd) }))
+                    "labels" -> over.add(Layer(named(name), DrawSpace.WORLD, kept.filterIsInstance<WorldItem.Flat>().map { isoLabel(it) }))
+                    else -> {
+                        val floor = ArrayList<DrawCmd>()
+                        for (item in kept) when (item) {
+                            is WorldItem.Flat -> when {
+                                item.cmd is DrawCmd.Text && item.follows != null -> written.add(iso.flat(item.cmd))
+                                // Notes and displays are written on the floor, so they keep the spacing they have in plan.
+                                name == "background" || name == "displays" -> floor.add(iso.flat(item.cmd, textOnFloor = true))
+                                else -> floor.add(iso.flat(item.cmd))
+                            }
+                            is WorldItem.Placed -> {}
+                        }
+                        val placed = iso.place(kept.mapNotNull { (it as? WorldItem.Placed)?.obj })
+                        floor.addAll(placed.floor)
+                        pieces.addAll(placed.pieces)
+                        written.addAll(placed.captions)
+                        if (floor.isNotEmpty()) layers.add(Layer(named(name), DrawSpace.WORLD, floor))
+                    }
+                }
+            }
+            if (written.isNotEmpty()) captions.add(Layer(named("captions"), DrawSpace.WORLD, written))
+        }
+        if (pieces.isNotEmpty()) layers.add(Layer("objects", DrawSpace.WORLD, iso.sorted(pieces)))
+        layers.addAll(captions)
+        layers.addAll(over)
+        shown.collapsedCommands(static).takeIf { it.isNotEmpty() }?.let { cmds -> layers.add(Layer("collapsedAreas", DrawSpace.WORLD, cmds.map { iso.flat(it) })) }
+        if (options.showLegend) legendCommands(viewport).takeIf { it.isNotEmpty() }?.let { layers.add(Layer("legend", DrawSpace.SCREEN, it)) }
+        if (options.showTitle) titleCommands().takeIf { it.isNotEmpty() }?.let { layers.add(Layer("title", DrawSpace.SCREEN, it)) }
+        return Scene(layers, drawn(worldBounds()), t)
+    }
+
+    /**
+     * An element's label in the isometric view: at its projected anchor, raised to the top of a resource's block or
+     * of a mover's glyph, so it sits over what it names rather than on the floor under it.
+     */
+    private fun isoLabel(item: WorldItem.Flat): DrawCmd {
+        val text = item.cmd as? DrawCmd.Text ?: return iso.flat(item.cmd)
+        val owner = item.owner
+        val lift = when (owner?.kind) {
+            MemberKind.RESOURCE -> layout?.resources?.firstOrNull { it.resourceName == owner.name }?.let { lookOf(MemberKind.RESOURCE, it.resourceName)?.height ?: it.size } ?: 0.0
+            MemberKind.MOVABLE_RESOURCE -> layout?.movableResources?.firstOrNull { it.name == owner.name }?.size?.let { it / IsoProjection.Z } ?: 0.0
+            else -> 0.0
+        }
+        return iso.flat(text, lift)
     }
 
     /**
@@ -441,7 +550,10 @@ class SceneBuilder(
     }
 
     /** The world rectangle this builder's view frames: its frame, its area's region, or else the whole world. */
-    fun viewWorld(): BoundingBox {
+    fun viewWorld(): BoundingBox = drawn(viewFloor())
+
+    /** The rectangle of the floor this builder's view frames, in plan. */
+    private fun viewFloor(): BoundingBox {
         view.frame?.let { return BoundingBox(it.minX, it.minY, it.maxX, it.maxY) }
         val l = layout ?: return worldBounds()
         val r = view.area?.let { presentation.regionOf(it, l) } ?: return worldBounds()
@@ -1937,6 +2049,9 @@ class SceneBuilder(
     }
 
     companion object {
+        /** How many heights above the floor the isometric view tries when it looks for what is under a point. */
+        private const val PICK_HEIGHTS = 8
+
         /** The largest share of a panel's width given to the legend's column. */
         const val MAX_LEGEND_SHARE = 0.28
 

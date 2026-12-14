@@ -385,4 +385,45 @@ class LayoutDiagnosticsTest {
         assertTrue(LayoutCheck.OUTSIDE_ITS_AREA !in turned, "turned, it lies within its area: $turned")
         assertTrue(LayoutCheck.ELEMENTS_OVERLAP in turned, "turned, it runs under the lathe: $turned")
     }
+
+    @Test
+    @DisplayName("hidden-behind: judged in the isometric view, a queue standing right behind its machine's block")
+    fun hiddenBehindInTheIsometricView() {
+        // The queue's head sits just behind the cutter's far corner, so seen from the near corner the block covers it.
+        val behind = clean.queue("Cutter:Q") { it.copy(position = LayoutPoint(222.0, 172.0), growthDegrees = 225.0) }
+        fun hidden(layout: AnimationLayout, projection: ksl.app.animation.layout.ViewProjection?) =
+            LayoutDiagnostics.check(AnimationSource(layout, AnimationTraceHeader(), run()), projection = projection)
+                .filter { it.check == LayoutCheck.HIDDEN_BEHIND }
+        val found = hidden(behind, ksl.app.animation.layout.ViewProjection.ISOMETRIC).single()
+        assertEquals("queue" to "Cutter:Q", found.kind to found.name)
+        assertEquals("Cutter", found.other)
+        assertEquals(1.0, found.time, "first seen when the part joins the queue")
+        assertEquals(emptyList(), hidden(behind, null), "plan view hides nothing behind anything")
+        assertEquals(emptyList(), hidden(clean, ksl.app.animation.layout.ViewProjection.ISOMETRIC), "a queue in front of its machine is seen")
+        val view = ksl.app.animation.layout.LayoutView("Corner", projection = ksl.app.animation.layout.ViewProjection.ISOMETRIC)
+        val byView = LayoutDiagnostics.check(
+            AnimationSource(behind, AnimationTraceHeader(), run(), presentation = ksl.app.animation.layout.LayoutPresentation(views = listOf(view))),
+            view = "Corner",
+        )
+        assertTrue(byView.any { it.check == LayoutCheck.HIDDEN_BEHIND }, "a view stating isometric is judged isometric")
+    }
+
+    @Test
+    @DisplayName("a view stating isometric is judged by the plan checks exactly as in plan; only hidden-behind is added")
+    fun anIsometricViewKeepsThePlanChecks() {
+        // Two machines with long names closing in on each other: whether their labels collide depends on the framing,
+        // and between these gaps they begin to.
+        for (gap in 30..50) {
+            val layout = clean.resourceAt("Polisher", 250.0 + gap, 200.0).copy(labels = clean.labels + listOf(
+                ElementLabel(ElementKind.RESOURCE, "Cutter", text = "Cutter of the long name"),
+                ElementLabel(ElementKind.RESOURCE, "Polisher", text = "Polisher of the long name"),
+            ))
+            fun judged(projection: ksl.app.animation.layout.ViewProjection) = LayoutDiagnostics.check(
+                AnimationSource(layout, AnimationTraceHeader(), run(), presentation = ksl.app.animation.layout.LayoutPresentation(
+                    views = listOf(ksl.app.animation.layout.LayoutView("Corner", projection = projection)))),
+                view = "Corner",
+            ).filter { it.check != LayoutCheck.HIDDEN_BEHIND }.map { it.key }
+            assertEquals(judged(ksl.app.animation.layout.ViewProjection.PLAN), judged(ksl.app.animation.layout.ViewProjection.ISOMETRIC), "gap $gap")
+        }
+    }
 }

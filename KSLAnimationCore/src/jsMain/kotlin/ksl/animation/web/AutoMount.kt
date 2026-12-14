@@ -18,6 +18,7 @@
 
 package ksl.animation.web
 
+import ksl.app.animation.layout.ViewProjection
 import ksl.app.animation.style.RgbaColor
 import kotlinx.browser.document
 import org.w3c.dom.HTMLElement
@@ -52,6 +53,8 @@ import org.w3c.dom.get
  *  - `data-ksl-assets`    URL prefix for the layout's relative image references
  *  - `data-ksl-background` a hex page color behind the animation
  *  - `data-ksl-view`      the name of the layout's view to show (default: its home view, the first listed)
+ *  - `data-ksl-projection` `isometric` or `plan` to draw the view that way (default: as the view says, plan
+ *                         for a layout with no views)
  */
 fun main() {
     if (document.readyState.toString() == "loading") {
@@ -59,6 +62,13 @@ fun main() {
     } else {
         mountAll()
     }
+}
+
+/** The projection a `data-ksl-projection` value names, or null for none or a value it does not know. */
+internal fun projectionOf(value: String?): ViewProjection? = when (value?.trim()?.lowercase()) {
+    "isometric" -> ViewProjection.ISOMETRIC
+    "plan" -> ViewProjection.PLAN
+    else -> null
 }
 
 /** Mounts a player into every element carrying a `data-ksl-trace` attribute. */
@@ -97,6 +107,7 @@ private fun mount(element: HTMLElement) {
         assetBase = element.getAttribute("data-ksl-assets"),
         background = element.getAttribute("data-ksl-background")?.let { RgbaColor.parse(it) } ?: RgbaColor.WHITE,
         view = element.getAttribute("data-ksl-view"),
+        projection = projectionOf(element.getAttribute("data-ksl-projection")),
     )
 
     val player = KslAnimationPlayer(element, options)

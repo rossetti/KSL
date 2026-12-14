@@ -74,4 +74,22 @@ class Java2dSurfaceRotationTest {
         assertEquals(black, turned.getRGB(50, 65))
         assertEquals(white, turned.getRGB(35, 50))
     }
+
+    @Test
+    fun aSkewedImageOrLineLiesAlongTheSkew() {
+        // Width along (1, 1), height along (-1, 1): a 30 by 10 box from (40, 20) becomes a slanted strip.
+        val floor = Skew(1.0, 1.0, -1.0, 1.0)
+        val strip = draw(DrawCmd.Image(40.0, 20.0, Extent.px(30.0), Extent.px(10.0), "absent.png", fallbackFill = RgbaColor.BLACK, skew = floor))
+        assertEquals(black, strip.getRGB(55, 40), "a point along the slant, inside the strip")
+        assertEquals(white, strip.getRGB(68, 22), "a point where the unskewed box would have been")
+        val red = BufferedImage(30, 10, BufferedImage.TYPE_INT_ARGB).apply { for (x in 0 until 30) for (y in 0 until 10) setRGB(x, y, 0xffff0000.toInt()) }
+        val picture = draw(DrawCmd.Image(40.0, 20.0, Extent.px(30.0), Extent.px(10.0), "red.png", skew = floor), images = { red })
+        assertEquals(0xffff0000.toInt(), picture.getRGB(55, 40), "a loaded picture is skewed the same way")
+        assertEquals(white, picture.getRGB(68, 22))
+        val line = draw(DrawCmd.Text(20.0, 20.0, "MMMMMMMMMM", RgbaColor.BLACK, size = Extent.px(14.0), skew = floor))
+        val along = (0 until 50).count { d -> line.getRGB(20 + d, 18 + d) != white || line.getRGB(21 + d, 18 + d) != white }
+        val across = (20 until 50).count { d -> line.getRGB(20 + d, 12) != white }
+        org.junit.jupiter.api.Assertions.assertTrue(along > 10, "the text runs down the slant: $along")
+        assertEquals(0, across, "and not across the page, where the line would run unskewed")
+    }
 }

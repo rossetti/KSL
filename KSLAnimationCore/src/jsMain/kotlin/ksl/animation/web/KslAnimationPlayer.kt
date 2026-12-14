@@ -18,6 +18,7 @@
 
 package ksl.animation.web
 
+import ksl.app.animation.layout.ViewProjection
 import ksl.app.animation.geom.ViewTransform
 import ksl.app.animation.scene.SceneOptions
 import ksl.app.animation.scene.SceneRenderer
@@ -52,6 +53,8 @@ internal data class PlayerOptions(
     val background: RgbaColor = RgbaColor.WHITE,
     /** The name of the layout's view to show; null, or a name the layout has no view of, shows its home view. */
     val view: String? = null,
+    /** Plan or isometric in place of the shown view's own projection; null draws the view's. */
+    val projection: ViewProjection? = null,
 )
 
 /**
@@ -133,7 +136,7 @@ internal class KslAnimationPlayer(
         val presentation = source.presentation
         val shown = options.view?.let { presentation.view(it) } ?: presentation.initialView()
         val b = SceneBuilder(
-            replay, SceneOptions(showLegend = options.showLegend, showAssignments = options.showAssignments),
+            replay, SceneOptions(showLegend = options.showLegend, showAssignments = options.showAssignments, projection = options.projection),
             presentation = presentation, view = shown,
         )
         builder = b

@@ -29,6 +29,7 @@ import ksl.app.animation.layout.LayoutPresentation
 import ksl.app.animation.layout.LayoutView
 import ksl.app.animation.layout.MemberKind
 import ksl.app.animation.layout.MemberRef
+import ksl.app.animation.layout.ViewProjection
 import ksl.app.animation.layout.memberRefOf
 import ksl.app.animation.layout.areaOf
 import ksl.app.animation.layout.memberRefs
@@ -38,6 +39,7 @@ import ksl.app.animation.replay.ReplayModel
 import ksl.app.animation.replay.TraceFacts
 import ksl.app.animation.scene.DrawCmd
 import ksl.app.animation.scene.Extent
+import ksl.app.animation.scene.IsoProjection
 import ksl.app.animation.scene.ObjectKind
 import ksl.app.animation.scene.PlacedObject
 import ksl.app.animation.scene.SceneBuilder
@@ -106,6 +108,9 @@ enum class LayoutCheck(val id: String, val title: String) {
 
     /** Something lies inside an area's region but is not in the area, so it vanishes when the area is collapsed. */
     INSIDE_ANOTHER_AREA("inside-another-area", "a thing inside an area it is not in"),
+
+    /** In the isometric view, something stands behind a resource's raised block and cannot be seen. */
+    HIDDEN_BEHIND("hidden-behind", "something hidden behind a block in the isometric view"),
 }
 
 /**
@@ -194,12 +199,17 @@ object LayoutDiagnostics {
      * the run, without the elements, labels and read-outs its hidden layers and collapsed areas leave out of the
      * picture.
      *
+     * The layout is judged in the view's projection, or in [projection] when that is given, plan when neither says.
+     * Judged isometric, it is also checked for things hidden behind a resource's raised block, which only that view
+     * draws.
+     *
      * @throws IllegalArgumentException when the layout has no view named [view]
      */
-    fun check(source: AnimationSource, view: String? = null): List<LayoutFinding> {
+    fun check(source: AnimationSource, view: String? = null, projection: ViewProjection? = null): List<LayoutFinding> {
         val layout = source.layout ?: return emptyList()
         val shown = view?.let { requireNotNull(source.presentation.view(it)) { "the layout has no view named '$it'" } }
-        return Checker(layout, ReplayModel.build(source), TraceFacts.of(source.events.asSequence()), source.presentation, shown)
+        val judged = projection ?: shown?.projection ?: ViewProjection.PLAN
+        return Checker(layout, ReplayModel.build(source), TraceFacts.of(source.events.asSequence()), source.presentation, shown, judged)
             .findings()
     }
 
@@ -240,9 +250,13 @@ object LayoutDiagnostics {
         val layout: AnimationLayout, val replay: ReplayModel, val facts: TraceFacts,
         val presentation: LayoutPresentation = LayoutPresentation(),
         val shown: LayoutView? = null,
+        val projection: ViewProjection = ViewProjection.PLAN,
     ) {
         // Without a view, the whole layout: every layer, every area expanded.
-        val builder = SceneBuilder(replay, SceneOptions(showLegend = false), presentation = presentation, view = shown ?: LayoutView(""))
+        // The plan checks measure the layout as plan view frames it, whatever the view's projection.
+        val builder = SceneBuilder(
+            replay, SceneOptions(showLegend = false, projection = ViewProjection.PLAN), presentation = presentation, view = shown ?: LayoutView("")
+        )
         val view: ViewTransform = builder.homeView(VIEW_WIDTH, VIEW_HEIGHT)
         val out = ArrayList<LayoutFinding>()
 
@@ -291,7 +305,60 @@ object LayoutDiagnostics {
             queueLengths()
             missingRoutes()
             areaMembers()
+            if (projection == ViewProjection.ISOMETRIC) hiddenBehind()
             return out.distinctBy { it.key }
+        }
+
+        // ── the isometric view ──────────────────────────────────────────────────────────────────────────
+
+        /**
+         * A thing standing, or lying on the floor, behind a nearer resource's raised block, so that the block covers
+         * nearly all of it in the isometric view. What a resource holds stands on its block and is not judged; nor
+         * are a resource's own units, which stand side by side.
+         */
+        fun hiddenBehind() {
+            for ((t, objects) in frames) {
+                val blocks = objects.filter { it.kind == ObjectKind.RESOURCE_UNIT }.map { it to blockOutline(it) }
+                if (blocks.isEmpty()) continue
+                for (o in objects) {
+                    if (o.kind !in JUDGED_BEHIND) continue
+                    val (kind, name) = ownerWords(o)
+                    val depth = o.x + o.y
+                    val (u, v) = IsoProjection.project(o.x, o.y, o.z)
+                    val half = o.width / 2
+                    val standing = o.kind != ObjectKind.STATION && o.kind != ObjectKind.LOCATION
+                    // The glyph as drawn: standing on its point, or lying flat about it.
+                    val top = if (standing) v - o.width else v - half
+                    val samples = (0 until SAMPLES).flatMap { i -> (0 until SAMPLES).map { j ->
+                        (u - half + o.width * (i + 0.5) / SAMPLES) to (top + o.width * (j + 0.5) / SAMPLES)
+                    } }
+                    for ((unit, outline) in blocks) {
+                        if (unit.x + unit.y <= depth + 1e-9) continue
+                        val covered = samples.count { (x, y) -> inside(outline, x, y) }
+                        if (covered < HIDDEN_SHARE * samples.size) continue
+                        val resource = unit.parent!!.removePrefix("resource/")
+                        add(
+                            LayoutCheck.HIDDEN_BEHIND, FindingSeverity.WARNING, kind, name,
+                            "In the isometric view, $kind '$name' is hidden behind resource $resource's block, which " +
+                                "stands nearer the viewer; move one of them, or lower the block's height.",
+                            other = resource, time = t
+                        )
+                        break
+                    }
+                }
+            }
+        }
+
+        /** The words for what [o] shows: its queue, storage, station, location, mover or transporter, or its entity type. */
+        fun ownerWords(o: PlacedObject): Pair<String, String> {
+            val key = o.parent ?: o.id
+            val kind = key.substringBefore('/')
+            val name = key.substringAfter('/').substringBefore('/')
+            return when (kind) {
+                "queue", "storage", "station", "location", "transporter" -> kind to name
+                "mover" -> "mover" to name
+                else -> "entity type" to (o.objectClass ?: key)
+            }
         }
 
         // ── areas ───────────────────────────────────────────────────────────────────────────────────────
@@ -718,6 +785,53 @@ object LayoutDiagnostics {
         fun union(o: Box): Box = Box(min(x0, o.x0), min(y0, o.y0), max(x1, o.x1), max(y1, o.y1))
         fun overlaps(o: Box, by: Double): Boolean =
             min(x1, o.x1) - max(x0, o.x0) > by && min(y1, o.y1) - max(y0, o.y0) > by
+    }
+
+    /** What the isometric view draws standing up or on the floor, and could hide behind a block. */
+    private val JUDGED_BEHIND = setOf(
+        ObjectKind.QUEUE_MEMBER, ObjectKind.STORAGE_MEMBER, ObjectKind.ENTITY, ObjectKind.NETWORK_ENTITY,
+        ObjectKind.AGENT, ObjectKind.MOVER, ObjectKind.TRANSPORTER, ObjectKind.STATION, ObjectKind.LOCATION,
+    )
+
+    /** How many points each way a glyph is sampled at, and the share of them a block must cover to hide it. */
+    private const val SAMPLES = 5
+    private const val HIDDEN_SHARE = 0.8
+
+    /** A resource unit's block, as the isometric view draws it: the outline of its footprint and its top, projected. */
+    private fun blockOutline(o: PlacedObject): List<Pair<Double, Double>> {
+        val h = o.height.takeIf { it > 0.0 && it.isFinite() } ?: o.width
+        val turn = o.heading ?: 0.0
+        val c = cos(turn)
+        val s = sin(turn)
+        val half = o.width / 2
+        val corners = listOf(-half to -half, half to -half, half to half, -half to half).map { (dx, dy) ->
+            (o.x + dx * c - dy * s) to (o.y + dx * s + dy * c)
+        }
+        return hull(corners.flatMap { (x, y) -> listOf(IsoProjection.project(x, y, 0.0), IsoProjection.project(x, y, h)) })
+    }
+
+    /** The convex hull of [points], counter-clockwise (the monotone chain). */
+    private fun hull(points: List<Pair<Double, Double>>): List<Pair<Double, Double>> {
+        val p = points.distinct().sortedWith(compareBy({ it.first }, { it.second }))
+        if (p.size < 3) return p
+        fun cross(o: Pair<Double, Double>, a: Pair<Double, Double>, b: Pair<Double, Double>) =
+            (a.first - o.first) * (b.second - o.second) - (a.second - o.second) * (b.first - o.first)
+        val lower = ArrayList<Pair<Double, Double>>()
+        for (q in p) { while (lower.size >= 2 && cross(lower[lower.size - 2], lower.last(), q) <= 0) lower.removeAt(lower.size - 1); lower.add(q) }
+        val upper = ArrayList<Pair<Double, Double>>()
+        for (q in p.asReversed()) { while (upper.size >= 2 && cross(upper[upper.size - 2], upper.last(), q) <= 0) upper.removeAt(upper.size - 1); upper.add(q) }
+        return lower.dropLast(1) + upper.dropLast(1)
+    }
+
+    /** Whether ([x], [y]) lies inside the convex [outline], counter-clockwise. */
+    private fun inside(outline: List<Pair<Double, Double>>, x: Double, y: Double): Boolean {
+        if (outline.size < 3) return false
+        for (i in outline.indices) {
+            val a = outline[i]
+            val b = outline[(i + 1) % outline.size]
+            if ((b.first - a.first) * (y - a.second) - (b.second - a.second) * (x - a.first) < 0) return false
+        }
+        return true
     }
 
     /** The box round what the object covers on the floor; a storage or resource unit its appearance turns, turned. */

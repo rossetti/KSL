@@ -197,4 +197,35 @@ class McpAnimationFramesTest {
         val badView = tools.checkAnimationLayout(buildJsonObject { put("layout", layout); put("view", "Nope") })
         assertEquals(true, badView.isError)
     }
+
+    @Test
+    fun theFramesThePageAndTheCheckTakeAProjection() {
+        val busy = busiestTime()
+        fun frame(projection: String?): java.awt.image.BufferedImage {
+            val reply = tools.renderAnimationFrames(buildJsonObject {
+                put("resultId", resultId); putJsonArray("times") { add(busy) }
+                projection?.let { put("projection", it) }
+            })
+            assertEquals(false, reply.isError ?: false, reply.content.toString())
+            return ImageIO.read(framePaths().single().toFile())
+        }
+        val plan = frame(null)
+        val asPlan = frame("plan")
+        val corner = frame("isometric")
+        fun differing(a: java.awt.image.BufferedImage, b: java.awt.image.BufferedImage): Int {
+            var n = 0
+            for (y in 0 until minOf(a.height, b.height)) for (x in 0 until minOf(a.width, b.width)) if (a.getRGB(x, y) != b.getRGB(x, y)) n++
+            return n
+        }
+        assertEquals(0, differing(plan, asPlan), "plan is the default with no views")
+        assertTrue(differing(plan, corner) > 500, "isometric draws the run from above a corner")
+
+        for (call in listOf<(kotlinx.serialization.json.JsonObject) -> io.modelcontextprotocol.kotlin.sdk.types.CallToolResult>(
+            { tools.renderAnimationFrames(it) }, { tools.renderAnimationHtml(it) }, { tools.checkAnimationLayout(it) },
+        )) {
+            val bad = call(buildJsonObject { put("resultId", resultId); put("projection", "oblique") })
+            assertEquals(true, bad.isError)
+            assertTrue("'projection' must be \"plan\" or \"isometric\"" in bad.content.toString(), bad.content.toString())
+        }
+    }
 }
