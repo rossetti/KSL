@@ -31,6 +31,8 @@ import ksl.service.capability.run.BundleDirectoryWatcher
 import ksl.service.capability.run.BundleRegistry
 import ksl.service.config.ServerConfig
 import ksl.service.config.ServerConfigToml
+import ksl.service.config.ServerWorkspace
+import ksl.app.settings.UserSettingsStore
 import ksl.service.store.ArtifactStore
 import ksl.service.store.ArtifactUrls
 import ksl.service.store.ResultStore
@@ -110,14 +112,17 @@ private fun runServer() {
     if (config.simEnabled()) {
         val registry = BundleRegistry.empty()
         ready.set(false) // not ready until the initial bundle scan completes
-        val watcher = BundleDirectoryWatcher(registry, config.bundleDirs(), config.pollInterval())
+        // The workspace the server works in: the user's at startup, then wherever set_workspace moves it. The
+        // bundle folders, run output and cached results all follow it.
+        val workspace = ServerWorkspace(UserSettingsStore().activeWorkspace())
+        val watcher = BundleDirectoryWatcher(registry, { config.bundleDirs(workspace.current()) }, config.pollInterval())
         watcher.scanOnce()
         ready.set(true)
         val watcherScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         watcher.start(watcherScope)
 
         val resultStore = ResultStore(
-            config.resultCacheDir(),
+            { config.resultCacheDir(workspace.current()) },
             config.cache.maxMemoryBytes,
             config.cache.maxDiskEntries,
             config.cache.maxDiskBytes,
@@ -125,7 +130,7 @@ private fun runServer() {
         // The base URL is baked into the store so every artifact ref it lists carries an openable
         // link, whichever tool produced it — rather than each call site remembering to add one.
         val store = ArtifactStore(
-            config.outputRoot(),
+            { config.outputRoot(workspace.current()) },
             ArtifactUrls.baseUrl(config.bindHost(), config.mcpPort()),
         )
         artifactStore = store
@@ -135,6 +140,7 @@ private fun runServer() {
             store,
             maxConcurrentJobs = config.server.maxConcurrentJobs,
             runDeadline = config.runDeadline(),
+            workspace = workspace,
         )
         capabilities += SimMcpCapability(kslTools, registry, usage.recorderFor("sim"))
         cleanups += {

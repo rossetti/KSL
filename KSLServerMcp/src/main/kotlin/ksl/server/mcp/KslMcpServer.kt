@@ -1710,9 +1710,14 @@ object KslMcpServer {
         add(
             name = "set_workspace",
             description = "Set the active KSL working directory. Persists to ~/.ksl/settings.toml, the same " +
-                "setting the other KSL apps use, so the change applies everywhere. The directory must already " +
-                "exist (this does not create it). Returns structuredContent {workspace, appDir, previous}. " +
-                "Tell the user the new location and that subsequent reports/data will be written there.",
+                "setting the other KSL apps use. The directory must already exist (this does not create it). " +
+                "Within a few seconds the server offers the bundles in the new workspace's bundles/ and " +
+                "<appDir>/bundles/ folders instead of the old workspace's; new runs write their output, " +
+                "reports and cached results under appDir, and list_results lists the new workspace's results " +
+                "(a server configured with fixed bundle, output or cache folders keeps those). A run already " +
+                "cached is answered from where it was first run; pass useCache=false to run it again here. " +
+                "Earlier results stay in the old workspace, found by resultId until the server restarts. Returns " +
+                "structuredContent {workspace, appDir, previous}. Tell the user the new location.",
             inputSchema = ToolSchema(
                 properties = buildJsonObject {
                     putJsonObject("path") {

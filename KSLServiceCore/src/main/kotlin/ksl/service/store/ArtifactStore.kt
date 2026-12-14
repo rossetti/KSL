@@ -28,27 +28,53 @@ import java.nio.file.Path
  * [outputDirFor], and its rendered `artifacts/` (reports, plot images, exports)
  * under [dirFor], both at `<root>/<resultId>/`.
  *
- * In the servers [root] is the KSLWork workspace work folder
+ * In the servers the root is the KSLWork workspace work folder
  * (`ServerConfig.outputRoot()` → `KSLWork/KSLServer/runs/`), the same layout
  * the desktop apps write into — **not** `~/.ksl`, which stays settings + the
  * `ResultStore` JSON cache only. Because this is now a separate root from
  * `ResultStore`, evicting a cached result JSON does not delete its workspace
  * work; the workspace accumulates run output as it does for the desktop apps.
  *
+ * The root may be given as a function, looked up on each use, so a server whose workspace changes writes
+ * new runs into the new workspace ([beginRun]); a result written under an earlier root is still found there
+ * (see [WorkspaceRoots]).
+ *
  * Path resolution is normalized and confined to the artifacts directory, so a
  * hostile artifact name cannot escape the root.
  *
- * @param root the work-output root (defaults to [ResultStore.defaultDir] for
- *   tests/in-process use); servers pass `ServerConfig.outputRoot()`.
+ * @param rootOf the work-output root, looked up on each use; servers pass
+ *   the output root of the server's current workspace as a function, so the root follows it.
  * @param baseUrl the address this server is reachable at (see [ArtifactUrls.baseUrl]),
  *   used to stamp an openable [ArtifactRef.url] on every listed artifact. Null — the
  *   default — for in-process and test use, where there is no server to link to; the
  *   refs then carry `path` alone, exactly as before.
  */
 class ArtifactStore(
-    private val root: Path = ResultStore.defaultDir(),
+    private val rootOf: () -> Path,
     private val baseUrl: String? = null,
 ) {
+    /**
+     * A store with one fixed [root] (defaults to [ResultStore.defaultDir] for tests and in-process use).
+     */
+    constructor(root: Path = ResultStore.defaultDir(), baseUrl: String? = null) : this({ root }, baseUrl)
+
+    private val myRoots = WorkspaceRoots(rootOf)
+
+    /**
+     * Records that [resultId] is being run now, so its output, artifacts and description go under the current
+     * root, even when an earlier workspace holds a folder for the same id (ids are content hashes, so a rerun of
+     * the same configuration has the same one). Call it when a run starts, before asking for its folders.
+     */
+    fun beginRun(resultId: String) {
+        myRoots.begin(resultId)
+    }
+
+    /** Undoes [beginRun] for a run that did not start or failed, so an earlier copy of the result is found again. */
+    fun abandonRun(resultId: String) {
+        myRoots.abandon(resultId)
+    }
+
+    private fun rootFor(resultId: String): Path = myRoots.rootFor(resultId)
 
     /** The artifacts directory for [resultId], created on demand. */
     fun dirFor(resultId: String): Path =
@@ -58,7 +84,7 @@ class ArtifactStore(
      *  content-hash folder is self-explaining to someone browsing the filesystem. Best-effort; I/O errors swallowed. */
     fun writeMeta(resultId: String, meta: String) {
         runCatching {
-            val dir = Files.createDirectories(root.resolve(resultId))
+            val dir = Files.createDirectories(rootFor(resultId).resolve(resultId))
             Files.writeString(dir.resolve(META), meta)
         }
     }
@@ -72,7 +98,7 @@ class ArtifactStore(
      * it, and readers tolerate its absence.
      */
     fun outputDirFor(resultId: String): Path =
-        root.resolve(resultId).resolve(OUTPUT)
+        rootFor(resultId).resolve(resultId).resolve(OUTPUT)
 
     /**
      * Every artifact recorded for [resultId] as wire refs, ordered by name; an
@@ -112,7 +138,7 @@ class ArtifactStore(
     }
 
     private fun artifactsDir(resultId: String): Path =
-        root.resolve(resultId).resolve(ARTIFACTS)
+        rootFor(resultId).resolve(resultId).resolve(ARTIFACTS)
 
     private fun mediaTypeOf(f: Path): String =
         when (f.fileName.toString().substringAfterLast('.', "").lowercase()) {

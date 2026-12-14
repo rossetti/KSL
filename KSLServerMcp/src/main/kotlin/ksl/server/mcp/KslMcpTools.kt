@@ -146,7 +146,13 @@ class KslMcpTools(
     private val settingsStore: ksl.app.settings.UserSettingsStore = ksl.app.settings.UserSettingsStore(),
     maxConcurrentJobs: Int = Runtime.getRuntime().availableProcessors(),
     runDeadline: kotlin.time.Duration? = null,
+    // The workspace the server works in, when it is a server: the stores and the bundle watcher follow the same
+    // one, and set_workspace moves it. Without one (in-process use) the settings store's active workspace is used.
+    private val workspace: ksl.service.config.ServerWorkspace? = null,
 ) : AutoCloseable {
+
+    /** The workspace now: the server's, else the user's active one. */
+    private fun workspaceNow(): java.nio.file.Path = workspace?.current() ?: settingsStore.activeWorkspace()
 
     /** Hard cap on a single variate-generation request; guards against runaway samples. */
     private val MAX_VARIATES = 10_000
@@ -161,7 +167,7 @@ class KslMcpTools(
      * outputs (`ServerConfig.SERVER_APP_FOLDER`) — not a separate one. `~/.ksl/` stays settings-only.
      */
     private fun workspaceAppDir(sub: String): java.nio.file.Path {
-        val appDir = ksl.app.session.AppWorkspacePaths.appWorkspaceDir(settingsStore.activeWorkspace(), ServerConfig.SERVER_APP_FOLDER)
+        val appDir = ksl.app.session.AppWorkspacePaths.appWorkspaceDir(workspaceNow(), ServerConfig.SERVER_APP_FOLDER)
         val dir = appDir.resolve(sub)
         java.nio.file.Files.createDirectories(dir)
         return dir
@@ -535,6 +541,7 @@ class KslMcpTools(
         val resultId = "layout-" + ResultStore.sha256(
             layoutText + "|" + (bundleId ?: "") + "|" + (modelId ?: "") + "|" + (widthPx ?: "") + "|" + (heightPx ?: "")
         ).take(16)
+        artifactStore.beginRun(resultId) // drawn now, so into the current workspace
         val pngPath = artifactStore.dirFor(resultId).resolve("layout.png")
         try {
             ksl.service.capability.render.AnimationLayoutRenderer.renderToPng(layout, pngPath, modelEvents, widthPx, heightPx)
@@ -820,7 +827,7 @@ class KslMcpTools(
     // ── a model's working layouts and their versions ──────────────────────────────────────────────
 
     /** A model's working layouts, in the workspace folder the animation app opens them from, and their versions. */
-    private val layoutBench = ksl.service.capability.layout.LayoutWorkbench({ settingsStore.activeWorkspace() }, documentStore)
+    private val layoutBench = ksl.service.capability.layout.LayoutWorkbench({ workspaceNow() }, documentStore)
 
     /** The model and layout name every working-layout tool takes, or the error to return. */
     private fun modelAndName(arguments: JsonObject?): Pair<String, String>? {
@@ -1367,14 +1374,18 @@ class KslMcpTools(
         // An animation trace is requested when the config names a trace file; redirect it into the
         // result's artifact dir (preserving the chosen filename) so get_artifact returns the .atf.
         // The attachment writes animationTraceFile verbatim, so the server owns the location.
-        val traceArtifact = config.tracingConfig.animationTraceFile
-            ?.let { artifactStore.dirFor(resultId).resolve(java.nio.file.Path.of(it).fileName.toString()) }
+        val traceName = config.tracingConfig.animationTraceFile?.let { java.nio.file.Path.of(it).fileName.toString() }
         // Redirect output into the server-owned per-result dir when the run produces any managed
         // output: Welch/trace reports OR a KSL database (for analysis) OR an animation trace.
-        val capturesOutput = reportRequest != null || config.outputConfig.enableKSLDatabase || traceArtifact != null
-        val captureDir = if (capturesOutput) artifactStore.outputDirFor(resultId) else null
+        val capturesOutput = reportRequest != null || config.outputConfig.enableKSLDatabase || traceName != null
         val cached = try {
             IncrementalRunCache.run(resultStore, json, config, useCache, salt) { cfg ->
+                // Only a run that executes is begun, and its folders are resolved after that: a cached answer keeps
+                // its folders where they were written, and a run after a change of workspace writes into the new one.
+                artifactStore.beginRun(resultId)
+                resultStore.beginRun(resultId)
+                val traceArtifact = traceName?.let { artifactStore.dirFor(resultId).resolve(it) }
+                val captureDir = if (capturesOutput) artifactStore.outputDirFor(resultId) else null
                 var runCfg = if (captureDir != null) {
                     cfg.copy(outputConfig = cfg.outputConfig.copy(outputDirectory = captureDir.toString()))
                 } else cfg
@@ -1389,12 +1400,20 @@ class KslMcpTools(
                 result.toDto().withArtifacts(artifactStore.list(resultId))
             }
         } catch (e: JobAtCapacityException) {
+            abandonRun(resultId)
             return error("server is at capacity (${e.limit} concurrent jobs); try again shortly")
         } catch (e: Exception) {
+            abandonRun(resultId)
             return error("run failed: ${e.message}")
         }
         if (capturesOutput) writeRunMeta(cached) // annotate the content-hash run folder (discoverability)
         return runResult(cached, warnings)
+    }
+
+    /** A run that did not start or failed: an earlier copy of its result is found again. */
+    private fun abandonRun(resultId: String) {
+        artifactStore.abandonRun(resultId)
+        resultStore.abandonRun(resultId)
     }
 
     /** Writes a human-readable `meta.json` into a run's result folder so the content-hash directory is
@@ -1808,10 +1827,17 @@ class KslMcpTools(
     ): CallToolResult {
         val cached = try {
             resultStore.cachedRun(key, kind, request, useCache) {
-                json.encodeToJsonElement(
-                    RunResultDto.serializer(),
-                    produce().toDto().withArtifacts(artifactStore.list(key)),
-                )
+                // Only a run that executes is begun: a cached answer keeps its folders where they were written.
+                artifactStore.beginRun(key)
+                try {
+                    json.encodeToJsonElement(
+                        RunResultDto.serializer(),
+                        produce().toDto().withArtifacts(artifactStore.list(key)),
+                    )
+                } catch (e: Throwable) {
+                    artifactStore.abandonRun(key)
+                    throw e
+                }
             }
         } catch (e: JobAtCapacityException) {
             return error("server is at capacity (${e.limit} concurrent jobs); try again shortly")
@@ -2335,7 +2361,9 @@ class KslMcpTools(
      * @param extra additional structured fields a particular tool's output schema requires
      */
     private fun dbUnavailable(resultId: String, extra: JsonObject = JsonObject(emptyMap())): CallToolResult {
-        val known = externalDbDirs.containsKey(resultId) || resultId in resultStore.allIds()
+        // Looked up rather than listed: the listing is the current workspace's, and a result from an earlier one is
+        // still known.
+        val known = externalDbDirs.containsKey(resultId) || resultStore.get(resultId) != null
         val message = if (known) {
             ksl.service.capability.dbanalysis.NO_DATABASE_MESSAGE
         } else {
@@ -2785,7 +2813,6 @@ class KslMcpTools(
             }
         }
         val key = ResultStore.sha256("${registry.versionSaltFor(listOf(modelId))}|experiment:$request")
-        val captureDir = if (enableKSLDatabase) artifactStore.outputDirFor(key) else null
         return runCached(
             key = key,
             kind = ResultKind.BATCH,
@@ -2793,6 +2820,8 @@ class KslMcpTools(
             useCache = useCache(arguments),
             failMessage = "experiment failed",
         ) {
+            // Resolved once the run is begun, so a run after a change of workspace writes into the new one.
+            val captureDir = if (enableKSLDatabase) artifactStore.outputDirFor(key) else null
             runJobs.result(runJobs.register { runService.submitExperiment(modelId, factors, numReps, captureDir) }.jobId)
                 ?: kotlin.error("experiment vanished")
         }
@@ -2886,7 +2915,6 @@ class KslMcpTools(
         // has its per-design-point results retained under the result id so the
         // experiment_regression and db_* tools can analyze them afterward. The
         // key already reflects the flag (it hashes the whole document).
-        val captureDir = if (config.outputConfig.enableKSLDatabase) artifactStore.outputDirFor(key) else null
         return runCached(
             key = key,
             kind = ResultKind.BATCH,
@@ -2894,6 +2922,7 @@ class KslMcpTools(
             useCache = useCache(arguments),
             failMessage = "experiment failed",
         ) {
+            val captureDir = if (config.outputConfig.enableKSLDatabase) artifactStore.outputDirFor(key) else null
             runJobs.result(runJobs.register { runService.submitExperimentConfig(config, captureDir) }.jobId)
                 ?: kotlin.error("experiment vanished")
         }
@@ -3538,7 +3567,7 @@ class KslMcpTools(
      * where reports and generated data are written.
      */
     fun getWorkspace(): CallToolResult {
-        val workspace = settingsStore.activeWorkspace()
+        val workspace = workspaceNow()
         val appDir = ksl.app.session.AppWorkspacePaths.appWorkspaceDir(workspace, ServerConfig.SERVER_APP_FOLDER)
         val settings = settingsStore.settings.value
         val isDefault = settings.workspace.currentDirectory == null
@@ -3588,9 +3617,11 @@ class KslMcpTools(
         if (!java.nio.file.Files.isDirectory(path)) {
             return error("path is not a directory: '$pathStr'")
         }
-        val previous = settingsStore.activeWorkspace().toString()
+        val previous = workspaceNow().toString()
         settingsStore.setCurrentDirectory(path)
         val workspace = settingsStore.activeWorkspace()
+        // The server moves with it: its bundle folders, run output and cached results follow this.
+        this.workspace?.moveTo(workspace)
         val appDir = ksl.app.session.AppWorkspacePaths.appWorkspaceDir(workspace, ServerConfig.SERVER_APP_FOLDER)
         val structured = buildJsonObject {
             put("workspace", workspace.toString())
@@ -3599,8 +3630,10 @@ class KslMcpTools(
         }
         val summary = buildString {
             appendLine("Workspace set to: $workspace")
-            appendLine("The MCP server will write reports and generated data under: $appDir")
-            append("(Previous workspace: $previous)")
+            appendLine("Bundles now come from ${workspace.resolve("bundles")} and ${appDir.resolve("bundles")}, picked up within a few seconds.")
+            appendLine("New runs write their output, reports and cached results under: $appDir")
+            appendLine("A run already cached is answered from where it was first run; useCache=false runs it again here.")
+            append("(Previous workspace: $previous. Its results stay there, found by resultId until the server restarts.)")
         }
         return result(summary, structured)
     }

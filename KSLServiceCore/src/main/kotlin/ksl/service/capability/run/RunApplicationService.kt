@@ -149,11 +149,16 @@ class RunApplicationService(
         val topUp = identity?.let { planTopUp(it, m!!) }
         val runConfig = if (topUp != null) IncrementalRunCache.topUpConfig(config, topUp.reuseN) else config
 
+        // This run executes: its result and folders go to the current workspace, even if it changes meanwhile.
+        resultStore.beginRun(key)
+        artifactStore.beginRun(key)
         val jobId = try {
             runJobs.register { runService.submitRunConfig(runConfig) }.jobId
         } catch (e: JobAtCapacityException) {
+            resultStore.abandonRun(key); artifactStore.abandonRun(key)
             return RunSubmitOutcome.AtCapacity(e.limit)
         } catch (e: Exception) {
+            resultStore.abandonRun(key); artifactStore.abandonRun(key)
             return RunSubmitOutcome.Failed(e.message ?: "unknown error")
         }
         pendingRuns[jobId] = PendingRun(key, ResultKind.RUN, request, identity, m, topUp)

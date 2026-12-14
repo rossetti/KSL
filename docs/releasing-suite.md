@@ -153,7 +153,7 @@ OS** produces the payload for macOS, Windows, and Linux — there are no per-OS 
      plants an older release's jars, runs the real `ksl update --from` the zip, checks that a plain
      `ksl update` at the installed version stops with "already at", and requires
      `/health` to answer UP (macOS / Linux). 0.4.0 shipped without this and its server died on every
-     updated install:
+     updated install. It checks the zip step 2 built and stamped, and never rebuilds it:
 
      ```
      ./gradlew checkUpdateOverOldInstall
@@ -166,8 +166,7 @@ OS** produces the payload for macOS, Windows, and Linux — there are no per-OS 
      ./gradlew validateKSLAppIcons
      ```
 
-   - **The stamped manifest** — `build/release/manifest.json`'s `sha256` matches
-     `shasum -a 256 build/ksl-suite.zip`, and the `items` catalog is intact.
+   - **The stamped manifest's `items` catalog is intact** (its checksum is checked in step 4).
    - **The KSL Server's book capability has content.** The suite bakes `_book/` in at build
      time and degrades *silently* to empty search if it was missing, so verify rather than
      assume: start the KSL Server and check its console (or `/status`) — the **book**
@@ -178,7 +177,14 @@ OS** produces the payload for macOS, Windows, and Linux — there are no per-OS 
 4. **Publish the release** (uploads the zip). The body is what GitHub shows on the releases tab
    and in notification emails, so make it say what changed and carry any upgrade warning — most
    people never open `docs/release-notes.md`. Summarise this release in a sentence or two, link
-   the section written in step 1, and repeat the upgrade trap if it applies:
+   the section written in step 1, and repeat the upgrade trap if it applies. First confirm that the
+   zip about to be uploaded is the one stamped: any build since step 2 that rebuilt it fails here,
+   rather than in every install, which refuses a zip whose checksum is not the manifest's. If it
+   fails, rerun step 2 with the same `-PkslVersion`, then this check.
+
+   ```
+   ./gradlew checkSuiteStamp
+   ```
 
    ```
    gh release create suite-vX.Y.Z build/ksl-suite.zip \

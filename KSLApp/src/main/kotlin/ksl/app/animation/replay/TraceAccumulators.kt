@@ -405,29 +405,74 @@ class QueuePeaks : TraceAccumulator<Map<String, Int>> {
  * The trace does know. An entity arrives somewhere and then seizes something, so the location it most
  * recently reached when it seized a given resource is where that resource is. The most frequently observed
  * location wins, which tolerates a stray seize by an entity that had wandered. Arrival means either walking
- * there or riding a conveyor to it -- the two report themselves quite differently, and a station fed by a
- * belt is still a station.
+ * there, riding a conveyor to it, or being set down there by a vehicle -- each reports itself differently,
+ * and a station fed by a belt or served by a cart is still a station.
  *
  * Bounded: one location per entity in flight, evicted on `EntityDisposed`.
  */
 class ResourceLocations : TraceAccumulator<Map<String, String>> {
-    private val at = HashMap<Long, String>()                          // entityId -> location last reached
-    private val pending = HashMap<Long, MutableList<String>>()        // seizes made before any move was seen
-    private val tally = LinkedHashMap<String, MutableMap<String, Int>>() // resource -> location -> count
+    private val places = PlacesOfUse()
 
-    private fun credit(resource: String, location: String) {
+    override fun accept(event: AnimationEvent) {
+        places.follow(event)
+        if (event is AnimationEvent.SeizeQueued) places.use(event.entityId, event.resourceName)
+    }
+
+    override fun result(): Map<String, String> = places.result()
+}
+
+/**
+ * Which named location each queue is joined at, the counterpart of [ResourceLocations] for a queue that
+ * belongs to no machine on the floor: a hold, a pool's request queue, a queue for a transporter, or the
+ * queue of a resource never seen at a place.
+ *
+ * Without it such a queue is drawn in the column beside the venue, far from where its members wait. An
+ * entity joins a queue where it is, so the location it most recently reached when it joined is where the
+ * queue is, and the most frequently observed location wins. Every kind of queue reports a joining member
+ * the same way, so one event covers them all.
+ *
+ * Bounded: one location per entity in flight, evicted on `EntityDisposed`.
+ */
+class QueueLocations : TraceAccumulator<Map<String, String>> {
+    private val places = PlacesOfUse()
+
+    override fun accept(event: AnimationEvent) {
+        places.follow(event)
+        if (event is AnimationEvent.QObjectEnqueued) places.use(event.entityId, event.queueName)
+    }
+
+    override fun result(): Map<String, String> = places.result()
+}
+
+/**
+ * Where each entity is, and which location each named thing is used at: the bookkeeping shared by
+ * [ResourceLocations] and [QueueLocations].
+ *
+ * An entity arrives somewhere by walking there, riding a conveyor to it, or being set down by a vehicle; it is
+ * also where a vehicle picks it up. The first place of a process is never reached by a move (an entity is
+ * created there and uses something before it goes anywhere), so a use made before any arrival is settled by
+ * the origin of the entity's first move. Without that the first machine in every flow is left stranded off
+ * the floor plan.
+ */
+private class PlacesOfUse {
+    private val at = HashMap<Long, String>()                          // entityId -> location last reached
+    private val pending = HashMap<Long, MutableList<String>>()        // uses made before any place was seen
+    private val tally = LinkedHashMap<String, MutableMap<String, Int>>() // thing -> location -> count
+
+    private fun credit(thing: String, location: String) {
         // Not Map.merge: this file is compiled for Kotlin/JS as well as the JVM, and merge is JVM-only.
-        val counts = tally.getOrPut(resource) { HashMap() }
+        val counts = tally.getOrPut(thing) { HashMap() }
         counts[location] = (counts[location] ?: 0) + 1
     }
 
-    override fun accept(event: AnimationEvent) {
+    private fun arrive(entityId: Long, location: String) {
+        pending.remove(entityId)?.forEach { credit(it, location) }
+        at[entityId] = location
+    }
+
+    fun follow(event: AnimationEvent) {
         when (event) {
             is AnimationEvent.MoveStarted -> {
-                // The first station of a process is never reached by a move -- an entity is created there and
-                // seizes before it goes anywhere -- so at seize time its whereabouts are not yet known. The
-                // origin of its first move says where it had been, which is what settles those seizes. Without
-                // this the first machine in every flow is the one left stranded off the floor plan.
                 if (event.entityId !in at) {
                     event.fromLocationName?.let { origin ->
                         pending.remove(event.entityId)?.forEach { credit(it, origin) }
@@ -435,23 +480,27 @@ class ResourceLocations : TraceAccumulator<Map<String, String>> {
                 }
                 event.toLocationName?.let { at[event.entityId] = it }
             }
-            // Getting off a conveyor is an arrival too. A part riding a belt never emits MoveStarted, so
-            // without this every station a conveyor feeds looks like a station nobody ever arrived at, and
-            // the machines stay in a column beside the belt they serve.
+            // A part riding a belt never emits MoveStarted, so without this every station a conveyor feeds looks
+            // like a station nobody ever arrived at.
             is AnimationEvent.ConveyorDestinationReached -> at[event.entityId] = event.location
-            is AnimationEvent.SeizeQueued -> {
-                val loc = at[event.entityId]
-                if (loc != null) credit(event.resourceName, loc)
-                else pending.getOrPut(event.entityId) { ArrayList() }.add(event.resourceName)
-            }
+            // A load carried by a vehicle never emits MoveStarted either: it is where it was picked up, then
+            // where it was set down.
+            is AnimationEvent.VehicleLoadBoarded -> event.locationName?.let { arrive(event.entityId, it) }
+            is AnimationEvent.VehicleLoadAlighted -> event.locationName?.let { arrive(event.entityId, it) }
             is AnimationEvent.EntityDisposed -> { at.remove(event.entityId); pending.remove(event.entityId) }
             else -> {}
         }
     }
 
-    override fun result(): Map<String, String> =
-        tally.mapNotNull { (resource, counts) ->
-            counts.maxByOrNull { it.value }?.let { resource to it.key }
+    fun use(entityId: Long, thing: String) {
+        val loc = at[entityId]
+        if (loc != null) credit(thing, loc)
+        else pending.getOrPut(entityId) { ArrayList() }.add(thing)
+    }
+
+    fun result(): Map<String, String> =
+        tally.mapNotNull { (thing, counts) ->
+            counts.maxByOrNull { it.value }?.let { thing to it.key }
         }.toMap()
 }
 

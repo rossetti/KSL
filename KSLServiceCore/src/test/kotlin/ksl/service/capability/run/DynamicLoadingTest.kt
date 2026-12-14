@@ -77,4 +77,25 @@ class DynamicLoadingTest {
             assertTrue(registry.knownSources().values.firstOrNull() == firstHash)
         }
     }
+
+    @Test
+    fun `the watched folders are looked up on every scan, so a change of workspace is followed`() {
+        val first = Files.createTempDirectory("ksl-workspace-a")
+        val second = Files.createTempDirectory("ksl-workspace-b")
+        var current = first
+        BundleRegistry.empty().use { registry ->
+            val watcher = BundleDirectoryWatcher(registry, { listOf(current) })
+            dropMm1(first)
+            watcher.scanOnce()
+            assertTrue(registry.listBundles().any { it.bundleId == "ksl.examples.mm1" }, "loaded from the first workspace")
+
+            // The workspace changes: the first one's bundles go, the second one's come.
+            current = second
+            watcher.scanOnce()
+            assertTrue(registry.listBundles().none { it.bundleId == "ksl.examples.mm1" }, "the old workspace's bundle is no longer offered")
+            dropMm1(second)
+            watcher.scanOnce()
+            assertTrue(registry.listBundles().any { it.bundleId == "ksl.examples.mm1" }, "loaded from the new workspace")
+        }
+    }
 }

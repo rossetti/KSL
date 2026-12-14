@@ -59,12 +59,14 @@ data class ServerConfig(
      * `KSL_BUNDLES_DIR` env var or `bundles.dir` config value overrides both with a
      * single directory (the operator escape hatch). Directories are created if absent.
      */
-    fun bundleDirs(): List<Path> {
+    fun bundleDirs(): List<Path> = bundleDirs(UserSettingsStore().activeWorkspace())
+
+    /** The bundle directories as [bundleDirs] gives them, for the given [workspace]. */
+    fun bundleDirs(workspace: Path): List<Path> {
         System.getenv("KSL_BUNDLES_DIR")?.let { return listOf(ensureDir(expandHome(it))) }
         bundles.dir?.let { return listOf(ensureDir(expandHome(it))) }
-        val workspace = UserSettingsStore().activeWorkspace()
         return listOfNotNull(
-            WorkspaceLayout.bundlesDir(appFolder(), createIfMissing = true),
+            WorkspaceLayout.bundlesDir(appFolder(workspace), createIfMissing = true),
             WorkspaceLayout.bundlesDir(workspace, createIfMissing = true),
             // The suite's shipped example bundles, present only when the server is running
             // from an install (the launcher passes -Dksl.builtinBundles). Without this a
@@ -79,8 +81,11 @@ data class ServerConfig(
      * `README.txt` explaining the layout — so a user browsing the filesystem knows what `runs/`, `documents/`,
      * `bundles/`, and `result-cache/` are, and that they are server-managed (use the tools; safe to delete).
      */
-    fun appFolder(): Path {
-        val dir = ensureDir(UserSettingsStore().activeWorkspace().resolve(SERVER_APP_FOLDER))
+    fun appFolder(): Path = appFolder(UserSettingsStore().activeWorkspace())
+
+    /** The server's app folder under the given [workspace], as [appFolder] gives it. */
+    fun appFolder(workspace: Path): Path {
+        val dir = ensureDir(workspace.resolve(SERVER_APP_FOLDER))
         val readme = dir.resolve("README.txt")
         if (!Files.exists(readme)) runCatching { Files.writeString(readme, APP_FOLDER_README) }
         return dir
@@ -99,8 +104,11 @@ data class ServerConfig(
      * Kept beside the run artifacts in the KSLWork workspace (like the desktop apps) so `~/.ksl` stays
      * settings-only rather than growing a cache. Created if absent.
      */
-    fun resultCacheDir(): Path =
-        resolveDir("KSL_RESULT_CACHE_DIR", cache.dir, appFolder().resolve(RESULT_CACHE_FOLDER))
+    fun resultCacheDir(): Path = resultCacheDir(UserSettingsStore().activeWorkspace())
+
+    /** The result-cache directory as [resultCacheDir] gives it, for the given [workspace]. */
+    fun resultCacheDir(workspace: Path): Path =
+        resolveDir("KSL_RESULT_CACHE_DIR", cache.dir, appFolder(workspace).resolve(RESULT_CACHE_FOLDER))
 
     /**
      * The root for run **work output** — each result's `output/` (captured Welch/
@@ -110,9 +118,12 @@ data class ServerConfig(
      * apps write into; the `~/.ksl` tree stays settings-only (config), not caches or work output.
      * `KSL_OUTPUT_DIR` overrides it (the operator escape hatch). Created if absent.
      */
-    fun outputRoot(): Path {
+    fun outputRoot(): Path = outputRoot(UserSettingsStore().activeWorkspace())
+
+    /** The run work-output root as [outputRoot] gives it, for the given [workspace]. */
+    fun outputRoot(workspace: Path): Path {
         System.getenv("KSL_OUTPUT_DIR")?.let { return ensureDir(expandHome(it)) }
-        return ensureDir(appFolder().resolve(RUNS_FOLDER))
+        return ensureDir(appFolder(workspace).resolve(RUNS_FOLDER))
     }
 
     /** The MCP listen port: `KSL_MCP_PORT` > `server.mcpPort`. */

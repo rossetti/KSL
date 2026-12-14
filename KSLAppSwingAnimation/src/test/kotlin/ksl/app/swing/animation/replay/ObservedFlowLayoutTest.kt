@@ -279,6 +279,83 @@ class StationAssemblyTest {
         }
     }
 
+    // A ward served by a robot: a patient's sample rides the cart from Lab to Ward3, waits in a hold there, and
+    // the ward's nurse is seized there. Only the cart carries anything, so no MoveStarted is ever seen.
+    private fun wardEvents() = listOf(
+        AnimationEvent.EntityCreated(0.0, 1L, "Sample"),
+        AnimationEvent.VehicleLoadBoarded(1.0, 1L, "Robot", bodyName = "Robot", locationName = "Lab"),
+        AnimationEvent.QObjectEnqueued(1.5, 1L, "Robot:RequestQ"),
+        AnimationEvent.VehicleLoadAlighted(4.0, 1L, "Robot", bodyName = "Robot", locationName = "Ward3"),
+        AnimationEvent.QObjectEnqueued(4.0, 1L, "SampleHold"),
+        AnimationEvent.QObjectEnqueued(4.5, 1L, "Nurse3:Q"),
+        AnimationEvent.SeizeQueued(4.5, 1L, "Nurse3", "Nurse3:Q", 1),
+    )
+
+    private fun ward(vararg extraQueues: QueueLayoutElement) = AnimationLayout(
+        width = 800.0, height = 400.0,
+        locations = listOf(
+            LocationLayoutElement("Lab", LayoutPoint(100.0, 200.0)),
+            LocationLayoutElement("Ward3", LayoutPoint(500.0, 200.0)),
+        ),
+        resources = listOf(ResourceLayoutElement("Nurse3", LayoutPoint(20.0, 20.0), size = 10.0)),
+        queues = listOf(
+            QueueLayoutElement("Nurse3:Q", LayoutPoint(0.0, 20.0)),
+            QueueLayoutElement("SampleHold", LayoutPoint(0.0, 60.0)),
+            QueueLayoutElement("Robot:RequestQ", LayoutPoint(0.0, 100.0)),
+        ) + extraQueues,
+    )
+
+    @Test
+    @DisplayName("a load set down by a vehicle puts the machine it seizes at the place it was set down")
+    fun vehicleLoadsPlaceTheirMachines() {
+        val out = ward().withResourcesAtTheirLocations(AnimationSource(null, AnimationTraceHeader(), wardEvents()))
+        val nurse = out.resources.first { it.resourceName == "Nurse3" }
+        assertEquals(500.0, nurse.position.x, 1e-9, "the nurse stands over Ward3, where the cart set the sample down")
+        val queue = out.queues.first { it.queueName == "Nurse3:Q" }
+        assertEquals(nurse.position.y, queue.position.y, 1e-9, "the nurse's queue stays beside the nurse")
+    }
+
+    @Test
+    @DisplayName("a queue with no machine on the floor goes where its members joined it")
+    fun unownedQueuesGoWhereTheyWereJoined() {
+        val out = ward().withResourcesAtTheirLocations(AnimationSource(null, AnimationTraceHeader(), wardEvents()))
+        val hold = out.queues.first { it.queueName == "SampleHold" }
+        val request = out.queues.first { it.queueName == "Robot:RequestQ" }
+        // The hold was joined at Ward3, the cart's request queue at Lab, where the sample was picked up.
+        assertTrue(hypot(hold.position.x - 500.0, hold.position.y - 200.0) < 40.0, "the hold is at Ward3: ${hold.position}")
+        assertTrue(hypot(request.position.x - 100.0, request.position.y - 200.0) < 40.0, "the request queue is at Lab: ${request.position}")
+        assertTrue(hold.position.y > 200.0, "below its place, clear of the machine above it")
+        assertEquals(180.0, hold.growthDegrees, "members grow away to the left, as a station's queue does")
+        val nurse = out.resources.first { it.resourceName == "Nurse3" }
+        assertTrue(
+            kotlin.math.abs(hold.position.y - nurse.position.y) >= nurse.size,
+            "the hold is not drawn in the nurse's row: ${hold.position.y} and ${nurse.position.y}"
+        )
+    }
+
+    @Test
+    @DisplayName("a queue never joined in the run goes to the place it is named for, or stays where it was")
+    fun unjoinedQueuesGoByName() {
+        val out = ward(
+            QueueLayoutElement("Lab:Overflow", LayoutPoint(0.0, 140.0)),
+            QueueLayoutElement("Spare", LayoutPoint(0.0, 180.0)),
+        ).withResourcesAtTheirLocations(AnimationSource(null, AnimationTraceHeader(), wardEvents()))
+        val overflow = out.queues.first { it.queueName == "Lab:Overflow" }
+        assertTrue(kotlin.math.abs(overflow.position.x - 100.0) < 20.0 && overflow.position.y > 200.0, "named for Lab, below it: ${overflow.position}")
+        val spare = out.queues.first { it.queueName == "Spare" }
+        assertEquals(LayoutPoint(0.0, 180.0), spare.position, "nothing places it, so it is left alone")
+    }
+
+    @Test
+    @DisplayName("queues that share a place are drawn in rows of their own")
+    fun queuesSharingAPlaceAreStacked() {
+        val out = ward(QueueLayoutElement("Lab:Overflow", LayoutPoint(0.0, 140.0)))
+            .withResourcesAtTheirLocations(AnimationSource(null, AnimationTraceHeader(), wardEvents()))
+        val a = out.queues.first { it.queueName == "Robot:RequestQ" }
+        val b = out.queues.first { it.queueName == "Lab:Overflow" }
+        assertTrue(kotlin.math.abs(a.position.y - b.position.y) >= 10.0, "two queues at Lab: y ${a.position.y} and ${b.position.y}")
+    }
+
     @Test
     @DisplayName("the labels that only repeat their neighbours are hidden")
     fun redundantLabelsAreSuppressed() {

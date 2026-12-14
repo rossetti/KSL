@@ -1531,6 +1531,29 @@ class KslMcpToolsTest {
     }
 
     @Test
+    fun `set_workspace moves the server's workspace, and what follows it follows`() {
+        val first = java.nio.file.Files.createTempDirectory("mcp-server-ws-a")
+        val second = java.nio.file.Files.createTempDirectory("mcp-server-ws-b")
+        val settings = ksl.app.settings.UserSettingsStore(
+            settingsDir = java.nio.file.Files.createTempDirectory("mcp-ksl-server"),
+            userHome = java.nio.file.Files.createTempDirectory("mcp-home-server"),
+            defaultWorkspaceProvider = { first },
+        )
+        val workspace = ksl.service.config.ServerWorkspace(first)
+        val config = ksl.service.config.ServerConfig()
+        val artifacts = ksl.service.store.ArtifactStore({ config.outputRoot(workspace.current()) })
+        KslMcpTools(registry, artifactStore = artifacts, settingsStore = settings, workspace = workspace).use { server ->
+            server.setWorkspace(buildJsonObject { put("path", second.toString()) })
+            assertEquals(second.toAbsolutePath().normalize(), workspace.current().toAbsolutePath().normalize(),
+                "the server's workspace moves with set_workspace")
+            assertEquals(second.toAbsolutePath().normalize().toString(), structured(server.getWorkspace())["workspace"]!!.jsonPrimitive.content)
+            assertTrue(config.bundleDirs(workspace.current()).any { it.startsWith(second) }, "bundles come from the new workspace")
+            artifacts.beginRun("r1")
+            assertTrue(artifacts.dirFor("r1").startsWith(second), "a run started now writes into the new workspace")
+        }
+    }
+
+    @Test
     fun `get_fit_report writes under the workspace, not the dot-ksl settings directory`() = runBlocking {
         val sample = ksl.utilities.random.rvariable.ExponentialRV(10.0).sample(100)
         val fit = tools.fitDataset(

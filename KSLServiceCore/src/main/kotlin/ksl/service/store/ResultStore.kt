@@ -80,11 +80,30 @@ data class CachedResult(
  * that needs them.
  */
 class ResultStore(
-    private val dir: Path = defaultDir(),
+    dirOf: () -> Path,
     maxMemoryBytes: Long = DEFAULT_MAX_MEMORY_BYTES,
     private val maxDiskEntries: Int = 500,
     private val maxDiskBytes: Long = DEFAULT_MAX_DISK_BYTES,
 ) {
+    /** A store kept in one fixed [dir] (defaults to [defaultDir] for tests and in-process use). */
+    constructor(
+        dir: Path = defaultDir(),
+        maxMemoryBytes: Long = DEFAULT_MAX_MEMORY_BYTES,
+        maxDiskEntries: Int = 500,
+        maxDiskBytes: Long = DEFAULT_MAX_DISK_BYTES,
+    ) : this({ dir }, maxMemoryBytes, maxDiskEntries, maxDiskBytes)
+
+    // The folder follows the workspace when given as a function: a result is written into the current one, and one
+    // written into an earlier one is still found there.
+    private val myRoots = WorkspaceRoots(dirOf)
+
+    /** The current folder: where results are written, listed and retained. */
+    private fun dir(): Path = myRoots.current()
+
+    /** The folder holding [resultId]'s entry: the current one unless only an earlier one has it. */
+    private fun dirHolding(resultId: String): Path =
+        myRoots.rootFor(resultId) { Files.isRegularFile(it.resolve(resultId).resolve("result.json")) }
+
     private val json = Json {
         encodeDefaults = true
         allowSpecialFloatingPointValues = true // ControlData bounds can be ±∞
@@ -110,11 +129,25 @@ class ResultStore(
     // identity = the document minus its replication count) -> the retained result
     // ids keyed by their replication count. Kept in its own subdirectory so the
     // retention sweep ignores it.
-    private val familyDir = dir.resolve("_family")
+    private fun familyDir(): Path = dir().resolve("_family")
     private val familyLock = Any()
 
     init {
-        runCatching { Files.createDirectories(dir) }
+        runCatching { Files.createDirectories(dir()) }
+    }
+
+    /**
+     * Records that [resultId] is being produced now, so it is kept in the current folder when it is stored, even
+     * if the workspace changes before then or an earlier folder holds a result with the same id. [cachedRun] does
+     * this itself; a caller that stores through [put] calls it when its run starts.
+     */
+    fun beginRun(resultId: String) {
+        myRoots.begin(resultId)
+    }
+
+    /** Undoes [beginRun] for a run that did not start or failed, so an earlier copy of the result is found again. */
+    fun abandonRun(resultId: String) {
+        myRoots.abandon(resultId)
     }
 
     /** Looks up a result by id (memory → disk → null), promoting a disk hit. */
@@ -145,6 +178,7 @@ class ResultStore(
     /** Every retained result id (a durable on-disk entry with a `result.json`), for discovery
      *  (`list_results`). Excludes the `_family` index. */
     fun allIds(): List<String> {
+        val dir = dir()
         if (!Files.isDirectory(dir)) return emptyList()
         return Files.list(dir).use { stream ->
             stream.filter { Files.isDirectory(it) && Files.isRegularFile(it.resolve("result.json")) }
@@ -162,7 +196,9 @@ class ResultStore(
         val (retained, observations) = split(stored)
         val text = json.encodeToString(StoredResult.serializer(), retained)
         memory.put(retained.resultId, Weighed(retained, text.length))
-        writeDisk(retained.resultId, text, observations)
+        // Where its run was begun, so a run that spans a change of workspace keeps its result beside its output.
+        val root = myRoots.begun(retained.resultId) ?: myRoots.begin(retained.resultId)
+        writeDisk(root, retained.resultId, text, observations)
         evictDiskIfNeeded()
         return retained
     }
@@ -182,13 +218,20 @@ class ResultStore(
         produce: suspend () -> JsonElement,
     ): CachedResult {
         if (useCache) lookup(key)?.let { return CachedResult(it, fromCache = true) }
+        beginRun(key)
+        val payload = try {
+            produce()
+        } catch (e: Throwable) {
+            abandonRun(key)
+            throw e
+        }
         val stored = put(
             StoredResult(
                 resultId = key,
                 kind = kind,
                 createdAt = Clock.System.now(),
                 request = request,
-                payload = produce(),
+                payload = payload,
             )
         )
         return CachedResult(stored, fromCache = false)
@@ -202,6 +245,8 @@ class ResultStore(
     fun indexFamily(familyKey: String, size: Int, resultId: String) {
         synchronized(familyLock) {
             runCatching {
+                // Beside the result it indexes, which is where its run was begun.
+                val familyDir = (myRoots.begun(resultId) ?: dir()).resolve("_family")
                 Files.createDirectories(familyDir)
                 val file = familyDir.resolve("$familyKey.json")
                 val current = readFamily(file).toMutableMap()
@@ -217,7 +262,7 @@ class ResultStore(
      * evicted is dropped).
      */
     fun familyMembers(familyKey: String): Map<Int, String> {
-        val raw = synchronized(familyLock) { readFamily(familyDir.resolve("$familyKey.json")) }
+        val raw = synchronized(familyLock) { readFamily(familyDir().resolve("$familyKey.json")) }
         return raw.mapNotNull { (size, id) ->
             val n = size.toIntOrNull() ?: return@mapNotNull null
             if (lookup(id) != null) n to id else null
@@ -230,6 +275,7 @@ class ResultStore(
 
     /** Reads [resultId] from disk; a result written with its per-replication values inside is split and rewritten. */
     private fun readDisk(resultId: String): Weighed? = runCatching {
+        val dir = dirHolding(resultId)
         val file = dir.resolve(resultId).resolve("result.json")
         if (!Files.exists(file)) return@runCatching null
         val text = Files.readString(file)
@@ -239,13 +285,13 @@ class ResultStore(
             // Rewriting is housekeeping, not a new result: keep the entry's age, which eviction goes by.
             val entry = dir.resolve(resultId)
             val age = runCatching { Files.getLastModifiedTime(entry) }.getOrNull()
-            writeDisk(resultId, lean, observations)
+            writeDisk(dir, resultId, lean, observations)
             age?.let { runCatching { Files.setLastModifiedTime(entry, it) } }
             Weighed(retained, lean.length)
         }
     }.getOrNull()
 
-    private fun writeDisk(resultId: String, text: String, observations: JsonArray?) {
+    private fun writeDisk(dir: Path, resultId: String, text: String, observations: JsonArray?) {
         runCatching {
             val entry = dir.resolve(resultId)
             Files.createDirectories(entry)
@@ -261,7 +307,7 @@ class ResultStore(
     }
 
     private fun readObservations(resultId: String): JsonArray? = runCatching {
-        val file = dir.resolve(resultId).resolve(OBSERVATIONS_FILE)
+        val file = dirHolding(resultId).resolve(resultId).resolve(OBSERVATIONS_FILE)
         if (!Files.exists(file)) null else json.decodeFromString(JsonArray.serializer(), Files.readString(file))
     }.getOrNull()
 
@@ -289,6 +335,7 @@ class ResultStore(
     private fun evictDiskIfNeeded() {
         if (maxDiskEntries <= 0 && maxDiskBytes <= 0) return
         runCatching {
+            val dir = dir()
             val entries = Files.list(dir).use { stream ->
                 // Result entries (a dir with result.json, or the values file of one whose result.json was never
                 // written, which would otherwise outlive every sweep); never the _family index.
@@ -327,6 +374,8 @@ class ResultStore(
     private fun pruneOrphanedFamilies() {
         synchronized(familyLock) {
             runCatching {
+                val dir = dir()
+                val familyDir = familyDir()
                 if (!Files.isDirectory(familyDir)) return
                 val files = Files.list(familyDir).use { stream ->
                     stream.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".json") }.toList()

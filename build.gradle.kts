@@ -978,6 +978,37 @@ tasks.register("stampSuiteManifest") {
     }
 }
 
+// The last check before the zip is uploaded: its SHA-256 must be the one stampSuiteManifest wrote into
+// build/release/manifest.json. Anything that rebuilt the zip after stamping fails here, rather than in every
+// student's install, which refuses a zip whose checksum is not the manifest's.
+// Usage: ./gradlew checkSuiteStamp      (releasing-suite.md step 4, just before upload)
+tasks.register("checkSuiteStamp") {
+    group = "verification"
+    description = "Fail if build/ksl-suite.zip is not the zip build/release/manifest.json was stamped with."
+    mustRunAfter("packageKSLWork", "stampSuiteManifest", "checkUpdateOverOldInstall")
+    val zip = layout.buildDirectory.file("ksl-suite.zip")
+    val stamped = layout.buildDirectory.file("release/manifest.json")
+    doLast {
+        val zipFile = zip.get().asFile
+        val manifest = stamped.get().asFile
+        if (!manifest.isFile) throw GradleException("no ${manifest.path}: run stampSuiteManifest first")
+        if (!zipFile.isFile) throw GradleException("no ${zipFile.path}: run stampSuiteManifest first")
+        val expected = Regex(""""suite":\s*\{[^}]*"sha256":\s*"([0-9a-f]+)"""").find(manifest.readText())
+            ?.groupValues?.get(1) ?: throw GradleException("no suite sha256 in ${manifest.path}")
+        val md = MessageDigest.getInstance("SHA-256")
+        zipFile.inputStream().buffered().use { ins ->
+            val buf = ByteArray(1 shl 16)
+            while (true) { val n = ins.read(buf); if (n < 0) break; md.update(buf, 0, n) }
+        }
+        val actual = md.digest().joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+        if (actual != expected) throw GradleException(
+            "${zipFile.path} has sha256 $actual but the stamped manifest says $expected: the zip was rebuilt " +
+                "after stamping. Run stampSuiteManifest again (with the same -PkslVersion) and check again."
+        )
+        logger.lifecycle("checkSuiteStamp: ${zipFile.name} matches the stamped manifest (sha256=$actual)")
+    }
+}
+
 // ── Local install / uninstall (developer convenience) ────────────────────────────────
 // NOT the shipped path: students install with the standalone install.sh / install.ps1 (no
 // Gradle, no checkout). These wrap those installers so you can build+install from the IDE,
@@ -1074,7 +1105,11 @@ tasks.register<Delete>("uninstallKSLLocally") {
 // Install the packaged suite, update over it as an older install is updated, and require the KSL Server
 // to start (see distribution/check-update-over-old-install.sh for why: 0.4.0 started on a fresh install
 // and died on an updated one). macOS and Linux only: the script drives install.sh and bin/ksl.
-// Usage: ./gradlew checkUpdateOverOldInstall      (a release check: releasing-suite.md step 3)
+// It checks the zip already built -- the one stampSuiteManifest hashed and step 4 uploads -- and never rebuilds
+// it: a rebuild here (once without -PkslVersion, so with a code index citing develop) replaced the stamped zip
+// with another, and the manifest's checksum no longer matched what was uploaded.
+// Usage: ./gradlew checkUpdateOverOldInstall      (a release check: releasing-suite.md step 3, after step 2)
+//        ./gradlew packageKSLWork checkUpdateOverOldInstall      (outside a release)
 val kslOldReleaseJar: Configuration by configurations.creating {
     isCanBeConsumed = false
     isTransitive = false
@@ -1084,13 +1119,17 @@ dependencies { kslOldReleaseJar("io.ktor:ktor-http-jvm:3.2.3") }  // what 0.3.8 
 tasks.register<Exec>("checkUpdateOverOldInstall") {
     group = "verification"
     description = "Install the suite zip, update over it with leftover old jars, and require the server to start."
-    dependsOn("packageKSLWork")
+    mustRunAfter("packageKSLWork", "stampSuiteManifest")
     onlyIf("needs bash: install.sh and bin/ksl") { !kslHostIsWindows }
     workingDir = projectDir
     val oldJar = kslOldReleaseJar
     val zip = layout.buildDirectory.file("ksl-suite.zip")
     val scratch = layout.buildDirectory.dir("update-check")
     doFirst {
+        if (!zip.get().asFile.isFile) throw GradleException(
+            "no ${zip.get().asFile.path} to check: build it first (stampSuiteManifest in a release, " +
+                "otherwise packageKSLWork checkUpdateOverOldInstall)"
+        )
         commandLine(
             "distribution/check-update-over-old-install.sh",
             zip.get().asFile.path, scratch.get().asFile.path, oldJar.singleFile.path

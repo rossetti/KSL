@@ -27,6 +27,7 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class ResultStoreTest {
 
@@ -76,5 +77,28 @@ class ResultStoreTest {
         store.cachedRun("k", ResultKind.RUN, buildJsonObject { }, useCache = true, produce)
         store.cachedRun("k", ResultKind.RUN, buildJsonObject { }, useCache = false, produce)
         assertEquals(2, productions, "useCache=false should re-run")
+    }
+
+    @Test
+    fun `a store that follows the workspace writes new results there and still finds earlier ones`() {
+        val first = Files.createTempDirectory("rs-workspace-a")
+        val second = Files.createTempDirectory("rs-workspace-b")
+        var current = first
+        // A result from an earlier session, already in the starting folder.
+        ResultStore(first).put(result("earlier"))
+        val store = ResultStore({ current })
+        store.put(result("before"))
+
+        current = second
+        store.put(result("after"))
+        assertTrue(Files.exists(second.resolve("after").resolve("result.json")), "a result after the change is in the new folder")
+        assertNotNull(store.get("before"), "a result from before the change is still found")
+        assertNotNull(store.get("earlier"), "and so is one the starting folder held before this store existed")
+        assertEquals(listOf("after"), store.allIds(), "the results listed are the current workspace's")
+
+        // The same id run again after the change (ids are content hashes) goes to the new folder.
+        store.beginRun("before")
+        store.put(result("before"))
+        assertTrue(Files.exists(second.resolve("before").resolve("result.json")), "a rerun writes into the new folder")
     }
 }

@@ -37,15 +37,23 @@ import kotlin.time.Duration.Companion.seconds
  * diffing by content SHA-256 so a *rebuilt* jar (same name, new bytes) is
  * detected, not just new files. A removed jar drops its bundles.
  *
+ * The directories are looked up again on every scan when given as a function, so a server whose
+ * workspace changes stops offering the old workspace's bundles and loads the new one's, without a
+ * restart.
+ *
  * Polling (not `WatchService`) is deliberate: cross-platform, predictable, and
  * it reuses the content hash we already track. [scanOnce] is the unit of work
  * and is directly testable.
  */
 class BundleDirectoryWatcher(
     private val registry: BundleRegistry,
-    private val dirs: List<Path>,
+    private val dirs: () -> List<Path>,
     private val interval: Duration = 5.seconds,
 ) {
+    /** Fixed directories: watched for the watcher's whole life. */
+    constructor(registry: BundleRegistry, dirs: List<Path>, interval: Duration = 5.seconds) :
+        this(registry, { dirs }, interval)
+
     /** Single-directory convenience (the common case and existing callers). */
     constructor(registry: BundleRegistry, dir: Path, interval: Duration = 5.seconds) :
         this(registry, listOf(dir), interval)
@@ -79,7 +87,7 @@ class BundleDirectoryWatcher(
 
     private fun currentJars(): Map<Path, String> {
         val result = mutableMapOf<Path, String>()
-        for (dir in dirs) {
+        for (dir in dirs()) {
             if (!Files.isDirectory(dir)) continue
             Files.list(dir).use { stream ->
                 stream

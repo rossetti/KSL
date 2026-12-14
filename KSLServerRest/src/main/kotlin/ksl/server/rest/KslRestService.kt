@@ -276,6 +276,8 @@ class KslRestService(
         // Redirect output into the server-owned per-result dir when the run produces
         // any managed output: Welch/trace reports OR a KSL database (for analysis).
         val capturesOutput = reportRequest != null || config.outputConfig.enableKSLDatabase
+        // This run executes: its folders go under the current workspace, even if an earlier one holds the same id.
+        artifactStore.beginRun(resultId)
         val captureDir = if (capturesOutput) artifactStore.outputDirFor(resultId) else null
         val runConfig = if (captureDir != null) {
             baseConfig.copy(outputConfig = baseConfig.outputConfig.copy(outputDirectory = captureDir.toString()))

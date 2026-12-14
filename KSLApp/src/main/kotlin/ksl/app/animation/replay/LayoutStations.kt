@@ -45,18 +45,25 @@ import ksl.app.animation.io.AnimationSource
  *  - **Redundant labels are hidden.** A station gathers its location's name, its resource's name, its queue's
  *    name and count, and any mover standing there — four labels at one point. Only the resource's name and
  *    the queue's count carry information the others do not.
+ *
+ * A queue with no machine on the floor -- a hold, a pool's or a transporter's request queue, or the queue of a
+ * resource never seen at a place -- goes to its place too: below the location where its members were when they
+ * joined, or else the location it is named for, rather than in a column off the venue.
  */
 fun AnimationLayout.withResourcesAtTheirLocations(trace: AnimationSource?): AnimationLayout {
-    if (trace == null || locations.isEmpty() || resources.isEmpty()) return this
+    if (trace == null || locations.isEmpty() || (resources.isEmpty() && queues.isEmpty())) return this
 
     val placeAcc = ResourceLocations()
+    val queuePlaceAcc = QueueLocations()
     val capacityAcc = ResourceCapacities()
     val peakAcc = QueuePeaks()
     val flowAcc = FlowOrder()
     for (event in trace.events) {
-        placeAcc.accept(event); capacityAcc.accept(event); peakAcc.accept(event); flowAcc.accept(event)
+        placeAcc.accept(event); queuePlaceAcc.accept(event); capacityAcc.accept(event); peakAcc.accept(event)
+        flowAcc.accept(event)
     }
     val locationAt = locations.mapNotNull { l -> l.position?.let { l.locationName to it } }.toMap()
+    if (locationAt.isEmpty()) return this
 
     // Observation first, then the name. A conveyor model never produces the observation: a part riding a belt
     // emits ConveyorItemMoved rather than MoveStarted, so no arrival is ever seen before a seize. But a
@@ -68,9 +75,7 @@ fun AnimationLayout.withResourcesAtTheirLocations(trace: AnimationSource?): Anim
             ?: res.resourceName.takeIf { it in locationAt }
         at?.let { res.resourceName to it }
     }.toMap()
-    if (placedAt.isEmpty()) return this
     val moved = resources.filter { locationAt.containsKey(placedAt[it.resourceName]) }
-    if (moved.isEmpty()) return this
 
     // Size the machines to the arrangement they are joining rather than to the type default, which was chosen
     // against no particular canvas. A block about a twentieth of the placement's width reads as a machine; the
@@ -85,26 +90,81 @@ fun AnimationLayout.withResourcesAtTheirLocations(trace: AnimationSource?): Anim
     fun halfWidth(name: String) = (capacity[name] ?: 1).coerceAtLeast(1) * size / 2
 
     val movedNames = moved.map { it.resourceName }.toSet()
-    // Machines whose work happens at the same place are stacked, each a row above the last, so no two are drawn
-    // over one another; each row keeps its own queue beside it.
-    val rowAt = moved.groupBy { placedAt.getValue(it.resourceName) }
-        .flatMap { (_, sharing) -> sharing.mapIndexed { row, res -> res.resourceName to row } }.toMap()
+    val spacing = size * 0.78
+    val headGap = size * 0.45
+
+    // What is already drawn, as boxes: each machine with the head of its queue, each queue placed below a place.
+    // A thing takes the first row, counted away from its place, where its box meets none of them. Machines that
+    // share a place, or whose places are closer than a machine is wide, are so drawn in rows of their own, and
+    // no queue starts under a neighbour's machine.
+    val taken = ArrayList<DoubleArray>()                     // x0, x1, y0, y1
+    fun firstFreeRow(x0: Double, x1: Double, y: (Int) -> Double): Double {
+        for (row in 0 until MAX_ROWS) {
+            val cy = y(row)
+            val box = doubleArrayOf(x0, x1, cy - size / 2, cy + size / 2)
+            if (taken.none { box[0] < it[1] && it[0] < box[1] && box[2] < it[3] && it[2] < box[3] }) {
+                taken.add(box)
+                return cy
+            }
+        }
+        return y(0)
+    }
+    val rowY = HashMap<String, Double>()
+    for (res in moved) {
+        val at = locationAt.getValue(placedAt.getValue(res.resourceName))
+        val half = halfWidth(res.resourceName)
+        rowY[res.resourceName] = firstFreeRow(at.x - half - headGap - spacing, at.x + half) { row ->
+            at.y - (size / 2 + size * 0.5) - row * size * ROW_PITCH
+        }
+    }
     val newResources = resources.map { res ->
         val at = locationAt[placedAt[res.resourceName]] ?: return@map res
-        val row = rowAt[res.resourceName] ?: 0
-        res.copy(position = LayoutPoint(at.x, at.y - (size / 2 + size * 0.5) - row * size * ROW_PITCH, at.z), size = size)
+        res.copy(position = LayoutPoint(at.x, rowY.getValue(res.resourceName), at.z), size = size)
     }
     val resourcePosition = newResources.associate { it.resourceName to it.position }
 
+    val owned = queues.associate { q ->
+        q.queueName to movedNames.firstOrNull { queueOf[it] == q.queueName || q.queueName == "$it:Q" }
+    }
+    // A queue with no machine on the floor -- a hold, a pool's or a transporter's request queue, the queue of a
+    // resource never seen at a place -- still has a place: where its members were when they joined, or else
+    // the location it is named for. Left in the column, it is drawn far from everything it is about.
+    val queuePlace = queuePlaceAcc.result()
+    val unownedAt = queues.filter { owned[it.queueName] == null }.mapNotNull { q ->
+        val at = queuePlace[q.queueName]?.takeIf { it in locationAt }
+            ?: q.queueName.takeIf { it in locationAt }
+            ?: q.queueName.substringBefore(':').takeIf { q.queueName.contains(':') && it in locationAt }
+        at?.let { q.queueName to it }
+    }.toMap()
+    if (moved.isEmpty() && unownedAt.isEmpty()) return this
+    // Several such queues near one place are drawn below it, a row each, clear of the machines above it.
+    val unownedY = HashMap<String, Double>()
+    for (q in queues) {
+        val at = locationAt[unownedAt[q.queueName]] ?: continue
+        unownedY[q.queueName] = firstFreeRow(at.x - headGap - 2 * spacing, at.x) { row ->
+            at.y + size + row * size * ROW_PITCH
+        }
+    }
+
     val newQueues = queues.map { q ->
-        val owner = movedNames.firstOrNull { queueOf[it] == q.queueName || q.queueName == "$it:Q" }
-            ?: return@map q
-        val at = resourcePosition.getValue(owner)
+        val maxShown = ((peak[q.queueName] ?: 0) + 2).coerceIn(3, 30)
+        val owner = owned[q.queueName]
+        if (owner != null) {
+            val at = resourcePosition.getValue(owner)
+            return@map q.copy(
+                position = LayoutPoint(at.x - halfWidth(owner) - headGap, at.y, at.z),
+                growthDegrees = 180.0,          // members -> head -> server, the direction the process reads
+                spacing = spacing,
+                maxShown = maxShown
+            )
+        }
+        val place = unownedAt[q.queueName] ?: return@map q
+        val at = locationAt.getValue(place)
         q.copy(
-            position = LayoutPoint(at.x - halfWidth(owner) - size * 0.45, at.y, at.z),
-            growthDegrees = 180.0,          // members -> head -> server, the direction the process reads
-            spacing = size * 0.78,
-            maxShown = ((peak[q.queueName] ?: 0) + 2).coerceIn(3, 30)
+            position = LayoutPoint(at.x - headGap, unownedY.getValue(q.queueName), at.z),
+            growthDegrees = 180.0,
+            spacing = spacing,
+            maxShown = maxShown
         )
     }
 
@@ -147,3 +207,6 @@ private const val MAX_MACHINE = 60.0
 
 /** The distance between the rows of machines that share a place, in machine sizes: a block and room for a label. */
 private const val ROW_PITCH = 2.0
+
+/** How many rows away from its place a machine or queue may go to find room before it is drawn over another. */
+private const val MAX_ROWS = 12

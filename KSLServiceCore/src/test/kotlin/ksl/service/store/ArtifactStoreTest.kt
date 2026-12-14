@@ -78,4 +78,45 @@ class ArtifactStoreTest {
         assertNull(store.resolve("res1", "../result.json"), "must not escape the artifacts dir")
         assertNull(store.resolve("res1", "missing.html"), "missing file resolves to null")
     }
+
+    @Test
+    @DisplayName("a store whose root follows the workspace writes new runs there and still finds earlier ones")
+    fun followsAChangingRoot(@TempDir base: Path) {
+        val first = base.resolve("a").createDirectories()
+        val second = base.resolve("b").createDirectories()
+        var current = first
+        val store = ArtifactStore({ current })
+        store.dirFor("old").resolve("report.html").writeText("<html></html>")
+
+        current = second
+        store.dirFor("new").resolve("report.html").writeText("<html></html>")
+        assertTrue(Files.exists(second.resolve("new")), "a run after the change writes into the new root")
+        assertTrue(Files.notExists(second.resolve("old")), "an earlier run is not moved or copied")
+        assertEquals(listOf("report.html"), store.list("old").map { it.name }, "an earlier run's artifacts are still listed")
+        assertTrue(store.resolve("old", "report.html")!!.startsWith(first), "and served from where they were written")
+        assertTrue(store.outputDirFor("old").startsWith(first), "its output folder is still found")
+        assertTrue(store.outputDirFor("unknown").startsWith(second), "a result not yet written goes to the current root")
+
+        // The earlier run executed again after the change (ids are content hashes, so it has the same id): its
+        // folders are in the new root, not written back into the old one.
+        store.beginRun("old")
+        assertTrue(store.outputDirFor("old").startsWith(second), "a rerun's output goes to the new root")
+        assertTrue(store.dirFor("old").startsWith(second), "and so do its artifacts")
+    }
+
+    @Test
+    @DisplayName("a run that did not start does not hide where its result already is")
+    fun anAbandonedRunHidesNothing(@TempDir base: Path) {
+        val first = base.resolve("a").createDirectories()
+        val second = base.resolve("b").createDirectories()
+        // Written in an earlier session, before this store existed.
+        ArtifactStore(first).dirFor("x").resolve("report.html").writeText("<html></html>")
+        var current = first
+        val store = ArtifactStore({ current })
+        current = second
+        store.beginRun("x")
+        store.abandonRun("x")
+        assertEquals(listOf("report.html"), store.list("x").map { it.name }, "the earlier copy is found again")
+        assertTrue(store.resolve("x", "report.html")!!.startsWith(first))
+    }
 }
