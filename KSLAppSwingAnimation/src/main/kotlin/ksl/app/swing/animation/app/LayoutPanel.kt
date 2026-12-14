@@ -85,6 +85,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     private val legendLabel = JLabel(" ")
     private val canvasTitle = JTextField(14)
     private val canvasWidth = JTextField(6)
+    private val worldScaleField = JTextField(5)
     private val canvasHeight = JTextField(6)
     private val coordLabel = JLabel("x = —, y = —")
     private val editors = mutableListOf<KindEditor>()
@@ -202,6 +203,10 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         add(JButton("Views ▾").apply {
             toolTipText = "Save what the preview frames as a view of the layout, or remove a view"
             addActionListener { viewsMenu().show(this, 0, height) }
+        })
+        add(JButton("Appearance ▾").apply {
+            toolTipText = "Give an element a height, a turn or a 3D model"
+            addActionListener { appearanceMenu().show(this, 0, height) }
         })
         add(coordLabel)
     }
@@ -1323,6 +1328,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
             if (storage != null) {
                 javax.swing.JPopupMenu().apply {
                     add(javax.swing.JMenuItem("Remove storage $storage").apply { addActionListener { controller.removeStorage(storage); afterEdit() } })
+                    appearanceItem(this, ksl.app.animation.layout.MemberRef(ksl.app.animation.layout.MemberKind.STORAGE, storage))
                 }.show(canvas, e.x, e.y)
             } else pickShape(e.x, e.y)?.let { idx ->
                 val kindLabel = controller.layout.value?.background?.getOrNull(idx)?.kind?.name?.lowercase() ?: "shape"
@@ -1330,6 +1336,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                     add(javax.swing.JMenuItem("Remove $kindLabel").apply {
                         addActionListener { controller.removeBackgroundAt(idx); selectedShapeIndex = null; canvas.shapeHighlightWorld = null; afterEdit() }
                     })
+                    appearanceItem(this, ksl.app.animation.layout.MemberRef(ksl.app.animation.layout.MemberKind.BACKGROUND, idx.toString()))
                 }.show(canvas, e.x, e.y)
             } ?: pickClock(e.x, e.y)?.let { idx ->
                 javax.swing.JPopupMenu().apply {
@@ -1350,6 +1357,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                     afterEdit()
                 }
             })
+            if (targets.size == 1) appearanceItem(this, membersOf(targets).singleOrNull())
             membershipItems(this, targets)
         }.show(canvas, e.x, e.y)
         return true
@@ -1427,7 +1435,32 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         val h = st.height.coerceAtLeast(16.0)
         val minX = minOf(p.x, ex) - h * 0.5; val maxX = maxOf(p.x, ex) + h * 0.5
         val minY = minOf(p.y, ey) - h;       val maxY = maxOf(p.y, ey) + h * 0.5
-        return java.awt.geom.Rectangle2D.Double(minX, minY, maxX - minX, maxY - minY)
+        return turnedBox(minX, minY, maxX, maxY, storageMiddle(st), storageTurn(st))
+    }
+
+    /** The turn the layout's appearance gives storage [st], in degrees, or null. */
+    private fun storageTurn(st: ksl.animation.StorageLayoutElement): Double? =
+        controller.presentation.value.appearanceOf(MemberRef(MemberKind.STORAGE, st.suspensionName))?.rotation?.takeIf { it.isFinite() }
+
+    /** The middle of storage [st]'s box, which it turns about. */
+    private fun storageMiddle(st: ksl.animation.StorageLayoutElement) =
+        java.awt.geom.Point2D.Double(st.position.x + st.width / 2, st.position.y + st.height / 2)
+
+    /** The point ([x], [y]) turned [degrees] about [middle], clockwise on screen; unturned when [degrees] is null. */
+    private fun turnAbout(x: Double, y: Double, middle: java.awt.geom.Point2D.Double, degrees: Double?): java.awt.geom.Point2D.Double {
+        if (degrees == null) return java.awt.geom.Point2D.Double(x, y)
+        val r = Math.toRadians(degrees)
+        val c = kotlin.math.cos(r); val s = kotlin.math.sin(r)
+        return java.awt.geom.Point2D.Double(middle.x + (x - middle.x) * c - (y - middle.y) * s, middle.y + (x - middle.x) * s + (y - middle.y) * c)
+    }
+
+    /** The box round the rectangle from ([minX], [minY]) to ([maxX], [maxY]) turned [degrees] about [middle]. */
+    private fun turnedBox(
+        minX: Double, minY: Double, maxX: Double, maxY: Double, middle: java.awt.geom.Point2D.Double, degrees: Double?,
+    ): java.awt.geom.Rectangle2D.Double {
+        val corners = listOf(minX to minY, maxX to minY, maxX to maxY, minX to maxY).map { (x, y) -> turnAbout(x, y, middle, degrees) }
+        val x0 = corners.minOf { it.x }; val y0 = corners.minOf { it.y }
+        return java.awt.geom.Rectangle2D.Double(x0, y0, corners.maxOf { it.x } - x0, corners.maxOf { it.y } - y0)
     }
 
     /** The storage whose footprint contains screen point ([sx],[sy]), or null — clicking anywhere on the box
@@ -1458,7 +1491,8 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     private fun storageResizeGrip(st: ksl.animation.StorageLayoutElement): java.awt.geom.Point2D.Double {
         val rad = Math.toRadians(st.growthDegrees)
         val dx = Math.cos(rad); val dy = Math.sin(rad); val px = -Math.sin(rad); val py = Math.cos(rad)
-        return java.awt.geom.Point2D.Double(st.position.x + dx * st.width + px * st.height, st.position.y + dy * st.width + py * st.height)
+        // Where that corner is drawn, once the storage is turned with its appearance.
+        return turnAbout(st.position.x + dx * st.width + px * st.height, st.position.y + dy * st.width + py * st.height, storageMiddle(st), storageTurn(st))
     }
 
     /** The selected storage if its resize grip is within grab radius of screen ([sx],[sy]), else null (item 2). */
@@ -1475,7 +1509,9 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         val st = controller.layout.value?.storages?.firstOrNull { it.suspensionName == name } ?: return
         val rad = Math.toRadians(st.growthDegrees)
         val dx = Math.cos(rad); val dy = Math.sin(rad); val px = -Math.sin(rad); val py = Math.cos(rad)
-        val rx = wx - st.position.x; val ry = wy - st.position.y
+        // The dragged point turned back, so it is read against the unturned storage.
+        val back = turnAbout(wx, wy, storageMiddle(st), storageTurn(st)?.let { -it })
+        val rx = back.x - st.position.x; val ry = back.y - st.position.y
         controller.setStorageProperties(
             name, st.position.x, st.position.y, st.style, rx * dx + ry * dy, rx * px + ry * py,
             st.growthDegrees, st.spacing, st.maxShown, st.capacity, st.byType, st.label
@@ -1545,8 +1581,19 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         }
         if (maxX - minX < 6) { minX -= 3; maxX += 3 }
         if (maxY - minY < 6) { minY -= 3; maxY += 3 }
-        return java.awt.geom.Rectangle2D.Double(minX, minY, maxX - minX, maxY - minY)
+        return turnedBox(minX, minY, maxX, maxY, java.awt.geom.Point2D.Double((minX + maxX) / 2, (minY + maxY) / 2), imageTurn(b))
     }
+
+    /** The turn the layout's appearance gives background image [b], in degrees, or null (and for any other shape). */
+    private fun imageTurn(b: ksl.animation.BackgroundElement): Double? {
+        if (b.kind != ksl.animation.BackgroundKind.IMAGE) return null
+        val i = controller.layout.value?.background?.indexOfFirst { it === b }?.takeIf { it >= 0 } ?: return null
+        return controller.presentation.value.appearanceOf(MemberRef(MemberKind.BACKGROUND, i.toString()))?.rotation?.takeIf { it.isFinite() }
+    }
+
+    /** The middle of the rectangle a rectangle or image [b] spans, which an image turns about. */
+    private fun shapeMiddle(b: ksl.animation.BackgroundElement) =
+        java.awt.geom.Point2D.Double((b.points[0].x + b.points[1].x) / 2, (b.points[0].y + b.points[1].y) / 2)
 
     /** The top-most background shape whose bounds contain screen point ([sx],[sy]), or null. */
     private fun pickShape(sx: Int, sy: Int): Int? {
@@ -1579,7 +1626,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
      *  null for lines (no size to drag). Dragging it resizes the rect/image or scales the text's font. */
     private fun shapeResizeGrip(b: ksl.animation.BackgroundElement): java.awt.geom.Point2D.Double? = when {
         (b.kind == ksl.animation.BackgroundKind.RECT || b.kind == ksl.animation.BackgroundKind.IMAGE) && b.points.size >= 2 ->
-            java.awt.geom.Point2D.Double(b.points[1].x, b.points[1].y)
+            turnAbout(b.points[1].x, b.points[1].y, shapeMiddle(b), imageTurn(b))
         b.kind == ksl.animation.BackgroundKind.TEXT && b.points.isNotEmpty() ->
             shapeBounds(b).let { java.awt.geom.Point2D.Double(it.maxX, it.maxY) }
         else -> null
@@ -1602,7 +1649,9 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         when (b.kind) {
             ksl.animation.BackgroundKind.RECT, ksl.animation.BackgroundKind.IMAGE -> {
                 if (b.points.size < 2) return
-                controller.setBackgroundAt(index, b.copy(points = listOf(b.points[0], ksl.animation.LayoutPoint(wx, wy))))
+                // The dragged corner turned back, so a turned image is resized along its own sides.
+                val back = turnAbout(wx, wy, shapeMiddle(b), imageTurn(b)?.let { -it })
+                controller.setBackgroundAt(index, b.copy(points = listOf(b.points[0], ksl.animation.LayoutPoint(back.x, back.y))))
             }
             ksl.animation.BackgroundKind.TEXT -> {
                 val a = b.points.firstOrNull() ?: return
@@ -2712,6 +2761,16 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
             add(JLabel("  width")); add(canvasWidth)
             add(JLabel("height")); add(canvasHeight)
             add(JButton("Resize").apply { toolTipText = "Apply the new canvas width/height (world units)"; addActionListener { onResizeCanvas() } })
+            add(JLabel("  metres per unit"))
+            add(worldScaleField.apply { toolTipText = "The length of one layout unit in metres; blank when the layout is not drawn to scale" })
+            add(JButton("Set").apply {
+                toolTipText = "Set the world scale; blank removes it"
+                addActionListener {
+                    setWorldScale(worldScaleField.text)?.let {
+                        JOptionPane.showMessageDialog(this@LayoutPanel, it, "World scale not changed", JOptionPane.WARNING_MESSAGE)
+                    }
+                }
+            })
         }, BorderLayout.NORTH)
         legendLabel.border = BorderFactory.createEmptyBorder(2, 8, 0, 8)
         add(legendLabel, BorderLayout.CENTER)
@@ -2912,6 +2971,123 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         return n
     }
 
+    // ── Appearance and world scale ──────────────────────────────────────────────
+
+    /** The members of the open layout that take a height, a turn or an asset, background images among them. */
+    private fun appearanceMembers(): List<ksl.app.animation.layout.MemberRef> {
+        val layout = controller.layout.value ?: return emptyList()
+        val takes = ksl.app.animation.layout.ElementAppearance.TAKES_HEIGHT + ksl.app.animation.layout.ElementAppearance.TAKES_ROTATION +
+            ksl.app.animation.layout.ElementAppearance.TAKES_ASSET
+        return layout.memberRefs().filter { r ->
+            r.kind in takes && (r.kind != ksl.app.animation.layout.MemberKind.BACKGROUND ||
+                layout.background.getOrNull(r.name.toInt())?.kind == ksl.animation.BackgroundKind.IMAGE)
+        }
+    }
+
+    /** Every element that can be given an appearance, each opening its editor; an object type must be styled first. */
+    private fun appearanceMenu(): javax.swing.JPopupMenu = javax.swing.JPopupMenu().apply {
+        val members = appearanceMembers()
+        if (members.isEmpty()) add(javax.swing.JMenuItem("Nothing placed takes an appearance").apply { isEnabled = false })
+        members.groupBy { it.kind }.forEach { (kind, refs) ->
+            add(javax.swing.JMenu(appearanceKindLabel(kind)).apply {
+                refs.forEach { r -> add(javax.swing.JMenuItem(appearanceName(r)).apply { addActionListener { editAppearance(r) } }) }
+            })
+        }
+    }
+
+    private fun appearanceKindLabel(kind: ksl.app.animation.layout.MemberKind): String = when (kind) {
+        ksl.app.animation.layout.MemberKind.MOVABLE_RESOURCE -> "Movers"
+        ksl.app.animation.layout.MemberKind.GUIDED_TRANSPORTER -> "Transporters"
+        ksl.app.animation.layout.MemberKind.OBJECT_CLASS -> "Entity types"
+        ksl.app.animation.layout.MemberKind.BACKGROUND -> "Background images"
+        else -> kind.name.lowercase().replaceFirstChar { it.uppercase() } + "s"
+    }
+
+    private fun appearanceName(r: ksl.app.animation.layout.MemberRef): String =
+        if (r.kind == ksl.app.animation.layout.MemberKind.BACKGROUND) {
+            "image ${r.name}" + (controller.layout.value?.background?.getOrNull(r.name.toInt())?.imageRef?.let { " ($it)" } ?: "")
+        } else r.name
+
+    /** An "Appearance…" item for [ref] in [menu], when [ref] can be given one. */
+    private fun appearanceItem(menu: javax.swing.JPopupMenu, ref: ksl.app.animation.layout.MemberRef?) {
+        if (ref == null || ref !in appearanceMembers()) return
+        menu.add(javax.swing.JMenuItem("Appearance…").apply { addActionListener { editAppearance(ref) } })
+    }
+
+    /**
+     * Edits the appearance of [ref] in a dialog of the values its kind takes: height, turn in degrees, the asset, and
+     * for a resource the asset for each state. A field left blank states nothing; a refused value is said and changes
+     * nothing.
+     */
+    private fun editAppearance(ref: ksl.app.animation.layout.MemberRef) {
+        val old = controller.presentation.value.appearanceOf(ref)
+        val keys = appearanceFields(ref.kind)
+        val fields = keys.associateWith { key -> JTextField(appearanceText(old, key), 14) }
+        val form = JPanel(java.awt.GridLayout(0, 2, 6, 4)).apply {
+            keys.forEach { key -> add(JLabel(APPEARANCE_LABELS.getValue(key))); add(fields.getValue(key)) }
+        }
+        val answer = JOptionPane.showConfirmDialog(
+            this, form, "Appearance of ${appearanceName(ref)}", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE
+        )
+        if (answer != JOptionPane.OK_OPTION) return
+        setAppearance(ref, fields.mapValues { it.value.text })?.let {
+            JOptionPane.showMessageDialog(this, it, "Appearance not changed", JOptionPane.WARNING_MESSAGE)
+        }
+    }
+
+    /** The fields of the appearance dialog for [kind], in order. */
+    private fun appearanceFields(kind: ksl.app.animation.layout.MemberKind): List<String> = buildList {
+        val a = ksl.app.animation.layout.ElementAppearance
+        if (kind in a.TAKES_HEIGHT) add("height")
+        if (kind in a.TAKES_ROTATION) add("rotation")
+        if (kind in a.TAKES_ASSET) add("asset")
+        if (kind == ksl.app.animation.layout.MemberKind.RESOURCE) addAll(listOf("idleAsset", "busyAsset", "failedAsset", "inactiveAsset"))
+    }
+
+    private fun appearanceText(look: ksl.app.animation.layout.ElementAppearance?, key: String): String = when (key) {
+        "height" -> look?.height?.let { trimNum(it) }
+        "rotation" -> look?.rotation?.let { trimNum(it) }
+        "asset" -> look?.asset
+        "idleAsset" -> look?.idleAsset
+        "busyAsset" -> look?.busyAsset
+        "failedAsset" -> look?.failedAsset
+        else -> look?.inactiveAsset
+    } ?: ""
+
+    /**
+     * Sets the appearance of [ref] from the dialog's [texts], keyed as the dialog's fields are; a blank text states
+     * nothing. Returns why it was refused, or null when it was set.
+     */
+    internal fun setAppearance(ref: ksl.app.animation.layout.MemberRef, texts: Map<String, String>): String? {
+        val layout = controller.layout.value ?: return "There is no layout."
+        fun text(key: String) = texts[key]?.trim()?.takeIf { it.isNotEmpty() }
+        fun number(key: String): Double? = text(key)?.let { it.toDoubleOrNull() ?: return null }
+        for (key in listOf("height", "rotation")) {
+            if (text(key) != null && number(key) == null) return "The ${APPEARANCE_LABELS.getValue(key)} must be a number."
+        }
+        val look = ksl.app.animation.layout.ElementAppearance(
+            ref.kind, ref.name, height = number("height"), rotation = number("rotation"), asset = text("asset"),
+            idleAsset = text("idleAsset"), busyAsset = text("busyAsset"), failedAsset = text("failedAsset"),
+            inactiveAsset = text("inactiveAsset"),
+        )
+        val next = controller.presentation.value.putAppearance(look)
+        ksl.app.animation.layout.LayoutPresentation(appearance = listOfNotNull(next.appearanceOf(ref)))
+            .validate(layout).firstOrNull()?.let { return it.message.replaceFirstChar { c -> c.uppercase() } + "." }
+        controller.setPresentation(next)
+        afterEdit()
+        return null
+    }
+
+    /** Sets the world scale from [text], metres per layout unit; blank removes it. Returns why it was refused, or null. */
+    internal fun setWorldScale(text: String): String? {
+        val t = text.trim()
+        val metres = if (t.isEmpty()) null else t.toDoubleOrNull()?.takeIf { it > 0.0 && it.isFinite() }
+            ?: return "The world scale is the length of one layout unit in metres, a number above 0."
+        controller.setPresentation(controller.presentation.value.copy(worldScale = metres))
+        afterEdit()
+        return null
+    }
+
     // ── Refresh ─────────────────────────────────────────────────────────────────
 
     private fun afterEdit() = refreshAll()
@@ -2925,6 +3101,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         editors.forEach { it.refresh() }
         if (layout != null) {
             canvasTitle.text = layout.title ?: ""
+            worldScaleField.text = controller.presentation.value.worldScale?.let { trimNum(it) } ?: ""
             canvasWidth.text = trimNum(layout.width)
             canvasHeight.text = trimNum(layout.height)
         }
@@ -3346,6 +3523,13 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
 
         /** What the editor shows: every layer, every area expanded, the whole layout. */
         val EDITING_VIEW = ksl.app.animation.layout.LayoutView("")
+
+        /** The appearance dialog's label for each of its fields. */
+        private val APPEARANCE_LABELS: Map<String, String> = mapOf(
+            "height" to "height (world units)", "rotation" to "turn (degrees, clockwise)", "asset" to "3D model",
+            "idleAsset" to "3D model when idle", "busyAsset" to "3D model when busy", "failedAsset" to "3D model when failed",
+            "inactiveAsset" to "3D model when inactive",
+        )
     }
 }
 

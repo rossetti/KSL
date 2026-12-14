@@ -20,6 +20,7 @@ package ksl.app.animation.layout
 
 import ksl.animation.AnimationLayout
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import net.peanuuutz.tomlkt.Toml
@@ -29,15 +30,15 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * A whole layout file: the [layout] and its [presentation] (layers, areas and views), which the file holds as three
- * extra top-level tables. Every place the suite reads or writes a layout file goes through this type, so the three
- * tables survive every save.
+ * A whole layout file: the [layout] and its [presentation] (layers, areas, views, appearances and world scale), which
+ * the file holds as extra top-level entries. Every place the suite reads or writes a layout file goes through this
+ * type, so they survive every save.
  *
  * The released library reads such a file unchanged, since its layout codec ignores keys it does not know; it simply
- * does not see the three tables. A file without them is written exactly as the library writes it.
+ * does not see them. A file without them is written exactly as the library writes it.
  *
  * @property layout the layout
- * @property presentation its layers, areas and views
+ * @property presentation its layers, areas, views, appearances and world scale
  */
 data class LayoutDocument(
     val layout: AnimationLayout,
@@ -68,12 +69,12 @@ data class LayoutDocument(
         Files.writeString(path, encode(isToml(path)))
     }
 
-    /** This document with [transform] applied to its layout, its layers, areas and views kept. */
+    /** This document with [transform] applied to its layout, its presentation kept. */
     fun withLayout(transform: (AnimationLayout) -> AnimationLayout): LayoutDocument = copy(layout = transform(layout))
 
     companion object {
 
-        /** The TOML settings for the three tables: unknown keys are ignored, and absent values are not written. */
+        /** The TOML settings for the extra entries: unknown keys are ignored, and absent values are not written. */
         private val TOML: Toml = Toml {
             ignoreUnknownKeys = true
             explicitNulls = false
@@ -95,6 +96,8 @@ data class LayoutDocument(
                 layers = list("layers", LayoutLayer.serializer()),
                 areas = list("areas", LayoutArea.serializer()),
                 views = list("views", LayoutView.serializer()),
+                appearance = list("appearance", ElementAppearance.serializer()),
+                worldScale = table["worldScale"]?.let { TOML.decodeFromTomlElement(Double.serializer(), it) },
             )
             return LayoutDocument(AnimationLayout.fromToml(text), presentation)
         }

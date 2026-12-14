@@ -18,6 +18,8 @@
 
 package ksl.service.capability.render
 
+import ksl.app.animation.layout.LayoutView
+import ksl.app.animation.layout.LayoutPresentation
 import ksl.animation.AnimationEvent
 import ksl.animation.AnimationLayout
 import ksl.animation.AnimationTraceHeader
@@ -71,6 +73,9 @@ object AnimationLayoutRenderer {
      * guide path or a belt is what a run shows. Without them a guide path is not drawn and a conveyor is drawn
      * along its route.
      *
+     * [presentation] is the layout's appearances, layers and areas; the image shows the whole layout, every layer
+     * and area as the layout editor does, with each element turned as its appearance says.
+     *
      * @param widthPx the image's width; [DEFAULT_WIDTH] when null
      * @param heightPx the image's height; when null, the height that fits the layout's world at that width
      */
@@ -78,9 +83,10 @@ object AnimationLayoutRenderer {
         layout: AnimationLayout,
         modelEvents: List<AnimationEvent> = emptyList(),
         widthPx: Int? = null,
-        heightPx: Int? = null
+        heightPx: Int? = null,
+        presentation: LayoutPresentation = LayoutPresentation(),
     ): BufferedImage {
-        val builder = builderFor(layout, modelEvents)
+        val builder = builderFor(layout, modelEvents, presentation)
         val (w, h) = imageSize(builder, widthPx, heightPx)
         return draw(builder, w, h) { viewport, _ -> builder.buildStatic(viewport) }
     }
@@ -140,15 +146,17 @@ object AnimationLayoutRenderer {
         path: Path,
         modelEvents: List<AnimationEvent> = emptyList(),
         widthPx: Int? = null,
-        heightPx: Int? = null
+        heightPx: Int? = null,
+        presentation: LayoutPresentation = LayoutPresentation(),
     ) {
-        ImageIO.write(renderToImage(layout, modelEvents, widthPx, heightPx), "png", path.toFile())
+        ImageIO.write(renderToImage(layout, modelEvents, widthPx, heightPx, presentation), "png", path.toFile())
     }
 
-    private fun builderFor(layout: AnimationLayout, modelEvents: List<AnimationEvent>): SceneBuilder =
+    private fun builderFor(layout: AnimationLayout, modelEvents: List<AnimationEvent>, presentation: LayoutPresentation): SceneBuilder =
         SceneBuilder(
             ReplayModel.build(AnimationSource(layout, AnimationTraceHeader(), modelEvents)),
-            SceneOptions(showLegend = true, showTitle = true)
+            SceneOptions(showLegend = true, showTitle = true),
+            presentation = presentation, view = LayoutView(""),
         )
 
     /**
@@ -174,7 +182,7 @@ object AnimationLayoutRenderer {
      * test can check that an element is drawn at its placed position.
      */
     internal fun screenMapping(layout: AnimationLayout, modelEvents: List<AnimationEvent> = emptyList()): (LayoutPoint) -> Point2D {
-        val builder = builderFor(layout, modelEvents)
+        val builder = builderFor(layout, modelEvents, LayoutPresentation())
         val (w, h) = imageSize(builder, null, null)
         val view = builder.homeView(w.toDouble(), h.toDouble())
         return { p -> Point2D.Double(view.toScreenX(p.x), view.toScreenY(p.y)) }

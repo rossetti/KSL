@@ -724,7 +724,15 @@ object KslMcpServer {
                 "- view {name, frame, area, hiddenLayers, collapsedAreas, start, end}: what a viewer shows; it frames " +
                 "its frame, else its area; the first view is the home view\n" +
                 "- takeOut {members}; removeLayer {name}; removeArea {name}; removeView {name}\n" +
-                "Removing an element takes it out of its layer and area.",
+                "- appearance {kind, name, height, rotation, asset, idleAsset, busyAsset, failedAsset, inactiveAsset}: " +
+                "how tall a member is (world units), the way it faces (degrees from the x axis toward y, clockwise on " +
+                "screen; the whole element turns about its position with its parts, a mover faces it until it first " +
+                "moves) and the 3D model that stands for it (the per-state models are for a resource). Height: " +
+                "resource, station, storage, mover, transporter, entity_type. Rotation: resource, station, storage, " +
+                "mover, and a background image. Asset: resource, station, mover, transporter, entity_type. Null clears " +
+                "a value\n" +
+                "- worldScale {metres}: the length of one layout unit in metres; null removes it\n" +
+                "Removing an element takes it out of its layer and area, and drops its appearance.",
             inputSchema = ToolSchema(
                 properties = buildJsonObject {
                     modelAndLayout.forEach { (k, v) -> put(k, v) }

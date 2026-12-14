@@ -119,8 +119,26 @@ fun LayoutPresentation.afterIndexRemoved(kind: MemberKind, index: Int): LayoutPr
             else -> r.copy(name = (i - 1).toString())
         }
     }
-    return copy(layers = layers.map { it.copy(members = shift(it.members)) }, areas = areas.map { it.copy(members = shift(it.members)) })
+    val looks = appearance.mapNotNull { a -> shift(listOf(a.ref)).singleOrNull()?.let { a.copy(name = it.name) } }
+    return copy(
+        layers = layers.map { it.copy(members = shift(it.members)) },
+        areas = areas.map { it.copy(members = shift(it.members)) },
+        appearance = looks,
+    )
 }
+
+/**
+ * [look] in place of the appearance stated for its element, or added at the end; an appearance that states nothing
+ * removes the one there was.
+ */
+fun LayoutPresentation.putAppearance(look: ElementAppearance): LayoutPresentation {
+    if (look.isBlank) return removeAppearance(look.ref)
+    val i = appearance.indexOfFirst { it.ref == look.ref }
+    return copy(appearance = if (i < 0) appearance + look else appearance.toMutableList().also { it[i] = look })
+}
+
+/** Without the appearance stated for [ref]. */
+fun LayoutPresentation.removeAppearance(ref: MemberRef): LayoutPresentation = copy(appearance = appearance.filter { it.ref != ref })
 
 /**
  * Without the members [layout] no longer has, and with views that name only the layers and areas there are, so
@@ -130,7 +148,9 @@ fun LayoutPresentation.prunedTo(layout: ksl.animation.AnimationLayout): LayoutPr
     if (isEmpty) return this
     val present = layout.memberRefs().toSet()
     val gone = (layers.flatMap { it.members } + areas.flatMap { it.members }).filter { it !in present }
-    val pruned = if (gone.isEmpty()) this else takeOut(gone)
+    val pruned = (if (gone.isEmpty()) this else takeOut(gone)).let { p ->
+        p.copy(appearance = p.appearance.filter { it.ref in present })
+    }
     val layerNames = pruned.layers.map { it.name }.toSet()
     val areaNames = pruned.areas.map { it.name }.toSet()
     val cleaned = pruned.copy(
@@ -147,8 +167,11 @@ fun LayoutPresentation.prunedTo(layout: ksl.animation.AnimationLayout): LayoutPr
 }
 
 /**
- * Without the background shapes and clocks: they are named by their place in their lists, so in a layout that
- * replaces the one they were named in, they would name other shapes.
+ * Without the background shapes and clocks, in the layers and areas and among the appearances: they are named by
+ * their place in their lists, so in a layout that replaces the one they were named in, they would name other shapes.
  */
-fun LayoutPresentation.withoutPlacesInLists(): LayoutPresentation =
-    takeOut((layers.flatMap { it.members } + areas.flatMap { it.members }).filter { it.kind == MemberKind.BACKGROUND || it.kind == MemberKind.CLOCK })
+fun LayoutPresentation.withoutPlacesInLists(): LayoutPresentation {
+    fun placed(r: MemberRef) = r.kind == MemberKind.BACKGROUND || r.kind == MemberKind.CLOCK
+    return takeOut((layers.flatMap { it.members } + areas.flatMap { it.members }).filter { placed(it) })
+        .let { it.copy(appearance = it.appearance.filter { a -> !placed(a.ref) }) }
+}

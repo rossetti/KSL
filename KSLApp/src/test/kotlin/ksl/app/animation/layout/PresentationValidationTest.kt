@@ -97,6 +97,42 @@ class PresentationValidationTest {
     }
 
     @Test
+    @DisplayName("an appearance names a thing the layout holds, once, with values its kind takes and in range")
+    fun appearance() {
+        val shapes = layout.copy(
+            background = listOf(
+                ksl.animation.BackgroundElement(ksl.animation.BackgroundKind.IMAGE, listOf(LayoutPoint(0.0, 0.0), LayoutPoint(10.0, 10.0)), imageRef = "floor.png"),
+                ksl.animation.BackgroundElement(ksl.animation.BackgroundKind.RECT, listOf(LayoutPoint(0.0, 0.0), LayoutPoint(10.0, 10.0))),
+            )
+        )
+        val good = LayoutPresentation(
+            appearance = listOf(
+                ElementAppearance(MemberKind.RESOURCE, "A", height = 2.0, rotation = 90.0, asset = "lathe", busyAsset = "lathe-on"),
+                ElementAppearance(MemberKind.BACKGROUND, "0", rotation = 15.0),
+            ),
+            worldScale = 0.5,
+        )
+        assertEquals(emptyList(), good.validate(shapes))
+        val bad = LayoutPresentation(
+            appearance = listOf(
+                ElementAppearance(MemberKind.RESOURCE, "A", height = 0.0),
+                ElementAppearance(MemberKind.RESOURCE, "A", rotation = Double.NaN, asset = " "),
+                ElementAppearance(MemberKind.RESOURCE, "Ghost", asset = "x"),
+                ElementAppearance(MemberKind.QUEUE, "A:Q", height = 1.0),
+                ElementAppearance(MemberKind.QUEUE, "B:Q", busyAsset = "x"),
+                ElementAppearance(MemberKind.BACKGROUND, "1", rotation = 10.0),
+                ElementAppearance(MemberKind.BACKGROUND, "0", asset = "tile"),
+            ),
+            worldScale = -1.0,
+        )
+        val found = bad.validate(shapes).groupBy { it.problem }
+        assertEquals(1, found[PresentationProblem.LISTED_TWICE]?.size, "resource A given two appearances")
+        assertEquals(1, found[PresentationProblem.UNKNOWN_MEMBER]?.size, found.toString())
+        assertEquals(4, found[PresentationProblem.NOT_TAKEN]?.size, "height on a queue, a state asset on a queue, a turn on a rectangle, an asset on a shape")
+        assertEquals(4, found[PresentationProblem.BAD_VALUE]?.size, "zero height, NaN turn, blank asset, negative scale")
+    }
+
+    @Test
     @DisplayName("every thing a layout holds can be named, and the names are found again")
     fun everyMemberIsHeld() {
         val refs = layout.memberRefs()

@@ -367,4 +367,19 @@ class AnimationLayoutRendererTest {
             ),
         ),
     )
+
+    @Test
+    fun `the preview draws the layout's appearance`() {
+        val layout = AnimationLayout(
+            width = 400.0, height = 300.0,
+            storages = listOf(StorageLayoutElement("Bench", LayoutPoint(100.0, 100.0), width = 200.0, height = 40.0)),
+        )
+        val turned = ksl.app.animation.layout.LayoutPresentation(
+            appearance = listOf(ksl.app.animation.layout.ElementAppearance(ksl.app.animation.layout.MemberKind.STORAGE, "Bench", rotation = 90.0))
+        )
+        fun pixels(img: BufferedImage) = IntArray(img.width * img.height) { img.getRGB(it % img.width, it / img.width) }
+        val flat = AnimationLayoutRenderer.renderToImage(layout, widthPx = 400, heightPx = 300)
+        val shown = AnimationLayoutRenderer.renderToImage(layout, widthPx = 400, heightPx = 300, presentation = turned)
+        assertTrue(!pixels(flat).contentEquals(pixels(shown)), "a turned storage is drawn turned")
+    }
 }

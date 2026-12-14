@@ -33,6 +33,7 @@ import ksl.animation.ResourceLayoutElement
 import ksl.animation.SpatialSpaceDescriptor
 import ksl.animation.StorageStyle
 import ksl.app.animation.geom.BoundingBox
+import ksl.app.animation.layout.ElementAppearance
 import ksl.app.animation.layout.LayoutPresentation
 import ksl.app.animation.layout.LayoutView
 import ksl.app.animation.layout.MemberKind
@@ -43,6 +44,8 @@ import ksl.app.animation.layout.areaChain
 import ksl.app.animation.layout.areaOf
 import ksl.app.animation.layout.layerOf
 import ksl.app.animation.layout.regionOf
+import ksl.app.animation.layout.pointsOf
+import ksl.app.animation.layout.turnedCorners
 import ksl.app.animation.geom.ViewTransform
 import ksl.app.animation.style.RgbaColor
 import ksl.app.animation.style.VisualStyle
@@ -93,7 +96,7 @@ class SceneBuilder(
 ) {
 
     private val layout: AnimationLayout? = model.layout
-    private val vehicleParts = VehicleSceneParts(model, style)
+    private val vehicleParts = VehicleSceneParts(model, style, presentation)
     private val plan = PlanProjector(options)
 
     /**
@@ -233,7 +236,10 @@ class SceneBuilder(
                     addGlyph(LayoutPoint(p.x + ox, p.y + oy), mr.size)
                 }
             }
-            l.storages.forEach { pts.add(it.position.x to it.position.y); pts.add((it.position.x + it.width) to (it.position.y + it.height)) }
+            l.storages.forEach {
+                turnedCorners(it.position.x, it.position.y, it.position.x + it.width, it.position.y + it.height,
+                    lookOf(MemberKind.STORAGE, it.suspensionName)?.rotation).forEach { c -> add(c) }
+            }
             l.bars.forEach { pts.add(it.position.x to it.position.y); pts.add((it.position.x + it.width) to (it.position.y + it.height)) }
             l.plots.forEach { pts.add(it.position.x to it.position.y); pts.add((it.position.x + it.width) to (it.position.y + it.height)) }
             l.histograms.forEach { pts.add(it.position.x to it.position.y); pts.add((it.position.x + it.width) to (it.position.y + it.height)) }
@@ -241,7 +247,7 @@ class SceneBuilder(
             l.conveyors.forEach { c -> conveyorRoutes(c).forEach { route -> route.forEach { add(it) } } }
             l.clocks.forEach { add(it.position) }
             l.values.forEach { add(it.position) }
-            l.background.forEach { b -> b.points.forEach { add(it) } }
+            l.background.indices.forEach { i -> l.pointsOf(MemberRef(MemberKind.BACKGROUND, i.toString()), presentation).forEach { add(it) } }
             l.paths.forEach { p -> l.pathPolyline(p).forEach { add(it) } }
             box = BoundingBox.union(box, BoundingBox.of(pts.asSequence()))
         }
@@ -405,7 +411,7 @@ class SceneBuilder(
         if (options.showFlowField && !static) flat("flowField", flowFieldCommands())
         if (options.showPlannedPaths && !static) flat("plannedPaths", plannedPathCommands(t))
         owned("background", layout?.background.orEmpty().mapIndexed { i, b ->
-            MemberRef(MemberKind.BACKGROUND, i.toString()) to listOfNotNull(backgroundCommand(b))
+            MemberRef(MemberKind.BACKGROUND, i.toString()) to listOfNotNull(backgroundCommand(b, turnOf(MemberKind.BACKGROUND, i.toString())))
         })
         flat("areas", areaOutlineCommands())
         owned("paths", layout?.paths.orEmpty().map { MemberRef(MemberKind.PATH, it.name) to listOfNotNull(pathCommand(it)) })
@@ -696,7 +702,8 @@ class SceneBuilder(
         return cmds
     }
 
-    private fun backgroundCommand(b: BackgroundElement): DrawCmd? {
+    /** [b] as drawn; an image is turned [turn] radians about its middle. */
+    private fun backgroundCommand(b: BackgroundElement, turn: Double?): DrawCmd? {
         val color = RgbaColor.parse(b.color)
         return when (b.kind) {
             BackgroundKind.LINE, BackgroundKind.POLYLINE ->
@@ -725,7 +732,7 @@ class SceneBuilder(
                     DrawCmd.Image(
                         x = minOf(a.x, c.x), y = minOf(a.y, c.y),
                         width = Extent.world(abs(c.x - a.x)), height = Extent.world(abs(c.y - a.y)),
-                        ref = b.imageRef!!
+                        ref = b.imageRef!!, rotation = turn ?: 0.0
                     )
                 }
         }
@@ -834,10 +841,16 @@ class SceneBuilder(
         return route.first()
     }
 
-    /** A network station: a filled dot. */
+    /** A network station: a filled dot, with the height, turn and asset its appearance states. */
     private fun stationItems(): List<WorldItem> =
         layout?.stations?.map {
-            WorldItem.Placed(PlacedObject("station/${it.stationName}", ObjectKind.STATION, it.position.x, it.position.y, width = 0.0, color = MARKER))
+            val look = lookOf(MemberKind.STATION, it.stationName)
+            WorldItem.Placed(
+                PlacedObject(
+                    "station/${it.stationName}", ObjectKind.STATION, it.position.x, it.position.y, heading = turnOf(look),
+                    width = 0.0, height = look?.height ?: 0.0, color = MARKER, asset = look?.asset
+                )
+            )
         } ?: emptyList()
 
     /** A spatial location: an open square, deliberately distinct from a station's filled dot. */
@@ -943,6 +956,19 @@ class SceneBuilder(
                 unitBusy -> ObjectState.BUSY
                 else -> ObjectState.IDLE
             }
+            val look = lookOf(MemberKind.RESOURCE, res.resourceName)
+            val turn = turnOf(look)
+            // The unit's height, turn and the asset for its state, as the appearance states them.
+            fun PlacedObject.looked(): PlacedObject = if (look == null) this else copy(
+                heading = turn, height = look.height ?: height,
+                asset = when (this.state) {
+                    ObjectState.IDLE -> look.idleAsset
+                    ObjectState.BUSY -> look.busyAsset
+                    ObjectState.FAILED -> look.failedAsset
+                    ObjectState.INACTIVE -> look.inactiveAsset
+                    else -> null
+                } ?: look.asset,
+            )
 
             if (capacity <= 1) {
                 val id = "resource/${res.resourceName}/0"
@@ -952,13 +978,13 @@ class SceneBuilder(
                             id, ObjectKind.RESOURCE_UNIT, res.position.x, res.position.y, width = res.size,
                             color = style.resourceColor(res, state), imageRef = style.resourceImageRef(res, state),
                             state = unitState(busy > 0), parent = "resource/${res.resourceName}"
-                        )
+                        ).looked()
                     )
                 )
                 units.firstOrNull()?.let { items.add(WorldItem.Placed(unitOccupant(it, res.position.x, res.position.y, res.size, id, t))) }
             } else {
-                // Units laid out in a row centered on the element's position.
-                val x0 = res.position.x - capacity * res.size / 2
+                // Units laid out in a row centred on the element's position, along its turn.
+                val x0 = -capacity * res.size / 2
                 for (i in 0 until capacity) {
                     val unitBusy = !failed && !inactive && i < busy
                     val image = when {
@@ -973,17 +999,19 @@ class SceneBuilder(
                         unitBusy -> RgbaColor.parse(res.busyColor)
                         else -> RgbaColor.parse(res.idleColor)
                     }
-                    val cx = x0 + i * res.size + res.size / 2
+                    val (ox, oy) = turned(x0 + i * res.size + res.size / 2, 0.0, turn)
+                    val cx = res.position.x + ox
+                    val cy = res.position.y + oy
                     val id = "resource/${res.resourceName}/$i"
                     items.add(
                         WorldItem.Placed(
                             PlacedObject(
-                                id, ObjectKind.RESOURCE_UNIT, cx, res.position.y, width = res.size, color = color,
+                                id, ObjectKind.RESOURCE_UNIT, cx, cy, width = res.size, color = color,
                                 imageRef = image, state = unitState(unitBusy), parent = "resource/${res.resourceName}"
-                            )
+                            ).looked()
                         )
                     )
-                    units.getOrNull(i)?.let { items.add(WorldItem.Placed(unitOccupant(it, cx, res.position.y, res.size, id, t))) }
+                    units.getOrNull(i)?.let { items.add(WorldItem.Placed(unitOccupant(it, cx, cy, res.size, id, t))) }
                 }
             }
         }
@@ -1064,7 +1092,9 @@ class SceneBuilder(
                 val sp = l.stations.firstOrNull { it.stationName == stationName }?.position ?: continue
                 val k = perStation.getOrElse(stationName) { 0 }
                 perStation[stationName] = k + 1
-                WorldPoint(sp.x, sp.y + k * style.objectSize(key) * 0.9)
+                // Stacked down the page from the station, or along its turn.
+                val (ox, oy) = turned(0.0, k * style.objectSize(key) * 0.9, turnOf(MemberKind.STATION, stationName))
+                WorldPoint(sp.x + ox, sp.y + oy)
             } else {
                 model.networkEntityTransitAt(id, t) ?: continue
             }
@@ -1108,11 +1138,13 @@ class SceneBuilder(
             group.forEachIndexed { j, a ->
                 val size = style.objectSize(a.key)
                 val (ox, oy) = fanRingOffset(j, group.size, size * 0.6)
+                val look = lookOf(MemberKind.OBJECT_CLASS, a.key)
                 items.add(
                     WorldItem.Placed(
                         PlacedObject(
                             "agent/${a.name}", ObjectKind.AGENT, a.pos.x + ox, a.pos.y + oy, a.pos.z, heading = a.heading, moving = a.moving,
-                            width = size, shape = style.objectShape(a.key), color = a.color, imageRef = style.objectImageRef(a.key)
+                            width = size, height = look?.height ?: size, shape = style.objectShape(a.key), color = a.color,
+                            imageRef = style.objectImageRef(a.key), asset = look?.asset
                         )
                     )
                 )
@@ -1165,7 +1197,9 @@ class SceneBuilder(
                 val cx = pos.x + ox
                 val cy = pos.y + oy
                 val id = "mover/${mr.name}"
-                val heading = if (static) null else model.spatialElementHeadingAt(mr.name, t)
+                val look = lookOf(MemberKind.MOVABLE_RESOURCE, mr.name)
+                // The way it went last; until it first moves, the way its appearance turns it.
+                val heading = (if (static) null else model.spatialElementHeadingAt(mr.name, t)) ?: turnOf(look)
                 val color = RgbaColor.parse((if (transporting) mr.busyColor else null) ?: mr.color)
                 val image = (if (transporting) mr.busyImage else mr.idleImage) ?: mr.imageRef
                 val marks = ArrayList<StateMark>()
@@ -1176,7 +1210,8 @@ class SceneBuilder(
                     WorldItem.Placed(
                         PlacedObject(
                             id, ObjectKind.MOVER, cx, cy, heading = heading, moving = !static && model.spatialElementMovingAt(mr.name, t),
-                            width = mr.size, shape = mr.shape, color = color, imageRef = image,
+                            width = mr.size, height = look?.height ?: mr.size, shape = mr.shape, color = color, imageRef = image,
+                            asset = look?.asset,
                             state = when {
                                 static -> null
                                 fleet != null -> fleet.state
@@ -1559,11 +1594,18 @@ class SceneBuilder(
             // Degraded view: a proportional gauge instead of a crowd of glyphs.
             val level = if (!gauge) null
                 else if (st.capacity > 0) (members.size.toDouble() / st.capacity).coerceIn(0.0, 1.0) else 1.0
+            val look = lookOf(MemberKind.STORAGE, st.suspensionName)
+            val turn = turnOf(look)
+            val midX = st.position.x + st.width / 2
+            val midY = st.position.y + st.height / 2
+            // A point of the unturned storage where it is once the storage is turned about its middle.
+            fun at(x: Double, y: Double): Pair<Double, Double> =
+                turned(x - midX, y - midY, turn).let { (ox, oy) -> (midX + ox) to (midY + oy) }
             items.add(
                 WorldItem.Placed(
                     PlacedObject(
-                        id, ObjectKind.STORAGE, st.position.x + st.width / 2, st.position.y + st.height / 2,
-                        width = st.width, depth = st.height, height = 0.0, color = STORAGE_FILL,
+                        id, ObjectKind.STORAGE, midX, midY, heading = turn,
+                        width = st.width, depth = st.height, height = look?.height ?: 0.0, color = STORAGE_FILL,
                         caption = "${st.label ?: st.suspensionName} (${members.size})", level = level, count = members.size
                     )
                 )
@@ -1573,7 +1615,8 @@ class SceneBuilder(
             val rad = st.growthDegrees.toRadians()
             val dx = cos(rad)
             val dy = sin(rad)
-            fun member(m: StorageMember, x: Double, y: Double) {
+            fun member(m: StorageMember, ux: Double, uy: Double) {
+                val (x, y) = at(ux, uy)
                 val key = model.entityTypeOf(m.entityId) ?: DEFAULT_TYPE
                 items.add(
                     WorldItem.Placed(
@@ -1592,8 +1635,8 @@ class SceneBuilder(
                     items.add(
                         WorldItem.Flat(
                             DrawCmd.Polyline(
-                                listOf(st.position.x to st.position.y,
-                                    (st.position.x + st.width * dx) to (st.position.y + st.width * dy)),
+                                listOf(at(st.position.x, st.position.y),
+                                    at(st.position.x + st.width * dx, st.position.y + st.width * dy)),
                                 BELT_EMPTY
                             ),
                             MemberRef(MemberKind.STORAGE, st.suspensionName)
@@ -1796,17 +1839,40 @@ class SceneBuilder(
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────────────────
 
-    /** An object drawn as its type's glyph, in its type's colour unless [colorOverride] is given. */
+    /**
+     * An object drawn as its type's glyph, in its type's colour unless [colorOverride] is given, with the height and
+     * asset the appearance of its type states.
+     */
     private fun placed(
         id: String, kind: ObjectKind, typeName: String, cx: Double, cy: Double, size: Double,
         colorOverride: RgbaColor? = null, parent: String? = null
-    ): PlacedObject = PlacedObject(
-        id, kind, cx, cy, width = size, shape = style.objectShape(typeName),
-        color = colorOverride ?: style.objectColor(typeName), imageRef = style.objectImageRef(typeName), parent = parent,
-        objectClass = typeName
-    )
+    ): PlacedObject {
+        val look = lookOf(MemberKind.OBJECT_CLASS, typeName)
+        return PlacedObject(
+            id, kind, cx, cy, width = size, height = look?.height ?: size, shape = style.objectShape(typeName),
+            color = colorOverride ?: style.objectColor(typeName), imageRef = style.objectImageRef(typeName),
+            asset = look?.asset, parent = parent, objectClass = typeName
+        )
+    }
 
     private fun entityId(id: Long): String = "entity/$id"
+
+    /** The appearance the layout states for the element of [kind] named [name], or null. */
+    private fun lookOf(kind: MemberKind, name: String): ElementAppearance? = presentation.appearanceOf(MemberRef(kind, name))
+
+    /** The turn [look] states, in radians, or null when it states none. */
+    private fun turnOf(look: ElementAppearance?): Double? = look?.rotation?.takeIf { it.isFinite() }?.toRadians()
+
+    /** The turn the appearance of the element of [kind] named [name] states, in radians, or null. */
+    private fun turnOf(kind: MemberKind, name: String): Double? = turnOf(lookOf(kind, name))
+
+    /** The offset ([dx], [dy]) turned [turn] radians, clockwise on screen; unturned when [turn] is null. */
+    private fun turned(dx: Double, dy: Double, turn: Double?): Pair<Double, Double> {
+        if (turn == null) return dx to dy
+        val c = cos(turn)
+        val s = sin(turn)
+        return (dx * c - dy * s) to (dx * s + dy * c)
+    }
 
     private fun Double.toRadians(): Double = this * PI / 180.0
 

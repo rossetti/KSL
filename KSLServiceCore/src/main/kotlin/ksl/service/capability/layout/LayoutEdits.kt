@@ -28,6 +28,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import ksl.animation.AnchorRef
+import ksl.app.animation.layout.ElementAppearance
 import ksl.app.animation.layout.LayoutDocument
 import ksl.app.animation.layout.LayoutPresentation
 import ksl.app.animation.layout.LayoutView
@@ -40,6 +41,7 @@ import ksl.app.animation.layout.addToLayer
 import ksl.app.animation.layout.areaChain
 import ksl.app.animation.layout.memberRefs
 import ksl.app.animation.layout.prunedTo
+import ksl.app.animation.layout.putAppearance
 import ksl.app.animation.layout.putArea
 import ksl.app.animation.layout.putLayer
 import ksl.app.animation.layout.putView
@@ -47,6 +49,7 @@ import ksl.app.animation.layout.removeArea
 import ksl.app.animation.layout.removeLayer
 import ksl.app.animation.layout.removeView
 import ksl.app.animation.layout.takeOut
+import ksl.app.animation.layout.validate
 import ksl.animation.AnimationLayout
 import ksl.animation.ClockDisplayElement
 import ksl.animation.ElementKind
@@ -137,8 +140,12 @@ data class LayoutDocumentEditOutcome(val document: LayoutDocument, val changes: 
  * removeLayer  name
  * removeArea   name                                    its sub-areas go to its parent
  * removeView   name
+ * appearance   kind, name, height, rotation, asset, idleAsset, busyAsset, failedAsset, inactiveAsset
+ * worldScale   metres                                  one layout unit's length in metres; null removes it
  * </pre>
- * Removing an element takes it out of its layer and area too.
+ * An appearance is an element's height in world units, the way it faces in degrees (from the x axis toward y,
+ * clockwise on screen) and the 3D model that stands for it; a field given as null clears it, and an appearance left
+ * with nothing removed. Removing an element takes it out of its layer and area, and drops its appearance, too.
  */
 object LayoutEdits {
 
@@ -160,7 +167,8 @@ object LayoutEdits {
     )
 
     /** The operations on a layout's layers, areas and views. */
-    val PRESENTATION_OPERATIONS: List<String> = listOf("layer", "area", "view", "takeOut", "removeLayer", "removeArea", "removeView")
+    val PRESENTATION_OPERATIONS: List<String> =
+        listOf("layer", "area", "view", "takeOut", "removeLayer", "removeArea", "removeView", "appearance", "worldScale")
 
     /**
      * Applies [operations] to [document] in order, all or none, the layout's operations and those on its layers,
@@ -196,7 +204,7 @@ object LayoutEdits {
     private fun applyToPresentation(document: LayoutDocument, f: Fields): Pair<LayoutPresentation, String> {
         val p = document.presentation
         val layout = document.layout
-        val name = if (f.text("op") == "takeOut") "" else f.required("name")
+        val name = if (f.text("op") == "takeOut" || f.text("op") == "worldScale") "" else f.required("name")
         return when (val op = f.required("op")) {
             "layer" -> {
                 val members = f.members(layout)
@@ -259,6 +267,34 @@ object LayoutEdits {
             "removeLayer" -> { requireNotNull(p.layer(name)) { "there is no layer '$name'" }; p.removeLayer(name) to "removed layer $name" }
             "removeArea" -> { requireNotNull(p.area(name)) { "there is no area '$name'" }; p.removeArea(name, layout) to "removed area $name" }
             "removeView" -> { requireNotNull(p.view(name)) { "there is no view '$name'" }; p.removeView(name) to "removed view $name" }
+            "appearance" -> {
+                val ref = f.member(layout, name)
+                val old = p.appearanceOf(ref) ?: ElementAppearance(ref.kind, ref.name)
+                fun asset(key: String, was: String?): String? =
+                    if (f.has(key)) f.text(key)?.also { require(it.isNotBlank()) { "'$key' must name an asset, or be null" } } else was
+                val look = old.copy(
+                    height = if (f.has("height")) f.number("height")?.also { require(it > 0.0) { "'height' must be above 0" } } else old.height,
+                    rotation = if (f.has("rotation")) f.number("rotation") else old.rotation,
+                    asset = asset("asset", old.asset),
+                    idleAsset = asset("idleAsset", old.idleAsset),
+                    busyAsset = asset("busyAsset", old.busyAsset),
+                    failedAsset = asset("failedAsset", old.failedAsset),
+                    inactiveAsset = asset("inactiveAsset", old.inactiveAsset),
+                )
+                val next = p.putAppearance(look)
+                // What the validation says of this one appearance is what the operation refuses.
+                next.copy(layers = emptyList(), areas = emptyList(), views = emptyList(), worldScale = null,
+                    appearance = listOfNotNull(next.appearanceOf(ref)))
+                    .validate(layout).firstOrNull()?.let { throw IllegalArgumentException(it.message) }
+                val what = f.given("height", "rotation", "asset", "idleAsset", "busyAsset", "failedAsset", "inactiveAsset")
+                next to (if (look.isBlank) "removed the appearance of $ref" else "set the appearance of $ref ($what)")
+            }
+            "worldScale" -> {
+                require(f.has("metres")) { "missing 'metres' (null removes the scale)" }
+                val metres = f.number("metres")
+                require(metres == null || metres > 0.0) { "'metres' must be above 0" }
+                p.copy(worldScale = metres) to (metres?.let { "set the world scale to $it metres per layout unit" } ?: "removed the world scale")
+            }
             else -> throw IllegalArgumentException("unknown op '$op'")
         }
     }
@@ -542,6 +578,14 @@ object LayoutEdits {
                     ?: throw IllegalArgumentException("'$k' is not a kind of member (one of ${MEMBER_KINDS.keys.joinToString()})")
                 MemberRef(kind, n).also { require(it in present) { "the layout has no $it" } }
             }
+        }
+
+        /** The element of the "kind" field (a member kind) named [name], which [layout] must hold. */
+        fun member(layout: AnimationLayout, name: String): MemberRef {
+            val k = required("kind")
+            val kind = MEMBER_KINDS[k.lowercase().replace(' ', '_')]
+                ?: throw IllegalArgumentException("'$k' is not a kind of member (one of ${MEMBER_KINDS.keys.joinToString()})")
+            return MemberRef(kind, name).also { require(it in layout.memberRefs().toSet()) { "the layout has no $it" } }
         }
 
         /** The rectangle under [key], or null when it is given as null. */

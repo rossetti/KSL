@@ -102,15 +102,19 @@ data class StateMark(val state: ObjectState, val color: RgbaColor)
  * @property z its height above the floor, in world units
  * @property heading the direction it faces on the floor, in radians from the world's x axis toward its y axis
  *   (clockwise on screen, since y grows down), or null when it has none: the way it last moved, so a thing at
- *   rest keeps the heading it arrived with; a queue's members face its head; a belt's cells lie along the belt
+ *   rest keeps the heading it arrived with; a queue's members face its head; a belt's cells lie along the belt;
+ *   a resource's units, a station and a storage face the way the layout's appearance turns them, and a mover
+ *   faces that way until it first moves
  * @property moving whether it is moving at this time, rather than resting with the heading it last moved with
  * @property width its size on the floor along x, in world units; zero for a marker drawn at a fixed screen size
  * @property depth its size on the floor along y, in world units
- * @property height its size above the floor, derived from its size where the layout states none
+ * @property height its size above the floor: the height the layout's appearance states for it (or for its
+ *   object class), else derived from its size
  * @property shape the glyph it is drawn as; null for a plain dot, or for a kind with a form of its own
  * @property color its colour, state and process colouring already applied
  * @property imageRef an image to draw in place of the shape
- * @property asset a 3D model's name, carried through uninterpreted by the plan view
+ * @property asset the name of the 3D model the layout's appearance gives it (for a resource unit, the one for its
+ *   state), carried through uninterpreted by the plan view
  * @property state its state, or null when it has none or the frame is static
  * @property marks states shown by a mark of their own, in drawing order
  * @property caption text that belongs to the object, such as a storage's name and count
@@ -202,11 +206,13 @@ internal class PlanProjector(private val options: SceneOptions) {
             ObjectKind.LOCATION ->
                 cmds.add(DrawCmd.Rect(o.x, o.y, LOCATION_SIDE, LOCATION_SIDE, stroke = o.color, strokeWidth = 1.5, centered = true))
             ObjectKind.RESOURCE_UNIT -> {
+                // Turned about its middle with its resource.
                 val half = o.width / 2
                 val side = Extent.world(o.width, minPx = 6.0)
+                val turn = o.heading ?: 0.0
                 cmds.add(
-                    if (o.imageRef != null) DrawCmd.Image(o.x - half, o.y - half, side, side, o.imageRef, fallbackFill = o.color)
-                    else DrawCmd.Rect(o.x - half, o.y - half, side, side, fill = o.color, stroke = RgbaColor.BLACK)
+                    if (o.imageRef != null) DrawCmd.Image(o.x - half, o.y - half, side, side, o.imageRef, fallbackFill = o.color, rotation = turn)
+                    else DrawCmd.Rect(o.x - half, o.y - half, side, side, fill = o.color, stroke = RgbaColor.BLACK, rotation = turn)
                 )
             }
             ObjectKind.CONVEYOR_CELL -> {
@@ -219,6 +225,11 @@ internal class PlanProjector(private val options: SceneOptions) {
                 )
             }
             ObjectKind.STORAGE -> {
+                val turn = o.heading
+                if (turn != null) {
+                    storageTurned(o, turn, cmds)
+                    return
+                }
                 val left = o.x - o.width / 2
                 val top = o.y - o.depth / 2
                 cmds.add(
@@ -269,6 +280,28 @@ internal class PlanProjector(private val options: SceneOptions) {
                 cmds.add(glyph(o, o.shape ?: LayoutShape.CIRCLE, 3.0))
                 marks(o, cmds, o.marks)
             }
+        }
+    }
+
+    /**
+     * A storage turned [turn] radians about its middle: its box and its gauge turn with it, and its caption, which
+     * stays upright, sits at the box's turned top-left corner.
+     */
+    private fun storageTurned(o: PlacedObject, turn: Double, cmds: MutableList<DrawCmd>) {
+        val c = cos(turn)
+        val s = sin(turn)
+        fun at(dx: Double, dy: Double) = (o.x + dx * c - dy * s) to (o.y + dx * s + dy * c)
+        cmds.add(
+            DrawCmd.Rect(
+                o.x, o.y, Extent.world(o.width, minPx = 12.0), Extent.world(o.depth, minPx = 10.0),
+                fill = o.color, stroke = STORAGE_BORDER, centered = true, rotation = turn
+            )
+        )
+        val (cornerX, cornerY) = at(-o.width / 2, -o.depth / 2)
+        o.caption?.let { cmds.add(DrawCmd.Text(cornerX, cornerY, it, RgbaColor.DARK_GRAY, screenOffsetY = -6.0)) }
+        o.level?.let {
+            val (gx, gy) = at(-o.width / 2 + o.width * it / 2, -o.depth / 2 + o.depth * 0.35 / 2)
+            cmds.add(DrawCmd.Rect(gx, gy, Extent.world(o.width * it), Extent.world(o.depth * 0.35), fill = GAUGE, centered = true, rotation = turn))
         }
     }
 

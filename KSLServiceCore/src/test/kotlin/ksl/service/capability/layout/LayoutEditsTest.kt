@@ -135,6 +135,25 @@ class LayoutWorkbenchTest {
     private val layout = AnimationLayout(title = "First", queues = listOf(QueueLayoutElement("Q", LayoutPoint(1.0, 2.0))))
 
     @Test
+    fun aBareSaveKeepsWhatNamesAShapeOnlyWhileTheShapesAreTheSame() {
+        val image = ksl.animation.BackgroundElement(
+            ksl.animation.BackgroundKind.IMAGE, listOf(LayoutPoint(0.0, 0.0), LayoutPoint(10.0, 10.0)), imageRef = "floor.png"
+        )
+        val note = ksl.animation.BackgroundElement(ksl.animation.BackgroundKind.TEXT, listOf(LayoutPoint(5.0, 5.0)), text = "Note")
+        val first = ksl.app.animation.layout.MemberRef(ksl.app.animation.layout.MemberKind.BACKGROUND, "0")
+        val turned = ksl.app.animation.layout.LayoutPresentation(
+            appearance = listOf(ksl.app.animation.layout.ElementAppearance(first.kind, first.name, rotation = 30.0)), worldScale = 0.1,
+        )
+        bench.writeDocument("M", "main", ksl.app.animation.layout.LayoutDocument(layout.copy(background = listOf(image)), turned))
+        bench.write("M", "main", layout.copy(title = "Retitled", background = listOf(image)))
+        assertEquals(turned, bench.readDocument("M", "main").presentation, "the same shapes keep their appearance")
+        bench.write("M", "main", layout.copy(background = listOf(note, image)))
+        val after = bench.readDocument("M", "main").presentation
+        assertNull(after.appearanceOf(first), "the turn named the image, which is no longer the first shape")
+        assertEquals(0.1, after.worldScale)
+    }
+
+    @Test
     fun theWorkingLayoutIsTheFileTheAppOpens() {
         val file = bench.write("MM 1", "main", layout)
         assertEquals(root.resolve("ws/KSLAnimation/MM_1/layouts/main.lay.toml"), file)

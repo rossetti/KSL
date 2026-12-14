@@ -305,7 +305,7 @@ object LayoutDiagnostics {
             for (area in presentation.areas) {
                 val boundary = area.boundary ?: continue
                 for (m in area.members) {
-                    if (layout.pointsOf(m).any { !boundary.contains(it.x, it.y) }) {
+                    if (layout.pointsOf(m, presentation).any { !boundary.contains(it.x, it.y) }) {
                         add(LayoutCheck.OUTSIDE_ITS_AREA, FindingSeverity.WARNING, kindWord(m.kind), m.name,
                             "${kindWord(m.kind)} '${m.name}' is in area '${area.name}' but drawn outside its boundary.")
                     }
@@ -322,7 +322,7 @@ object LayoutDiagnostics {
                     // What the area or an area inside it holds is where it belongs. What an area around it holds
                     // is not: it vanishes with this area's contents all the same.
                     if (home != null && home in within) continue
-                    val points = layout.pointsOf(m)
+                    val points = layout.pointsOf(m, presentation)
                     if (points.isNotEmpty() && points.all { region.contains(it.x, it.y) }) {
                         add(LayoutCheck.INSIDE_ANOTHER_AREA, FindingSeverity.ADVICE, kindWord(m.kind), m.name,
                             "${kindWord(m.kind)} '${m.name}' lies inside area '${area.name}' but is not in it, so it " +
@@ -720,7 +720,14 @@ object LayoutDiagnostics {
             min(x1, o.x1) - max(x0, o.x0) > by && min(y1, o.y1) - max(y0, o.y0) > by
     }
 
-    private fun PlacedObject.worldBox(): Box = Box(x - width / 2, y - depth / 2, x + width / 2, y + depth / 2)
+    /** The box round what the object covers on the floor; a storage or resource unit its appearance turns, turned. */
+    private fun PlacedObject.worldBox(): Box {
+        val turn = heading?.takeIf { kind == ObjectKind.STORAGE || kind == ObjectKind.RESOURCE_UNIT }
+            ?: return Box(x - width / 2, y - depth / 2, x + width / 2, y + depth / 2)
+        val hx = abs(width / 2 * cos(turn)) + abs(depth / 2 * sin(turn))
+        val hy = abs(width / 2 * sin(turn)) + abs(depth / 2 * cos(turn))
+        return Box(x - hx, y - hy, x + hx, y + hy)
+    }
 
     /** How far a point inside [box] travels along the unit direction ([dx], [dy]) to leave it. */
     private fun exitDistance(x: Double, y: Double, dx: Double, dy: Double, box: Box): Double {

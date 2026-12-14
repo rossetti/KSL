@@ -57,12 +57,29 @@ fun AnimationLayout.memberRefs(): List<MemberRef> = buildList {
 }
 
 /**
+ * The corners of the rectangle from ([minX], [minY]) to ([maxX], [maxY]) turned [degrees] about its middle,
+ * clockwise on screen as an appearance's rotation is; its two opposite corners when [degrees] is null or not a number.
+ */
+fun turnedCorners(minX: Double, minY: Double, maxX: Double, maxY: Double, degrees: Double?): List<LayoutPoint> {
+    if (degrees == null || !degrees.isFinite()) return listOf(LayoutPoint(minX, minY), LayoutPoint(maxX, maxY))
+    val turn = degrees * kotlin.math.PI / 180.0
+    val c = kotlin.math.cos(turn)
+    val s = kotlin.math.sin(turn)
+    val mx = (minX + maxX) / 2
+    val my = (minY + maxY) / 2
+    return listOf(minX to minY, maxX to minY, maxX to maxY, minX to maxY).map { (x, y) ->
+        LayoutPoint(mx + (x - mx) * c - (y - my) * s, my + (x - mx) * s + (y - my) * c)
+    }
+}
+
+/**
  * The points of the world [ref] covers in this layout, empty when it is not in the layout or has no place of its
  * own: an object class, a guided transporter, and a guide path, whose geometry is the model's, are drawn where the
- * run puts them.
+ * run puts them. A storage or background image that [presentation] turns covers its turned corners.
  */
-fun AnimationLayout.pointsOf(ref: MemberRef): List<LayoutPoint> {
+fun AnimationLayout.pointsOf(ref: MemberRef, presentation: LayoutPresentation? = null): List<LayoutPoint> {
     val name = ref.name
+    val degrees = presentation?.appearanceOf(ref)?.rotation
     fun box(p: LayoutPoint, w: Double, h: Double) = listOf(p, LayoutPoint(p.x + w, p.y + h))
     fun square(p: LayoutPoint, size: Double) =
         listOf(LayoutPoint(p.x - size / 2, p.y - size / 2), LayoutPoint(p.x + size / 2, p.y + size / 2))
@@ -72,7 +89,9 @@ fun AnimationLayout.pointsOf(ref: MemberRef): List<LayoutPoint> {
         MemberKind.RESOURCE -> resources.filter { it.resourceName == name }.flatMap { square(it.position, it.size) }
         MemberKind.STATION -> stations.filter { it.stationName == name }.map { it.position }
         MemberKind.LOCATION -> locations.filter { it.locationName == name }.mapNotNull { it.position }
-        MemberKind.STORAGE -> storages.filter { it.suspensionName == name }.flatMap { box(it.position, it.width, it.height) }
+        MemberKind.STORAGE -> storages.filter { it.suspensionName == name }.flatMap {
+            turnedCorners(it.position.x, it.position.y, it.position.x + it.width, it.position.y + it.height, degrees)
+        }
         MemberKind.CONVEYOR -> conveyors.filter { it.conveyorName == name }.flatMap { c ->
             c.segments.flatMap { s ->
                 listOfNotNull(anchorPosition(AnchorRef(AnchorKind.LOCATION, s.entryLocation))) + s.waypoints +
@@ -82,7 +101,13 @@ fun AnimationLayout.pointsOf(ref: MemberRef): List<LayoutPoint> {
         MemberKind.MOVABLE_RESOURCE -> movableResources.filter { it.name == name }.mapNotNull { it.position }
         MemberKind.PATH -> paths.filter { it.name == name }.flatMap { pathPolyline(it) }
         MemberKind.SPACE -> spaces.filter { it.name == name }.flatMap { spacePoints(it) }
-        MemberKind.BACKGROUND -> indexed(background.size)?.let { background[it].points } ?: emptyList()
+        MemberKind.BACKGROUND -> indexed(background.size)?.let { i ->
+            val b = background[i]
+            if (b.kind == ksl.animation.BackgroundKind.IMAGE && b.points.size >= 2 && degrees != null) {
+                val (a, c) = b.points
+                turnedCorners(minOf(a.x, c.x), minOf(a.y, c.y), maxOf(a.x, c.x), maxOf(a.y, c.y), degrees)
+            } else b.points
+        } ?: emptyList()
         MemberKind.CLOCK -> indexed(clocks.size)?.let { listOf(clocks[it].position) } ?: emptyList()
         MemberKind.BAR -> bars.filter { it.responseName == name }.flatMap { box(it.position, it.width, it.height) }
         MemberKind.PLOT -> plots.filter { it.responseName == name }.flatMap { box(it.position, it.width, it.height) }
@@ -132,7 +157,7 @@ private fun LayoutPresentation.regionOf(name: String, layout: AnimationLayout, s
     if (!seen.add(name)) return null
     val area = area(name) ?: return null
     area.boundary?.let { return it }
-    val own = rectAround(area.members.flatMap { layout.pointsOf(it) })?.grown(AREA_MARGIN)
+    val own = rectAround(area.members.flatMap { layout.pointsOf(it, this) })?.grown(AREA_MARGIN)
     return subAreas(name).mapNotNull { regionOf(it.name, layout, seen) }.fold(own) { acc, r -> acc?.union(r) ?: r }
 }
 

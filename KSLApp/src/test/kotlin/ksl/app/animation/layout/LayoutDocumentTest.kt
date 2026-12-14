@@ -62,6 +62,11 @@ class LayoutDocumentTest {
                 camera = ViewCamera(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 45.0),
             ),
         ),
+        appearance = listOf(
+            ElementAppearance(MemberKind.RESOURCE, "Triage", height = 1.2, rotation = 90.0, asset = "desk", busyAsset = "desk-busy"),
+            ElementAppearance(MemberKind.OBJECT_CLASS, "Patient", height = 1.7, asset = "person"),
+        ),
+        worldScale = 0.05,
     )
 
     private val document = LayoutDocument(layout, presentation)
@@ -100,6 +105,8 @@ class LayoutDocumentTest {
     fun writtenAsTables() {
         val toml = document.toToml()
         assertTrue(toml.indexOf("[[layers]]") > toml.indexOf("[[resources]]"), toml)
+        assertTrue(toml.indexOf("[[appearance]]") > toml.indexOf("[[resources]]"), toml)
+        assertTrue("worldScale = 0.05" in toml, toml)
         assertFalse("\"projection\"" in document.toJson(), "a default is not written to JSON")
     }
 }

@@ -362,4 +362,27 @@ class LayoutDiagnosticsTest {
         val none = LayoutDiagnostics.check(AnimationSource(layout, AnimationTraceHeader(), emptyList()))
         assertTrue(none.none { it.check == LayoutCheck.OUTSIDE_ITS_AREA || it.check == LayoutCheck.INSIDE_ANOTHER_AREA })
     }
+
+    @Test
+    @DisplayName("a turned storage is judged where it is drawn: its overlaps, and whether it is inside its area")
+    fun aTurnedStorageIsJudgedWhereItIsDrawn() {
+        // 100 by 40 at (100, 100), turned a quarter about its middle (150, 120): drawn over x 130-170, y 70-170.
+        val layout = AnimationLayout(
+            storages = listOf(ksl.animation.StorageLayoutElement("Bench", LayoutPoint(100.0, 100.0), width = 100.0, height = 40.0)),
+            resources = listOf(ResourceLayoutElement("Lathe", LayoutPoint(150.0, 163.0), size = 10.0)),
+        )
+        val bench = ksl.app.animation.layout.MemberRef(ksl.app.animation.layout.MemberKind.STORAGE, "Bench")
+        val area = ksl.app.animation.layout.LayoutArea("Bay", members = listOf(bench), boundary = ksl.app.animation.layout.WorldRect(125.0, 65.0, 175.0, 175.0))
+        fun findings(turn: Double?) = LayoutDiagnostics.check(
+            AnimationSource(layout, AnimationTraceHeader(), emptyList(), presentation = ksl.app.animation.layout.LayoutPresentation(
+                areas = listOf(area),
+                appearance = listOfNotNull(turn?.let { ksl.app.animation.layout.ElementAppearance(bench.kind, bench.name, rotation = it) }),
+            ))
+        ).map { it.check }
+        val flat = findings(null)
+        assertTrue(LayoutCheck.OUTSIDE_ITS_AREA in flat && LayoutCheck.ELEMENTS_OVERLAP !in flat, flat.toString())
+        val turned = findings(90.0)
+        assertTrue(LayoutCheck.OUTSIDE_ITS_AREA !in turned, "turned, it lies within its area: $turned")
+        assertTrue(LayoutCheck.ELEMENTS_OVERLAP in turned, "turned, it runs under the lathe: $turned")
+    }
 }

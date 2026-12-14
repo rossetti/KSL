@@ -521,7 +521,7 @@ class KslMcpTools(
             }
             if (presentationIssues.isNotEmpty()) {
                 if (!report.isValid) append("\n")
-                append("Its layers, areas or views have ${presentationIssues.size} issue(s):\n")
+                append("Its layers, areas, views, appearances or world scale have ${presentationIssues.size} issue(s):\n")
                 append(presentationIssues.joinToString("\n") { "  - ${it.message}" })
             }
         }
@@ -534,12 +534,12 @@ class KslMcpTools(
     fun renderAnimationLayout(arguments: JsonObject?): CallToolResult {
         val layoutText = arguments.string("layout")
             ?: return error("missing required argument 'layout' (a JSON or TOML AnimationLayout)")
-        val layout = try {
-            if (layoutText.trimStart().startsWith("{")) AnimationLayout.fromJson(layoutText)
-            else AnimationLayout.fromToml(layoutText)
+        val document = try {
+            parseDocument(layoutText)
         } catch (e: Exception) {
             return error("could not parse the layout (expected a JSON or TOML AnimationLayout): ${e.message}")
         }
+        val layout = document.layout
         // A guide path's geometry and a conveyor's cells are the model's, not the layout's; with a model named,
         // draw them as a run would.
         val bundleId = arguments.string("bundleId")
@@ -563,7 +563,7 @@ class KslMcpTools(
         artifactStore.beginRun(resultId) // drawn now, so into the current workspace
         val pngPath = artifactStore.dirFor(resultId).resolve("layout.png")
         try {
-            ksl.service.capability.render.AnimationLayoutRenderer.renderToPng(layout, pngPath, modelEvents, widthPx, heightPx)
+            ksl.service.capability.render.AnimationLayoutRenderer.renderToPng(layout, pngPath, modelEvents, widthPx, heightPx, document.presentation)
         } catch (e: Exception) {
             return error("could not render the layout: ${e.message}")
         }

@@ -24,9 +24,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
 /*
- * Layers, areas and views: how a modeler groups, hides and frames the parts of one layout. They are presentation,
- * owned by the animation applications, and stored as three extra top-level tables of the layout file. This file is
- * compiled for the JVM and for the browser, so it holds plain data and the JSON reading only.
+ * Layers, areas and views: how a modeler groups, hides and frames the parts of one layout; and each element's
+ * appearance and the layout's world scale, which say how big things are and which way they face. They are
+ * presentation, owned by the animation applications, and stored as extra top-level entries of the layout file. This
+ * file is compiled for the JVM and for the browser, so it holds plain data and the JSON reading only.
  */
 
 /**
@@ -140,17 +141,87 @@ data class LayoutView(
 )
 
 /**
- * A layout's layers, areas and views. The first view is the home view, the one a viewer opens on. Empty, a layout
- * draws as it does without them.
+ * How one element of a layout looks beyond what the layout itself says: how tall it is, which way it is turned and
+ * which 3D model stands for it. Every value is optional; one left out is derived as before (a height from the
+ * element's size, no turn, no model).
+ *
+ * The element is named as a layer names its members ([MemberKind]). Not every kind takes every value: see
+ * `TAKES_HEIGHT`, `TAKES_ROTATION` and `TAKES_ASSET`; a background shape is turned only when it is an image.
+ *
+ * @property kind the kind of element
+ * @property name its name, as [MemberKind] says for its kind
+ * @property height its height above the floor, in world units
+ * @property rotation the way it faces, in degrees from the world's x axis toward its y axis, so clockwise on
+ *   screen, where y grows down. The whole element turns about its position with its parts; a mover faces this
+ *   way until it first moves.
+ * @property asset the name of the 3D model that stands for it; the plan view draws none
+ * @property idleAsset a resource's model while idle, in place of [asset]
+ * @property busyAsset a resource's model while busy, in place of [asset]
+ * @property failedAsset a resource's model while failed, in place of [asset]
+ * @property inactiveAsset a resource's model while inactive, in place of [asset]
+ */
+@Serializable
+data class ElementAppearance(
+    val kind: MemberKind,
+    val name: String,
+    val height: Double? = null,
+    val rotation: Double? = null,
+    val asset: String? = null,
+    val idleAsset: String? = null,
+    val busyAsset: String? = null,
+    val failedAsset: String? = null,
+    val inactiveAsset: String? = null,
+) {
+    /** The element, as a layer or an area would name it. */
+    val ref: MemberRef get() = MemberRef(kind, name)
+
+    /** Whether it states nothing at all. */
+    val isBlank: Boolean
+        get() = height == null && rotation == null && stateAssets.all { it == null }
+
+    /** The model for every state, then for each of idle, busy, failed and inactive. */
+    val stateAssets: List<String?> get() = listOf(asset, idleAsset, busyAsset, failedAsset, inactiveAsset)
+
+    companion object {
+        /** The kinds that take a height. */
+        val TAKES_HEIGHT: Set<MemberKind> = setOf(
+            MemberKind.RESOURCE, MemberKind.STATION, MemberKind.STORAGE, MemberKind.MOVABLE_RESOURCE,
+            MemberKind.GUIDED_TRANSPORTER, MemberKind.OBJECT_CLASS,
+        )
+
+        /** The kinds that take a rotation (a background shape only when it is an image). */
+        val TAKES_ROTATION: Set<MemberKind> = setOf(
+            MemberKind.RESOURCE, MemberKind.STATION, MemberKind.STORAGE, MemberKind.MOVABLE_RESOURCE, MemberKind.BACKGROUND,
+        )
+
+        /** The kinds that take an asset; only a resource takes one for each state. */
+        val TAKES_ASSET: Set<MemberKind> = setOf(
+            MemberKind.RESOURCE, MemberKind.STATION, MemberKind.MOVABLE_RESOURCE, MemberKind.GUIDED_TRANSPORTER, MemberKind.OBJECT_CLASS,
+        )
+    }
+}
+
+/**
+ * A layout's layers, areas and views, each element's [appearance], and the [worldScale]. The first view is the home
+ * view, the one a viewer opens on. Empty, a layout draws as it does without them.
+ *
+ * @property worldScale the length of one layout unit in metres, or null when the layout does not say (a schematic
+ *   layout, whose things are sized to their elements)
  */
 @Serializable
 data class LayoutPresentation(
     val layers: List<LayoutLayer> = emptyList(),
     val areas: List<LayoutArea> = emptyList(),
     val views: List<LayoutView> = emptyList(),
+    val appearance: List<ElementAppearance> = emptyList(),
+    val worldScale: Double? = null,
 ) {
-    /** Whether there are no layers, areas or views. */
-    val isEmpty: Boolean get() = layers.isEmpty() && areas.isEmpty() && views.isEmpty()
+    /** Whether there are no layers, areas, views or appearances, and no world scale. */
+    val isEmpty: Boolean
+        get() = layers.isEmpty() && areas.isEmpty() && views.isEmpty() && appearance.isEmpty() && worldScale == null
+
+    /** The appearance stated for [ref], or null. */
+    fun appearanceOf(ref: MemberRef): ElementAppearance? = appearance.firstOrNull { it.kind == ref.kind && it.name == ref.name }
 
     /** The home view, the first one listed, or null when there are none. */
     val homeView: LayoutView? get() = views.firstOrNull()
@@ -174,20 +245,20 @@ data class LayoutPresentation(
     fun subAreas(name: String): List<LayoutArea> = areas.filter { it.parent == name }
 
     companion object {
-        /** The names of the three tables in a layout file. */
-        val TABLE_NAMES: Set<String> = setOf("layers", "areas", "views")
+        /** The names of the entries in a layout file that hold these. */
+        val TABLE_NAMES: Set<String> = setOf("layers", "areas", "views", "appearance", "worldScale")
 
-        /** The JSON settings for the three tables: unknown keys are ignored, and defaults are not written. */
+        /** The JSON settings for the extra entries: unknown keys are ignored, and defaults are not written. */
         val json: Json = Json {
             ignoreUnknownKeys = true
             encodeDefaults = false
             prettyPrint = true
         }
 
-        /** Reads the layers, areas and views of a layout file in JSON; a file without them gives none. */
+        /** Reads the layers, areas, views, appearances and world scale of a layout file in JSON; a file without them gives none. */
         fun fromLayoutJson(text: String): LayoutPresentation = fromLayoutJson(json.parseToJsonElement(text).jsonObject)
 
-        /** Reads the layers, areas and views from the top-level object of a layout file in JSON. */
+        /** Reads the layers, areas, views, appearances and world scale from the top-level object of a layout file in JSON. */
         fun fromLayoutJson(document: JsonObject): LayoutPresentation =
             json.decodeFromJsonElement(serializer(), JsonObject(document.filterKeys { it in TABLE_NAMES }))
     }

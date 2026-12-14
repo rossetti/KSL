@@ -20,6 +20,7 @@
 package ksl.service.capability.layout
 
 import ksl.app.animation.layout.prunedTo
+import ksl.app.animation.layout.withoutPlacesInLists
 import ksl.animation.AnimationLayout
 import ksl.app.animation.layout.LayoutDocument
 import ksl.app.animation.layout.LayoutPresentation
@@ -79,11 +80,16 @@ class LayoutWorkbench(private val workspace: () -> Path, private val documents: 
         LayoutDocument.read(fileOf(modelName, name) ?: throw IllegalArgumentException(noLayout(modelName, name)))
 
     /**
-     * Writes [layout] as the model's layout [name], keeping the layers, areas and views the file already has, less
-     * what they name that [layout] lacks. Returns the file. See [writeDocument].
+     * Writes [layout] as the model's layout [name], keeping the layers, areas, views, appearances and world scale the
+     * file already has, less what they name that [layout] lacks. A background shape or clock is named by its place in
+     * its list, so when [layout]'s shapes or clocks differ from the file's, what names them is dropped rather than
+     * left naming another. Returns the file. See [writeDocument].
      */
     fun write(modelName: String, name: String, layout: AnimationLayout): Path {
-        val kept = fileOf(modelName, name)?.let { runCatching { LayoutDocument.read(it).presentation }.getOrNull() }
+        val old = fileOf(modelName, name)?.let { runCatching { LayoutDocument.read(it) }.getOrNull() }
+        val kept = old?.presentation?.let {
+            if (old.layout.background == layout.background && old.layout.clocks == layout.clocks) it else it.withoutPlacesInLists()
+        }
         return writeDocument(modelName, name, LayoutDocument(layout, (kept ?: LayoutPresentation()).prunedTo(layout)))
     }
 

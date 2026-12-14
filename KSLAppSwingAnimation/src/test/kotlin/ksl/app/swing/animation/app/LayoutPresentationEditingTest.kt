@@ -89,4 +89,73 @@ class LayoutPresentationEditingTest {
             c.close()
         }
     }
+
+    @Test
+    fun `an element is given a height, a turn and a model, and the layout a world scale`() {
+        val c = AnimationAppController("Anim", builder).apply { workspaceOverride = Files.createTempDirectory(tempRoot, "ws") }
+        try {
+            onEdt {
+                val panel = LayoutPanel(c)
+                c.newBlankLayout()
+                c.addLayoutElement(ElementKind.RESOURCE, "Test1")
+                c.addLayoutElement(ElementKind.QUEUE, "Test1:Q")
+                val test1 = MemberRef(MemberKind.RESOURCE, "Test1")
+                assertEquals(null, panel.setAppearance(test1, mapOf("height" to "1.5", "rotation" to "90", "busyAsset" to "bench-busy", "asset" to " ")))
+                val look = c.presentation.value.appearanceOf(test1)!!
+                assertEquals(1.5, look.height)
+                assertEquals(90.0, look.rotation)
+                assertEquals("bench-busy", look.busyAsset)
+                assertEquals(null, look.asset, "a blank field states nothing")
+                assertTrue(c.layoutDirty.value)
+
+                assertTrue(panel.setAppearance(test1, mapOf("height" to "tall"))!!.contains("number"))
+                assertTrue(panel.setAppearance(test1, mapOf("height" to "-1"))!!.contains("height"))
+                assertTrue(panel.setAppearance(MemberRef(MemberKind.QUEUE, "Test1:Q"), mapOf("height" to "1"))!!.contains("takes no height"))
+                assertEquals(1.5, c.presentation.value.appearanceOf(test1)!!.height, "a refused value changes nothing")
+
+                assertEquals(null, panel.setAppearance(test1, emptyMap()))
+                assertEquals(null, c.presentation.value.appearanceOf(test1), "all fields blank removes the appearance")
+
+                assertEquals(null, panel.setWorldScale("0.05"))
+                assertEquals(0.05, c.presentation.value.worldScale)
+                assertTrue(panel.setWorldScale("0") != null)
+                assertEquals(null, panel.setWorldScale(""))
+                assertEquals(null, c.presentation.value.worldScale)
+            }
+        } finally {
+            c.close()
+        }
+    }
+
+    @Test
+    fun `a turned storage or image is picked and resized where it is drawn`() {
+        val c = AnimationAppController("Anim", builder).apply { workspaceOverride = Files.createTempDirectory(tempRoot, "ws") }
+        try {
+            onEdt {
+                val panel = LayoutPanel(c)
+                c.newBlankLayout()
+                c.addStorage("Bench", 100.0, 100.0, 100.0, 40.0, ksl.animation.StorageStyle.LINE, 10.0, 30, 0, true, null)
+                c.addBackgroundImage("floor.png", 0.0, 0.0, 100.0, 50.0)
+                panel.refreshForTest()
+                assertEquals(null, panel.storageAtWorldForTest(160.0, 160.0), "unturned, the storage is not drawn there")
+                assertEquals(null, panel.pickShapeAtWorldForTest(50.0, 70.0))
+                assertEquals(null, panel.setAppearance(MemberRef(MemberKind.STORAGE, "Bench"), mapOf("rotation" to "90")))
+                assertEquals(null, panel.setAppearance(MemberRef(MemberKind.BACKGROUND, "0"), mapOf("rotation" to "90")))
+                assertEquals("Bench", panel.storageAtWorldForTest(160.0, 160.0), "turned a quarter, it reaches down there")
+                assertEquals(0, panel.pickShapeAtWorldForTest(50.0, 70.0))
+
+                // Dragging a resize grip to where the turned corner is drawn leaves the size as it was.
+                panel.resizeStorageForTest("Bench", 130.0, 170.0)
+                val bench = c.layout.value!!.storages.single()
+                assertEquals(100.0, bench.width, 1e-9)
+                assertEquals(40.0, bench.height, 1e-9)
+                panel.resizeShapeForTest(0, 25.0, 75.0)
+                val image = c.layout.value!!.background.single()
+                assertEquals(100.0, image.points[1].x, 1e-9)
+                assertEquals(50.0, image.points[1].y, 1e-9)
+            }
+        } finally {
+            c.close()
+        }
+    }
 }

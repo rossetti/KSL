@@ -20,6 +20,10 @@ package ksl.app.animation.scene
 
 import ksl.animation.GuidedPathLayoutElement
 import ksl.animation.GuidedTransporterLayoutElement
+import ksl.app.animation.layout.ElementAppearance
+import ksl.app.animation.layout.LayoutPresentation
+import ksl.app.animation.layout.MemberKind
+import ksl.app.animation.layout.MemberRef
 import ksl.app.animation.replay.GuidedPathGeometry
 import ksl.app.animation.replay.ReplayModel
 import ksl.app.animation.replay.WorldPoint
@@ -48,9 +52,12 @@ import kotlin.math.sqrt
  */
 class VehicleSceneParts(
     private val model: ReplayModel,
-    private val style: VisualStyle
+    private val style: VisualStyle,
+    private val presentation: LayoutPresentation = LayoutPresentation(),
 ) {
     private val vehicles = model.vehicles
+
+    private fun lookOf(kind: MemberKind, name: String): ElementAppearance? = presentation.appearanceOf(MemberRef(kind, name))
 
     private fun pathStyle(key: String): GuidedPathLayoutElement =
         model.layout?.guidedPaths?.firstOrNull { it.spaceName == key } ?: GuidedPathLayoutElement(key)
@@ -176,11 +183,13 @@ class VehicleSceneParts(
             if (halted && s.haltedColor == null) marks.add(StateMark(ObjectState.HALTED, HALTED_RING))
             val id = "transporter/$name"
             val heading = if (static) null else vehicles.transporterHeadingAt(name, t)
+            val look = lookOf(MemberKind.GUIDED_TRANSPORTER, name)
             items.add(
                 WorldItem.Placed(
                     PlacedObject(
                         id, ObjectKind.TRANSPORTER, p.x, p.y, p.z, heading = heading, moving = !static && vehicles.transporterMovingAt(name, t),
-                        width = size, shape = s.shape, color = color, imageRef = s.imageRef,
+                        width = size, height = look?.height ?: size, shape = s.shape, color = color, imageRef = s.imageRef,
+                        asset = look?.asset,
                         state = when {
                             snap == null -> null
                             halted -> ObjectState.HALTED
@@ -216,9 +225,11 @@ class VehicleSceneParts(
     /** The loads aboard vehicle [vehicle]: the first load's type, seated on it, and how many there are. */
     internal fun loadOn(loads: List<Long>, p: WorldPoint, vehicleSize: Double, vehicle: String): PlacedObject {
         val key = model.entityTypeOf(loads.first()) ?: DEFAULT_LOAD_TYPE
+        val look = lookOf(MemberKind.OBJECT_CLASS, key)
         return PlacedObject(
-            "entity/${loads.first()}", ObjectKind.LOAD, p.x, p.y, width = vehicleSize * 0.5, shape = style.objectShape(key),
-            color = style.objectColor(key), imageRef = style.objectImageRef(key), count = loads.size, parent = vehicle
+            "entity/${loads.first()}", ObjectKind.LOAD, p.x, p.y, width = vehicleSize * 0.5, height = look?.height ?: (vehicleSize * 0.5),
+            shape = style.objectShape(key), color = style.objectColor(key), imageRef = style.objectImageRef(key),
+            asset = look?.asset, count = loads.size, parent = vehicle
         )
     }
 

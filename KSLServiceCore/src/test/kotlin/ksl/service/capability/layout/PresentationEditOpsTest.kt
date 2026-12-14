@@ -113,4 +113,49 @@ class PresentationEditOpsTest {
         }
         assertTrue(LayoutEdits.apply(doc, ops("""[{"op":"view","name":"V","start":1,"end":2}]""")).document.presentation.view("V") != null)
     }
+
+    @Test
+    fun `an appearance is set, changed field by field, refused when its kind does not take it, and cleared`() {
+        val set = LayoutEdits.apply(
+            LayoutDocument(layout), ops(
+                """[{"op":"appearance","kind":"resource","name":"Nurse","height":1.2,"rotation":90,"busyAsset":"desk-busy"},
+                    {"op":"appearance","kind":"resource","name":"Nurse","rotation":45},
+                    {"op":"worldScale","metres":0.05}]"""
+            )
+        )
+        val look = set.document.presentation.appearanceOf(nurse)!!
+        assertEquals(1.2, look.height, "a field left out keeps its value")
+        assertEquals(45.0, look.rotation)
+        assertEquals("desk-busy", look.busyAsset)
+        assertEquals(0.05, set.document.presentation.worldScale)
+        assertTrue(set.changes[0].contains("height, rotation, busyAsset"), set.changes[0])
+
+        for ((bad, why) in listOf(
+            """{"op":"appearance","kind":"queue","name":"Nurse:Q","height":1.0}""" to "takes no height",
+            """{"op":"appearance","kind":"queue","name":"Nurse:Q","asset":"line"}""" to "takes no asset",
+            """{"op":"appearance","kind":"resource","name":"Clerk","rotation":"left"}""" to "must be a number",
+            """{"op":"appearance","kind":"background","name":"0","rotation":10}""" to "takes no rotation",
+            """{"op":"appearance","kind":"resource","name":"Nurse","height":0}""" to "above 0",
+            """{"op":"appearance","kind":"resource","name":"Nurse","asset":" "}""" to "must name an asset",
+            """{"op":"appearance","kind":"resource","name":"Ghost","height":1}""" to "has no resource Ghost",
+            """{"op":"worldScale","metres":-1}""" to "above 0",
+            """{"op":"worldScale"}""" to "missing 'metres'",
+        )) {
+            val e = assertFailsWith<LayoutEditException>(bad) { LayoutEdits.apply(set.document, ops("[$bad]")) }
+            assertTrue(why in e.message!!, "$bad: ${e.message}")
+        }
+
+        val cleared = LayoutEdits.apply(
+            set.document, ops(
+                """[{"op":"appearance","kind":"resource","name":"Nurse","height":null,"rotation":null,"busyAsset":null},
+                    {"op":"worldScale","metres":null}]"""
+            )
+        ).document.presentation
+        assertNull(cleared.appearanceOf(nurse), "an appearance left with nothing is removed")
+        assertNull(cleared.worldScale)
+        assertTrue(cleared.isEmpty)
+
+        val removed = LayoutEdits.apply(set.document, ops("""[{"op":"remove","kind":"resource","name":"Nurse"}]""")).document
+        assertNull(removed.presentation.appearanceOf(nurse), "a removed element's appearance goes with it")
+    }
 }

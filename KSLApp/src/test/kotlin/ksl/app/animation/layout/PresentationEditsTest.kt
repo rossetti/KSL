@@ -73,6 +73,21 @@ class PresentationEditsTest {
     }
 
     @Test
+    @DisplayName("an appearance is put, replaced, renumbered with the background, pruned and removed")
+    fun appearanceKeepsStepWithTheLayout() {
+        val p = LayoutPresentation()
+            .putAppearance(ElementAppearance(MemberKind.RESOURCE, "A", rotation = 90.0))
+            .putAppearance(ElementAppearance(MemberKind.BACKGROUND, "2", rotation = 10.0))
+            .putAppearance(ElementAppearance(MemberKind.QUEUE, "Gone:Q", height = 1.0))
+        assertEquals(90.0, p.appearanceOf(a)?.rotation)
+        assertEquals(45.0, p.putAppearance(ElementAppearance(MemberKind.RESOURCE, "A", rotation = 45.0)).appearanceOf(a)?.rotation, "replaced, not added")
+        assertEquals(listOf("1"), p.afterIndexRemoved(MemberKind.BACKGROUND, 0).appearance.filter { it.kind == MemberKind.BACKGROUND }.map { it.name })
+        assertEquals(listOf(a), p.prunedTo(layout).appearance.map { it.ref }, "what the layout lost loses its appearance")
+        assertNull(p.removeAppearance(a).appearanceOf(a))
+        assertNull(p.putAppearance(ElementAppearance(MemberKind.RESOURCE, "A")).appearanceOf(a), "an appearance with nothing in it is none")
+    }
+
+    @Test
     @DisplayName("an area's boundary moves when all its members move together")
     fun moveWithMembers() {
         val p = LayoutPresentation(areas = listOf(LayoutArea("Shop", members = listOf(a, b), boundary = WorldRect(0.0, 0.0, 10.0, 10.0))))
