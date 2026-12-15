@@ -722,8 +722,10 @@ object KslMcpServer {
                 "- layer {name, members, visible}: members join it and leave any other layer; layers draw in order\n" +
                 "- area {name, members, parent, boundary, title, outlined}: likewise for areas; an area held by another " +
                 "names it as parent; a collapsed area is drawn as a block with its title and entity count\n" +
-                "- view {name, frame, area, hiddenLayers, collapsedAreas, start, end}: what a viewer shows; it frames " +
-                "its frame, else its area; the first view is the home view\n" +
+                "- view {name, frame, area, hiddenLayers, collapsedAreas, start, end, projection, corner}: what a " +
+                "viewer shows; it frames its frame, else its area; the first view is the home view. projection is " +
+                "plan (from above, the default) or isometric (from above one corner, things standing up); corner is " +
+                "south-east (the default), north-east, north-west or south-west, for an isometric view only\n" +
                 "- takeOut {members}; removeLayer {name}; removeArea {name}; removeView {name}\n" +
                 "- appearance {kind, name, height, rotation, asset, idleAsset, busyAsset, failedAsset, inactiveAsset}: " +
                 "how tall a member is (world units), the way it faces (degrees from the x axis toward y, clockwise on " +

@@ -201,7 +201,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
             addActionListener { areasMenu().show(this, 0, height) }
         })
         add(JButton("Views ▾").apply {
-            toolTipText = "Save what the preview frames as a view of the layout, or remove a view"
+            toolTipText = "Save what the preview frames as a view of the layout, choose how a view is seen, or remove a view"
             addActionListener { viewsMenu().show(this, 0, height) }
         })
         add(JButton("Appearance ▾").apply {
@@ -292,6 +292,41 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         afterEdit()
     }
 
+    /**
+     * Shows view [name] from above when [corner] is null, else in the isometric view seen from [corner]. The
+     * south-east corner is stored as none, so a file that never turned a view stays as it was.
+     */
+    internal fun showViewFrom(name: String, corner: ksl.app.animation.layout.ViewCorner?) {
+        val p = controller.presentation.value
+        val view = p.view(name) ?: return
+        val seen = if (corner == null) view.copy(projection = ksl.app.animation.layout.ViewProjection.PLAN, corner = null)
+        else view.copy(projection = ksl.app.animation.layout.ViewProjection.ISOMETRIC).withCorner(corner)
+        if (seen == view) return
+        controller.setPresentation(p.putView(seen))
+        afterEdit()
+    }
+
+    /** The menu of how view [v] is seen: from above, or from one of the four corners; the current one ticked. */
+    private fun seenFromMenu(v: ksl.app.animation.layout.LayoutView): javax.swing.JMenu =
+        javax.swing.JMenu("Show ${v.name}").apply {
+            val isometric = v.projection == ksl.app.animation.layout.ViewProjection.ISOMETRIC
+            val choices = listOf<Pair<String, ksl.app.animation.layout.ViewCorner?>>("From above" to null) +
+                ksl.app.animation.layout.ViewCorner.entries.map { cornerLabel(it) to it }
+            for ((label, corner) in choices) {
+                val current = if (corner == null) !isometric else isometric && v.seenFrom == corner
+                add(javax.swing.JRadioButtonMenuItem(label, current).apply {
+                    addActionListener { showViewFrom(v.name, corner) }
+                })
+            }
+        }
+
+    private fun cornerLabel(corner: ksl.app.animation.layout.ViewCorner): String = when (corner) {
+        ksl.app.animation.layout.ViewCorner.SOUTH_EAST -> "From the south-east corner"
+        ksl.app.animation.layout.ViewCorner.NORTH_EAST -> "From the north-east corner"
+        ksl.app.animation.layout.ViewCorner.NORTH_WEST -> "From the north-west corner"
+        ksl.app.animation.layout.ViewCorner.SOUTH_WEST -> "From the south-west corner"
+    }
+
     private fun viewsMenu(): javax.swing.JPopupMenu = javax.swing.JPopupMenu().apply {
         add(javax.swing.JMenuItem("Save this framing as a view…").apply {
             addActionListener {
@@ -302,6 +337,8 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         })
         val views = controller.presentation.value.views
         if (views.isNotEmpty()) {
+            addSeparator()
+            views.forEach { v -> add(seenFromMenu(v)) }
             addSeparator()
             views.forEach { v ->
                 add(javax.swing.JMenuItem("Remove view ${v.name}").apply {

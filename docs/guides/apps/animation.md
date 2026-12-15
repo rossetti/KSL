@@ -218,10 +218,12 @@ for real positions, falling back to the model scaffold), or **Layout from Model*
   the area's boundary too.
 - **Views** — **Views ▾ → Save this framing as a view…** keeps what the canvas shows now
   under a name; the same menu removes a view. The first view is the one a replay and an
-  exported page open on. A view saved here shows the layout from above; a view in the file
-  can also say `projection = "ISOMETRIC"`, to open on the isometric view, and
-  `corner = "NORTH_WEST"` (or `NORTH_EAST`, `SOUTH_WEST`), to see it from that corner rather
-  than the south-east one (see [Replay](#replay)).
+  exported page open on. A view is seen from above until **Views ▾ → Show *name*** says
+  otherwise: from above, or from one of the four corners, which shows it in the isometric
+  view (see [Replay](#replay)). In the layout file these are the view's `projection`
+  (`"PLAN"` or `"ISOMETRIC"`) and `corner` (`"NORTH_EAST"`, `"NORTH_WEST"` or `"SOUTH_WEST"`;
+  none for the south-east one). Saving a view's framing again keeps how it is seen. The
+  Layout tab itself always draws from above, so that elements can be placed.
 - **Appearance** — **Appearance ▾**, or right-click an element → **Appearance…**, sets how
   tall it stands, which way it is turned (degrees, clockwise from the layout's x axis) and the
   name of the 3D model that stands for it (for a resource, one for each state as well). A
