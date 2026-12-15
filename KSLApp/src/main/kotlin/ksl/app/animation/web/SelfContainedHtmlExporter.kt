@@ -19,7 +19,7 @@
 package ksl.app.animation.web
 
 import ksl.app.animation.layout.ViewProjection
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.layout.LayoutDocument
 import ksl.app.animation.io.load

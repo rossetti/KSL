@@ -19,12 +19,12 @@
 package ksl.app.animation.replay
 
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
-import ksl.animation.LayoutPoint
-import ksl.animation.NetworkEdge
-import ksl.animation.NetworkNode
-import ksl.animation.SpatialSpaceDescriptor
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.NetworkEdge
+import ksl.app.animation.layout.NetworkNode
+import ksl.app.animation.layout.SpatialSpaceDescriptor
 import ksl.app.animation.geom.BoundingBox
 import ksl.app.animation.io.AnimationSource
 
@@ -145,7 +145,7 @@ class ConveyorGeometry private constructor(private val segments: List<Seg>) {
 
     companion object {
         /** Builds geometry from cell-indexed named anchors and an optional authored [route] (its waypoints). */
-        fun build(anchors: List<Triple<String, Int, WorldPoint>>, route: ksl.animation.ConveyorLayoutElement?): ConveyorGeometry {
+        fun build(anchors: List<Triple<String, Int, WorldPoint>>, route: ksl.app.animation.layout.ConveyorLayoutElement?): ConveyorGeometry {
             val sorted = anchors.sortedBy { it.second }
             val segs = ArrayList<Seg>()
             for (i in 0 until sorted.size - 1) {
@@ -219,10 +219,15 @@ class ReplayModel(
      *  with no vehicles. */
     val vehicles: VehicleReplay = VehicleReplay.EMPTY
 ) {
-    /** Spaces to draw as the backdrop: the layout's authored spaces, or — if it declares none — the
-     *  spaces derived from the trace's `SpaceDefined` events (8K.6a). */
-    val effectiveSpaces: List<SpatialSpaceDescriptor>
-        get() = layout?.spaces?.takeIf { it.isNotEmpty() } ?: derivedSpaces
+    /**
+     * Spaces to draw as the backdrop, matched by name between the layout and the trace (`SpaceDefined`,
+     * `NetworkDefined`). Where the trace describes a space, its geometry is the model's and wins: a grid's
+     * columns, rows and wrapping, a continuous space's bounds, a network's nodes and edges. The layout keeps
+     * what is placement: a grid's cell size and origin, and a network node's position. A space only the layout
+     * names is drawn from the layout's copy, so a layout drawn before any run still shows it; a space only the
+     * trace names is drawn as the trace gives it.
+     */
+    val effectiveSpaces: List<SpatialSpaceDescriptor> by lazy { mergedSpaces(layout?.spaces.orEmpty(), derivedSpaces) }
 
     val queueNames: Set<String> get() = queues.keys
     val resourceNames: Set<String> get() = resources.keys
@@ -497,6 +502,45 @@ class ReplayModel(
     fun conveyorOccupiedCellsAt(name: String, t: Double): Set<Int> = conveyorOccupied[name]?.valueAt(t) ?: emptySet()
 
     companion object {
+        /**
+         * The layout's spaces with the trace's geometry laid over them by name (see `effectiveSpaces`), in the
+         * layout's order, followed by the spaces only the trace names, in the trace's order.
+         */
+        internal fun mergedSpaces(
+            authored: List<SpatialSpaceDescriptor>,
+            traced: List<SpatialSpaceDescriptor>
+        ): List<SpatialSpaceDescriptor> {
+            if (authored.isEmpty()) return traced
+            val byName = traced.associateBy { it.name }
+            val merged = authored.map { mine -> byName[mine.name]?.let { theirs -> placed(theirs, mine) } ?: mine }
+            val names = authored.mapTo(HashSet()) { it.name }
+            return merged + traced.filter { it.name !in names }
+        }
+
+        /** The bounds of the first space that wraps around (a torus), or null when none does. */
+        internal fun torusOf(spaces: List<SpatialSpaceDescriptor>): TorusBounds? =
+            spaces.firstNotNullOfOrNull { sp ->
+                when (sp) {
+                    is SpatialSpaceDescriptor.Continuous ->
+                        if (sp.torus) TorusBounds(sp.xMin, sp.yMin, sp.xMax - sp.xMin, sp.yMax - sp.yMin) else null
+                    is SpatialSpaceDescriptor.Grid ->
+                        if (sp.torus) TorusBounds(sp.originX, sp.originY, sp.cols * sp.cellSize, sp.rows * sp.cellSize) else null
+                    else -> null
+                }
+            }
+
+        /** The trace's space [traced] with the placement the layout's same-named space [authored] gives it. */
+        private fun placed(traced: SpatialSpaceDescriptor, authored: SpatialSpaceDescriptor): SpatialSpaceDescriptor =
+            when {
+                traced is SpatialSpaceDescriptor.Grid && authored is SpatialSpaceDescriptor.Grid ->
+                    traced.copy(cellSize = authored.cellSize, originX = authored.originX, originY = authored.originY)
+                traced is SpatialSpaceDescriptor.Network && authored is SpatialSpaceDescriptor.Network -> {
+                    val at = authored.nodes.associate { it.id to it.position }
+                    traced.copy(nodes = traced.nodes.map { n -> at[n.id]?.let { n.copy(position = it) } ?: n })
+                }
+                else -> traced
+            }
+
         /** Builds the model by a single pass over the source's events, indexing into timelines. */
         fun build(source: AnimationSource): ReplayModel {
             val entities = LinkedHashMap<Long, EntityTrack>()
@@ -569,16 +613,10 @@ class ReplayModel(
             // stored those places as stations working — L1 / disentanglement Phase 2).
             val anchorResolver = AnchorResolver.from(source.layout)
 
-            // Toroidal space bounds (8F.7), for wrap-correcting agent segments and drawing.
-            val torus: TorusBounds? = source.layout?.spaces?.firstNotNullOfOrNull { sp ->
-                when (sp) {
-                    is SpatialSpaceDescriptor.Continuous ->
-                        if (sp.torus) TorusBounds(sp.xMin, sp.yMin, sp.xMax - sp.xMin, sp.yMax - sp.yMin) else null
-                    is SpatialSpaceDescriptor.Grid ->
-                        if (sp.torus) TorusBounds(sp.originX, sp.originY, sp.cols * sp.cellSize, sp.rows * sp.cellSize) else null
-                    else -> null
-                }
-            }
+            // Toroidal space bounds, for wrap-correcting agent segments and drawing. Taken from the same spaces the
+            // backdrop draws, so they are brought up to date as each space the trace defines is read.
+            val authoredSpaces = source.layout?.spaces.orEmpty()
+            var torus: TorusBounds? = torusOf(authoredSpaces)
             fun resolvePoint(x: Double, y: Double, z: Double, name: String?): Triple<Double, Double, Double> {
                 // Prefer the named location's placed layout position, so moving a location on the canvas moves where
                 // the animation actually goes (the marker stays connected to the motion). Fall back to the raw trace
@@ -677,7 +715,7 @@ class ReplayModel(
                         if (event.agentName !in agentFirstSeen) agentFirstSeen[event.agentName] = event.simTime
                         val prev = lastAgentSample[event.agentName]
                         if (prev != null) {
-                            // On a torus, take the shortest path across the seam (8F.7).
+                            // On a torus, take the shortest path across the seam.
                             val x1 = wrapTowards(prev.second, event.x, torus?.width)
                             val y1 = wrapTowards(prev.third, event.y, torus?.height)
                             agentMotion.getOrPut(event.agentName) { MotionTrack() }.add(
@@ -705,6 +743,7 @@ class ReplayModel(
                             "Grid" -> SpatialSpaceDescriptor.Grid(event.name, event.cols, event.rows, event.cellSize, torus = event.torus)
                             else -> SpatialSpaceDescriptor.Continuous(event.name, event.xMin, event.xMax, event.yMin, event.yMax, event.torus)
                         }
+                        torus = torusOf(mergedSpaces(authoredSpaces, derivedSpaces.values.toList()))
                     }
                     is AnimationEvent.NetworkDefined -> {
                         derivedSpaces[event.name] = SpatialSpaceDescriptor.Network(

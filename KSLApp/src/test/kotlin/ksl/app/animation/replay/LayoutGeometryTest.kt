@@ -1,7 +1,8 @@
 package ksl.app.animation.replay
 
-import ksl.animation.AnimationLayout
-import ksl.animation.SpatialSpaceDescriptor
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.GridGeometry
+import ksl.app.animation.layout.SpatialSpaceDescriptor
 import ksl.modeling.agent.GridGeometrySpec
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,7 +35,7 @@ class LayoutGeometryTest {
 
     @Test
     fun `preserves geometry the layout already defines`() {
-        val existing = geom("G")
+        val existing = GridGeometry.fromSpec(geom("G"))
         val layout = AnimationLayout(spaces = listOf(grid("G")), spaceGeometry = listOf(existing))
         val out = layout.withSpaceGeometry(listOf(geom("G")))
         assertEquals(1, out.spaceGeometry.size, "not duplicated")

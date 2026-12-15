@@ -3,6 +3,8 @@ package ksl.app.swing.animation.app
 import ksl.animation.ElementKind
 import ksl.app.animation.layout.MemberKind
 import ksl.app.animation.layout.MemberRef
+import ksl.app.animation.layout.ViewCorner
+import ksl.app.animation.layout.ViewProjection
 import ksl.app.animation.layout.WorldRect
 import ksl.app.animation.layout.addToLayer
 import ksl.app.animation.layout.putView
@@ -112,6 +114,37 @@ class LayoutPresentationEditingTest {
     }
 
     @Test
+    fun `a view is shown from above or from one corner, and keeps it when its framing is saved again`() {
+        val c = AnimationAppController("Anim", builder).apply { workspaceOverride = Files.createTempDirectory(tempRoot, "ws") }
+        try {
+            onEdt {
+                val panel = LayoutPanel(c)
+                c.newBlankLayout()
+                c.addLayoutElement(ElementKind.RESOURCE, "Test1")
+                panel.saveFramingAsView("Start")
+                fun start() = c.presentation.value.view("Start")!!
+
+                panel.showViewFrom("Start", ViewCorner.NORTH_WEST)
+                assertEquals(ViewProjection.ISOMETRIC, start().projection)
+                assertEquals(ViewCorner.NORTH_WEST, start().corner)
+                assertTrue(c.layoutDirty.value, "the change is an unsaved change to the layout")
+                panel.saveFramingAsView("Start")
+                assertEquals(ViewCorner.NORTH_WEST, start().corner, "saving the framing again keeps the corner")
+
+                panel.showViewFrom("Start", ViewCorner.SOUTH_EAST)
+                assertEquals(ViewProjection.ISOMETRIC, start().projection)
+                assertEquals(null, start().corner, "the south-east corner is stored as no corner")
+
+                panel.showViewFrom("Start", null)
+                assertEquals(ViewProjection.PLAN, start().projection, "no corner is the view from above")
+                assertEquals(null, start().corner)
+            }
+        } finally {
+            c.close()
+        }
+    }
+
+    @Test
     fun `an element is given a height, a turn and a model, and the layout a world scale`() {
         val c = AnimationAppController("Anim", builder).apply { workspaceOverride = Files.createTempDirectory(tempRoot, "ws") }
         try {
@@ -155,7 +188,7 @@ class LayoutPresentationEditingTest {
             onEdt {
                 val panel = LayoutPanel(c)
                 c.newBlankLayout()
-                c.addStorage("Bench", 100.0, 100.0, 100.0, 40.0, ksl.animation.StorageStyle.LINE, 10.0, 30, 0, true, null)
+                c.addStorage("Bench", 100.0, 100.0, 100.0, 40.0, ksl.app.animation.layout.StorageStyle.LINE, 10.0, 30, 0, true, null)
                 c.addBackgroundImage("floor.png", 0.0, 0.0, 100.0, 50.0)
                 panel.refreshForTest()
                 assertEquals(null, panel.storageAtWorldForTest(160.0, 160.0), "unturned, the storage is not drawn there")

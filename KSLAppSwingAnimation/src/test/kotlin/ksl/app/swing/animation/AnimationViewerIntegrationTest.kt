@@ -2,12 +2,12 @@ package ksl.app.swing.animation
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
-import ksl.animation.AnimationLayout
-import ksl.animation.BarDisplayElement
-import ksl.animation.LayoutPoint
-import ksl.animation.ObjectClassDefinition
-import ksl.animation.QueueLayoutElement
-import ksl.animation.ResourceLayoutElement
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.BarDisplayElement
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.ObjectClassDefinition
+import ksl.app.animation.layout.QueueLayoutElement
+import ksl.app.animation.layout.ResourceLayoutElement
 import ksl.app.session.AnimationTraceAttachment
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel

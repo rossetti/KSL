@@ -27,11 +27,13 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import ksl.animation.AnchorRef
+import ksl.app.animation.layout.AnchorRef
 import ksl.app.animation.layout.ElementAppearance
 import ksl.app.animation.layout.LayoutDocument
 import ksl.app.animation.layout.LayoutPresentation
 import ksl.app.animation.layout.LayoutView
+import ksl.app.animation.layout.ViewCorner
+import ksl.app.animation.layout.ViewProjection
 import ksl.app.animation.layout.MemberKind
 import ksl.app.animation.layout.MemberRef
 import ksl.app.animation.layout.TimeWindow
@@ -50,12 +52,12 @@ import ksl.app.animation.layout.removeLayer
 import ksl.app.animation.layout.removeView
 import ksl.app.animation.layout.takeOut
 import ksl.app.animation.layout.validate
-import ksl.animation.AnimationLayout
-import ksl.animation.ClockDisplayElement
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.ClockDisplayElement
 import ksl.animation.ElementKind
-import ksl.animation.LayoutPoint
-import ksl.animation.LayoutShape
-import ksl.animation.StorageStyle
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.LayoutShape
+import ksl.app.animation.layout.StorageStyle
 import ksl.app.animation.layout.ResponseDisplay
 import ksl.app.animation.layout.isPlaced
 import ksl.app.animation.layout.labelFor
@@ -135,7 +137,10 @@ data class LayoutDocumentEditOutcome(val document: LayoutDocument, val changes: 
  * <pre>
  * layer        name, members, visible                  members are put in it and taken out of any other layer
  * area         name, members, parent, boundary, title, outlined   likewise for areas; a null boundary is dropped
- * view         name, frame, area, hiddenLayers, collapsedAreas, start, end   the first view listed is the home view
+ * view         name, frame, area, hiddenLayers, collapsedAreas, start, end, projection, corner
+ *                                                      the first view listed is the home view; projection is plan
+ *                                                      or isometric, and an isometric view is seen from its corner,
+ *                                                      south-east, north-east, north-west or south-west
  * takeOut      members                                 out of every layer and area
  * removeLayer  name
  * removeArea   name                                    its sub-areas go to its parent
@@ -250,7 +255,21 @@ object LayoutEdits {
                     f.has("area") && area != null -> null
                     else -> old.frame
                 }
-                val view = old.copy(
+                // Seen from above, or from one corner: a plan has no corner, and the south-east one is stored as none.
+                val projection = f.text("projection")?.let { enumOf<ViewProjection>(it, "projection") } ?: old.projection
+                val corner = f.text("corner")?.let { enumOf<ViewCorner>(it, "corner") }
+                require(corner == null || projection == ViewProjection.ISOMETRIC) {
+                    "a corner applies only to an isometric view; view '$name' is seen from above"
+                }
+                // A plan view made isometric with no corner given is seen from the default corner, not from one
+                // its file may still carry from before.
+                val seen = when {
+                    projection == ViewProjection.PLAN -> old.copy(projection = projection, corner = null)
+                    corner != null -> old.copy(projection = projection).withCorner(corner)
+                    old.projection == ViewProjection.PLAN -> old.copy(projection = projection, corner = null)
+                    else -> old.copy(projection = projection)
+                }
+                val view = seen.copy(
                     frame = frame,
                     area = if (givenFrame != null) null else area,
                     hiddenLayers = hidden,
@@ -258,7 +277,7 @@ object LayoutEdits {
                     timeWindow = if (start != null && end != null) TimeWindow(start, end) else null,
                 )
                 val made = if (p.view(name) == null) "made view $name" else "changed view $name"
-                p.putView(view) to "$made (${f.given("frame", "area", "hiddenLayers", "collapsedAreas", "start", "end")})"
+                p.putView(view) to "$made (${f.given("frame", "area", "hiddenLayers", "collapsedAreas", "start", "end", "projection", "corner")})"
             }
             "takeOut" -> {
                 val members = f.members(layout)
@@ -535,7 +554,7 @@ object LayoutEdits {
 
     private inline fun <reified E : Enum<E>> enumOf(text: String, what: String): E =
         enumValues<E>().firstOrNull { it.name.equals(text.replace('-', '_').replace(' ', '_'), ignoreCase = true) }
-            ?: throw IllegalArgumentException("unknown $what '$text' (one of ${enumValues<E>().joinToString { it.name.lowercase() }})")
+            ?: throw IllegalArgumentException("unknown $what '$text' (one of ${enumValues<E>().joinToString { it.name.lowercase().replace('_', '-') }})")
 
     /** An operation's fields, read with the checks every operation shares. */
     private class Fields(private val o: JsonObject) {

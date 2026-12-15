@@ -445,8 +445,8 @@ name = "Test3:Q"
 dx = 0.0
 dy = -12.0
 visible = false
-valueDx = -8.0
-valueDy = 22.0
+valueDx = -16.0
+valueDy = -4.0
 valueVisible = true
 
 [[labels]]

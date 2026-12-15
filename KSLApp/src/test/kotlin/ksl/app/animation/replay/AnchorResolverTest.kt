@@ -1,12 +1,12 @@
 package ksl.app.animation.replay
 
-import ksl.animation.AnchorKind
-import ksl.animation.AnchorRef
-import ksl.animation.AnimationLayout
-import ksl.animation.LayoutPoint
-import ksl.animation.LocationLayoutElement
-import ksl.animation.PathDefinition
-import ksl.animation.NetworkStationLayoutElement
+import ksl.app.animation.layout.AnchorKind
+import ksl.app.animation.layout.AnchorRef
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.LocationLayoutElement
+import ksl.app.animation.layout.PathDefinition
+import ksl.app.animation.layout.NetworkStationLayoutElement
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

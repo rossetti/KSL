@@ -3,6 +3,7 @@ package ksl.app.swing.animation.app
 import ksl.animation.animationInventory
 import ksl.app.swing.animation.examples.AnimationDemo
 import ksl.examples.general.animationbundle.Example14AnnotatedClinic
+import ksl.examples.general.animationbundle.ShippedLayouts
 import javax.swing.SwingUtilities
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -67,7 +68,7 @@ class AnnotatedClinicTest {
     @Test
     fun `the annotated clinic runs and renders end to end`() {
         val model = Example14AnnotatedClinic.buildModel()
-        val files = AnimationDemo.generate(model, Example14AnnotatedClinic.buildLayout(model), baseName = "AnnotatedClinic")
+        val files = AnimationDemo.generate(model, ShippedLayouts.read("Example14AnnotatedClinic"), baseName = "AnnotatedClinic")
         assertTrue(java.nio.file.Files.exists(files.traceFile), "a trace file is produced")
         assertTrue(java.nio.file.Files.exists(files.layoutFile), "a layout file is produced")
     }

@@ -3,7 +3,7 @@ package ksl.app.animation.replay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
 import ksl.app.session.AnimationTraceAttachment
 import ksl.app.animation.io.AnimationSource

@@ -81,7 +81,10 @@ layout["labels"] = (
     [rename("RESOURCE", r, shown[r], dy=-(CELL / 2 + 10.0)) for r, _, growth in plan.values() if growth == 180.0]
     + [rename("RESOURCE", r, shown[r], dx=CELL / 2 + 6.0, dy=-(CELL / 2 + 2.0)) for r, _, growth in plan.values()
        if growth != 180.0]
-    + [count_only("QUEUE", f"{r}:Q", dx=-8.0, dy=22.0) for r, _, _ in plan.values()]
+    # A count sits just below its queue's head, except where the queue grows up from its machine: there, below
+    # the head is the machine itself, so the count goes beside the line instead.
+    + [count_only("QUEUE", f"{r}:Q", **({"dx": -16.0, "dy": -4.0} if growth == 270.0 else {"dx": -8.0, "dy": 22.0}))
+       for r, _, growth in plan.values()]
     + [hide("LOCATION", station) for station in plan]
     + [hide("LOCATION", f"Park{i}") for i in range(1, 4)]
 )

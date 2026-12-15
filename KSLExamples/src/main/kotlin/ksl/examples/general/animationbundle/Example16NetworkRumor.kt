@@ -18,8 +18,6 @@
 
 package ksl.examples.general.animationbundle
 
-import ksl.animation.AnimationLayout
-import ksl.animation.animation
 import ksl.examples.general.agent.NetworkRumorExample
 import ksl.simulation.Model
 
@@ -29,16 +27,12 @@ import ksl.simulation.Model
  * animation lays the people out on a **circle** (auto layout) and draws the friendship edges; each person
  * recolors from **uninformed** (blue) to **informed** (red) as the rumor reaches them.
  *
- * The network backdrop is derived from the trace (`NetworkDefined`), so the layout authors **no** space —
- * authoring one would replace the derived network. Read-outs sit in the empty middle of the ring.
+ * The network backdrop is derived from the trace (`NetworkDefined`), so a layout needs **no** space of its
+ * own; authoring one would replace the derived network.
  */
 object Example16NetworkRumor {
 
     private const val POPULATION = 30
-
-    // The circular auto-layout uses radius = population, centered at (radius, radius); so the ring spans
-    // roughly [0, 2·POPULATION] on each axis. The center is clear of nodes — a natural spot for read-outs.
-    private const val SPAN = 2.0 * POPULATION
 
     fun buildModel(): Model {
         val m = Model("NetworkRumorModel")
@@ -46,20 +40,6 @@ object Example16NetworkRumor {
         m.numberOfReplications = 1
         m.lengthOfReplication = 120.0
         return m
-    }
-
-    fun buildLayout(model: Model): AnimationLayout = model.animation {
-        title = "Rumor Spread on a Social Network (agent demo)"
-        size(SPAN, SPAN)
-        clock(POPULATION - 6.0, POPULATION - 6.0)
-
-        objectClass("Person") { color = "#1f77b4"; size = 1.4 }
-        // Recolor people by rumor state (substring-matched against the agent's reported state).
-        agentStateColor("Uninformed", "#1f77b4")
-        agentStateColor("Informed", "#d62728")
-
-        // Live count in the empty center of the friendship ring.
-        value("NumInformed", POPULATION - 8.0, POPULATION + 2.0, label = "Informed", decimals = 0)
     }
 
 }

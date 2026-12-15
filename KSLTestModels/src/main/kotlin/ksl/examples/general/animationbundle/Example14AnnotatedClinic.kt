@@ -18,10 +18,8 @@
 
 package ksl.examples.general.animationbundle
 
-import ksl.animation.AnimationLayout
 import ksl.animation.KSLAnimatedEntity
 import ksl.animation.KSLAnimatedProcess
-import ksl.animation.animation
 import ksl.modeling.entity.ProcessModel
 import ksl.modeling.entity.ResourceWithQ
 import ksl.modeling.entity.entityType
@@ -47,18 +45,6 @@ object Example14AnnotatedClinic {
         m.numberOfReplications = 1
         m.lengthOfReplication = 240.0
         return m
-    }
-
-    fun buildLayout(model: Model): AnimationLayout = model.animation {
-        title = "Annotated Clinic (declared entity types + annotated processes)"
-        size(640.0, 380.0)
-        clock(24.0, 30.0)
-        // The declared types drive the glyph styles (matched by the names entityType<T>() surfaces).
-        objectClass("Patient") { color = "#1f77b4"; size = 14.0 }
-        objectClass("VipPatient") { color = "#9467bd"; size = 14.0 }
-        line(320.0 to 170.0, 440.0 to 170.0, color = "#999999")
-        queue("Nurse:Q", 320.0, 170.0) { growthDegrees = 90.0 }
-        resource("Nurse", 470.0, 170.0)
     }
 
 }

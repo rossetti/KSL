@@ -20,6 +20,13 @@ package ksl.animation
 
 import ksl.app.animation.geom.BoundingBox
 import ksl.app.animation.io.AnimationSource
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.LayoutShape
+import ksl.app.animation.layout.ObjectClassDefinition
+import ksl.app.animation.layout.QueueLayoutElement
+import ksl.app.animation.layout.ResourceLayoutElement
+import ksl.app.animation.layout.SpatialSpaceDescriptor
 import ksl.app.animation.replay.ReplayModel
 import ksl.app.swing.animation.playback.PlaybackController
 import kotlin.test.Test

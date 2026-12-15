@@ -19,10 +19,10 @@
 package ksl.app.swing.animation.app
 
 import ksl.app.animation.layout.*
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.ElementKind
-import ksl.animation.GuidedPathLayoutElement
-import ksl.animation.GuidedTransporterLayoutElement
+import ksl.app.animation.layout.GuidedPathLayoutElement
+import ksl.app.animation.layout.GuidedTransporterLayoutElement
 import ksl.animation.animationInventory
 import ksl.app.animation.replay.suggestedGuidedPathLayout
 import ksl.modeling.guidedpath.GuidedPathNetwork

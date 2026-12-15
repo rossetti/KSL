@@ -18,7 +18,7 @@
 
 package ksl.animation.web
 
-import ksl.animation.LayoutShape
+import ksl.app.animation.layout.LayoutShape
 import ksl.app.animation.geom.ViewTransform
 import ksl.app.animation.scene.DrawCmd
 import ksl.app.animation.scene.DrawSpace

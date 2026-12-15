@@ -64,10 +64,8 @@ repositories {
 val sharedSources = listOf(
     // ── the trace format, shared from KSLCore UNMODIFIED (these compile off-JVM as they stand) ──
     //
-    // The layout document is deliberately NOT here. Sharing it would require lifting its file and TOML
-    // I/O out of the class -- a binary-breaking edit to a released library, made to serve a renderer.
-    // The web build declares its own reader for that format instead (AnimationLayoutReader.kt in
-    // jsMain), which is what treating the format as the seam actually means. See G28.
+    // The layout document is not here: the suite's declaration reads and writes files and TOML. The player
+    // declares its own reader for that format (ownSources, below).
     "ksl/animation/AnimationEvent.kt",
     "ksl/animation/AnimationTraceHeader.kt",
     "ksl/animation/CaptureSpec.kt",
@@ -114,12 +112,11 @@ val sharedSources = listOf(
 
 /** This module's own sources, relative to `src/commonMain/kotlin`. */
 val ownSources = listOf(
-    "ksl/animation/AnimationLayoutReader.kt",
-    // The drawing subset of the obstacle overlay. KSLCore declares the full thing next to the pathfinding it
-    // serves; the player needs only the blocked cells, and declaring them here keeps the agent-modelling
-    // machinery out of the web build. Same package and member names, because SceneBuilder is one file
-    // compiled against KSLCore on the JVM and against this on Kotlin/JS.
-    "ksl/modeling/agent/GridGeometryReader.kt",
+    // The layout format: the suite's declaration (KSLApp) reads and writes files and TOML, which a browser
+    // cannot compile, so the player declares its own reader in the same package and with the same names.
+    "ksl/app/animation/layout/AnimationLayoutReader.kt",
+    // The drawing subset of a layout's grid overlay, beside the reader.
+    "ksl/app/animation/layout/GridGeometryReader.kt",
 )
 
 /*
@@ -152,7 +149,7 @@ kotlin {
                     "${rootDir.parent}/KSLCore/src/main/kotlin",
                     "${rootDir.parent}/KSLApp/src/main/kotlin",
                     "${rootDir.parent}/KSLAppSwingAnimation/src/main/kotlin",
-                    // This module's own sources: the layout reader that replaces KSLCore's declaration.
+                    // This module's own sources: the layout reader that stands in for the suite's declaration.
                     "src/commonMain/kotlin",
                 )
             )

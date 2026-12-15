@@ -20,19 +20,19 @@ package ksl.app.animation.replay
 
 import ksl.animation.AnimationEvent
 import ksl.app.animation.geom.BoundingBox
-import ksl.animation.AnimationLayout
-import ksl.animation.ConveyorLayoutElement
-import ksl.animation.GuidedPathLayoutElement
-import ksl.animation.GuidedTransporterLayoutElement
-import ksl.animation.LayoutPoint
-import ksl.animation.LocationLayoutElement
-import ksl.animation.MovableResourceLayoutElement
-import ksl.animation.QueueLayoutElement
-import ksl.animation.ResourceLayoutElement
-import ksl.animation.NetworkStationLayoutElement
-import ksl.animation.StorageLayoutElement
-import ksl.animation.PathDefinition
-import ksl.animation.AnchorRef
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.ConveyorLayoutElement
+import ksl.app.animation.layout.GuidedPathLayoutElement
+import ksl.app.animation.layout.GuidedTransporterLayoutElement
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.LocationLayoutElement
+import ksl.app.animation.layout.MovableResourceLayoutElement
+import ksl.app.animation.layout.QueueLayoutElement
+import ksl.app.animation.layout.ResourceLayoutElement
+import ksl.app.animation.layout.NetworkStationLayoutElement
+import ksl.app.animation.layout.StorageLayoutElement
+import ksl.app.animation.layout.PathDefinition
+import ksl.app.animation.layout.AnchorRef
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -429,12 +429,12 @@ private val PALETTE = listOf(
 )
 
 /** The world bounding box of a spatial space descriptor (grid/continuous); null for spaces without planar bounds. */
-private fun spaceBounds(s: ksl.animation.SpatialSpaceDescriptor): BoundingBox? = when (s) {
-    is ksl.animation.SpatialSpaceDescriptor.Grid ->
+private fun spaceBounds(s: ksl.app.animation.layout.SpatialSpaceDescriptor): BoundingBox? = when (s) {
+    is ksl.app.animation.layout.SpatialSpaceDescriptor.Grid ->
         BoundingBox(s.originX, s.originY, s.originX + s.cols * s.cellSize, s.originY + s.rows * s.cellSize)
-    is ksl.animation.SpatialSpaceDescriptor.Continuous ->
+    is ksl.app.animation.layout.SpatialSpaceDescriptor.Continuous ->
         BoundingBox(s.xMin, s.yMin, s.xMax, s.yMax)
-    is ksl.animation.SpatialSpaceDescriptor.Network -> if (s.nodes.isEmpty()) null else {
+    is ksl.app.animation.layout.SpatialSpaceDescriptor.Network -> if (s.nodes.isEmpty()) null else {
         val xs = s.nodes.map { it.position.x }; val ys = s.nodes.map { it.position.y }
         BoundingBox(xs.min(), ys.min(), xs.max(), ys.max())
     }

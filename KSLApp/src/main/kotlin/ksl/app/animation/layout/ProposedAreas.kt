@@ -18,7 +18,6 @@
 
 package ksl.app.animation.layout
 
-import ksl.animation.AnimationLayout
 import ksl.simulation.Model
 
 /**

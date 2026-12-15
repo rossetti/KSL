@@ -1,20 +1,20 @@
 package ksl.app.animation.diagnostics
 
-import ksl.animation.AnchorRef
+import ksl.app.animation.layout.AnchorRef
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
-import ksl.animation.BarDisplayElement
+import ksl.app.animation.layout.BarDisplayElement
 import ksl.animation.ElementKind
-import ksl.animation.ElementLabel
-import ksl.animation.GuidedTransporterLayoutElement
-import ksl.animation.LayoutPoint
-import ksl.animation.LocationLayoutElement
-import ksl.animation.MovableResourceLayoutElement
-import ksl.animation.ObjectClassDefinition
-import ksl.animation.PathDefinition
-import ksl.animation.QueueLayoutElement
-import ksl.animation.ResourceLayoutElement
+import ksl.app.animation.layout.ElementLabel
+import ksl.app.animation.layout.GuidedTransporterLayoutElement
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.LocationLayoutElement
+import ksl.app.animation.layout.MovableResourceLayoutElement
+import ksl.app.animation.layout.ObjectClassDefinition
+import ksl.app.animation.layout.PathDefinition
+import ksl.app.animation.layout.QueueLayoutElement
+import ksl.app.animation.layout.ResourceLayoutElement
 import ksl.app.animation.io.AnimationSource
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -205,6 +205,75 @@ class LayoutDiagnosticsTest {
     }
 
     @Test
+    @DisplayName("label-over-block: a place's name on a machine's block, fixed by hiding the name")
+    fun labelOverBlock() {
+        val named = clean.copy(locations = listOf(LocationLayoutElement("Bay", LayoutPoint(550.0, 205.0))))
+        val found = of(LayoutCheck.LABEL_OVER_BLOCK, named).single()
+        assertEquals("name of location Bay", found.name)
+        assertEquals("resource Polisher", found.other)
+        assertEquals(LayoutFix.HideName(ElementKind.LOCATION, "Bay"), found.fix)
+        assertTrue(of(LayoutCheck.LABEL_OVER_BLOCK, found.fix!!.applyTo(named)).isEmpty())
+    }
+
+    @Test
+    @DisplayName("label-over-block: a machine's own name and count sit on its block, and are not judged")
+    fun aMachinesOwnLabelsAreOnItsBlock() {
+        val counted = clean.copy(resources = clean.resources.map { it.copy(showValue = true) })
+        assertTrue(of(LayoutCheck.LABEL_OVER_BLOCK, counted).isEmpty())
+    }
+
+    @Test
+    @DisplayName("label-over-block: a queue's count on its machine is found, with no fix, since a count is not hidden")
+    fun aQueueCountOnItsMachine() {
+        val onIt = clean.queue("Cutter:Q") { it.copy(position = LayoutPoint(250.0, 200.0), growthDegrees = 270.0) }
+        val found = of(LayoutCheck.LABEL_OVER_BLOCK, onIt).single()
+        assertEquals("value of queue Cutter:Q", found.name)
+        assertEquals("resource Cutter", found.other)
+        assertEquals(null, found.fix)
+    }
+
+    @Test
+    @DisplayName("label-over-block: a mover's name passing over a machine during the run is movement, not a defect")
+    fun aMoverPassingOverAMachine() {
+        // The worker rests clear of the machines, drives onto the polisher, waits there, and drives back.
+        val withMover = clean.copy(
+            movableResources = listOf(MovableResourceLayoutElement("Worker", color = "#1f77b4", size = 16.0, position = LayoutPoint(400.0, 320.0))),
+        )
+        val there = run(
+            AnimationEvent.SpatialElementMoved(2.0, "Worker", 400.0, 320.0, 0.0, 550.0, 205.0, 0.0, velocity = 150.0, duration = 1.0, arrivalTime = 3.0),
+            AnimationEvent.SpatialElementMoveCompleted(3.0, "Worker", 550.0, 205.0),
+            AnimationEvent.SpatialElementMoved(7.0, "Worker", 550.0, 205.0, 0.0, 400.0, 320.0, 0.0, velocity = 150.0, duration = 1.0, arrivalTime = 8.0),
+            AnimationEvent.SpatialElementMoveCompleted(8.0, "Worker", 400.0, 320.0),
+        )
+        assertTrue(of(LayoutCheck.LABEL_OVER_BLOCK, withMover, there).isEmpty(), of(LayoutCheck.LABEL_OVER_BLOCK, withMover, there).toString())
+        // At rest on the machine, its name is on the block for good.
+        val parked = withMover.copy(movableResources = withMover.movableResources.map { it.copy(position = LayoutPoint(550.0, 205.0)) })
+        assertEquals("name of mover Worker", of(LayoutCheck.LABEL_OVER_BLOCK, parked).single().name)
+    }
+
+    @Test
+    @DisplayName("label-over-block: a storage's block counts too")
+    fun labelOverAStorage() {
+        val stored = clean.copy(
+            storages = listOf(ksl.app.animation.layout.StorageLayoutElement("Rack", LayoutPoint(400.0, 320.0))),
+            // A storage is placed by its top-left corner: the dock is at its middle.
+            locations = listOf(LocationLayoutElement("Dock", LayoutPoint(480.0, 350.0))),
+        )
+        val found = of(LayoutCheck.LABEL_OVER_BLOCK, stored).single()
+        assertEquals("storage Rack", found.other)
+    }
+
+    @Test
+    @DisplayName("label-over-block: a label grazing a block's edge is not on it")
+    fun aGrazeIsNotOnTheBlock() {
+        // The place sits just below the polisher (whose block ends at y 220), its name drawn above it: the top of
+        // the name dips under the block's lower edge. A few units higher, the block covers the name.
+        fun bayAt(y: Double) = clean.copy(locations = listOf(LocationLayoutElement("Bay", LayoutPoint(550.0, y))))
+        assertTrue(of(LayoutCheck.LABEL_OVER_BLOCK, bayAt(228.0)).isEmpty(), of(LayoutCheck.LABEL_OVER_BLOCK, bayAt(228.0)).toString())
+        assertEquals(1, of(LayoutCheck.LABEL_OVER_BLOCK, bayAt(222.0)).size)
+    }
+
+    @Test
     @DisplayName("label-overlap: two different collisions between the same two elements are two findings")
     fun labelOverlapsBetweenOnePairAreApart() {
         // The queue's name lands on the machine's count, and the queue's count on the machine's name, far apart.
@@ -390,7 +459,7 @@ class LayoutDiagnosticsTest {
     fun aTurnedStorageIsJudgedWhereItIsDrawn() {
         // 100 by 40 at (100, 100), turned a quarter about its middle (150, 120): drawn over x 130-170, y 70-170.
         val layout = AnimationLayout(
-            storages = listOf(ksl.animation.StorageLayoutElement("Bench", LayoutPoint(100.0, 100.0), width = 100.0, height = 40.0)),
+            storages = listOf(ksl.app.animation.layout.StorageLayoutElement("Bench", LayoutPoint(100.0, 100.0), width = 100.0, height = 40.0)),
             resources = listOf(ResourceLayoutElement("Lathe", LayoutPoint(150.0, 163.0), size = 10.0)),
         )
         val bench = ksl.app.animation.layout.MemberRef(ksl.app.animation.layout.MemberKind.STORAGE, "Bench")

@@ -18,11 +18,6 @@
 
 package ksl.app.animation.layout
 
-import ksl.animation.AnimationLayout
-import ksl.animation.LayoutPoint
-import ksl.animation.QueueLayoutElement
-import ksl.animation.ResourceLayoutElement
-import ksl.animation.ValueDisplayElement
 import ksl.examples.book.chapter8.TestAndRepairShopWithMovableResources
 import ksl.app.animation.replay.buildAutoLayout
 import ksl.simulation.Model

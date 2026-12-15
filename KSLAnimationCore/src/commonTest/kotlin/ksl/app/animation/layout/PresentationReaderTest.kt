@@ -16,13 +16,8 @@
  *     along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package ksl.animation
+package ksl.app.animation.layout
 
-import ksl.app.animation.layout.LayoutPresentation
-import ksl.app.animation.layout.MemberKind
-import ksl.app.animation.layout.MemberRef
-import ksl.app.animation.layout.WorldRect
-import ksl.app.animation.layout.regionOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

@@ -18,12 +18,7 @@
 
 package ksl.app.animation.layout
 
-import ksl.animation.AnchorKind
-import ksl.animation.AnchorRef
-import ksl.animation.AnimationLayout
 import ksl.animation.ElementKind
-import ksl.animation.LayoutPoint
-import ksl.animation.SpatialSpaceDescriptor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -103,7 +98,7 @@ fun AnimationLayout.pointsOf(ref: MemberRef, presentation: LayoutPresentation? =
         MemberKind.SPACE -> spaces.filter { it.name == name }.flatMap { spacePoints(it) }
         MemberKind.BACKGROUND -> indexed(background.size)?.let { i ->
             val b = background[i]
-            if (b.kind == ksl.animation.BackgroundKind.IMAGE && b.points.size >= 2 && degrees != null) {
+            if (b.kind == BackgroundKind.IMAGE && b.points.size >= 2 && degrees != null) {
                 val (a, c) = b.points
                 turnedCorners(minOf(a.x, c.x), minOf(a.y, c.y), maxOf(a.x, c.x), maxOf(a.y, c.y), degrees)
             } else b.points

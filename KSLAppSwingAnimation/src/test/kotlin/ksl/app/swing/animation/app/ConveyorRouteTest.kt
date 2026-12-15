@@ -1,12 +1,12 @@
 package ksl.app.swing.animation.app
 
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
-import ksl.animation.ConveyorLayoutElement
-import ksl.animation.LayoutPoint
-import ksl.animation.SegmentRoute
-import ksl.animation.NetworkStationLayoutElement
+import ksl.app.animation.layout.ConveyorLayoutElement
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.SegmentRoute
+import ksl.app.animation.layout.NetworkStationLayoutElement
 import ksl.examples.general.animationbundle.Example08ConveyorTandem
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
@@ -127,7 +127,7 @@ class ConveyorRouteTest {
                 c.newBlankLayout()
                 c.placeLayoutElement(ksl.animation.ElementKind.STATION, "A", 0.0, 0.0)
                 c.placeLayoutElement(ksl.animation.ElementKind.STATION, "B", 100.0, 0.0)
-                c.setConveyorLayout(ksl.animation.ConveyorLayoutElement("C",
+                c.setConveyorLayout(ksl.app.animation.layout.ConveyorLayoutElement("C",
                     segments = listOf(SegmentRoute("A", "B"))))
                 // A point near the A→B midline is on the belt; a far point is not.
                 panel.pickConveyorSegmentForTest(50.0, 5.0, 10.0) to panel.pickConveyorSegmentForTest(50.0, 500.0, 10.0)

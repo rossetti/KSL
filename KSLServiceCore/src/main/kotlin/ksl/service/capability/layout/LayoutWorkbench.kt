@@ -21,7 +21,7 @@ package ksl.service.capability.layout
 
 import ksl.app.animation.layout.prunedTo
 import ksl.app.animation.layout.withoutPlacesInLists
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.app.animation.layout.LayoutDocument
 import ksl.app.animation.layout.LayoutPresentation
 import ksl.app.animation.io.AnimationWorkspace

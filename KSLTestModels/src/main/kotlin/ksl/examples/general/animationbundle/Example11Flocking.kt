@@ -18,8 +18,6 @@
 
 package ksl.examples.general.animationbundle
 
-import ksl.animation.AnimationLayout
-import ksl.animation.animation
 import ksl.examples.general.agent.FlockingExample
 import ksl.simulation.Model
 
@@ -40,18 +38,6 @@ object Example11Flocking {
         m.numberOfReplications = 1
         m.lengthOfReplication = 25.0
         return m
-    }
-
-    fun buildLayout(model: Model): AnimationLayout = model.animation {
-        title = "Flocking on a torus (8F.7)"
-        size(WORLD, WORLD + 16.0)
-        clock(2.0, 4.0)
-
-        objectClass("Boid") { color = "#1f77b4"; size = 1.8 }
-        continuousSpace("sky", xMin = 0.0, xMax = WORLD, yMin = 0.0, yMax = WORLD, torus = true)
-
-        plot("Polarization", 2.0, WORLD + 2.0) { width = 44.0; height = 12.0; label = "Polarization" }
-        plot("AvgSpeed", 52.0, WORLD + 2.0) { width = 44.0; height = 12.0; label = "Avg speed" }
     }
 
 }

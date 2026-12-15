@@ -18,9 +18,9 @@
 
 package ksl.app.animation.replay
 
-import ksl.animation.AnimationLayout
-import ksl.animation.ObjectClassDefinition
-import ksl.animation.SpatialSpaceDescriptor
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.ObjectClassDefinition
+import ksl.app.animation.layout.SpatialSpaceDescriptor
 
 /*
  * Object-class seeding for auto-generated layouts (recovery C1). The renderer sizes an entity/agent glyph by

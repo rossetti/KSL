@@ -1,6 +1,6 @@
 package ksl.app.swing.animation.app
 
-import ksl.animation.BackgroundKind
+import ksl.app.animation.layout.BackgroundKind
 import ksl.examples.book.chapter8.TestAndRepairShopWithMovableResources
 import ksl.simulation.ExperimentRunParametersIfc
 import ksl.simulation.Model

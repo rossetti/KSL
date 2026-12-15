@@ -19,7 +19,7 @@
 package ksl.app.animation.scene
 
 import ksl.animation.ElementKind
-import ksl.animation.LayoutShape
+import ksl.app.animation.layout.LayoutShape
 import ksl.app.animation.layout.MemberKind
 import ksl.app.animation.layout.MemberRef
 import ksl.app.animation.style.RgbaColor

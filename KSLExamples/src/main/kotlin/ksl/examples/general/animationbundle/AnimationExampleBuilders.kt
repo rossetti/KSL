@@ -40,10 +40,8 @@ import ksl.simulation.ModelBuilderIfc
  * shipping; they remain in KSLExamples as code, without a builder.
  *
  * Layouts are not bundled -- a bundle is about the model. The polished layout for each of these ships
- * separately, in the install's layouts folder, and is offered by the animation app's layout picker.
- * Each example's buildLayout() is the DSL-expressible part of that layout and a teaching example in its
- * own right; the shipped one can go further, because the DSL cannot express label overrides or an
- * authored conveyor route.
+ * separately, in the install's layouts folder, and is offered by the animation app's layout picker. A model
+ * without one is laid out automatically when it is replayed.
  *
  * ADDING ONE: the bundle jar is assembled from path patterns in KSLExamples/build.gradle.kts, not from
  * the call graph, so a builder whose model class lives somewhere not on that include list ships as an

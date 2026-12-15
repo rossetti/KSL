@@ -1,10 +1,10 @@
 package ksl.app.swing.animation.view
 
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
-import ksl.animation.ResourceLayoutElement
-import ksl.animation.LayoutPoint
+import ksl.app.animation.layout.ResourceLayoutElement
+import ksl.app.animation.layout.LayoutPoint
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
 import java.awt.image.BufferedImage

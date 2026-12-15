@@ -19,7 +19,7 @@
 package ksl.app.animation.replay
 
 import ksl.animation.AnimationEvent
-import ksl.animation.LayoutPoint
+import ksl.app.animation.layout.LayoutPoint
 import ksl.animation.MoverMode
 import ksl.app.animation.geom.BoundingBox
 

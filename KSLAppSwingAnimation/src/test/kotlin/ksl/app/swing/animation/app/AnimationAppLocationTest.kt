@@ -1,8 +1,8 @@
 package ksl.app.swing.animation.app
 
-import ksl.animation.AnimationLayout
-import ksl.animation.LayoutPoint
-import ksl.animation.LocationLayoutElement
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.LocationLayoutElement
 import ksl.modeling.agent.AgentLike
 import ksl.modeling.agent.AgentModel
 import ksl.modeling.entity.ProcessModel

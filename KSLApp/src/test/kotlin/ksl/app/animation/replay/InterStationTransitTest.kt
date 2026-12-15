@@ -1,9 +1,9 @@
 package ksl.app.animation.replay
 
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
-import ksl.animation.LayoutPoint
-import ksl.animation.NetworkStationLayoutElement
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.NetworkStationLayoutElement
 import ksl.app.animation.io.AnimationSource
 import ksl.animation.AnimationEvent
 import kotlin.test.Test

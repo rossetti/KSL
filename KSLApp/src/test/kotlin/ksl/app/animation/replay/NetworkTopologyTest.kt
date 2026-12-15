@@ -1,7 +1,9 @@
 package ksl.app.animation.replay
 
-import ksl.animation.SpatialSpaceDescriptor
-import ksl.animation.animation
+import ksl.app.animation.layout.SpatialSpaceDescriptor
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.LayoutShape
+import ksl.app.animation.layout.ObjectClassDefinition
 import ksl.app.animation.io.AnimationSource
 import ksl.examples.general.agent.NetworkRumorExample
 import ksl.simulation.Model
@@ -23,7 +25,10 @@ class NetworkTopologyTest {
         val m = Model("RumorModel")
         NetworkRumorExample(m, "rumor").apply { population = 30 }
         m.numberOfReplications = 1; m.lengthOfReplication = 40.0
-        val layout = m.animation { title = "Rumor"; size(80.0, 80.0); objectClass("Person") { color = "#1f77b4"; size = 1.5 } }
+        val layout = AnimationLayout(
+            title = "Rumor", width = 80.0, height = 80.0,
+            objectClasses = listOf(ObjectClassDefinition("Person", LayoutShape.CIRCLE, "#1f77b4", 1.5))
+        )
 
         val files = AnimationTraceDemo.generate(m, layout, baseName = "RumorG7Test")
         val replay = ReplayModel.build(AnimationSource.load(files.layoutFile, files.traceFile))

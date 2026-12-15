@@ -18,10 +18,6 @@
 
 package ksl.app.animation.layout
 
-import ksl.animation.AnimationLayout
-import ksl.animation.LayoutPoint
-import ksl.animation.QueueLayoutElement
-import ksl.animation.ResourceLayoutElement
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -101,8 +97,8 @@ class PresentationValidationTest {
     fun appearance() {
         val shapes = layout.copy(
             background = listOf(
-                ksl.animation.BackgroundElement(ksl.animation.BackgroundKind.IMAGE, listOf(LayoutPoint(0.0, 0.0), LayoutPoint(10.0, 10.0)), imageRef = "floor.png"),
-                ksl.animation.BackgroundElement(ksl.animation.BackgroundKind.RECT, listOf(LayoutPoint(0.0, 0.0), LayoutPoint(10.0, 10.0))),
+                BackgroundElement(BackgroundKind.IMAGE, listOf(LayoutPoint(0.0, 0.0), LayoutPoint(10.0, 10.0)), imageRef = "floor.png"),
+                BackgroundElement(BackgroundKind.RECT, listOf(LayoutPoint(0.0, 0.0), LayoutPoint(10.0, 10.0))),
             )
         )
         val good = LayoutPresentation(

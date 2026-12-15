@@ -1580,9 +1580,9 @@ class KslMcpToolsTest {
                 ksl.app.animation.layout.MemberRef(ksl.app.animation.layout.MemberKind.RESOURCE, "S")))),
             views = listOf(ksl.app.animation.layout.LayoutView("Home", collapsedAreas = listOf("Shop"))),
         )
-        val layout = ksl.animation.AnimationLayout(
-            queues = listOf(ksl.animation.QueueLayoutElement("S:Q", ksl.animation.LayoutPoint(100.0, 100.0))),
-            resources = listOf(ksl.animation.ResourceLayoutElement("S", ksl.animation.LayoutPoint(150.0, 100.0))),
+        val layout = ksl.app.animation.layout.AnimationLayout(
+            queues = listOf(ksl.app.animation.layout.QueueLayoutElement("S:Q", ksl.app.animation.layout.LayoutPoint(100.0, 100.0))),
+            resources = listOf(ksl.app.animation.layout.ResourceLayoutElement("S", ksl.app.animation.layout.LayoutPoint(150.0, 100.0))),
         )
         val text = ksl.app.animation.layout.LayoutDocument(layout, presentation).toToml()
         fun ok(r: io.modelcontextprotocol.kotlin.sdk.types.CallToolResult) = assertNotEquals(true, r.isError, firstText(r))

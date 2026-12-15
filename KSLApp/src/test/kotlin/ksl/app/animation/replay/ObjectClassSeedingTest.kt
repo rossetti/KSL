@@ -1,9 +1,9 @@
 package ksl.app.animation.replay
 
-import ksl.animation.AnimationLayout
-import ksl.animation.LayoutShape
-import ksl.animation.ObjectClassDefinition
-import ksl.animation.SpatialSpaceDescriptor
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.LayoutShape
+import ksl.app.animation.layout.ObjectClassDefinition
+import ksl.app.animation.layout.SpatialSpaceDescriptor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -33,8 +33,8 @@ class ObjectClassSeedingTest {
         val net = SpatialSpaceDescriptor.Network(
             "n",
             nodes = listOf(
-                ksl.animation.NetworkNode("a", ksl.animation.LayoutPoint(0.0, 0.0)),
-                ksl.animation.NetworkNode("b", ksl.animation.LayoutPoint(100.0, 40.0))
+                ksl.app.animation.layout.NetworkNode("a", ksl.app.animation.layout.LayoutPoint(0.0, 0.0)),
+                ksl.app.animation.layout.NetworkNode("b", ksl.app.animation.layout.LayoutPoint(100.0, 40.0))
             )
         )
         assertEquals(1.2, objectGlyphSize(listOf(net))!!, 1e-9) // shorter span = 40 → 0.03 * 40

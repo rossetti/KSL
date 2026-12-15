@@ -2,7 +2,7 @@ package ksl.app.animation.replay
 
 import ksl.animation.AnimationEvent
 import ksl.animation.AnimationTraceHeader
-import ksl.animation.LayoutPoint
+import ksl.app.animation.layout.LayoutPoint
 import ksl.app.animation.io.AnimationSource
 import org.junit.jupiter.api.DisplayName
 import kotlin.math.abs
@@ -47,7 +47,7 @@ class LoopConveyorAutoLayoutTest {
         anchorCells = listOf(0, 20, 40, 60)
     )
 
-    private fun positionsOf(layout: ksl.animation.AnimationLayout, names: List<String>): List<LayoutPoint> =
+    private fun positionsOf(layout: ksl.app.animation.layout.AnimationLayout, names: List<String>): List<LayoutPoint> =
         names.mapNotNull { n -> layout.locations.firstOrNull { it.locationName == n }?.position }
 
     private fun dist(a: LayoutPoint, b: LayoutPoint) = hypot(a.x - b.x, a.y - b.y)

@@ -1,6 +1,6 @@
 package ksl.examples.general.animationbundle.showcase
 
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.examples.general.animationbundle.*
 import ksl.animation.OverlaySpec
 import ksl.app.animation.io.AnimationSource
@@ -18,11 +18,10 @@ import java.nio.file.Path
  * Produces the starting material for polishing a showcase animation: one captured trace, plus the
  * **auto-layout** generated from that trace.
  *
- * The auto-layout is the starting point rather than an example's `AnimationBuilder` layout, because
- * `buildAutoLayout` is the generator the desktop app's *Auto Layout* and the MCP `auto_layout` tool both
- * delegate to — so this begins where a user actually begins, and anything achieved from here is
- * reproducible by them. It also mines the trace for real positions, flow order, mover homes and observed
- * extent, which a hand-written DSL layout cannot.
+ * The auto-layout is the starting point because `buildAutoLayout` is the generator the desktop app's
+ * *Auto Layout* and the MCP `auto_layout` tool both delegate to — so this begins where a user actually begins,
+ * and anything achieved from here is reproducible by them. It also mines the trace for real positions, flow
+ * order, mover homes and observed extent.
  *
  * The split into two files is what makes polishing cheap: a layout binds to a trace **by element name**,
  * so the trace is captured once and the layout can then be edited freely — no recompiling, no re-running
@@ -39,44 +38,33 @@ import java.nio.file.Path
 object ShowcaseCapture {
 
     /**
-     * Every animation example in the repository, by the name passed on the command line, with the example's
-     * own `AnimationBuilder` layout alongside its builder.
+     * Every animation example in the repository, by the name passed on the command line, with how to build it.
      *
      * All eighteen are listed, including the four the bundle no longer ships. Which models are worth
      * shipping is a judgement that changes; which models *can* be captured is a fact about the code, and a
      * tool that silently omits one sends whoever wants it off to edit Kotlin. The entry points are uniform
-     * (`buildModel()` / `buildLayout(model)`), so listing them all costs one line each.
+     * (`buildModel()`), so listing them all costs one line each.
      */
-    private val models: Map<String, ModelEntry> = mapOf(
-        entry("Example01DriveThroughPharmacy", { Example01DriveThroughPharmacy.buildModel() }, { Example01DriveThroughPharmacy.buildLayout(it) }),
-        entry("Example02MovingParts", { Example02MovingParts.buildModel() }, { Example02MovingParts.buildLayout(it) }),
-        entry("Example03GridEpidemic", { Example03GridEpidemic.buildModel() }, { Example03GridEpidemic.buildLayout(it) }),
-        entry("Example04BuildingEvacuation", { Example04BuildingEvacuation.buildModel() }, { Example04BuildingEvacuation.buildLayout(it) }),
-        entry("Example05PedestrianCrowd", { Example05PedestrianCrowd.buildModel() }, { Example05PedestrianCrowd.buildLayout(it) }),
-        entry("Example06WarehouseAGV", { Example06WarehouseAGV.buildModel() }, { Example06WarehouseAGV.buildLayout(it) }),
-        entry("Example07StationTandem", { Example07StationTandem.buildModel() }, { Example07StationTandem.buildLayout(it) }),
-        entry("Example08ConveyorTandem", { Example08ConveyorTandem.buildModel() }, { Example08ConveyorTandem.buildLayout(it) }),
-        entry("Example09DistancesTandem", { Example09DistancesTandem.buildModel() }, { Example09DistancesTandem.buildLayout(it) }),
-        entry("Example10MultiClassStation", { Example10MultiClassStation.buildModel() }, { Example10MultiClassStation.buildLayout(it) }),
-        entry("Example11Flocking", { Example11Flocking.buildModel() }, { Example11Flocking.buildLayout(it) }),
-        entry("Example12StemFairStorage", { Example12StemFairStorage.buildModel() }, { Example12StemFairStorage.buildLayout(it) }),
-        entry("Example13MovableResources", { Example13MovableResources.buildModel() }, { Example13MovableResources.buildLayout(it) }),
-        entry("Example14AnnotatedClinic", { Example14AnnotatedClinic.buildModel() }, { Example14AnnotatedClinic.buildLayout(it) }),
-        entry("Example15DroneDelivery", { Example15DroneDelivery.buildModel() }, { Example15DroneDelivery.buildLayout(it) }),
-        entry("Example16NetworkRumor", { Example16NetworkRumor.buildModel() }, { Example16NetworkRumor.buildLayout(it) }),
-        entry("Example17TandemBlocking", { Example17TandemBlocking.buildModel() }, { Example17TandemBlocking.buildLayout(it) }),
-        entry("Example18ConveyorTestRepair", { Example18ConveyorTestRepair.buildModel() }, { Example18ConveyorTestRepair.buildLayout(it) }),
-    ) + FeaturedVehicles.modelIds.associateWith { id ->
-        // The featured vehicle models have no hand-written layout of their own; their shipped one is a
-        // scaffold polished in place, so there is nothing to write beside it.
-        ModelEntry({ FeaturedVehicles.build(id) }, null)
-    }
-
-    /** A capturable model: how to build it, and how to build the example's own hand-written layout. */
-    private class ModelEntry(val build: () -> Model, val dslLayout: ((Model) -> AnimationLayout)?)
-
-    private fun entry(name: String, build: () -> Model, layout: (Model) -> AnimationLayout) =
-        name to ModelEntry(build, layout)
+    private val models: Map<String, () -> Model> = mapOf(
+        "Example01DriveThroughPharmacy" to { Example01DriveThroughPharmacy.buildModel() },
+        "Example02MovingParts" to { Example02MovingParts.buildModel() },
+        "Example03GridEpidemic" to { Example03GridEpidemic.buildModel() },
+        "Example04BuildingEvacuation" to { Example04BuildingEvacuation.buildModel() },
+        "Example05PedestrianCrowd" to { Example05PedestrianCrowd.buildModel() },
+        "Example06WarehouseAGV" to { Example06WarehouseAGV.buildModel() },
+        "Example07StationTandem" to { Example07StationTandem.buildModel() },
+        "Example08ConveyorTandem" to { Example08ConveyorTandem.buildModel() },
+        "Example09DistancesTandem" to { Example09DistancesTandem.buildModel() },
+        "Example10MultiClassStation" to { Example10MultiClassStation.buildModel() },
+        "Example11Flocking" to { Example11Flocking.buildModel() },
+        "Example12StemFairStorage" to { Example12StemFairStorage.buildModel() },
+        "Example13MovableResources" to { Example13MovableResources.buildModel() },
+        "Example14AnnotatedClinic" to { Example14AnnotatedClinic.buildModel() },
+        "Example15DroneDelivery" to { Example15DroneDelivery.buildModel() },
+        "Example16NetworkRumor" to { Example16NetworkRumor.buildModel() },
+        "Example17TandemBlocking" to { Example17TandemBlocking.buildModel() },
+        "Example18ConveyorTestRepair" to { Example18ConveyorTestRepair.buildModel() },
+    ) + FeaturedVehicles.modelIds.associateWith { id -> { FeaturedVehicles.build(id) } }
 
     /** The capturable model names, for an error message or a `-PmodelName=list`. */
     val modelNames: List<String> get() = models.keys.sorted()
@@ -89,10 +77,9 @@ object ShowcaseCapture {
      * layout over.
      */
     fun capture(name: String, outDir: Path, overlays: OverlaySpec = EVERY_OVERLAY): Result {
-        val model = models[name] ?: error(
+        val build = models[name] ?: error(
             "unknown model '$name'\nknown models:\n" + modelNames.joinToString("\n") { "  $it" }
         )
-        val build = model.build
         Files.createDirectories(outDir)
         val traceFile = outDir.resolve("$name.atf")
         val layoutFile = outDir.resolve("$name.lay.json")
@@ -113,15 +100,6 @@ object ShowcaseCapture {
         }
         Files.deleteIfExists(outDir.resolve("$name.capture.lay.json"))
 
-        // The example's own DSL layout, written under a distinct name so it never competes with the layout
-        // being polished. It is worth having beside the generated one: the DSL layout carries the author's
-        // intent (which elements matter, what they are called), while the auto-layout carries what the run
-        // actually did. Polishing usually wants both.
-        val dslLayoutFile = outDir.resolve("$name.dsl.lay.json")
-        val dslLayoutWritten = model.dslLayout?.let { layoutOf ->
-            runCatching { layoutOf(build()).writeToFile(dslLayoutFile) }.isSuccess
-        } ?: false
-
         val existed = Files.exists(layoutFile) && Files.size(layoutFile) > 200
         if (!existed) {
             // Regenerate the model: buildAutoLayout probes the built model's structure, and the instance
@@ -130,15 +108,13 @@ object ShowcaseCapture {
             val auto = build().buildAutoLayout(source, AutoLayoutSource.AUTO)
             auto.writeToFile(layoutFile)
         }
-        return Result(traceFile, layoutFile, layoutWasKept = existed, dslLayoutFile.takeIf { dslLayoutWritten })
+        return Result(traceFile, layoutFile, layoutWasKept = existed)
     }
 
     data class Result(
         val traceFile: Path,
         val layoutFile: Path,
-        val layoutWasKept: Boolean,
-        /** The example's own `AnimationBuilder` layout, or null if the example could not produce one. */
-        val dslLayoutFile: Path?
+        val layoutWasKept: Boolean
     )
 
     /**
@@ -170,7 +146,6 @@ fun main() {
             if (result.layoutWasKept) "layout  ${result.layoutFile}  (KEPT - polishing in progress)"
             else "layout  ${result.layoutFile}  (auto-generated starting point)"
         )
-        result.dslLayoutFile?.let { println("dsl     $it  (the example's own layout, for comparison)") }
     }
 }
 

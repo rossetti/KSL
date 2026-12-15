@@ -18,12 +18,7 @@
 
 package ksl.app.animation.layout
 
-import ksl.animation.AnimationLayout
 import ksl.animation.ElementKind
-import ksl.animation.LayoutPoint
-import ksl.animation.QueueLayoutElement
-import ksl.animation.ResourceLayoutElement
-import ksl.animation.ValueDisplayElement
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals

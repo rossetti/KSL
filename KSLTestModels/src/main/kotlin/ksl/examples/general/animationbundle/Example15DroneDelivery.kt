@@ -18,9 +18,6 @@
 
 package ksl.examples.general.animationbundle
 
-import ksl.animation.AnimationLayout
-import ksl.animation.animation
-import ksl.animation.animationInventory
 import ksl.examples.general.agent.DroneDeliveryExample
 import ksl.simulation.Model
 
@@ -41,47 +38,12 @@ import ksl.simulation.Model
  */
 object Example15DroneDelivery {
 
-    // The model's world is gridCols(30) × voxelSize(10) = 300 m on each side (see DroneDeliveryExample).
-    private const val WORLD = 300.0
-
-    // The model instance built by buildModel, so buildLayout can read its depot/delivery points (they aren't
-    // model elements, so they can't be reached from the Model). Valid for the sequential buildModel→buildLayout
-    // flow the bundle/gallery use.
-    private var built: DroneDeliveryExample? = null
-
     fun buildModel(): Model {
         val m = Model("DroneDeliveryModel")
-        built = DroneDeliveryExample(m, "drones")
+        DroneDeliveryExample(m, "drones")
         m.numberOfReplications = 1
         m.lengthOfReplication = 400.0
         return m
-    }
-
-    fun buildLayout(model: Model): AnimationLayout = model.animation {
-        title = "Drone Delivery (3D agent demo, flattened to 2D)"
-        size(WORLD, WORLD + 40.0) // airspace footprint + a strip for read-outs
-        clock(10.0, WORLD + 28.0)
-
-        objectClass("Drone") { color = "#1f77b4"; size = 6.0 }
-        continuousSpace("airspace", xMin = 0.0, xMax = WORLD, yMin = 0.0, yMax = WORLD)
-
-        // No-fly zones: the model's 3D voxel obstacles, flattened to a 2D footprint (the voxel analog of P5).
-        model.animationInventory().spaces.mapNotNull { it.geometry }.forEach { gridGeometry(it) }
-
-        // The depot (drone pickup) and the delivery (drop-off) points, from the model — projected to x–y.
-        built?.let { d ->
-            val depot = d.voxelCenter(d.depot)
-            station("Depot", depot.x, depot.y, label = "Depot (pickup)")
-            d.deliveryPoints.forEachIndexed { i, v ->
-                val c = d.voxelCenter(v)
-                station("drop-$i", c.x, c.y, label = "Drop ${i + 1}")
-            }
-        }
-
-        // Live delivery read-outs along the bottom strip.
-        value("NumIdleDrones", 10.0, WORLD + 12.0, label = "Idle drones", decimals = 0)
-        value("NumDeliveries", 110.0, WORLD + 12.0, label = "Deliveries", decimals = 0)
-        value("NumCharges", 210.0, WORLD + 12.0, label = "Charges", decimals = 0)
     }
 
 }

@@ -1,10 +1,10 @@
 package ksl.app.swing.animation.app
 
-import ksl.animation.AnimationLayout
-import ksl.animation.LayoutPoint
-import ksl.animation.ResourceLayoutElement
-import ksl.animation.NetworkStationLayoutElement
-import ksl.animation.withScaffoldOverlapsNudged
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.ResourceLayoutElement
+import ksl.app.animation.layout.NetworkStationLayoutElement
+import ksl.app.animation.layout.withScaffoldOverlapsNudged
 import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals

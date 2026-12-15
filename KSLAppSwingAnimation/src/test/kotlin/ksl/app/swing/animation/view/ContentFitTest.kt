@@ -1,9 +1,9 @@
 package ksl.app.swing.animation.view
 
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
-import ksl.animation.MovableResourceLayoutElement
+import ksl.app.animation.layout.MovableResourceLayoutElement
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
 import java.awt.geom.Point2D

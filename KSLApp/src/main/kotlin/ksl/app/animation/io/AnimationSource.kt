@@ -19,7 +19,7 @@
 package ksl.app.animation.io
 
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
 import ksl.app.animation.layout.LayoutPresentation
 

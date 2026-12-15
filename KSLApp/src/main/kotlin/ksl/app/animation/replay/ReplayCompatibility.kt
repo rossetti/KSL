@@ -18,7 +18,7 @@
 
 package ksl.app.animation.replay
 
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 
 /**
  * How well a chosen layout lines up with a chosen trace — the binding check at the heart of the Replay

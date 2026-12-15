@@ -19,9 +19,9 @@
 package ksl.service.capability.render
 
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
-import ksl.animation.GuidedPathLayoutElement
-import ksl.animation.GuidedTransporterLayoutElement
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.GuidedPathLayoutElement
+import ksl.app.animation.layout.GuidedTransporterLayoutElement
 import ksl.animation.animationInventory
 import ksl.app.animation.replay.guidedPathPreviewEvents
 import ksl.modeling.guidedpath.rules.EndOfZoneControl

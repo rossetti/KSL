@@ -73,7 +73,7 @@ fun LayoutPresentation.removeLayer(name: String): LayoutPresentation = copy(
  * Without area [name]: the areas it held are held by its parent, the views stop collapsing it, and a view that
  * framed it frames the place it covered.
  */
-fun LayoutPresentation.removeArea(name: String, layout: ksl.animation.AnimationLayout? = null): LayoutPresentation {
+fun LayoutPresentation.removeArea(name: String, layout: AnimationLayout? = null): LayoutPresentation {
     val gone = area(name) ?: return this
     val covered = layout?.let { regionOf(name, it) }
     return copy(
@@ -144,7 +144,7 @@ fun LayoutPresentation.removeAppearance(ref: MemberRef): LayoutPresentation = co
  * Without the members [layout] no longer has, and with views that name only the layers and areas there are, so
  * nothing names a thing that is gone. An area's parent that is gone leaves the area at the top.
  */
-fun LayoutPresentation.prunedTo(layout: ksl.animation.AnimationLayout): LayoutPresentation {
+fun LayoutPresentation.prunedTo(layout: AnimationLayout): LayoutPresentation {
     if (isEmpty) return this
     val present = layout.memberRefs().toSet()
     val gone = (layers.flatMap { it.members } + areas.flatMap { it.members }).filter { it !in present }

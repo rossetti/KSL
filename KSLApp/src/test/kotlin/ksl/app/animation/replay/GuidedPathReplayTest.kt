@@ -19,13 +19,13 @@
 package ksl.app.animation.replay
 
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
 import ksl.animation.GuidedPathIntersectionDef
-import ksl.animation.GuidedPathLayoutElement
+import ksl.app.animation.layout.GuidedPathLayoutElement
 import ksl.animation.GuidedPathLinkDef
 import ksl.animation.GuidedTransporterDef
-import ksl.animation.LayoutPoint
+import ksl.app.animation.layout.LayoutPoint
 import ksl.app.animation.io.AnimationSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -303,8 +303,8 @@ class GuidedPathReplayTest {
         val layout = AnimationLayout(
             guidedPaths = listOf(GuidedPathLayoutElement("Floor")),
             locations = listOf(
-                ksl.animation.LocationLayoutElement("In", LayoutPoint(0.0, 100.0)),
-                ksl.animation.LocationLayoutElement("Out", LayoutPoint(0.0, 0.0))
+                ksl.app.animation.layout.LocationLayoutElement("In", LayoutPoint(0.0, 100.0)),
+                ksl.app.animation.layout.LocationLayoutElement("Out", LayoutPoint(0.0, 0.0))
             )
         )
         assertEquals(layout, layout.withReadableOrientation(listOf("In", "Out")),

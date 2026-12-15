@@ -1,8 +1,6 @@
 package ksl.app.animation.layout
 
-import ksl.animation.AnimationLayout
 import ksl.animation.ElementKind
-import ksl.animation.LayoutPoint
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

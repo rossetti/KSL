@@ -1,8 +1,8 @@
 package ksl.examples.general.animationbundle
 
-import ksl.animation.AnimationLayout
-import ksl.animation.LayoutPoint
-import ksl.animation.ResourceLayoutElement
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.ResourceLayoutElement
 import ksl.app.animation.layout.ElementAppearance
 import ksl.app.animation.layout.LayoutDocument
 import ksl.app.animation.layout.LayoutLayer

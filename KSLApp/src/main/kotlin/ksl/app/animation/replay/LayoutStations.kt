@@ -18,10 +18,10 @@
 
 package ksl.app.animation.replay
 
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.ElementKind
-import ksl.animation.ElementLabel
-import ksl.animation.LayoutPoint
+import ksl.app.animation.layout.ElementLabel
+import ksl.app.animation.layout.LayoutPoint
 import ksl.app.animation.io.AnimationSource
 
 /**

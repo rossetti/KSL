@@ -19,14 +19,14 @@
 package ksl.app.animation.scene
 
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
-import ksl.animation.BackgroundElement
-import ksl.animation.BackgroundKind
-import ksl.animation.LayoutPoint
-import ksl.animation.LayoutShape
-import ksl.animation.ObjectClassDefinition
-import ksl.animation.ResourceLayoutElement
+import ksl.app.animation.layout.BackgroundElement
+import ksl.app.animation.layout.BackgroundKind
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.LayoutShape
+import ksl.app.animation.layout.ObjectClassDefinition
+import ksl.app.animation.layout.ResourceLayoutElement
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.layout.ElementAppearance
 import ksl.app.animation.layout.LayoutPresentation
@@ -178,7 +178,7 @@ class IsometricSceneTest {
     @Test
     fun nearerThingsAreDrawnLaterWhateverLayerTheyAreIn() {
         // The desk is in a layer, drawn over the things in none; the cart is in none, and stands nearer the viewer.
-        val layout = desk.copy(movableResources = listOf(ksl.animation.MovableResourceLayoutElement("Cart", position = LayoutPoint(240.0, 140.0), size = 10.0)))
+        val layout = desk.copy(movableResources = listOf(ksl.app.animation.layout.MovableResourceLayoutElement("Cart", position = LayoutPoint(240.0, 140.0), size = 10.0)))
         val presentation = LayoutPresentation(
             views = listOf(isometric),
             layers = listOf(ksl.app.animation.layout.LayoutLayer("Machines", members = listOf(ksl.app.animation.layout.MemberRef(MemberKind.RESOURCE, "Desk")))),

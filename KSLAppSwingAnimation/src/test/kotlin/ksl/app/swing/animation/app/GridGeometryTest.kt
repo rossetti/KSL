@@ -1,11 +1,11 @@
 package ksl.app.swing.animation.app
 
 import ksl.app.animation.layout.*
-import ksl.animation.AnimationLayout
-import ksl.animation.BackgroundKind
-import ksl.animation.SpatialSpaceDescriptor
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.BackgroundKind
+import ksl.app.animation.layout.SpatialSpaceDescriptor
 import ksl.animation.animationInventory
-import ksl.examples.general.animationbundle.Example04BuildingEvacuation
+import ksl.examples.general.animationbundle.ShippedLayouts
 import ksl.examples.general.agent.BuildingEvacuationExample
 import ksl.examples.general.agent.PedestrianCrowdExample
 import ksl.examples.general.agent.WarehouseAGVExample
@@ -21,8 +21,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * P5a/G2: obstacles a modeler declares in a `GridGraph` (and links via `Context.attachGeometry`) are extracted
- * into the animation inventory as a `GridGeometrySpec`, and that spec round-trips through the layout format.
+ * Obstacles a modeler declares in a `GridGraph` (and links via `Context.attachGeometry`) are extracted into the
+ * animation inventory as a `GridGeometrySpec`; a layout keeps a drawable copy of it, which round-trips through
+ * the layout format.
  */
 class GridGeometryTest {
 
@@ -64,9 +65,9 @@ class GridGeometryTest {
 
     @Test
     fun `grid geometry round-trips through TOML and JSON`() {
-        val spec = GridGeometrySpec(
-            spaceName = "floor", cols = 8, rows = 6, torus = true,
-            blockedCells = listOf(Cell(1, 1), Cell(2, 2)),
+        val spec = GridGeometry(
+            spaceName = "floor", cols = 8, rows = 6, torus = true, movementRule = "VON_NEUMANN",
+            blockedCells = listOf(GridCell(1, 1), GridCell(2, 2)), cellCosts = listOf(GridCellCost(3, 3, 4.5)),
             originX = 5.0, originY = 3.0, cellSize = 2.0
         )
         val layout = AnimationLayout(
@@ -77,8 +78,7 @@ class GridGeometryTest {
         val fromJson = AnimationLayout.fromJson(layout.toJson()).spaceGeometry.single()
         for (back in listOf(fromToml, fromJson)) {
             assertEquals("floor", back.spaceName)
-            assertEquals(listOf(Cell(1, 1), Cell(2, 2)), back.blockedCells)
-            assertEquals(true, back.torus); assertEquals(2.0, back.cellSize); assertEquals(5.0, back.originX)
+            assertEquals(spec, back)
         }
     }
 
@@ -104,17 +104,33 @@ class GridGeometryTest {
     }
 
     @Test
-    fun `graph survives a full graph - layout - TOML - graph round-trip and gridGeometry lookup`() {
-        val graph = GridGraph(6, 6).also { it.block(Cell(1, 1)); it.block(Cell(4, 2)) }
+    fun `a model's grid survives graph - layout - TOML and the gridGeometry lookup`() {
+        val graph = GridGraph(6, 6, movementRule = MovementRule.VON_NEUMANN).also {
+            it.block(Cell(1, 1)); it.block(Cell(4, 2)); it.setCellCost(Cell(2, 2), 3.0)
+        }
         val layout = AnimationLayout(
             spaces = listOf(SpatialSpaceDescriptor.Grid("floor", 6, 6, 1.0)),
-            spaceGeometry = listOf(graph.toSpec("floor"))
+            spaceGeometry = listOf(GridGeometry.fromSpec(graph.toSpec("floor")))
         )
         val reloaded = AnimationLayout.fromToml(layout.toToml())
-        val spec = reloaded.gridGeometry("floor")
-        assertNotNull(spec, "gridGeometry lookup finds the overlay")
-        assertEquals(graph.blockedCellSet, spec.toGridGraph().blockedCellSet, "obstacles survive the full round-trip")
+        val copy = reloaded.gridGeometry("floor")
+        assertNotNull(copy, "gridGeometry lookup finds the overlay")
+        assertEquals(graph.blockedCellSet.map { GridCell(it.col, it.row) }.toSet(), copy.blockedCells.toSet(),
+            "obstacles survive the round-trip")
+        assertEquals(listOf(GridCellCost(2, 2, 3.0)), copy.cellCosts, "costs survive the round-trip")
+        assertEquals("VON_NEUMANN", copy.movementRule)
         assertEquals(null, reloaded.gridGeometry("missing"), "lookup of an unknown space is null")
+    }
+
+    @Test
+    fun `a layout written with the model's grid description reads into the app's copy`() {
+        // The file keys are the model's own, so an overlay saved from a GridGeometrySpec reads unchanged.
+        val spec = GridGeometrySpec(
+            "floor", 5, 4, torus = true, movementRule = MovementRule.VON_NEUMANN, allowCornerCutting = true,
+            blockedCells = listOf(Cell(1, 2)), originX = 1.0, cellSize = 2.5
+        )
+        val json = """{"spaceGeometry":[${kotlinx.serialization.json.Json.encodeToString(GridGeometrySpec.serializer(), spec)}]}"""
+        assertEquals(GridGeometry.fromSpec(spec), AnimationLayout.fromJson(json).spaceGeometry.single())
     }
 
     @Test
@@ -131,9 +147,8 @@ class GridGeometryTest {
     }
 
     @Test
-    fun `Example04 draws model-driven obstacles instead of hand-drawn walls (P5c)`() {
-        val m = Example04BuildingEvacuation.buildModel()
-        val layout = Example04BuildingEvacuation.buildLayout(m)
+    fun `Example04 draws model-driven obstacles instead of hand-drawn walls`() {
+        val layout = ShippedLayouts.read("Example04BuildingEvacuation")
         val geom = layout.spaceGeometry.singleOrNull()
         assertNotNull(geom, "obstacles now come from the model's GridGraph")
         assertEquals(12, geom.blockedCells.size)

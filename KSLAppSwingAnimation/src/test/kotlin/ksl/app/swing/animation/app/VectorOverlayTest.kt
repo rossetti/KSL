@@ -3,6 +3,7 @@ package ksl.app.swing.animation.app
 import ksl.animation.OverlaySpec
 import ksl.app.swing.animation.examples.AnimationDemo
 import ksl.examples.general.animationbundle.Example11Flocking
+import ksl.examples.general.animationbundle.ShippedLayouts
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
 import kotlin.test.Test
@@ -17,7 +18,7 @@ class VectorOverlayTest {
 
     private fun flockReplay(baseName: String, overlays: OverlaySpec): ReplayModel {
         val m = Example11Flocking.buildModel().apply { lengthOfReplication = 4.0 } // short; sampler is rate-limited
-        val files = AnimationDemo.generate(m, Example11Flocking.buildLayout(m), baseName = baseName, overlays = overlays)
+        val files = AnimationDemo.generate(m, ShippedLayouts.read("Example11Flocking"), baseName = baseName, overlays = overlays)
         return ReplayModel.build(AnimationSource.load(files.layoutFile, files.traceFile))
     }
 
@@ -46,6 +47,6 @@ class VectorOverlayTest {
 
     private fun flockFiles(baseName: String, overlays: OverlaySpec): AnimationDemo.TraceFiles {
         val m = Example11Flocking.buildModel().apply { lengthOfReplication = 4.0 }
-        return AnimationDemo.generate(m, Example11Flocking.buildLayout(m), baseName = baseName, overlays = overlays)
+        return AnimationDemo.generate(m, ShippedLayouts.read("Example11Flocking"), baseName = baseName, overlays = overlays)
     }
 }

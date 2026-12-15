@@ -18,35 +18,7 @@
 
 package ksl.app.animation.layout
 
-import ksl.animation.AnimationLayout
-import ksl.animation.BackgroundElement
-import ksl.animation.BackgroundKind
-import ksl.animation.BarDisplayElement
-import ksl.animation.ClockDisplayElement
-import ksl.animation.ConveyorLayoutElement
-import ksl.animation.ElementLabel
 import ksl.animation.ElementKind
-import ksl.animation.GuidedPathLayoutElement
-import ksl.animation.GuidedTransporterLayoutElement
-import ksl.animation.HistogramDisplayElement
-import ksl.animation.LayoutPoint
-import ksl.animation.LayoutShape
-import ksl.animation.MovableResourceLayoutElement
-import ksl.animation.NetworkEdge
-import ksl.animation.NetworkNode
-import ksl.animation.ObjectClassDefinition
-import ksl.animation.PathDefinition
-import ksl.animation.PlotDisplayElement
-import ksl.animation.QueueLayoutElement
-import ksl.animation.ResourceLayoutElement
-import ksl.animation.AnchorRef
-import ksl.animation.LocationLayoutElement
-import ksl.animation.SpatialSpaceDescriptor
-import ksl.animation.StorageLayoutElement
-import ksl.animation.StorageStyle
-import ksl.animation.NetworkStationLayoutElement
-import ksl.animation.SummaryDisplayElement
-import ksl.animation.ValueDisplayElement
 
 /**
  * Pure, immutable editing transforms over an [AnimationLayout], keyed by an element's ([ElementKind],
@@ -261,13 +233,16 @@ fun AnimationLayout.withNetworkSpace(name: String, nodes: List<NetworkNode>, edg
 fun AnimationLayout.withSpaceRemoved(name: String): AnimationLayout =
     copy(spaces = spaces.filterNot { it.name == name })
 
-/** A copy with the given obstacle/cost overlays merged in, replacing any existing overlay of the same space (P5c/G2). */
+/**
+ * A copy with drawable copies of the model's grid descriptions [specs] merged in, replacing any existing overlay
+ * of the same space.
+ */
 fun AnimationLayout.withSpaceGeometryImported(specs: List<ksl.modeling.agent.GridGeometrySpec>): AnimationLayout {
     val names = specs.map { it.spaceName }.toSet()
-    return copy(spaceGeometry = spaceGeometry.filterNot { it.spaceName in names } + specs)
+    return copy(spaceGeometry = spaceGeometry.filterNot { it.spaceName in names } + specs.map(GridGeometry::fromSpec))
 }
 
-/** A copy with the obstacle/cost overlay for [spaceName] removed (P5c/G2). */
+/** A copy with the obstacle and cost overlay for [spaceName] removed. */
 fun AnimationLayout.withSpaceGeometryRemoved(spaceName: String): AnimationLayout =
     copy(spaceGeometry = spaceGeometry.filterNot { it.spaceName == spaceName })
 

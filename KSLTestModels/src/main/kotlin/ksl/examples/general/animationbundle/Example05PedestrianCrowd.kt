@@ -18,8 +18,6 @@
 
 package ksl.examples.general.animationbundle
 
-import ksl.animation.AnimationLayout
-import ksl.animation.animation
 import ksl.examples.general.agent.PedestrianCrowdExample
 import ksl.simulation.Model
 
@@ -41,23 +39,6 @@ object Example05PedestrianCrowd {
         m.numberOfReplications = 1
         m.lengthOfReplication = 60.0
         return m
-    }
-
-    fun buildLayout(model: Model): AnimationLayout = model.animation {
-        title = "Pedestrian Crowd (agent demo)"
-        size(25.0, 29.0)
-        clock(0.3, 0.7)
-
-        objectClass("Pedestrian") { color = "#1f77b4"; size = 0.5 }
-        continuousSpace("room", xMin = 0.0, xMax = 25.0, yMin = 0.0, yMax = 25.0)
-
-        // Wall on column 15 with a doorway at rows 11..13 (matches the model). Two rectangles.
-        rect(15.0, 0.0, 15.4, 11.0, color = "#444444", strokeWidth = 2.0)
-        rect(15.0, 14.0, 15.4, 25.0, color = "#444444", strokeWidth = 2.0)
-        station("Exit", 16.5, 12.0, label = "Exit")
-
-        bar("PopulationInRoom", 0.5, 26.0) { width = 11.0; height = 0.8; maxValue = 40.0; label = "In room" }
-        bar("NumEvacuated", 13.0, 26.0) { width = 11.0; height = 0.8; maxValue = 40.0; color = "#2ca02c"; label = "Evacuated" }
     }
 
 }

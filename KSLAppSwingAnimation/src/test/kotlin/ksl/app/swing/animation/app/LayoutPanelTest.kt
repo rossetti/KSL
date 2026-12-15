@@ -1,12 +1,12 @@
 package ksl.app.swing.animation.app
 
 import ksl.app.animation.layout.*
-import ksl.animation.AnchorKind
-import ksl.animation.AnchorRef
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnchorKind
+import ksl.app.animation.layout.AnchorRef
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.ElementKind
-import ksl.animation.LayoutPoint
-import ksl.animation.NetworkStationLayoutElement
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.NetworkStationLayoutElement
 import ksl.examples.book.chapter8.TestAndRepairShopWithMovableResources
 import ksl.simulation.ExperimentRunParametersIfc
 import ksl.simulation.Model
@@ -138,7 +138,7 @@ class LayoutPanelTest {
             assertContains(status, "at rest")
             assertFalse(status.contains("across the latest run"), status)
             // What is judged is the layout passed in, whatever is open by the time the trace has been read.
-            val other = ksl.animation.AnimationLayout(width = 10.0, height = 10.0)
+            val other = ksl.app.animation.layout.AnimationLayout(width = 10.0, height = 10.0)
             assertSame(other, c.diagnosticSource(other).first.layout)
         } finally { c.close() }
     }
@@ -432,7 +432,7 @@ class LayoutPanelTest {
             }
             val bg = r.first
             assertEquals(1, bg.size, "the text annotation was added")
-            val text = bg.first { it.kind == ksl.animation.BackgroundKind.TEXT }
+            val text = bg.first { it.kind == ksl.app.animation.layout.BackgroundKind.TEXT }
             assertEquals("Exit", text.text); assertEquals(2.0, text.points.first().x)
             assertFalse(r.second, "disarmed after placing")
         } finally { c.close() }
@@ -469,7 +469,7 @@ class LayoutPanelTest {
                 c.layout.value!!.objectClasses.firstOrNull { it.typeName == "Part" }
             }
             assertEquals("/tmp/part.png", style?.imageRef)
-            assertEquals(ksl.animation.LayoutShape.IMAGE, style?.shape, "choosing an image switches the glyph to IMAGE")
+            assertEquals(ksl.app.animation.layout.LayoutShape.IMAGE, style?.shape, "choosing an image switches the glyph to IMAGE")
         } finally { c.close() }
     }
 
@@ -681,7 +681,7 @@ class LayoutPanelTest {
             onEdt {
                 val panel = LayoutPanel(c)
                 assertEquals(" ", panel.legendTextForTest(emptyList()), "no legend when there are no object classes")
-                val legend = panel.legendTextForTest(listOf(ksl.animation.ObjectClassDefinition("Boid", color = "#1f77b4")))
+                val legend = panel.legendTextForTest(listOf(ksl.app.animation.layout.ObjectClassDefinition("Boid", color = "#1f77b4")))
                 assertTrue(legend.contains("Boid"), "the legend names the object class")
                 assertTrue(legend.contains("Replay"), "the legend hints that agents render during Replay")
             }
@@ -729,10 +729,10 @@ class LayoutPanelTest {
             val r = onEdt {
                 val panel = LayoutPanel(c)
                 c.newBlankLayout()
-                panel.addStorageForTest("Oven", 100.0, 100.0, 180.0, 60.0, ksl.animation.StorageStyle.PROGRESS_BELT)
+                panel.addStorageForTest("Oven", 100.0, 100.0, 180.0, 60.0, ksl.app.animation.layout.StorageStyle.PROGRESS_BELT)
                 val placed = c.layout.value!!.storages.first { it.suspensionName == "Oven" }
                 val listed = panel.storageTabListForTest()
-                c.setStorageStyle("Oven", ksl.animation.StorageStyle.PILE)
+                c.setStorageStyle("Oven", ksl.app.animation.layout.StorageStyle.PILE)
                 panel.dragStorageToForTest("Oven", 300.0, 220.0)
                 val styled = c.layout.value!!.storages.first { it.suspensionName == "Oven" }
                 c.removeStorage("Oven")
@@ -741,7 +741,7 @@ class LayoutPanelTest {
             assertEquals(180.0, r.first.first.width, "width comes from the dragged rectangle")
             assertEquals(60.0, r.first.first.height)
             assertTrue(r.first.second.any { it.startsWith("Oven") }, "the storage is listed in the Storages tab: ${r.first.second}")
-            assertEquals(ksl.animation.StorageStyle.PILE, r.second.style, "style edit applied")
+            assertEquals(ksl.app.animation.layout.StorageStyle.PILE, r.second.style, "style edit applied")
             assertEquals(300.0, r.second.position.x, "canvas drag moved it")
             assertTrue(r.third, "removed")
         } finally { c.close() }
@@ -754,7 +754,7 @@ class LayoutPanelTest {
             val r = onEdt {
                 val panel = LayoutPanel(c)
                 c.newBlankLayout()
-                panel.addStorageForTest("Oven", 100.0, 100.0, 180.0, 60.0, ksl.animation.StorageStyle.PROGRESS_BELT)
+                panel.addStorageForTest("Oven", 100.0, 100.0, 180.0, 60.0, ksl.app.animation.layout.StorageStyle.PROGRESS_BELT)
                 panel.selectStorageForTest("Oven")
                 // 0° storage: corner grip at (x+width, y+height); drag to (250,140) → width 150, height 40.
                 panel.resizeStorageForTest("Oven", 250.0, 140.0)
@@ -773,14 +773,14 @@ class LayoutPanelTest {
                 val panel = LayoutPanel(c)
                 c.newBlankLayout()
                 // 180-wide belt at (100,100), 0° → spans x in [100,280]. The body midpoint is far from the anchor.
-                panel.addStorageForTest("Oven", 100.0, 100.0, 180.0, 60.0, ksl.animation.StorageStyle.PROGRESS_BELT)
+                panel.addStorageForTest("Oven", 100.0, 100.0, 180.0, 60.0, ksl.app.animation.layout.StorageStyle.PROGRESS_BELT)
                 val bodyHit = panel.storageAtWorldForTest(200.0, 100.0)   // mid-belt — old anchor-radius test missed this
                 val miss = panel.storageAtWorldForTest(600.0, 600.0)
                 val selShown = panel.selectStorageForTest("Oven")
                 val clearShown = panel.selectStorageForTest(null)
                 // Full property edit via the editor's controller path.
                 panel.selectStorageForTest("Oven")
-                c.setStorageProperties("Oven", 120.0, 130.0, ksl.animation.StorageStyle.LINE, 90.0, 40.0, 45.0, 8.0, 12, 5, false, "Bakery")
+                c.setStorageProperties("Oven", 120.0, 130.0, ksl.app.animation.layout.StorageStyle.LINE, 90.0, 40.0, 45.0, 8.0, 12, 5, false, "Bakery")
                 val edited = c.layout.value!!.storages.first { it.suspensionName == "Oven" }
                 panel.removeSelectedForTest() // Delete key removes the selected storage
                 Triple(bodyHit to miss, selShown to clearShown, edited to c.layout.value!!.storages.none { it.suspensionName == "Oven" })
@@ -790,7 +790,7 @@ class LayoutPanelTest {
             assertTrue(r.second.first, "selecting a storage shows its highlight outline")
             assertTrue(!r.second.second, "deselecting clears the outline")
             with(r.third.first) {
-                assertEquals(ksl.animation.StorageStyle.LINE, style); assertEquals(120.0, position.x); assertEquals(90.0, width)
+                assertEquals(ksl.app.animation.layout.StorageStyle.LINE, style); assertEquals(120.0, position.x); assertEquals(90.0, width)
                 assertEquals(45.0, growthDegrees); assertEquals(12, maxShown); assertEquals(false, byType); assertEquals("Bakery", label)
             }
             assertTrue(r.third.second, "Delete removed the selected storage")

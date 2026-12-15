@@ -36,12 +36,12 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.swing.Swing
-import ksl.animation.AnchorRef
+import ksl.app.animation.layout.AnchorRef
 import ksl.animation.AnimationEvent
 import ksl.animation.AnimationInventory
-import ksl.animation.AnimationLayout
-import ksl.animation.LayoutPoint
-import ksl.animation.LocationLayoutElement
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.LocationLayoutElement
 import ksl.animation.TraceFileReader
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.AutoLayoutSource
@@ -59,7 +59,8 @@ import ksl.animation.ElementKind
 import ksl.animation.ElementSelector
 import ksl.animation.ValidationReport
 import ksl.animation.animationInventory
-import ksl.animation.scaffoldLayout
+import ksl.app.animation.layout.scaffoldLayout
+import ksl.app.animation.layout.validateAgainst
 import ksl.animation.validateAgainst
 import ksl.app.config.ExperimentRunOverrides
 import ksl.app.config.ModelReference
@@ -725,7 +726,7 @@ class AnimationAppController(
     fun moveBackgroundAt(index: Int, dx: Double, dy: Double) = setLayout(activeOrBlank().withBackgroundMovedAt(index, dx, dy))
 
     /** Replace the background element (shape) at [index] — the double-click shape editor (color/stroke/text). */
-    fun setBackgroundAt(index: Int, element: ksl.animation.BackgroundElement) =
+    fun setBackgroundAt(index: Int, element: ksl.app.animation.layout.BackgroundElement) =
         setLayout(activeOrBlank().withBackgroundReplacedAt(index, element))
 
     /** Add a clock display ([label]/[format], size [fontSize]) anchored at ([x],[y]) — the Clock palette tool. */
@@ -742,7 +743,7 @@ class AnimationAppController(
     fun moveClockAt(index: Int, dx: Double, dy: Double) = setLayout(activeOrBlank().withClockMovedAt(index, dx, dy))
 
     /** Replace the clock at [index] — the clock editor (label/format) and resize (fontSize). */
-    fun setClockAt(index: Int, element: ksl.animation.ClockDisplayElement) =
+    fun setClockAt(index: Int, element: ksl.app.animation.layout.ClockDisplayElement) =
         setLayout(activeOrBlank().withClockReplacedAt(index, element))
 
     /** Add a decorative path named [name] routed through the placed [anchorNames] (needs >= 2 resolvable
@@ -763,7 +764,7 @@ class AnimationAppController(
 
     /** Add/replace an object-class style (shape/color/size) for entity or agent [typeName]. */
     fun addObjectClass(
-        typeName: String, shape: ksl.animation.LayoutShape, color: String, size: Double, imageRef: String? = null
+        typeName: String, shape: ksl.app.animation.layout.LayoutShape, color: String, size: Double, imageRef: String? = null
     ) = setLayout(activeOrBlank().withObjectClass(typeName, shape, color, size, imageRef))
 
     /** Remove the object-class style for [typeName]. */
@@ -786,7 +787,7 @@ class AnimationAppController(
         setLayout(activeOrBlank().withGridSpace(name, cols, rows, cellSize, originX, originY, torus))
 
     /** Add/replace a network space [name] of [nodes] and [edges]. */
-    fun addNetworkSpace(name: String, nodes: List<ksl.animation.NetworkNode>, edges: List<ksl.animation.NetworkEdge>) =
+    fun addNetworkSpace(name: String, nodes: List<ksl.app.animation.layout.NetworkNode>, edges: List<ksl.app.animation.layout.NetworkEdge>) =
         setLayout(activeOrBlank().withNetworkSpace(name, nodes, edges))
 
     /** Remove the space [name]. */
@@ -831,21 +832,21 @@ class AnimationAppController(
         setLayout(activeOrBlank().withValueDecimals(name, decimals))
 
     /** Add/replace a conveyor's authored route element (10.5d). */
-    fun setConveyorLayout(element: ksl.animation.ConveyorLayoutElement) =
+    fun setConveyorLayout(element: ksl.app.animation.layout.ConveyorLayoutElement) =
         setLayout(activeOrBlank().withConveyorLayout(element))
     /** Replace the waypoints of conveyor [name]'s segment at [segmentIndex] (10.5d). */
-    fun setConveyorSegmentWaypoints(name: String, segmentIndex: Int, waypoints: List<ksl.animation.LayoutPoint>) =
+    fun setConveyorSegmentWaypoints(name: String, segmentIndex: Int, waypoints: List<ksl.app.animation.layout.LayoutPoint>) =
         setLayout(activeOrBlank().withConveyorSegmentWaypoints(name, segmentIndex, waypoints))
     /** Remove the conveyor layout [name] (reverts to straight anchor-to-anchor drawing). */
     fun removeConveyorLayout(name: String) = setLayout(activeOrBlank().withConveyorRemoved(name))
 
     /** Place and style a guide path (its geometry comes from the model). */
-    fun setGuidedPathLayout(element: ksl.animation.GuidedPathLayoutElement) =
+    fun setGuidedPathLayout(element: ksl.app.animation.layout.GuidedPathLayoutElement) =
         setLayout(activeOrBlank().withGuidedPathLayout(element))
     /** Remove a guide path's styling; it then draws with the defaults. */
     fun removeGuidedPathLayout(spaceName: String) = setLayout(activeOrBlank().withGuidedPathRemoved(spaceName))
     /** Style a guided transporter. */
-    fun setGuidedTransporterLayout(element: ksl.animation.GuidedTransporterLayoutElement) =
+    fun setGuidedTransporterLayout(element: ksl.app.animation.layout.GuidedTransporterLayoutElement) =
         setLayout(activeOrBlank().withGuidedTransporterLayout(element))
     /** Remove a guided transporter's styling; it then draws with the defaults. */
     fun removeGuidedTransporterLayout(name: String) = setLayout(activeOrBlank().withGuidedTransporterRemoved(name))
@@ -853,15 +854,15 @@ class AnimationAppController(
     /** Add/replace a storage (named delay / type holding area) spanning a rectangle (#15). */
     fun addStorage(
         suspensionName: String, x: Double, y: Double, width: Double, height: Double,
-        style: ksl.animation.StorageStyle, spacing: Double, maxShown: Int, capacity: Int, byType: Boolean, label: String?
+        style: ksl.app.animation.layout.StorageStyle, spacing: Double, maxShown: Int, capacity: Int, byType: Boolean, label: String?
     ) = setLayout(activeOrBlank().withStorageAdded(suspensionName, x, y, width, height, style, spacing, maxShown, capacity, byType, label))
     fun moveStorage(suspensionName: String, x: Double, y: Double) = setLayout(activeOrBlank().withStorageMoved(suspensionName, x, y))
     fun removeStorage(suspensionName: String) = setLayout(activeOrBlank().withStorageRemoved(suspensionName))
-    fun setStorageStyle(suspensionName: String, style: ksl.animation.StorageStyle) = setLayout(activeOrBlank().withStorageStyle(suspensionName, style))
+    fun setStorageStyle(suspensionName: String, style: ksl.app.animation.layout.StorageStyle) = setLayout(activeOrBlank().withStorageStyle(suspensionName, style))
 
     /** Replace all of storage [suspensionName]'s editable properties (position, style, size, layout) — G6 editor. */
     fun setStorageProperties(
-        suspensionName: String, x: Double, y: Double, style: ksl.animation.StorageStyle, width: Double, height: Double,
+        suspensionName: String, x: Double, y: Double, style: ksl.app.animation.layout.StorageStyle, width: Double, height: Double,
         growthDegrees: Double, spacing: Double, maxShown: Int, capacity: Int, byType: Boolean, label: String?
     ) = setLayout(activeOrBlank().withStorageProperties(
         suspensionName, x, y, style, width, height, growthDegrees, spacing, maxShown, capacity, byType, label

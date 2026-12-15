@@ -116,7 +116,7 @@ class AutoLayoutSourceTest {
     }
 
     /** Pairwise distances between placed locations, keyed by name pair. */
-    private fun spacings(layout: ksl.animation.AnimationLayout): Map<Pair<String, String>, Double> {
+    private fun spacings(layout: ksl.app.animation.layout.AnimationLayout): Map<Pair<String, String>, Double> {
         val placed = layout.locations.mapNotNull { l -> l.position?.let { l.locationName to it } }.sortedBy { it.first }
         val out = HashMap<Pair<String, String>, Double>()
         for (i in placed.indices) for (j in i + 1 until placed.size) {

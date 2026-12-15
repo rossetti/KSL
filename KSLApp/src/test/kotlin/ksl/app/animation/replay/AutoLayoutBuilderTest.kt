@@ -19,11 +19,11 @@
 package ksl.app.animation.replay
 
 import ksl.animation.AnimationInventory
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.ConveyorInfo
-import ksl.animation.ConveyorLayoutElement
+import ksl.app.animation.layout.ConveyorLayoutElement
 import ksl.animation.SegmentInfo
-import ksl.animation.SegmentRoute
+import ksl.app.animation.layout.SegmentRoute
 import ksl.modeling.entity.ProcessModel
 import ksl.modeling.entity.ResourceWithQ
 import ksl.simulation.Model

@@ -19,8 +19,8 @@
 package ksl.app.animation.replay
 
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
-import ksl.animation.GuidedPathLayoutElement
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.GuidedPathLayoutElement
 
 /*
  * Replay of the vehicle events: guide paths, guided transporters, closures, fleet assignments and carried
@@ -131,7 +131,7 @@ class GuidedPathGeometry(
      * make room, so the top floor stays where the trace put it and nothing is lifted off the canvas. Null for
      * a flat path. Computed from the trace's own coordinates, before any placement.
      */
-    fun suggestedFloorOffset(): Pair<ksl.animation.LayoutPoint, ksl.animation.LayoutPoint>? {
+    fun suggestedFloorOffset(): Pair<ksl.app.animation.layout.LayoutPoint, ksl.app.animation.layout.LayoutPoint>? {
         val pts = definition.intersections
         val levels = pts.map { it.z }.distinct().sorted()
         if (levels.size < 2) return null
@@ -141,8 +141,8 @@ class GuidedPathGeometry(
         val width = pts.maxOf { it.x } - pts.minOf { it.x }
         val clearance = (if (floorHeight > 0.0) floorHeight * 1.35 else width * 0.35).coerceAtLeast(1.0)
         val perZ = -clearance / step
-        val lift = ksl.animation.LayoutPoint(0.0, -perZ * (levels.last() - levels.first()))
-        return ksl.animation.LayoutPoint(0.0, perZ) to lift
+        val lift = ksl.app.animation.layout.LayoutPoint(0.0, -perZ * (levels.last() - levels.first()))
+        return ksl.app.animation.layout.LayoutPoint(0.0, perZ) to lift
     }
 
     /** The average drawn length of one zone over the path's links, or null when no link has a drawable length. */

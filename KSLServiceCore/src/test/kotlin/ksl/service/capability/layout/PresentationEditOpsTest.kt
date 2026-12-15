@@ -3,16 +3,18 @@ package ksl.service.capability.layout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonArray
-import ksl.animation.AnimationLayout
-import ksl.animation.BackgroundElement
-import ksl.animation.BackgroundKind
-import ksl.animation.LayoutPoint
-import ksl.animation.QueueLayoutElement
-import ksl.animation.ResourceLayoutElement
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.BackgroundElement
+import ksl.app.animation.layout.BackgroundKind
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.QueueLayoutElement
+import ksl.app.animation.layout.ResourceLayoutElement
 import ksl.app.animation.layout.LayoutDocument
 import ksl.app.animation.layout.MemberKind
 import ksl.app.animation.layout.MemberRef
 import ksl.app.animation.layout.TimeWindow
+import ksl.app.animation.layout.ViewCorner
+import ksl.app.animation.layout.ViewProjection
 import ksl.app.animation.layout.WorldRect
 import ksl.app.animation.layout.validate
 import kotlin.test.Test
@@ -93,6 +95,47 @@ class PresentationEditOpsTest {
         assertEquals(emptyList(), back.presentation.validate(layout))
         val empty = ksl.app.animation.layout.LayoutPresentation(views = listOf(ksl.app.animation.layout.LayoutView("V", timeWindow = TimeWindow(5.0, 5.0))))
         assertEquals(1, empty.validate(layout).size, "an empty part of the run is refused by validation as by the edit")
+    }
+
+    @Test
+    fun `a view is seen from above or from one corner`() {
+        val doc = LayoutDocument(layout)
+        fun view(d: LayoutDocument) = d.presentation.view("V")!!
+        val corner = LayoutEdits.apply(doc, ops("""[{"op":"view","name":"V","projection":"isometric","corner":"north-west"}]""")).document
+        assertEquals(ViewProjection.ISOMETRIC, view(corner).projection)
+        assertEquals(ViewCorner.NORTH_WEST, view(corner).corner)
+        val framed = LayoutEdits.apply(corner, ops("""[{"op":"view","name":"V","frame":{"minX":0,"minY":0,"maxX":10,"maxY":10}}]""")).document
+        assertEquals(ViewCorner.NORTH_WEST, view(framed).corner, "changing the framing keeps the corner")
+        val turned = LayoutEdits.apply(framed, ops("""[{"op":"view","name":"V","corner":"south-west"}]""")).document
+        assertEquals(ViewCorner.SOUTH_WEST, view(turned).corner, "an isometric view is turned by its corner alone")
+        val home = LayoutEdits.apply(turned, ops("""[{"op":"view","name":"V","corner":"south-east"}]""")).document
+        assertNull(view(home).corner, "the south-east corner is stored as no corner, so the file is as before")
+        assertEquals(ViewCorner.SOUTH_EAST, view(home).seenFrom)
+        val plan = LayoutEdits.apply(corner, ops("""[{"op":"view","name":"V","projection":"plan"}]""")).document
+        assertEquals(ViewProjection.PLAN, view(plan).projection)
+        assertNull(view(plan).corner, "a plan has no corner")
+        assertEquals(emptyList(), plan.presentation.validate(layout))
+        // A plan view in a file may still carry a corner from when it was isometric: made isometric again with no
+        // corner given, it is seen from the default corner, as the tool says, not from the forgotten one.
+        val stale = LayoutDocument(layout, ksl.app.animation.layout.LayoutPresentation(views = listOf(
+            ksl.app.animation.layout.LayoutView("V", projection = ViewProjection.PLAN, corner = ViewCorner.NORTH_WEST))))
+        val again = LayoutEdits.apply(stale, ops("""[{"op":"view","name":"V","projection":"isometric"}]""")).document
+        assertNull(view(again).corner)
+    }
+
+    @Test
+    fun `a corner is refused for a plan, and an unknown projection or corner is refused`() {
+        val doc = LayoutDocument(layout)
+        for (b in listOf(
+            """[{"op":"view","name":"V","corner":"north-east"}]""",
+            """[{"op":"view","name":"V","projection":"plan","corner":"north-east"}]""",
+            """[{"op":"view","name":"V","projection":"sideways"}]""",
+            """[{"op":"view","name":"V","projection":"isometric","corner":"up"}]""",
+        )) assertFailsWith<LayoutEditException>(b) { LayoutEdits.apply(doc, ops(b)) }
+        val unknown = assertFailsWith<LayoutEditException> {
+            LayoutEdits.apply(doc, ops("""[{"op":"view","name":"V","projection":"isometric","corner":"up"}]"""))
+        }
+        assertTrue("south-east" in unknown.message!!, "the choices are named as they are written: ${unknown.message}")
     }
 
     @Test

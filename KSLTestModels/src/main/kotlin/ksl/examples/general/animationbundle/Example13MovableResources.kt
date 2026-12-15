@@ -18,11 +18,7 @@
 
 package ksl.examples.general.animationbundle
 
-import ksl.animation.AnimationLayout
-import ksl.animation.LayoutShape
-import ksl.animation.animation
 import ksl.examples.book.chapter8.TestAndRepairShopWithMovableResources
-import ksl.modeling.spatial.DistancesModel
 import ksl.simulation.Model
 
 /**
@@ -38,53 +34,12 @@ import ksl.simulation.Model
  */
 object Example13MovableResources {
 
-    // Captured so the layout can read the model's DistancesModel for MDS placement (8K.6b).
-    private var distances: DistancesModel? = null
-
     fun buildModel(): Model {
         val m = Model("MovableResourcesModel")
-        val shop = TestAndRepairShopWithMovableResources(m, "TestAndRepair")
-        distances = shop.spatialModel as? DistancesModel
+        TestAndRepairShopWithMovableResources(m, "TestAndRepair")
         m.numberOfReplications = 1
         m.lengthOfReplication = 480.0
         return m
-    }
-
-    fun buildLayout(model: Model): AnimationLayout = model.animation {
-        title = "Test & Repair — movable workers + MDS-placed stations (8K.5 + 8K.6b)"
-        size(780.0, 520.0)
-        clock(24.0, 32.0)
-
-        objectClass("Part") { color = "#1f77b4"; size = 12.0 }
-
-        // 8K.6b: place the DistancesModel's 5 named locations automatically from its distance matrix
-        // (classical MDS) — no hand-picked coordinates. Worker (and part) moves resolve against these locations.
-        placeLocations(distances!!)
-
-        // Service resources (all ResourceWithQ) co-located with their locations — read the MDS-derived location
-        // positions back via locationPosition (Phase 6) so each resource sits on its marker, and draw its waiting
-        // line "<name>:Q" growing downward (90°) below it.
-        fun locationResource(locationName: String, resourceName: String, size: Double) {
-            val (x, y) = locationPosition(locationName)
-            resource(resourceName, x, y) { this.size = size }
-            queue("$resourceName:Q", x, y + size) { growthDegrees = 90.0 } // waiting parts stack downward
-        }
-        locationResource("DiagnosticStation", "DiagnosticWorkers", 30.0)
-        locationResource("TestStation1", "Test1", 26.0)
-        locationResource("TestStation2", "Test2", 26.0)
-        locationResource("TestStation3", "Test3", 26.0)
-        locationResource("RepairStation", "RepairWorkers", 30.0)
-
-        // Parts waiting for an available transport worker (the movable-resource pool's queue).
-        locationPosition("DiagnosticStation").let { (x, y) -> queue("TransportWorkerPool:Q", x - 70.0, y) { growthDegrees = 270.0 } }
-
-        // The 3 transport workers (pool "TransportWorkerPool" -> members :R1.. :R3), drawn as moving
-        // triangles. They have no fixed position — the renderer animates them from their move stream.
-        movableResource("TransportWorkerPool:R1") { shape = LayoutShape.TRIANGLE; color = "#d62728"; size = 16.0 }
-        movableResource("TransportWorkerPool:R2") { shape = LayoutShape.TRIANGLE; color = "#2ca02c"; size = 16.0 }
-        movableResource("TransportWorkerPool:R3") { shape = LayoutShape.TRIANGLE; color = "#9467bd"; size = 16.0 }
-
-        bar("NumInSystem", 40.0, 470.0) { width = 300.0; height = 20.0; maxValue = 20.0; label = "Number in system" }
     }
 
 }

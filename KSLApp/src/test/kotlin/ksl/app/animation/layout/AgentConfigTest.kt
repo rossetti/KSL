@@ -1,7 +1,5 @@
 package ksl.app.animation.layout
 
-import ksl.animation.AnimationLayout
-import ksl.animation.SpatialSpaceDescriptor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -50,9 +48,9 @@ class AgentConfigTest {
 
     @Test
     fun `network spaces are authorable with nodes and edges (P8)`() {
-        val nodes = listOf(ksl.animation.NetworkNode("A", ksl.animation.LayoutPoint(0.0, 0.0)),
-            ksl.animation.NetworkNode("B", ksl.animation.LayoutPoint(10.0, 0.0)))
-        val edges = listOf(ksl.animation.NetworkEdge("A", "B", 2.5))
+        val nodes = listOf(NetworkNode("A", LayoutPoint(0.0, 0.0)),
+            NetworkNode("B", LayoutPoint(10.0, 0.0)))
+        val edges = listOf(NetworkEdge("A", "B", 2.5))
         val layout = AnimationLayout().withNetworkSpace("net", nodes, edges)
         val net = layout.spaces.single() as SpatialSpaceDescriptor.Network
         assertEquals(listOf("A", "B"), net.nodes.map { it.id })

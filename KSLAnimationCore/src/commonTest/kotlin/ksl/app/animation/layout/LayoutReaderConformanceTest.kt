@@ -16,7 +16,7 @@
  *     along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package ksl.animation
+package ksl.app.animation.layout
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,18 +26,17 @@ import kotlin.test.assertTrue
 /**
  * Guards the web player's layout reader against drifting from the layout the desktop app writes.
  *
- * The reader in `AnimationLayoutReader.kt` is a second declaration of a format KSLCore also declares.
- * That is deliberate — it is what keeps KSLCore free of edits made only to serve a renderer — but a
- * duplicated format declaration is exactly the kind of thing that rots quietly, and the failure would be
- * invisible until someone opened an animation and found an element missing.
+ * The reader in `AnimationLayoutReader.kt` is a second declaration of the format the suite declares in
+ * KSLApp, which reads and writes files and TOML and so cannot be compiled for a browser. A second
+ * declaration of a format is exactly the kind of thing that rots quietly, and the failure would be invisible
+ * until someone opened an animation and found an element missing.
  *
  * So the documents below are verbatim `.lay.json` output from the desktop app, and the assertions are on
  * the fields the player actually draws with. If the app starts writing a field the player needs and the
  * reader does not model, this is what says so.
  *
- * The reader deliberately omits `spaceGeometry` (grid obstacle overlays, not drawn yet), and one test
- * below pins that omission as *tolerated* rather than accidental — the codec ignores unknown keys, so a
- * layout carrying it still loads.
+ * Of a grid overlay the reader keeps only what is drawn, and one test below pins that the keys it skips
+ * (the movement rule, corner cutting, the torus) are tolerated: the codec ignores unknown keys.
  */
 class LayoutReaderConformanceTest {
 
