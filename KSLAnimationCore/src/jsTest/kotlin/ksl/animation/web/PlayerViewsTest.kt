@@ -11,6 +11,7 @@ import ksl.animation.ResourceLayoutElement
 import ksl.app.animation.layout.LayoutPresentation
 import ksl.app.animation.layout.LayoutView
 import ksl.app.animation.layout.TimeWindow
+import ksl.app.animation.layout.ViewCorner
 import ksl.app.animation.layout.ViewProjection
 import org.w3c.dom.HTMLDivElement
 import org.w3c.dom.HTMLElement
@@ -109,6 +110,23 @@ class PlayerViewsTest {
         box.dispatchEvent(Event("change"))
         assertEquals(ViewProjection.PLAN, player.projectionForTest(), "unticking draws the same view in plan")
         assertEquals(2, picker.selectedIndex, "without leaving the view")
+    }
+
+    @Test
+    fun theTurnButtonsSeeTheIsometricViewFromTheNextCorner() = withPlayer { player, container ->
+        val picker = container.querySelector("select[aria-label='View to show']") as HTMLSelectElement
+        val right = container.querySelector("button[aria-label='Turn the view a quarter turn to the right']") as org.w3c.dom.HTMLButtonElement
+        val left = container.querySelector("button[aria-label='Turn the view a quarter turn to the left']") as org.w3c.dom.HTMLButtonElement
+        assertTrue(right.disabled && left.disabled, "a plan has no corner to turn to")
+
+        picker.selectedIndex = 2
+        picker.dispatchEvent(Event("change"))
+        assertTrue(!right.disabled && !left.disabled, "an isometric view can be turned")
+        right.click()
+        assertEquals(ViewCorner.NORTH_EAST, player.cornerForTest(), "a turn right sees it from the next corner")
+        assertEquals(ViewProjection.ISOMETRIC, player.projectionForTest(), "still isometric")
+        left.click(); left.click()
+        assertEquals(ViewCorner.SOUTH_WEST, player.cornerForTest(), "two turns left go one corner past where it began")
     }
 
     @Test

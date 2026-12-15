@@ -99,7 +99,9 @@ class SceneBuilder(
     private val layout: AnimationLayout? = model.layout
     private val vehicleParts = VehicleSceneParts(model, style, presentation)
     private val plan = PlanProjector(options)
-    private val iso = IsometricProjector(plan)
+    /** The isometric projection from the corner the view is seen from. */
+    private val isoProjection = IsoProjection(view.seenFrom)
+    private val iso = IsometricProjector(plan, isoProjection)
 
     /** How this builder draws the world: the projection [options] asks for, else its view's. */
     val projection: ViewProjection get() = options.projection ?: view.projection
@@ -110,7 +112,7 @@ class SceneBuilder(
      * The floor point under the drawn point ([x], [y]): the point itself in plan, and in the isometric view the point
      * of the floor projected there, so a viewer can tell what is under its pointer.
      */
-    fun floorPointAt(x: Double, y: Double): Pair<Double, Double> = if (isometric) IsoProjection.floorPoint(x, y) else x to y
+    fun floorPointAt(x: Double, y: Double): Pair<Double, Double> = if (isometric) isoProjection.floorPoint(x, y) else x to y
 
     /**
      * The floor points that could be under the drawn point ([x], [y]), highest first: the point itself in plan; in
@@ -119,7 +121,7 @@ class SceneBuilder(
      */
     fun floorPointsAt(x: Double, y: Double): List<Pair<Double, Double>> {
         if (!isometric) return listOf(x to y)
-        return (PICK_HEIGHTS downTo 0).map { i -> IsoProjection.floorPoint(x, y + tallest * i / PICK_HEIGHTS * IsoProjection.Z) }
+        return (PICK_HEIGHTS downTo 0).map { i -> isoProjection.floorPoint(x, y + tallest * i / PICK_HEIGHTS * IsoProjection.Z) }
     }
 
     /**
@@ -133,7 +135,7 @@ class SceneBuilder(
     }
 
     /** [box] of the floor as drawn: itself in plan, and projected with what stands on it in the isometric view. */
-    private fun drawn(box: BoundingBox): BoundingBox = if (isometric) IsoProjection.bounds(box, tallest) else box
+    private fun drawn(box: BoundingBox): BoundingBox = if (isometric) isoProjection.bounds(box, tallest) else box
 
     /**
      * The world rectangle a view should frame.

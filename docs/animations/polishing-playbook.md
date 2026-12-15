@@ -195,8 +195,9 @@ advertises a capacity that never occurs and dominates the frame.
 lands on the face of the block beside it, and the notes, keys and bars beside the system slide over one
 another with the clock on top.
 
-**Cause.** The isometric view looks from the corner where x and y are largest, so whatever lies behind a
-block (at smaller x or y) is hidden by it, the more the taller the block. A queue growing back from its station
+**Cause.** The isometric view looks from the corner where x and y are largest unless the view names another
+(its `corner`), so whatever lies behind a block, on its side away from that corner, is hidden by it, the more
+the taller the block. A queue growing back from its station
 lies exactly there. Text and displays lie on the floor, so a column of panels laid out for the view from
 above becomes one diagonal band.
 
@@ -204,7 +205,8 @@ above becomes one diagonal band.
 queue toward the viewer. Name a station on its resource, whose label rides on top of the block, not on
 its place on the floor. Put the notes and keys in one layer and the displays in another, and hide both in
 the isometric view (`plan_and_isometric` in `polishkit.py` does this); keep the captions that name things on
-the floor out of the notes layer.
+the floor out of the notes layer. Where a block must stay tall, the view can look from another corner instead
+(its `corner`), one from which the queue lies in front of the block.
 
 ---
 

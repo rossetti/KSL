@@ -173,6 +173,7 @@ internal class KslAnimationPlayer(
             onIsometric = { on ->
                 builder?.let { showView(it.view.copy(projection = if (on) ViewProjection.ISOMETRIC else ViewProjection.PLAN)) }
             },
+            onTurn = { clockwise -> builder?.let { showView(it.view.withCorner(it.view.seenFrom.turned(clockwise))) } },
         )
 
         zoom = 1.0; userPanX = 0.0; userPanY = 0.0
@@ -216,6 +217,9 @@ internal class KslAnimationPlayer(
 
     /** How the scene on screen is drawn, for tests. */
     internal fun projectionForTest(): ViewProjection? = builder?.projection
+
+    /** The corner the scene on screen is seen from, for tests. */
+    internal fun cornerForTest(): ksl.app.animation.layout.ViewCorner? = builder?.view?.seenFrom
 
     /** The playback's current time, for tests. */
     internal fun timeForTest(): Double = controller.currentTime

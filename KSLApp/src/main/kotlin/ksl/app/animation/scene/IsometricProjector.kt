@@ -19,6 +19,7 @@
 package ksl.app.animation.scene
 
 import ksl.app.animation.geom.BoundingBox
+import ksl.app.animation.layout.ViewCorner
 import ksl.app.animation.style.RgbaColor
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -27,29 +28,37 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The isometric view's projection: the floor seen from above one corner, at the 2:1 angle of isometric drawing.
+ * The isometric view's projection: the floor seen from above one [corner], at the 2:1 angle of isometric drawing.
  *
- * A world point (x, y) on the floor at height z goes to (u, v), with u = (x - y) times [C] and v = (x + y) times [S]
- * minus z times [Z]. The world's y grows down the page, so the corner nearest the viewer is the one where x and y
- * are both largest, and what is nearer is lower on the screen. The projection keeps lengths of one world unit along
- * the floor's diagonals and is uniform in scale, so the projected coordinates are drawn by the same view transform,
- * pan and zoom as the plan's.
+ * The floor is first turned a quarter turn at a time, so that the corner the view is seen from comes to the one where
+ * x and y are both largest; a turned point (x, y) on the floor at height z then goes to (u, v), with u = (x - y) times
+ * [C] and v = (x + y) times [S] minus z times [Z]. The world's y grows down the page, so what is nearer the viewer is
+ * lower on the screen. The projection keeps lengths of one world unit along the floor's diagonals and is uniform in
+ * scale, so the projected coordinates are drawn by the same view transform, pan and zoom as the plan's.
  */
-object IsoProjection {
-    /** How far one unit along the floor's x axis moves a point across the screen. */
-    val C: Double = sqrt(0.5)
+class IsoProjection(val corner: ViewCorner = ViewCorner.SOUTH_EAST) {
 
-    /** How far one unit along the floor's x or y axis moves a point down the screen: half of [C]. */
-    val S: Double = sqrt(0.5) / 2.0
+    /** The turn of the floor, in radians clockwise as the plan is drawn. */
+    private val angle: Double = corner.quarterTurns * PI / 2
 
-    /** How far one unit of height moves a point up the screen. */
-    val Z: Double = sqrt(3.0) / 2.0
+    // Exact for quarter turns, so a turned point lands where the unturned projection would put it.
+    private val cosA: Double = intArrayOf(1, 0, -1, 0)[corner.quarterTurns].toDouble()
+    private val sinA: Double = intArrayOf(0, 1, 0, -1)[corner.quarterTurns].toDouble()
+
+    /** The floor point ([x], [y]) turned so this view's corner is where x and y are largest. */
+    fun turn(x: Double, y: Double): Pair<Double, Double> = (x * cosA - y * sinA) to (x * sinA + y * cosA)
+
+    /** The floor point ([x], [y]) turned back: the inverse of [turn]. */
+    fun unturn(x: Double, y: Double): Pair<Double, Double> = (x * cosA + y * sinA) to (-x * sinA + y * cosA)
+
+    /** How near the viewer the floor point ([x], [y]) is: the larger, the nearer. */
+    fun depth(x: Double, y: Double): Double = turn(x, y).let { (tx, ty) -> tx + ty }
 
     /** The projected u of the world point ([x], [y]) at any height. */
-    fun u(x: Double, y: Double): Double = (x - y) * C
+    fun u(x: Double, y: Double): Double = turn(x, y).let { (tx, ty) -> (tx - ty) * C }
 
     /** The projected v of the world point ([x], [y], [z]). */
-    fun v(x: Double, y: Double, z: Double = 0.0): Double = (x + y) * S - z * Z
+    fun v(x: Double, y: Double, z: Double = 0.0): Double = turn(x, y).let { (tx, ty) -> (tx + ty) * S - z * Z }
 
     /** The world point ([x], [y], [z]) projected. */
     fun project(x: Double, y: Double, z: Double = 0.0): Pair<Double, Double> = u(x, y) to v(x, y, z)
@@ -58,14 +67,34 @@ object IsoProjection {
     fun floorPoint(u: Double, v: Double): Pair<Double, Double> {
         val d = u / C
         val s = v / S
-        return (s + d) / 2.0 to (s - d) / 2.0
+        return unturn((s + d) / 2.0, (s - d) / 2.0)
     }
 
     /** The screen direction, in radians, of a floor heading [h] (radians from x toward y). */
     fun heading(h: Double): Double {
-        val dx = cos(h)
-        val dy = sin(h)
+        val dx = cos(h + angle)
+        val dy = sin(h + angle)
         return atan2((dx + dy) * S, (dx - dy) * C)
+    }
+
+    /** The map of a picture lying on the floor turned by [rotation] radians: its width along x, its height along y. */
+    fun floorSkew(rotation: Double = 0.0): Skew {
+        val c = cos(rotation + angle)
+        val s = sin(rotation + angle)
+        return Skew(C * c - C * s, S * c + S * s, -C * s - C * c, -S * s + S * c)
+    }
+
+    /** The screen direction of the floor direction ([dx], [dy]), at the projection's scale. */
+    fun direction(dx: Double, dy: Double): Pair<Double, Double> = turn(dx, dy).let { (tx, ty) -> (tx - ty) * C to (tx + ty) * S }
+
+    /**
+     * Whether a block's side whose outward normal on the floor is ([nx], [ny]) faces the viewer, and if so whether it
+     * is the side seen on the viewer's right, the one facing turned x, drawn the lighter of the two.
+     */
+    fun sideSeen(nx: Double, ny: Double): Boolean? {
+        val (tx, ty) = turn(nx, ny)
+        if (tx + ty <= 1e-12) return null
+        return tx > ty
     }
 
     /** The box round [box] on the floor, with everything up to [top] high above it, once projected. */
@@ -74,6 +103,17 @@ object IsoProjection {
         val us = corners.map { u(it.first, it.second) }
         val vs = corners.flatMap { listOf(v(it.first, it.second, 0.0), v(it.first, it.second, top)) }
         return BoundingBox(us.min(), vs.min(), us.max(), vs.max())
+    }
+
+    companion object {
+        /** How far one unit along the floor's turned x axis moves a point across the screen. */
+        val C: Double = sqrt(0.5)
+
+        /** How far one unit along the floor's turned x or y axis moves a point down the screen: half of [C]. */
+        val S: Double = sqrt(0.5) / 2.0
+
+        /** How far one unit of height moves a point up the screen. */
+        val Z: Double = sqrt(3.0) / 2.0
     }
 }
 
@@ -87,7 +127,7 @@ object IsoProjection {
  * on the unit, and what a vehicle carries rides on it. Stations, locations, belt cells and storages lie on the floor.
  * Everything else in the world, the background, spaces, paths and outlines, is projected flat onto the floor.
  */
-internal class IsometricProjector(private val plan: PlanProjector) {
+internal class IsometricProjector(private val plan: PlanProjector, private val proj: IsoProjection = IsoProjection()) {
 
     /** One object's upright drawing, with the depth it is sorted by: the nearer, the later. */
     class Piece(val depth: Double, val order: Int, val commands: List<DrawCmd>)
@@ -136,39 +176,38 @@ internal class IsometricProjector(private val plan: PlanProjector) {
         val corners = listOf(-half to -half, half to -half, half to half, -half to half).map { (dx, dy) ->
             (o.x + dx * c - dy * s) to (o.y + dx * s + dy * c)
         }
-        floor.add(DrawCmd.Polyline(corners.map { (x, y) -> IsoProjection.project(x + h * SHADOW_SHARE, y - h * SHADOW_SHARE) }, SHADOW, closed = true, fill = SHADOW))
+        // The shadow falls the same way on the screen from whichever corner the view is seen.
+        val (sx, sy) = proj.unturn(h * SHADOW_SHARE, -h * SHADOW_SHARE)
+        floor.add(DrawCmd.Polyline(corners.map { (x, y) -> proj.project(x + sx, y + sy) }, SHADOW, closed = true, fill = SHADOW))
         val cmds = ArrayList<DrawCmd>()
         for (i in corners.indices) {
             val a = corners[i]
             val b = corners[(i + 1) % corners.size]
             // An outward normal of a clockwise edge (y down) is (dy, -dx); a side is seen when it faces the viewer's corner.
-            val nx = b.second - a.second
-            val ny = -(b.first - a.first)
-            if (nx + ny <= 1e-12) continue
-            val shade = if (nx > ny) SIDE_EAST else SIDE_SOUTH
+            val right = proj.sideSeen(b.second - a.second, -(b.first - a.first)) ?: continue
+            val shade = if (right) SIDE_EAST else SIDE_SOUTH
             val face = listOf(
-                IsoProjection.project(a.first, a.second, 0.0), IsoProjection.project(b.first, b.second, 0.0),
-                IsoProjection.project(b.first, b.second, h), IsoProjection.project(a.first, a.second, h),
+                proj.project(a.first, a.second, 0.0), proj.project(b.first, b.second, 0.0),
+                proj.project(b.first, b.second, h), proj.project(a.first, a.second, h),
             )
             cmds.add(DrawCmd.Polyline(face, EDGE, closed = true, fill = darker(o.color, shade)))
         }
-        val top = corners.map { (x, y) -> IsoProjection.project(x, y, h) }
+        val top = corners.map { (x, y) -> proj.project(x, y, h) }
         val image = o.imageRef
         if (image != null) {
             val (ax, ay) = top[0]
             cmds.add(
                 DrawCmd.Image(
                     ax, ay, Extent.world(o.width), Extent.world(o.width), image, fallbackFill = o.color,
-                    skew = Skew(IsoProjection.C * c - IsoProjection.C * s, IsoProjection.S * c + IsoProjection.S * s,
-                        -IsoProjection.C * s - IsoProjection.C * c, -IsoProjection.S * s + IsoProjection.S * c)
+                    skew = proj.floorSkew(turn)
                 )
             )
             cmds.add(DrawCmd.Polyline(top, EDGE, closed = true))
         } else {
             cmds.add(DrawCmd.Polyline(top, EDGE, closed = true, fill = o.color))
         }
-        pieces.add(Piece(o.x + o.y, order++, cmds))
-        glyphCentre[o.id] = IsoProjection.project(o.x, o.y, h)
+        pieces.add(Piece(proj.depth(o.x, o.y), order++, cmds))
+        glyphCentre[o.id] = proj.project(o.x, o.y, h)
     }
 
     /** An object standing upright as its glyph: on the floor, on the unit that holds it, or riding the vehicle that carries it. */
@@ -178,21 +217,21 @@ internal class IsometricProjector(private val plan: PlanProjector) {
             // What a unit holds stands on its top.
             holder != null && holder.kind == ObjectKind.RESOURCE_UNIT -> {
                 val top = holder.height.takeIf { it > 0.0 && it.isFinite() } ?: holder.width
-                val (u, v) = IsoProjection.project(o.x, o.y, top)
+                val (u, v) = proj.project(o.x, o.y, top)
                 u to v - o.width / 2
             }
             // What a vehicle carries rides where the vehicle is drawn.
             holder != null && (holder.kind == ObjectKind.MOVER || holder.kind == ObjectKind.TRANSPORTER) ->
-                glyphCentre[holder.id] ?: IsoProjection.project(o.x, o.y, o.z).let { (u, v) -> u to v - holder.width / 2 }
+                glyphCentre[holder.id] ?: proj.project(o.x, o.y, o.z).let { (u, v) -> u to v - holder.width / 2 }
             else -> {
                 if (o.z == 0.0) floor.add(shadowAt(o.x, o.y, o.width * GLYPH_SHADOW_SHARE))
-                val (u, v) = IsoProjection.project(o.x, o.y, o.z)
+                val (u, v) = proj.project(o.x, o.y, o.z)
                 u to v - o.width / 2
             }
         }
         glyphCentre[o.id] = cx to cy
-        val seen = o.copy(x = cx, y = cy, heading = o.heading?.let { IsoProjection.heading(it) })
-        val depth = if (holder != null) holder.x + holder.y else o.x + o.y
+        val seen = o.copy(x = cx, y = cy, heading = o.heading?.let { proj.heading(it) })
+        val depth = if (holder != null) proj.depth(holder.x, holder.y) else proj.depth(o.x, o.y)
         pieces.add(Piece(depth, order++, plan.project(listOf(WorldItem.Placed(seen)))))
     }
 
@@ -204,7 +243,7 @@ internal class IsometricProjector(private val plan: PlanProjector) {
     private fun ellipse(x: Double, y: Double, radius: Double, z: Double): List<Pair<Double, Double>> =
         (0 until ELLIPSE_POINTS).map { i ->
             val a = 2 * PI * i / ELLIPSE_POINTS
-            IsoProjection.project(x + radius * cos(a), y + radius * sin(a), z)
+            proj.project(x + radius * cos(a), y + radius * sin(a), z)
         }
 
     /** [pieces] in drawing order: the farthest first, and in the order they were placed where they are as far. */
@@ -217,7 +256,7 @@ internal class IsometricProjector(private val plan: PlanProjector) {
      * mark of a fixed size on screen, or text, at its projected anchor.
      */
     fun flat(cmd: DrawCmd, z: Double = 0.0, textOnFloor: Boolean = false): DrawCmd {
-        fun p(x: Double, y: Double) = IsoProjection.project(x, y, z)
+        fun p(x: Double, y: Double) = proj.project(x, y, z)
         return when (cmd) {
             is DrawCmd.Polyline -> cmd.copy(points = cmd.points.map { (x, y) -> p(x, y) })
             is DrawCmd.Circle -> {
@@ -237,7 +276,7 @@ internal class IsometricProjector(private val plan: PlanProjector) {
                 } else p(cmd.x, cmd.y).let { (u, v) -> cmd.copy(x = u, y = v) }
             }
             is DrawCmd.Glyph -> p(cmd.cx, cmd.cy).let { (u, v) -> cmd.copy(cx = u, cy = v) }
-            is DrawCmd.Text -> p(cmd.x, cmd.y).let { (u, v) -> cmd.copy(x = u, y = v, skew = if (textOnFloor) FLOOR else null) }
+            is DrawCmd.Text -> p(cmd.x, cmd.y).let { (u, v) -> cmd.copy(x = u, y = v, skew = if (textOnFloor) READING else null) }
             is DrawCmd.Image -> {
                 val w = cmd.width
                 val h = cmd.height
@@ -248,13 +287,11 @@ internal class IsometricProjector(private val plan: PlanProjector) {
                     val mx = cmd.x + w.value / 2
                     val my = cmd.y + h.value / 2
                     val (u, v) = p(mx + (-w.value / 2) * c - (-h.value / 2) * s, my + (-w.value / 2) * s + (-h.value / 2) * c)
-                    val C = IsoProjection.C
-                    val S = IsoProjection.S
-                    cmd.copy(x = u, y = v, rotation = 0.0, skew = Skew(C * c - C * s, S * c + S * s, -C * s - C * c, -S * s + S * c))
+                    cmd.copy(x = u, y = v, rotation = 0.0, skew = proj.floorSkew(cmd.rotation))
                 } else p(cmd.x, cmd.y).let { (u, v) -> cmd.copy(x = u, y = v) }
             }
             is DrawCmd.ArrowHead -> p(cmd.x, cmd.y).let { (u, v) ->
-                cmd.copy(x = u, y = v, dx = (cmd.dx - cmd.dy) * IsoProjection.C, dy = (cmd.dx + cmd.dy) * IsoProjection.S)
+                proj.direction(cmd.dx, cmd.dy).let { (du, dv) -> cmd.copy(x = u, y = v, dx = du, dy = dv) }
             }
             is DrawCmd.Ring -> p(cmd.cx, cmd.cy).let { (u, v) -> cmd.copy(cx = u, cy = v) }
         }
@@ -274,13 +311,17 @@ internal class IsometricProjector(private val plan: PlanProjector) {
         RgbaColor((color.r * share).toInt(), (color.g * share).toInt(), (color.b * share).toInt(), color.a)
 
     companion object {
-        /** The floor's map of a line of text: along its baseline goes the floor's x, down its height the floor's y. */
-        val FLOOR = Skew(IsoProjection.C, IsoProjection.S, -IsoProjection.C, IsoProjection.S)
+        /**
+         * The map of a line of text written on the floor: its baseline down to the right and its height down to the
+         * left, as the floor's x and y run seen from the south-east. It is the same from every corner, so a note
+         * reads the right way up whichever corner the view is seen from, where a picture turns with the floor.
+         */
+        val READING = Skew(IsoProjection.C, IsoProjection.S, -IsoProjection.C, IsoProjection.S)
 
         private val SHADOW = RgbaColor(0, 0, 0, 40)
         private val EDGE = RgbaColor(0x33, 0x33, 0x33)
 
-        /** How much darker a block's side facing +x, and one facing +y, is drawn than its top. */
+        /** How much darker a block's side seen on the viewer's right, and the one on the left, is drawn than its top. */
         private const val SIDE_EAST = 0.75
         private const val SIDE_SOUTH = 0.6
 

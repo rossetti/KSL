@@ -52,7 +52,7 @@ class HoverTooltipTest {
         canvas.projection = ksl.app.animation.layout.ViewProjection.ISOMETRIC
         val size = canvas.replay!!.layout!!.resources.single().size
         fun tipAtDrawn(x: Double, y: Double, z: Double): String? {
-            val (u, v) = ksl.app.animation.scene.IsoProjection.project(x, y, z)
+            val (u, v) = ksl.app.animation.scene.IsoProjection().project(x, y, z)
             return tipAt(u, v)
         }
         assertEquals("Pharmacist (Resource)", tipAtDrawn(400.0, 200.0, size), "the middle of the block's top")

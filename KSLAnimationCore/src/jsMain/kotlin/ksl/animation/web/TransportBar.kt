@@ -51,6 +51,8 @@ internal class TransportBar(private val container: HTMLElement) {
     private val viewSelect = document.createElement("select") as HTMLSelectElement
     private val isometricBox = document.createElement("input") as HTMLInputElement
     private val isometricLabel = document.createElement("label") as HTMLElement
+    private val turnLeftButton = document.createElement("button") as HTMLButtonElement
+    private val turnRightButton = document.createElement("button") as HTMLButtonElement
     private val timeLabel = document.createElement("span") as HTMLElement
     private val statusLabel = document.createElement("span") as HTMLElement
     private val progressFill = document.createElement("div") as HTMLDivElement
@@ -63,7 +65,7 @@ internal class TransportBar(private val container: HTMLElement) {
     private var view: ViewActions? = null
 
     /** What choosing a view and turning the box do, again as callbacks. */
-    private class ViewChoices(val choose: (Int) -> Unit, val isometric: (Boolean) -> Unit)
+    private class ViewChoices(val choose: (Int) -> Unit, val isometric: (Boolean) -> Unit, val turn: (Boolean) -> Unit)
 
     private var viewChoices: ViewChoices? = null
 
@@ -184,6 +186,21 @@ internal class TransportBar(private val container: HTMLElement) {
         isometricLabel.setAttribute("style", "display:none;align-items:center;gap:3px;color:#555;cursor:pointer;")
         isometricLabel.appendChild(isometricBox)
         isometricLabel.appendChild(document.createTextNode("Isometric"))
+        // A quarter turn to the left or right: the isometric view seen from the next corner.
+        for ((button, label, hint, clockwise) in listOf(
+            TurnButton(turnLeftButton, "↺", "Turn the view a quarter turn to the left", false),
+            TurnButton(turnRightButton, "↻", "Turn the view a quarter turn to the right", true),
+        )) {
+            button.textContent = label
+            button.title = hint
+            button.setAttribute("aria-label", hint)
+            button.setAttribute(
+                "style",
+                "min-width:30px;padding:3px 8px;border:1px solid #ccc;border-radius:4px;" +
+                    "background:#fff;cursor:pointer;font:inherit;display:none;"
+            )
+            button.addEventListener("click", { viewChoices?.turn?.invoke(clockwise) })
+        }
 
         timeLabel.setAttribute("style", "font-variant-numeric:tabular-nums;color:#555;min-width:96px;text-align:right;")
         statusLabel.setAttribute("style", "color:#777;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%;")
@@ -203,6 +220,8 @@ internal class TransportBar(private val container: HTMLElement) {
         root.appendChild(fitButton)
         root.appendChild(viewSelect)
         root.appendChild(isometricLabel)
+        root.appendChild(turnLeftButton)
+        root.appendChild(turnRightButton)
         root.appendChild(timeLabel)
         root.appendChild(speedSelect)
         root.appendChild(statusLabel)
@@ -215,8 +234,9 @@ internal class TransportBar(private val container: HTMLElement) {
     }
 
     /**
-     * Offers the layout's views and the Isometric box. The picker lists the whole layout first, then [names],
-     * with the entry at [shown] selected; [onView] gets the index chosen and [onIsometric] the box's new state.
+     * Offers the layout's views, the Isometric box and the turn buttons. The picker lists the whole layout first,
+     * then [names], with the entry at [shown] selected; [onView] gets the index chosen, [onIsometric] the box's new
+     * state, and [onTurn] true for a quarter turn to the right and false for one to the left.
      */
     fun bindViews(
         names: List<String>,
@@ -224,8 +244,9 @@ internal class TransportBar(private val container: HTMLElement) {
         isometric: Boolean,
         onView: (Int) -> Unit,
         onIsometric: (Boolean) -> Unit,
+        onTurn: (Boolean) -> Unit = {},
     ) {
-        viewChoices = ViewChoices(onView, onIsometric)
+        viewChoices = ViewChoices(onView, onIsometric, onTurn)
         while (viewSelect.firstChild != null) viewSelect.removeChild(viewSelect.firstChild!!)
         for (name in listOf(WHOLE_LAYOUT) + names) {
             val option = document.createElement("option") as org.w3c.dom.HTMLOptionElement
@@ -235,12 +256,16 @@ internal class TransportBar(private val container: HTMLElement) {
         viewSelect.selectedIndex = shown.coerceIn(0, names.size)
         viewSelect.style.display = if (names.isEmpty()) "none" else ""
         isometricLabel.style.display = "flex"
-        isometricBox.checked = isometric
+        turnLeftButton.style.display = ""
+        turnRightButton.style.display = ""
+        showIsometric(isometric)
     }
 
-    /** Shows whether the view now on screen is drawn isometric, after a view was chosen. */
+    /** Shows whether the view now on screen is drawn isometric; only then can it be turned. */
     fun showIsometric(on: Boolean) {
         isometricBox.checked = on
+        turnLeftButton.disabled = !on
+        turnRightButton.disabled = !on
     }
 
     fun attachAfter(sibling: HTMLElement) {
@@ -309,6 +334,9 @@ internal class TransportBar(private val container: HTMLElement) {
         val frac = if (decimals > 0) "." + digits.takeLast(decimals) else ""
         return (if (negative) "-" else "") + whole + frac
     }
+
+    /** A turn button, its glyph, what it does in words, and which way it turns. */
+    private data class TurnButton(val button: HTMLButtonElement, val label: String, val hint: String, val clockwise: Boolean)
 
     private companion object {
         const val HEIGHT = 34.0

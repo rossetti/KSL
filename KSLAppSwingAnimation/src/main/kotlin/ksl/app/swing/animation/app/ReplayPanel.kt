@@ -82,6 +82,8 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
     private val viewCombo = JComboBox<String>()
     private val layersButton = JButton("Layers ▾")
     private val isometricToggle = JCheckBox("Isometric")
+    private val turnLeftButton = JButton("↺")
+    private val turnRightButton = JButton("↻")
     private val areasButton = JButton("Areas ▾")
     private val coordLabel = JLabel(" ")
 
@@ -205,7 +207,16 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
             toolTipText = "Draw the shown view from above one corner, with things standing up, instead of from straight above"
             addActionListener {
                 if (!updating) canvas.layoutView = canvas.shownView.copy(projection = if (isSelected) ViewProjection.ISOMETRIC else ViewProjection.PLAN)
+                syncTurnButtons()
             }
+        })
+        add(turnLeftButton.apply {
+            toolTipText = "Turn the isometric view a quarter turn to the left: see it from the next corner"
+            addActionListener { turnView(clockwise = false) }
+        })
+        add(turnRightButton.apply {
+            toolTipText = "Turn the isometric view a quarter turn to the right: see it from the next corner"
+            addActionListener { turnView(clockwise = true) }
         })
         add(layersButton.apply {
             toolTipText = "Show or hide each of the layout's layers"
@@ -225,11 +236,24 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
     private fun wholeLayout(): LayoutView =
         LayoutView("", hiddenLayers = canvas.presentation.layers.filter { !it.visible }.map { it.name })
 
+    /** Turns the shown view a quarter turn, clockwise on the screen when [clockwise], so it is seen from the next corner. */
+    private fun turnView(clockwise: Boolean) {
+        val shown = canvas.shownView
+        canvas.layoutView = shown.withCorner(shown.seenFrom.turned(clockwise))
+    }
+
+    /** The turn buttons work only while the view is drawn isometric; a plan has no corner to turn to. */
+    private fun syncTurnButtons() {
+        turnLeftButton.isEnabled = canvas.isometric
+        turnRightButton.isEnabled = canvas.isometric
+    }
+
     /** Shows the view at [index] of the picker: the whole layout first, then the layout's views. */
     private fun showView(index: Int) {
         val views = canvas.presentation.views
         canvas.layoutView = if (index <= 0) wholeLayout() else views.getOrNull(index - 1) ?: return
         withUpdating { isometricToggle.isSelected = canvas.shownView.projection == ViewProjection.ISOMETRIC }
+        syncTurnButtons()
         applyViewTime()
     }
 
@@ -253,6 +277,7 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
         viewCombo.selectedIndex = (p.views.indexOfFirst { it.name == shown } + 1).coerceAtLeast(0)
         viewCombo.isEnabled = p.views.isNotEmpty()
         isometricToggle.isSelected = canvas.shownView.projection == ViewProjection.ISOMETRIC
+        syncTurnButtons()
         layersButton.isEnabled = p.layers.isNotEmpty()
         areasButton.isEnabled = p.areas.isNotEmpty()
     }
@@ -391,11 +416,12 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
 
     /**
      * The presentation an exported page carries: the replay's, with the view shown first as it is set now. The
-     * whole layout is named for the page; an empty presentation stays empty.
+     * whole layout is named for the page; an empty presentation stays empty unless the view on screen is turned
+     * to another corner, which only a view can say.
      */
     private fun exportedPresentation(): LayoutPresentation {
         val p = canvas.presentation
-        if (p.isEmpty) return p
+        if (p.isEmpty && canvas.shownView.corner == null) return p
         val taken = p.views.map { it.name }.toSet()
         val wholeName = generateSequence(1) { it + 1 }.map { if (it == 1) WHOLE_LAYOUT else "$WHOLE_LAYOUT ($it)" }.first { it !in taken }
         val shown = canvas.shownView.let { if (it.name.isEmpty()) it.copy(name = wholeName) else it }
@@ -712,6 +738,10 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
     /** Whether the Isometric box is ticked, and clicks it. */
     internal fun isometricTickedForTest(): Boolean = isometricToggle.isSelected
     internal fun clickIsometricForTest() = isometricToggle.doClick()
+
+    /** Clicks the turn button, to the right when [clockwise], and whether the turn buttons can be clicked. */
+    internal fun clickTurnForTest(clockwise: Boolean) = (if (clockwise) turnRightButton else turnLeftButton).doClick()
+    internal fun turnEnabledForTest(): Boolean = turnLeftButton.isEnabled && turnRightButton.isEnabled
 
     /** The picker's choices: the whole layout, then the layout's views. */
     internal fun viewChoicesForTest(): List<String> = (0 until viewCombo.itemCount).map { viewCombo.getItemAt(it) }

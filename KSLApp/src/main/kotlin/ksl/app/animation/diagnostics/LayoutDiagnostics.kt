@@ -29,6 +29,7 @@ import ksl.app.animation.layout.LayoutPresentation
 import ksl.app.animation.layout.LayoutView
 import ksl.app.animation.layout.MemberKind
 import ksl.app.animation.layout.MemberRef
+import ksl.app.animation.layout.ViewCorner
 import ksl.app.animation.layout.ViewProjection
 import ksl.app.animation.layout.memberRefOf
 import ksl.app.animation.layout.areaOf
@@ -263,6 +264,9 @@ object LayoutDiagnostics {
         val view: ViewTransform = builder.homeView(VIEW_WIDTH, VIEW_HEIGHT)
         val out = ArrayList<LayoutFinding>()
 
+        /** The isometric view from the corner the shown view is seen from. */
+        val iso = IsoProjection(shown?.seenFrom ?: ViewCorner.SOUTH_EAST)
+
         /** The moments looked at: at rest (null), then the run's. */
         val times: List<Double?> = buildList {
             add(null)
@@ -321,13 +325,13 @@ object LayoutDiagnostics {
          */
         fun hiddenBehind() {
             for ((t, objects) in frames) {
-                val blocks = objects.filter { it.kind == ObjectKind.RESOURCE_UNIT }.map { it to blockOutline(it) }
+                val blocks = objects.filter { it.kind == ObjectKind.RESOURCE_UNIT }.map { it to blockOutline(it, iso) }
                 if (blocks.isEmpty()) continue
                 for (o in objects) {
                     if (o.kind !in JUDGED_BEHIND) continue
                     val (kind, name) = ownerWords(o)
-                    val depth = o.x + o.y
-                    val (u, v) = IsoProjection.project(o.x, o.y, o.z)
+                    val depth = iso.depth(o.x, o.y)
+                    val (u, v) = iso.project(o.x, o.y, o.z)
                     val half = o.width / 2
                     val standing = o.kind != ObjectKind.STATION && o.kind != ObjectKind.LOCATION
                     // The glyph as drawn: standing on its point, or lying flat about it.
@@ -336,7 +340,7 @@ object LayoutDiagnostics {
                         (u - half + o.width * (i + 0.5) / SAMPLES) to (top + o.width * (j + 0.5) / SAMPLES)
                     } }
                     for ((unit, outline) in blocks) {
-                        if (unit.x + unit.y <= depth + 1e-9) continue
+                        if (iso.depth(unit.x, unit.y) <= depth + 1e-9) continue
                         val covered = samples.count { (x, y) -> inside(outline, x, y) }
                         if (covered < HIDDEN_SHARE * samples.size) continue
                         val resource = unit.parent!!.removePrefix("resource/")
@@ -822,7 +826,7 @@ object LayoutDiagnostics {
     private const val HIDDEN_SHARE = 0.8
 
     /** A resource unit's block, as the isometric view draws it: the outline of its footprint and its top, projected. */
-    private fun blockOutline(o: PlacedObject): List<Pair<Double, Double>> {
+    private fun blockOutline(o: PlacedObject, iso: IsoProjection): List<Pair<Double, Double>> {
         val h = o.height.takeIf { it > 0.0 && it.isFinite() } ?: o.width
         val turn = o.heading ?: 0.0
         val c = cos(turn)
@@ -831,7 +835,7 @@ object LayoutDiagnostics {
         val corners = listOf(-half to -half, half to -half, half to half, -half to half).map { (dx, dy) ->
             (o.x + dx * c - dy * s) to (o.y + dx * s + dy * c)
         }
-        return hull(corners.flatMap { (x, y) -> listOf(IsoProjection.project(x, y, 0.0), IsoProjection.project(x, y, h)) })
+        return hull(corners.flatMap { (x, y) -> listOf(iso.project(x, y, 0.0), iso.project(x, y, h)) })
     }
 
     /** The convex hull of [points], counter-clockwise (the monotone chain). */

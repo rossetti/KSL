@@ -219,8 +219,9 @@ for real positions, falling back to the model scaffold), or **Layout from Model*
 - **Views** — **Views ▾ → Save this framing as a view…** keeps what the canvas shows now
   under a name; the same menu removes a view. The first view is the one a replay and an
   exported page open on. A view saved here shows the layout from above; a view in the file
-  can also say `projection = "ISOMETRIC"`, to open on the isometric view (see
-  [Replay](#replay)).
+  can also say `projection = "ISOMETRIC"`, to open on the isometric view, and
+  `corner = "NORTH_WEST"` (or `NORTH_EAST`, `SOUTH_WEST`), to see it from that corner rather
+  than the south-east one (see [Replay](#replay)).
 - **Appearance** — **Appearance ▾**, or right-click an element → **Appearance…**, sets how
   tall it stands, which way it is turned (degrees, clockwise from the layout's x axis) and the
   name of the 3D model that stands for it (for a resource, one for each state as well). A
@@ -256,9 +257,14 @@ unit serving them; and the floor's lines, shapes, pictures, notes and displays l
 floor. What stands up is drawn back to front, so a nearer block hides what is behind it;
 labels are drawn over everything. Pan, zoom, the coordinate read-out and the tooltips work as
 in the view from above. The box follows the view shown, and ticking it overrides the view.
+It looks from the south-east corner, where x and y are largest, unless the view names another;
+**↺** and **↻** turn the picture a quarter turn left or right, to see it from the next corner
+round, so what one block hides can be seen from another side. Pictures on the floor turn with
+it; notes and displays written on it stay the right way up.
 The Layout tab always edits from above. **Export to HTML…** writes a page that opens on the
-view as it is set, from above or isometric. The page's control bar has the same view picker
-and **Isometric** box, so a reader can switch views too; so do the gallery's pages.
+view as it is set, from above or isometric, and from the corner on screen. The page's control
+bar has the same view picker, **Isometric** box and turn buttons, so a reader can switch views
+too; so do the gallery's pages.
 
 ---
 

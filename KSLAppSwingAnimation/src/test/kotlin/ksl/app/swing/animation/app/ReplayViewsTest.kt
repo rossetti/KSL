@@ -122,7 +122,15 @@ class ReplayViewsTest {
                 panel.selectViewForTest(1)
                 assertEquals("Corner", canvas.shownView.name)
                 assertTrue(canvas.isometric && panel.isometricTickedForTest(), "the isometric view is drawn and ticked")
+                assertTrue(panel.turnEnabledForTest(), "an isometric view can be turned")
+                panel.clickTurnForTest(clockwise = true)
+                assertEquals(ksl.app.animation.layout.ViewCorner.NORTH_EAST, canvas.shownView.seenFrom, "a turn right sees it from the next corner")
+                assertEquals(ksl.app.animation.layout.ViewCorner.NORTH_EAST, panel.exportedPresentationForTest().views.first().corner,
+                    "an exported page opens from the corner on screen")
+                panel.clickTurnForTest(clockwise = false)
+                assertEquals(null, canvas.shownView.corner, "and a turn left brings it back to the usual corner")
                 panel.clickIsometricForTest()
+                assertTrue(!panel.turnEnabledForTest(), "a plan has no corner to turn to")
                 assertTrue(!canvas.isometric && canvas.shownView.projection == ViewProjection.PLAN, "unticked, the view is drawn in plan")
                 panel.selectViewForTest(0)
                 assertTrue(!canvas.isometric && !panel.isometricTickedForTest(), "the whole layout opens in plan")
@@ -130,6 +138,15 @@ class ReplayViewsTest {
                 assertTrue(canvas.isometric, "ticked, the whole layout is drawn isometric")
                 assertEquals(ViewProjection.ISOMETRIC, panel.exportedPresentationForTest().views.first().projection,
                     "an exported page opens on the projection on screen")
+
+                // A layout with no views turned to another corner: the page is told the corner through a view.
+                LayoutDocument(layout, ksl.app.animation.layout.LayoutPresentation()).write(file)
+                Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 20_000))
+                panel.refreshChangedLayout(activeReloaded = false)
+                if (!canvas.isometric) panel.clickIsometricForTest()
+                panel.clickTurnForTest(clockwise = true)
+                assertEquals(ksl.app.animation.layout.ViewCorner.NORTH_EAST, panel.exportedPresentationForTest().views.firstOrNull()?.corner,
+                    "an exported page opens from the corner on screen, though the layout has no views")
 
             }
         } finally {

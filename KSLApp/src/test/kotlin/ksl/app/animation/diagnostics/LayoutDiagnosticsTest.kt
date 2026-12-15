@@ -428,6 +428,13 @@ class LayoutDiagnosticsTest {
             view = "Corner",
         )
         assertTrue(byView.any { it.check == LayoutCheck.HIDDEN_BEHIND }, "a view stating isometric is judged isometric")
+        // Seen from the opposite corner the queue stands in front of the machine, so nothing hides it.
+        val opposite = view.copy(name = "Far").withCorner(ksl.app.animation.layout.ViewCorner.NORTH_WEST)
+        val fromFar = LayoutDiagnostics.check(
+            AnimationSource(behind, AnimationTraceHeader(), run(), presentation = ksl.app.animation.layout.LayoutPresentation(views = listOf(opposite))),
+            view = "Far",
+        )
+        assertTrue(fromFar.none { it.check == LayoutCheck.HIDDEN_BEHIND && it.name == "Cutter:Q" }, "judged from the corner the view is seen from: $fromFar")
     }
 
     @Test

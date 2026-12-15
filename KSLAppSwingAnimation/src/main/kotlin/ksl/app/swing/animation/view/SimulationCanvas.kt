@@ -152,7 +152,8 @@ class SimulationCanvas : JPanel() {
      */
     var layoutView: LayoutView? = null
         set(value) {
-            val reframe = value?.frame != field?.frame || value?.area != field?.area || value?.projection != field?.projection
+            val reframe = value?.frame != field?.frame || value?.area != field?.area || value?.projection != field?.projection ||
+                value?.seenFrom != field?.seenFrom
             field = value
             builder = null
             if (reframe) { homeWorld = null; homeLabels = null; zoom = 1.0; panX = 0.0; panY = 0.0 }

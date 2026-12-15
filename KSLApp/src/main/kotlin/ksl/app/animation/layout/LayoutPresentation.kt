@@ -101,6 +101,24 @@ data class LayoutArea(
 enum class ViewProjection { PLAN, ISOMETRIC }
 
 /**
+ * The corner of the floor an isometric view is seen from, named as the plan is read: north at the top, where y is
+ * smallest, and east at the right, where x is largest.
+ *
+ * @property quarterTurns how many quarter turns, clockwise as the plan is drawn, the floor is turned so that this
+ * corner comes to the south-east, where the isometric view looks from
+ */
+@Serializable
+enum class ViewCorner(val quarterTurns: Int) {
+    SOUTH_EAST(0), NORTH_EAST(1), NORTH_WEST(2), SOUTH_WEST(3);
+
+    /**
+     * The corner the view is seen from after the picture is turned a quarter turn: clockwise on the screen when
+     * [clockwise] is true, and the other way when it is false.
+     */
+    fun turned(clockwise: Boolean): ViewCorner = entries[(quarterTurns + if (clockwise) 1 else 3) % 4]
+}
+
+/**
  * A 3D camera, used only by a 3D viewer: where it stands, what it looks at, and its vertical field of view in
  * degrees. Without one, a 3D viewer derives its camera from the view's frame.
  */
@@ -127,6 +145,7 @@ data class TimeWindow(val start: Double, val end: Double)
  * @property hiddenLayers the layers it hides
  * @property collapsedAreas the areas it shows collapsed
  * @property timeWindow the part of the run it shows, or null for all of it
+ * @property corner the corner an isometric view is seen from; null for the south-east one, where x and y are largest
  */
 @Serializable
 data class LayoutView(
@@ -138,7 +157,14 @@ data class LayoutView(
     val hiddenLayers: List<String> = emptyList(),
     val collapsedAreas: List<String> = emptyList(),
     val timeWindow: TimeWindow? = null,
-)
+    val corner: ViewCorner? = null,
+) {
+    /** The corner an isometric view of this is seen from. */
+    val seenFrom: ViewCorner get() = corner ?: ViewCorner.SOUTH_EAST
+
+    /** This view seen from [to]; a view seen from the south-east corner states none, so its file is as before. */
+    fun withCorner(to: ViewCorner): LayoutView = copy(corner = to.takeIf { it != ViewCorner.SOUTH_EAST })
+}
 
 /**
  * How one element of a layout looks beyond what the layout itself says: how tall it is, which way it is turned and
