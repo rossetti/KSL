@@ -27,7 +27,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import ksl.animation.AnchorRef
+import ksl.app.animation.layout.AnchorRef
 import ksl.app.animation.layout.ElementAppearance
 import ksl.app.animation.layout.LayoutDocument
 import ksl.app.animation.layout.LayoutPresentation
@@ -50,12 +50,12 @@ import ksl.app.animation.layout.removeLayer
 import ksl.app.animation.layout.removeView
 import ksl.app.animation.layout.takeOut
 import ksl.app.animation.layout.validate
-import ksl.animation.AnimationLayout
-import ksl.animation.ClockDisplayElement
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.ClockDisplayElement
 import ksl.animation.ElementKind
-import ksl.animation.LayoutPoint
-import ksl.animation.LayoutShape
-import ksl.animation.StorageStyle
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.LayoutShape
+import ksl.app.animation.layout.StorageStyle
 import ksl.app.animation.layout.ResponseDisplay
 import ksl.app.animation.layout.isPlaced
 import ksl.app.animation.layout.labelFor

@@ -102,10 +102,10 @@ class MoverPlacementTest {
             val file = dir.resolve("legacy.lay.toml")
             // A "legacy" layout (saved before homeBase existed): a placed Home station and a mover with a stale
             // parked position and no homeBase. Loading should backfill the home base from the inventory.
-            ksl.animation.AnimationLayout(
-                stations = listOf(ksl.animation.NetworkStationLayoutElement("Home", ksl.animation.LayoutPoint(300.0, 90.0))),
-                movableResources = listOf(ksl.animation.MovableResourceLayoutElement(
-                    name = "Truck", position = ksl.animation.LayoutPoint(700.0, 50.0)))
+            ksl.app.animation.layout.AnimationLayout(
+                stations = listOf(ksl.app.animation.layout.NetworkStationLayoutElement("Home", ksl.app.animation.layout.LayoutPoint(300.0, 90.0))),
+                movableResources = listOf(ksl.app.animation.layout.MovableResourceLayoutElement(
+                    name = "Truck", position = ksl.app.animation.layout.LayoutPoint(700.0, 50.0)))
             ).writeTomlToFile(file)
             val r = onEdt {
                 c.loadLayout(file)

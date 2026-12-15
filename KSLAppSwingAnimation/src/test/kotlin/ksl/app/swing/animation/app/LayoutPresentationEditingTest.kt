@@ -155,7 +155,7 @@ class LayoutPresentationEditingTest {
             onEdt {
                 val panel = LayoutPanel(c)
                 c.newBlankLayout()
-                c.addStorage("Bench", 100.0, 100.0, 100.0, 40.0, ksl.animation.StorageStyle.LINE, 10.0, 30, 0, true, null)
+                c.addStorage("Bench", 100.0, 100.0, 100.0, 40.0, ksl.app.animation.layout.StorageStyle.LINE, 10.0, 30, 0, true, null)
                 c.addBackgroundImage("floor.png", 0.0, 0.0, 100.0, 50.0)
                 panel.refreshForTest()
                 assertEquals(null, panel.storageAtWorldForTest(160.0, 160.0), "unturned, the storage is not drawn there")

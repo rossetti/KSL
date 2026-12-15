@@ -18,8 +18,6 @@
 
 package ksl.examples.general.animationbundle
 
-import ksl.animation.AnimationLayout
-import ksl.animation.animation
 import ksl.examples.book.chapter7.TandemQueueWithBlocking
 import ksl.simulation.Model
 
@@ -51,21 +49,4 @@ object Example17TandemBlocking {
         return m
     }
 
-    fun buildLayout(model: Model): AnimationLayout = model.animation {
-        title = "Tandem queue with blocking (buffer of one)"
-        size(760.0, 320.0)
-        clock(24.0, 34.0)
-
-        objectClass("Customer") { color = "#1f77b4"; size = 14.0 }
-
-        // Left to right, in the order a part travels: worker 1, the one buffer space, worker 2.
-        queue("worker1:Q", 210.0, 150.0) { growthDegrees = 180.0; maxShown = 8 }
-        resource("worker1", 260.0, 150.0) { size = 34.0 }
-        resource("buffer", 400.0, 150.0) { size = 34.0 }
-        queue("worker2:Q", 490.0, 150.0) { growthDegrees = 180.0; maxShown = 8 }
-        resource("worker2", 540.0, 150.0) { size = 34.0 }
-
-        bar("TandemBlocking:NumInSystem", 40.0, 260.0) { width = 300.0; height = 22.0; maxValue = 20.0; label = "Number in system" }
-        plot("TandemBlocking:NumInSystem", 420.0, 220.0) { width = 300.0; height = 70.0; label = "Number in system over time" }
-    }
 }

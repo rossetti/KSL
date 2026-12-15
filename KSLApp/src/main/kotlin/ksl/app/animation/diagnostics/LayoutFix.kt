@@ -18,10 +18,10 @@
 
 package ksl.app.animation.diagnostics
 
-import ksl.animation.AnchorRef
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnchorRef
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.ElementKind
-import ksl.animation.LayoutShape
+import ksl.app.animation.layout.LayoutShape
 import ksl.app.animation.layout.labelFor
 import ksl.app.animation.layout.positionOf
 import ksl.app.animation.layout.withElementLabel

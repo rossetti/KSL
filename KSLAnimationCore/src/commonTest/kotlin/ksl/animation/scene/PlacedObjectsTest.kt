@@ -1,17 +1,17 @@
 package ksl.app.animation.scene
 
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
 import ksl.animation.GuidedPathIntersectionDef
 import ksl.animation.GuidedPathLinkDef
 import ksl.animation.GuidedTransporterDef
-import ksl.animation.LayoutPoint
-import ksl.animation.LayoutShape
-import ksl.animation.LocationLayoutElement
-import ksl.animation.ObjectClassDefinition
-import ksl.animation.QueueLayoutElement
-import ksl.animation.ResourceLayoutElement
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.LayoutShape
+import ksl.app.animation.layout.LocationLayoutElement
+import ksl.app.animation.layout.ObjectClassDefinition
+import ksl.app.animation.layout.QueueLayoutElement
+import ksl.app.animation.layout.ResourceLayoutElement
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
 import ksl.app.animation.style.RgbaColor

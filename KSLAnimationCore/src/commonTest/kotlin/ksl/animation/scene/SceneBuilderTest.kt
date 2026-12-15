@@ -19,28 +19,28 @@
 package ksl.app.animation.scene
 
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
-import ksl.animation.LayoutPoint
+import ksl.app.animation.layout.LayoutPoint
 import ksl.app.animation.style.RgbaColor
 import ksl.app.animation.scene.Extent
-import ksl.animation.ValueDisplayElement
-import ksl.animation.SegmentRoute
-import ksl.animation.ConveyorLayoutElement
-import ksl.animation.NetworkStationLayoutElement
-import ksl.animation.MovableResourceLayoutElement
-import ksl.animation.LocationLayoutElement
-import ksl.animation.LayoutShape
-import ksl.animation.ObjectClassDefinition
-import ksl.animation.BarDisplayElement
-import ksl.animation.HistogramDisplayElement
-import ksl.animation.PlotDisplayElement
-import ksl.animation.StorageLayoutElement
-import ksl.animation.StorageStyle
-import ksl.animation.SummaryDisplayElement
-import ksl.animation.QueueLayoutElement
-import ksl.animation.ResourceLayoutElement
-import ksl.animation.SpatialSpaceDescriptor
+import ksl.app.animation.layout.ValueDisplayElement
+import ksl.app.animation.layout.SegmentRoute
+import ksl.app.animation.layout.ConveyorLayoutElement
+import ksl.app.animation.layout.NetworkStationLayoutElement
+import ksl.app.animation.layout.MovableResourceLayoutElement
+import ksl.app.animation.layout.LocationLayoutElement
+import ksl.app.animation.layout.LayoutShape
+import ksl.app.animation.layout.ObjectClassDefinition
+import ksl.app.animation.layout.BarDisplayElement
+import ksl.app.animation.layout.HistogramDisplayElement
+import ksl.app.animation.layout.PlotDisplayElement
+import ksl.app.animation.layout.StorageLayoutElement
+import ksl.app.animation.layout.StorageStyle
+import ksl.app.animation.layout.SummaryDisplayElement
+import ksl.app.animation.layout.QueueLayoutElement
+import ksl.app.animation.layout.ResourceLayoutElement
+import ksl.app.animation.layout.SpatialSpaceDescriptor
 import ksl.app.animation.geom.BoundingBox
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
@@ -95,15 +95,15 @@ class SceneBuilderTest {
             ObjectClassDefinition("VipPatient", LayoutShape.TRIANGLE, "#d62728", 12.0),
         ),
         background = listOf(
-            ksl.animation.BackgroundElement(
-                kind = ksl.animation.BackgroundKind.RECT,
+            ksl.app.animation.layout.BackgroundElement(
+                kind = ksl.app.animation.layout.BackgroundKind.RECT,
                 points = listOf(LayoutPoint(10.0, 10.0), LayoutPoint(630.0, 370.0)),
                 color = "#cccccc"
             )
         ),
         queues = listOf(QueueLayoutElement("Nurse:Q", LayoutPoint(300.0, 200.0), growthDegrees = 90.0, spacing = 12.0, maxShown = 10)),
         resources = listOf(ResourceLayoutElement("Nurse", LayoutPoint(420.0, 200.0), size = 20.0)),
-        clocks = listOf(ksl.animation.ClockDisplayElement(LayoutPoint(20.0, 30.0))),
+        clocks = listOf(ksl.app.animation.layout.ClockDisplayElement(LayoutPoint(20.0, 30.0))),
     )
 
     /**
@@ -668,7 +668,7 @@ class SceneBuilderDisplayTest {
         val layout = AnimationLayout(
             resources = listOf(ResourceLayoutElement("Cell", LayoutPoint(15.0, 10.0), size = 2.0)),
             values = listOf(ValueDisplayElement("WaitTime", LayoutPoint(2.0, 2.0))),
-            spaces = listOf(ksl.animation.SpatialSpaceDescriptor.Continuous("floor", 0.0, 30.0, 0.0, 20.0)),
+            spaces = listOf(ksl.app.animation.layout.SpatialSpaceDescriptor.Continuous("floor", 0.0, 30.0, 0.0, 20.0)),
         )
         val builder = SceneBuilder(ReplayModel.build(AnimationSource(layout, AnimationTraceHeader(), emptyList())))
         val text = builder.buildStatic().commandsOf("displays").filterIsInstance<DrawCmd.Text>().single()
@@ -810,7 +810,7 @@ class SceneBuilderDisplayTest {
     fun textOnlyDisplaysScaleWithTheDrawingToo() {
         val layout = AnimationLayout(
             width = 400.0, height = 300.0,
-            values = listOf(ksl.animation.ValueDisplayElement("WaitTime", LayoutPoint(10.0, 10.0))),
+            values = listOf(ksl.app.animation.layout.ValueDisplayElement("WaitTime", LayoutPoint(10.0, 10.0))),
             summaries = listOf(SummaryDisplayElement("WaitTime", LayoutPoint(10.0, 100.0), decimals = 1))
         )
         val texts = sceneOf(layout, responseEvents, 3.0).commandsOf("displays").filterIsInstance<DrawCmd.Text>()

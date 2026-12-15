@@ -125,8 +125,8 @@ class SelfContainedHtmlExporterTest {
     @Test
     @DisplayName("a page carries the layout's layers, areas and views, and opens on the view asked for")
     fun exportCarriesViews(@TempDir dir: Path) {
-        val layout = ksl.animation.AnimationLayout(
-            resources = listOf(ksl.animation.ResourceLayoutElement("Nurse", ksl.animation.LayoutPoint(430.0, 170.0)))
+        val layout = ksl.app.animation.layout.AnimationLayout(
+            resources = listOf(ksl.app.animation.layout.ResourceLayoutElement("Nurse", ksl.app.animation.layout.LayoutPoint(430.0, 170.0)))
         )
         val presentation = ksl.app.animation.layout.LayoutPresentation(
             views = listOf(ksl.app.animation.layout.LayoutView("Home"), ksl.app.animation.layout.LayoutView("Nurse \"station\""))
@@ -151,9 +151,9 @@ class SelfContainedHtmlExporterTest {
     @Test
     @DisplayName("a layout saved as TOML exports as readily as one saved as JSON")
     fun exportAcceptsATomlLayout(@TempDir dir: Path) {
-        val layout = ksl.animation.AnimationLayout(
+        val layout = ksl.app.animation.layout.AnimationLayout(
             width = 640.0, height = 380.0,
-            resources = listOf(ksl.animation.ResourceLayoutElement("Nurse", ksl.animation.LayoutPoint(430.0, 170.0)))
+            resources = listOf(ksl.app.animation.layout.ResourceLayoutElement("Nurse", ksl.app.animation.layout.LayoutPoint(430.0, 170.0)))
         )
         val toml = dir.resolve("clinic.lay.toml").also { layout.writeTomlToFile(it) }
         val out = dir.resolve("from-toml.html")

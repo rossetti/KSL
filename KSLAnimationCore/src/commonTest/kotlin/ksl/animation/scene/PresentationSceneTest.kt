@@ -19,13 +19,13 @@
 package ksl.app.animation.scene
 
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
-import ksl.animation.BackgroundElement
-import ksl.animation.BackgroundKind
-import ksl.animation.LayoutPoint
-import ksl.animation.QueueLayoutElement
-import ksl.animation.ResourceLayoutElement
+import ksl.app.animation.layout.BackgroundElement
+import ksl.app.animation.layout.BackgroundKind
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.QueueLayoutElement
+import ksl.app.animation.layout.ResourceLayoutElement
 import ksl.app.animation.geom.BoundingBox
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.layout.LayoutArea

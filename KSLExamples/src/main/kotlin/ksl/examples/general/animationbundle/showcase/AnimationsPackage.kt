@@ -108,7 +108,7 @@ object AnimationsPackage {
 
     /** A layout's own title makes a better heading than a model id; fall back to the id when it has none. */
     private fun titleOf(layout: Path, modelId: String): String =
-        runCatching { ksl.animation.AnimationLayout.read(layout).title }.getOrNull()
+        runCatching { ksl.app.animation.layout.AnimationLayout.read(layout).title }.getOrNull()
             ?.takeIf { it.isNotBlank() } ?: modelId
 
     /**

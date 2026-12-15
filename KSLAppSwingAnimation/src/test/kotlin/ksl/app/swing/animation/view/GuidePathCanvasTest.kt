@@ -19,13 +19,13 @@
 package ksl.app.swing.animation.view
 
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
 import ksl.animation.GuidedPathIntersectionDef
-import ksl.animation.GuidedPathLayoutElement
+import ksl.app.animation.layout.GuidedPathLayoutElement
 import ksl.animation.GuidedPathLinkDef
 import ksl.animation.GuidedTransporterDef
-import ksl.animation.GuidedTransporterLayoutElement
+import ksl.app.animation.layout.GuidedTransporterLayoutElement
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
 import java.awt.image.BufferedImage

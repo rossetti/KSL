@@ -18,9 +18,6 @@
 
 package ksl.examples.general.animationbundle
 
-import ksl.animation.AnimationLayout
-import ksl.animation.LayoutShape
-import ksl.animation.animation
 import ksl.modeling.entity.KSLProcess
 import ksl.modeling.entity.ProcessModel
 import ksl.modeling.entity.ResourceWithQ
@@ -51,7 +48,7 @@ object Example02MovingParts {
     private class TwoStationLine(parent: ModelElement, name: String) : ProcessModel(parent, name) {
         private val plane = Euclidean2DPlane()
 
-        // Coordinates chosen to match the authored layout below (world units).
+        // Coordinates chosen to match the shipped layout (world units).
         private val enter = plane.Point(80.0, 380.0, "Enter")
         private val s1 = plane.Point(300.0, 180.0, "Station1")
         private val s2 = plane.Point(560.0, 180.0, "Station2")
@@ -98,38 +95,6 @@ object Example02MovingParts {
         m.numberOfReplications = 1
         m.lengthOfReplication = 80.0
         return m
-    }
-
-    /**
-     * Layout: a continuous-space backdrop, the two stations as labeled markers, the walking path
-     * connecting Enter -> S1 -> S2 -> Exit, the two worker resources (colored by state) with their
-     * queues, and a live WIP bar. Parts (the moving dots) are drawn from their interpolated
-     * positions; station/queue/resource positions match the model's Euclidean points.
-     */
-    fun buildLayout(model: Model): AnimationLayout = model.animation {
-        title = "Two-Station Line (movement demo)"
-        size(840.0, 460.0)
-        clock(24.0, 32.0)
-
-        objectClass("Part") { color = "#1f77b4"; shape = LayoutShape.CIRCLE; size = 14.0 }
-
-        continuousSpace("floor", xMin = 0.0, xMax = 840.0, yMin = 0.0, yMax = 460.0)
-
-        // The walking path (decoration); parts move along straight lines between these points.
-        path("route", 80.0 to 380.0, 300.0 to 180.0, 560.0 to 180.0, 760.0 to 380.0)
-
-        station("Enter", 80.0, 380.0, label = "Enter")
-        station("ExitPt", 760.0, 380.0, label = "Exit")
-
-        // Workers sit just to the side of their station points; queues stack downward from them.
-        resource("Worker1", 300.0, 180.0) { size = 30.0 }
-        queue("Worker1:Q", 300.0, 230.0)
-        resource("Worker2", 560.0, 180.0) { size = 30.0 }
-        queue("Worker2:Q", 560.0, 230.0)
-
-        bar("$MODEL_NAME:NumInSystem", 80.0, 60.0) {
-            width = 260.0; height = 20.0; maxValue = 20.0; label = "Number in system"
-        }
     }
 
 }

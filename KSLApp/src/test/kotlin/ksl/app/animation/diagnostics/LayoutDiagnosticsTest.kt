@@ -1,20 +1,20 @@
 package ksl.app.animation.diagnostics
 
-import ksl.animation.AnchorRef
+import ksl.app.animation.layout.AnchorRef
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
-import ksl.animation.BarDisplayElement
+import ksl.app.animation.layout.BarDisplayElement
 import ksl.animation.ElementKind
-import ksl.animation.ElementLabel
-import ksl.animation.GuidedTransporterLayoutElement
-import ksl.animation.LayoutPoint
-import ksl.animation.LocationLayoutElement
-import ksl.animation.MovableResourceLayoutElement
-import ksl.animation.ObjectClassDefinition
-import ksl.animation.PathDefinition
-import ksl.animation.QueueLayoutElement
-import ksl.animation.ResourceLayoutElement
+import ksl.app.animation.layout.ElementLabel
+import ksl.app.animation.layout.GuidedTransporterLayoutElement
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.LocationLayoutElement
+import ksl.app.animation.layout.MovableResourceLayoutElement
+import ksl.app.animation.layout.ObjectClassDefinition
+import ksl.app.animation.layout.PathDefinition
+import ksl.app.animation.layout.QueueLayoutElement
+import ksl.app.animation.layout.ResourceLayoutElement
 import ksl.app.animation.io.AnimationSource
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -390,7 +390,7 @@ class LayoutDiagnosticsTest {
     fun aTurnedStorageIsJudgedWhereItIsDrawn() {
         // 100 by 40 at (100, 100), turned a quarter about its middle (150, 120): drawn over x 130-170, y 70-170.
         val layout = AnimationLayout(
-            storages = listOf(ksl.animation.StorageLayoutElement("Bench", LayoutPoint(100.0, 100.0), width = 100.0, height = 40.0)),
+            storages = listOf(ksl.app.animation.layout.StorageLayoutElement("Bench", LayoutPoint(100.0, 100.0), width = 100.0, height = 40.0)),
             resources = listOf(ResourceLayoutElement("Lathe", LayoutPoint(150.0, 163.0), size = 10.0)),
         )
         val bench = ksl.app.animation.layout.MemberRef(ksl.app.animation.layout.MemberKind.STORAGE, "Bench")

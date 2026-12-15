@@ -18,8 +18,6 @@
 
 package ksl.examples.general.animationbundle
 
-import ksl.animation.AnimationLayout
-import ksl.animation.animation
 import ksl.examples.general.agent.WarehouseAGVExample
 import ksl.simulation.Model
 
@@ -44,8 +42,6 @@ import ksl.simulation.Model
  */
 object Example06WarehouseAGV {
 
-    private const val GRID = 30
-
     fun buildModel(): Model {
         val m = Model("WarehouseAGVModel")
         val sys = WarehouseAGVExample(m, "warehouse")
@@ -54,35 +50,6 @@ object Example06WarehouseAGV {
         m.numberOfReplications = 1
         m.lengthOfReplication = 300.0
         return m
-    }
-
-    fun buildLayout(model: Model): AnimationLayout = model.animation {
-        title = "Warehouse AGVs (agent demo)"
-        size(GRID.toDouble(), GRID + 4.0)
-        clock(0.3, 0.7, fontSize = GRID * 0.045)
-
-        objectClass("AGV") { color = "#1f77b4"; size = 1.4 }
-        // Color AGVs by their statechart state (8F.1): idle gray, bidding amber, working green,
-        // charging red. Now visible because 8F.3 registers the AGV bodies and wires their charts.
-        agentStateColor("Idle", "#999999")
-        agentStateColor("Bidding", "#ff7f0e")
-        agentStateColor("Working", "#2ca02c")
-        agentStateColor("Charging", "#d62728")
-        gridSpace("floor", cols = GRID, rows = GRID, cellSize = 1.0)
-
-        // Rack obstacles (hand-authored to match the model): rows 5-6, 10-11, 15-16, 20-21, with
-        // cross-aisle gaps at columns 9-11 and 19-21, and the left lane (col 0) kept clear.
-        listOf(5, 10, 15, 20).forEach { r1 ->
-            val y1 = r1.toDouble(); val y2 = (r1 + 2).toDouble()
-            rect(1.0, y1, 9.0, y2, color = "#8c6d3f", strokeWidth = 1.0)
-            rect(12.0, y1, 19.0, y2, color = "#8c6d3f", strokeWidth = 1.0)
-            rect(22.0, y1, GRID.toDouble(), y2, color = "#8c6d3f", strokeWidth = 1.0)
-        }
-        // Charging stations on the left wall (cell centers).
-        listOf(4, 14, 24).forEach { row -> station("Charger$row", 0.5, row + 0.5, label = "Charge") }
-
-        bar("NumTasksCompleted", 0.5, GRID + 0.6) { width = 13.0; height = 0.8; maxValue = 60.0; color = "#2ca02c"; label = "Tasks done" }
-        bar("NumChargingEvents", 15.0, GRID + 0.6) { width = 13.0; height = 0.8; maxValue = 30.0; color = "#d62728"; label = "Charges" }
     }
 
 }

@@ -1,9 +1,6 @@
 package ksl.app.animation.layout
 
-import ksl.animation.AnimationLayout
 import ksl.animation.ElementKind
-import ksl.animation.LayoutPoint
-import ksl.animation.LocationLayoutElement
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -125,13 +122,13 @@ class LayoutEditingTest {
     @Test
     fun `object-class styles add, replace and remove by type name`() {
         var layout = AnimationLayout()
-            .withObjectClass("Customer", ksl.animation.LayoutShape.CIRCLE, "#ff0000", 12.0)
+            .withObjectClass("Customer", LayoutShape.CIRCLE, "#ff0000", 12.0)
         assertEquals(1, layout.objectClasses.size)
-        assertEquals(ksl.animation.LayoutShape.CIRCLE, layout.objectClasses.first().shape)
+        assertEquals(LayoutShape.CIRCLE, layout.objectClasses.first().shape)
         // Same type name replaces (no duplicate).
-        layout = layout.withObjectClass("Customer", ksl.animation.LayoutShape.SQUARE, "#00ff00", 20.0)
+        layout = layout.withObjectClass("Customer", LayoutShape.SQUARE, "#00ff00", 20.0)
         assertEquals(1, layout.objectClasses.size)
-        assertEquals(ksl.animation.LayoutShape.SQUARE, layout.objectClasses.first().shape)
+        assertEquals(LayoutShape.SQUARE, layout.objectClasses.first().shape)
         layout = layout.withObjectClassRemoved("Customer")
         assertTrue(layout.objectClasses.isEmpty())
     }

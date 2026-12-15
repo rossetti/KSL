@@ -18,9 +18,6 @@
 
 package ksl.examples.general.animationbundle
 
-import ksl.animation.AnimationLayout
-import ksl.animation.animation
-import ksl.animation.animationInventory
 import ksl.examples.general.agent.BuildingEvacuationExample
 import ksl.simulation.Model
 
@@ -42,8 +39,6 @@ import ksl.simulation.Model
  */
 object Example04BuildingEvacuation {
 
-    private const val GRID = 15
-
     fun buildModel(): Model {
         val m = Model("BuildingEvacuationModel")
         BuildingEvacuationExample(m, "evacuation").apply { population = 40 }
@@ -52,25 +47,6 @@ object Example04BuildingEvacuation {
         // evacuated building. Twenty leaves a short tail for the count to settle on.
         m.lengthOfReplication = 20.0
         return m
-    }
-
-    fun buildLayout(model: Model): AnimationLayout = model.animation {
-        title = "Building Evacuation (agent demo)"
-        size(GRID.toDouble(), GRID + 4.0)
-        clock(0.3, 0.7, fontSize = GRID * 0.045)
-
-        objectClass("Pedestrian") { color = "#1f77b4"; size = 0.6 }
-        gridSpace("floor", cols = GRID, rows = GRID, cellSize = 1.0)
-
-        // Walls now come straight from the model's GridGraph (P5/G2) — no hand-duplication. The model linked its
-        // wall graph via attachGeometry; here we extract those obstacles and draw them as filled cells.
-        model.animationInventory().spaces.mapNotNull { it.geometry }.forEach { gridGeometry(it) }
-
-        // The two exits.
-        station("ExitTL", 0.0, 0.0, label = "Exit")
-        station("ExitBR", GRID.toDouble(), GRID.toDouble(), label = "Exit")
-
-        bar("PopulationInBuilding", 0.5, GRID + 0.6) { width = 14.0; height = 0.7; maxValue = 40.0; label = "In building" }
     }
 
 }

@@ -25,8 +25,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import ksl.animation.AnimationLayout
-import ksl.animation.scaffoldLayout
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.scaffoldLayout
 import ksl.service.capability.run.BundleRegistry
 import ksl.service.store.ArtifactStore
 import ksl.service.store.ResultStore

@@ -20,7 +20,7 @@ package ksl.app.session
 
 import kotlinx.coroutines.CoroutineScope
 import ksl.animation.AnimationCapture
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AsyncAnimationSink
 import ksl.animation.CaptureSpec
 import ksl.animation.OverlaySpec

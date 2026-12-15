@@ -3,17 +3,17 @@ package ksl.service.capability.layout
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
-import ksl.animation.AnimationLayout
-import ksl.animation.BarDisplayElement
-import ksl.animation.ClockDisplayElement
-import ksl.animation.HistogramDisplayElement
-import ksl.animation.PlotDisplayElement
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.BarDisplayElement
+import ksl.app.animation.layout.ClockDisplayElement
+import ksl.app.animation.layout.HistogramDisplayElement
+import ksl.app.animation.layout.PlotDisplayElement
 import ksl.animation.ElementKind
-import ksl.animation.LayoutPoint
-import ksl.animation.QueueLayoutElement
-import ksl.animation.ResourceLayoutElement
-import ksl.animation.StorageLayoutElement
-import ksl.animation.StorageStyle
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.QueueLayoutElement
+import ksl.app.animation.layout.ResourceLayoutElement
+import ksl.app.animation.layout.StorageLayoutElement
+import ksl.app.animation.layout.StorageStyle
 import ksl.app.animation.layout.labelFor
 import ksl.service.store.DocumentStore
 import java.nio.file.Files
@@ -136,10 +136,10 @@ class LayoutWorkbenchTest {
 
     @Test
     fun aBareSaveKeepsWhatNamesAShapeOnlyWhileTheShapesAreTheSame() {
-        val image = ksl.animation.BackgroundElement(
-            ksl.animation.BackgroundKind.IMAGE, listOf(LayoutPoint(0.0, 0.0), LayoutPoint(10.0, 10.0)), imageRef = "floor.png"
+        val image = ksl.app.animation.layout.BackgroundElement(
+            ksl.app.animation.layout.BackgroundKind.IMAGE, listOf(LayoutPoint(0.0, 0.0), LayoutPoint(10.0, 10.0)), imageRef = "floor.png"
         )
-        val note = ksl.animation.BackgroundElement(ksl.animation.BackgroundKind.TEXT, listOf(LayoutPoint(5.0, 5.0)), text = "Note")
+        val note = ksl.app.animation.layout.BackgroundElement(ksl.app.animation.layout.BackgroundKind.TEXT, listOf(LayoutPoint(5.0, 5.0)), text = "Note")
         val first = ksl.app.animation.layout.MemberRef(ksl.app.animation.layout.MemberKind.BACKGROUND, "0")
         val turned = ksl.app.animation.layout.LayoutPresentation(
             appearance = listOf(ksl.app.animation.layout.ElementAppearance(first.kind, first.name, rotation = 30.0)), worldScale = 0.1,

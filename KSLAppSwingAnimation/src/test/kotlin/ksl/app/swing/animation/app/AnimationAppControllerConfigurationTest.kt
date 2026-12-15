@@ -4,7 +4,9 @@ import ksl.animation.CaptureMode
 import ksl.animation.CaptureSpec
 import ksl.animation.ElementKind
 import ksl.animation.ValidationIssue
-import ksl.animation.animation
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.ResourceLayoutElement
 import ksl.app.config.RunConfigurationToml
 import ksl.modeling.entity.ResourceWithQ
 import ksl.modeling.variable.Response
@@ -151,7 +153,7 @@ class AnimationAppControllerConfigurationTest {
     @Test
     fun `layout validation flags a bad binding against the inventory`() {
         val c = fresh()
-        val badLayout = Model("x").animation { resource("Workr", 0.0, 0.0) } // typo -> Worker
+        val badLayout = AnimationLayout(resources = listOf(ResourceLayoutElement("Workr", LayoutPoint(0.0, 0.0)))) // typo -> Worker
         c.setLayout(badLayout)
         val report = c.layoutValidation()
         assertFalse(report.isValid)

@@ -18,11 +18,11 @@
 
 package ksl.app.animation.diagnostics
 
-import ksl.animation.AnchorKind
-import ksl.animation.AnchorRef
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnchorKind
+import ksl.app.animation.layout.AnchorRef
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.ElementKind
-import ksl.animation.LayoutPoint
+import ksl.app.animation.layout.LayoutPoint
 import ksl.app.animation.geom.ViewTransform
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.layout.LayoutPresentation
@@ -219,7 +219,7 @@ object LayoutDiagnostics {
 
     /** [source]'s layout with the fixes made that leave it better; see [TidyOutcome]. */
     fun tidy(source: AnimationSource): TidyOutcome {
-        val start = source.layout ?: return TidyOutcome(ksl.animation.AnimationLayout(), emptyList(), emptyList())
+        val start = source.layout ?: return TidyOutcome(ksl.app.animation.layout.AnimationLayout(), emptyList(), emptyList())
         val facts = TraceFacts.of(source.events.asSequence())
         fun findingsOf(layout: AnimationLayout): List<LayoutFinding> =
             Checker(
@@ -747,7 +747,7 @@ object LayoutDiagnostics {
             layout.locations.firstOrNull { it.locationName == name }?.position?.let { AnchorRef(AnchorKind.LOCATION, name) to it }
                 ?: layout.stations.firstOrNull { it.stationName == name }?.let { AnchorRef(AnchorKind.NETWORK_STATION, name) to it.position }
 
-        fun connects(p: ksl.animation.PathDefinition, a: String, b: String, pa: LayoutPoint, pb: LayoutPoint): Boolean {
+        fun connects(p: ksl.app.animation.layout.PathDefinition, a: String, b: String, pa: LayoutPoint, pb: LayoutPoint): Boolean {
             val ends = setOfNotNull(p.from?.name, p.to?.name)
             if (ends == setOf(a, b)) return true
             if (p.points.size < 2) return false

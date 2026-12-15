@@ -2,7 +2,7 @@ package ksl.app.swing.animation.app
 
 import ksl.animation.ElementKind
 import ksl.animation.animationInventory
-import ksl.animation.scaffoldLayout
+import ksl.app.animation.layout.scaffoldLayout
 import ksl.examples.general.agent.BuildingEvacuationExample
 import ksl.examples.general.agent.DroneDeliveryExample
 import ksl.examples.general.agent.PedestrianCrowdExample

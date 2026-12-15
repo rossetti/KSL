@@ -18,20 +18,21 @@
 
 package ksl.app.animation.scene
 
-import ksl.animation.AnimationLayout
-import ksl.animation.BackgroundElement
-import ksl.animation.BackgroundKind
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.BackgroundElement
+import ksl.app.animation.layout.BackgroundKind
+import ksl.app.animation.layout.GridGeometry
 import ksl.animation.ElementKind
-import ksl.animation.LayoutPoint
-import ksl.animation.LayoutShape
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.LayoutShape
 import ksl.animation.MoverMode
-import ksl.animation.MovableResourceLayoutElement
-import ksl.animation.HistogramDisplayElement
-import ksl.animation.PlotDisplayElement
-import ksl.animation.QueueLayoutElement
-import ksl.animation.ResourceLayoutElement
-import ksl.animation.SpatialSpaceDescriptor
-import ksl.animation.StorageStyle
+import ksl.app.animation.layout.MovableResourceLayoutElement
+import ksl.app.animation.layout.HistogramDisplayElement
+import ksl.app.animation.layout.PlotDisplayElement
+import ksl.app.animation.layout.QueueLayoutElement
+import ksl.app.animation.layout.ResourceLayoutElement
+import ksl.app.animation.layout.SpatialSpaceDescriptor
+import ksl.app.animation.layout.StorageStyle
 import ksl.app.animation.geom.BoundingBox
 import ksl.app.animation.layout.ElementAppearance
 import ksl.app.animation.layout.LayoutPresentation
@@ -394,7 +395,7 @@ class SceneBuilder(
      * projection a model exports is often named differently from the space it is drawn on ("grid" against
      * "floor") — so a sole space, or the only grid, will do.
      */
-    private fun cellFrame(spec: ksl.modeling.agent.GridGeometrySpec): CellFrame? {
+    private fun cellFrame(spec: GridGeometry): CellFrame? {
         val space = model.effectiveSpaces.firstOrNull { it.name == spec.spaceName }
             ?: model.effectiveSpaces.singleOrNull()
             ?: model.effectiveSpaces.firstOrNull { it is SpatialSpaceDescriptor.Grid }
@@ -856,7 +857,7 @@ class SceneBuilder(
      * Authored paths. A functional path's endpoints bracket its waypoints, so an endpoints-only path is
      * visible at rest rather than only while something is moving along it.
      */
-    private fun pathCommand(path: ksl.animation.PathDefinition): DrawCmd? {
+    private fun pathCommand(path: ksl.app.animation.layout.PathDefinition): DrawCmd? {
         val l = layout ?: return null
         val poly = l.pathPolyline(path)
         return if (poly.size < 2) null else DrawCmd.Polyline(poly.map { it.x to it.y }, PATH_LINE)
@@ -932,11 +933,11 @@ class SceneBuilder(
     // ── placement markers ───────────────────────────────────────────────────────────────────────────
 
     /** Each segment of [c] as a polyline from its entry, through its waypoints, to its exit, where both are placed. */
-    private fun conveyorRoutes(c: ksl.animation.ConveyorLayoutElement): List<List<LayoutPoint>> {
+    private fun conveyorRoutes(c: ksl.app.animation.layout.ConveyorLayoutElement): List<List<LayoutPoint>> {
         val l = layout ?: return emptyList()
         return c.segments.mapNotNull { seg ->
-            val from = l.anchorPosition(ksl.animation.AnchorRef.location(seg.entryLocation))
-            val to = l.anchorPosition(ksl.animation.AnchorRef.location(seg.exitLocation))
+            val from = l.anchorPosition(ksl.app.animation.layout.AnchorRef.location(seg.entryLocation))
+            val to = l.anchorPosition(ksl.app.animation.layout.AnchorRef.location(seg.exitLocation))
             if (from == null || to == null) null else listOf(from) + seg.waypoints + listOf(to)
         }
     }
@@ -1495,7 +1496,7 @@ class SceneBuilder(
      * not. A non-positive maximum therefore means "fit this run" rather than the "never fills" it used to,
      * which was not a state anyone wanted.
      */
-    private fun scaleOf(bar: ksl.animation.BarDisplayElement): Double =
+    private fun scaleOf(bar: ksl.app.animation.layout.BarDisplayElement): Double =
         if (bar.maxValue > 0.0) bar.maxValue else model.responseMax(bar.responseName) ?: 0.0
 
     /**

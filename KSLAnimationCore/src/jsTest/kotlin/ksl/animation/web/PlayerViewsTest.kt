@@ -4,10 +4,10 @@ import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
-import ksl.animation.LayoutPoint
-import ksl.animation.ResourceLayoutElement
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.ResourceLayoutElement
 import ksl.app.animation.layout.LayoutPresentation
 import ksl.app.animation.layout.LayoutView
 import ksl.app.animation.layout.TimeWindow

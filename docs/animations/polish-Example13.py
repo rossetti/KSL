@@ -4,13 +4,14 @@
 Kept as a script rather than as a hand-edited JSON blob so that every change carries its reason, and so
 the layout can be regenerated if the model's own geometry changes.
 
-Input:  build/showcase/Example13MovableResources.dsl.lay.json  (the example's own layout, via showcaseCapture)
+Input:  docs/animations/inputs/Example13MovableResources.start.lay.json  (a hand-placed starting layout, kept
+        here because this polish began from it rather than from the auto-layout)
 Output: build/showcase/polished/Example13MovableResources.lay.json
 """
 import polishkit as kit
 import json, math, pathlib
 
-SRC = pathlib.Path("build/showcase/Example13MovableResources.dsl.lay.json")
+SRC = pathlib.Path("docs/animations/inputs/Example13MovableResources.start.lay.json")
 ATF = pathlib.Path("build/showcase/Example13MovableResources.atf")
 OUT = pathlib.Path("build/showcase/polished/Example13MovableResources.lay.json")
 
@@ -107,11 +108,11 @@ for r in d["resources"]:
     r["position"] = {"x": x, "y": round(y - MACHINE_LIFT, 1), "z": 0.0}
 
 # The title is what a reader sees at the top of an exported page and in the gallery index, so it says what
-# the model is rather than carrying the plan references the DSL layout's title was written with.
+# the model is.
 d["title"] = "Test & repair shop — workers carrying parts between stations"
 
 # ── 2. Scale ────────────────────────────────────────────────────────────────────────────────────────
-# The sizes carried over from the DSL layout were chosen against a small hand-placed canvas; against the MDS
+# The sizes carried over from the starting layout were chosen against a small hand-placed canvas; against the MDS
 # arrangement, whose extent is set by real inter-station distances (~540 x 400 units), they left the stations
 # as specks in a mostly white frame. Sizing them to the arrangement is what turns it into a picture of a
 # shop floor. Repair is the widest block at three cells, so it anchors the choice: STATION x 3 is about a
@@ -136,7 +137,7 @@ d["queues"] = [q for q in d["queues"] if q["queueName"] != "TransportWorkerPool:
 # A station is really "queue + resource", and it has to read left to right like everything else: waiting
 # parts on the left, then the head of the line, then the server they are waiting for. That is the
 # convention the auto-layout already uses -- head just left of the resource, members growing further left
-# (growthDegrees 180) -- and it is a better read than the DSL layout's downward queues, which hung as long
+# (growthDegrees 180) -- and it is a better read than the starting layout's downward queues, which hung as long
 # vertical stalks below each station and carried the eye the wrong way.
 for q in d["queues"]:
     owner = q["queueName"].removesuffix(":Q")
@@ -178,7 +179,7 @@ for mr, colour in zip(d["movableResources"], ["#ff7f0e", "#9467bd", "#17becf"]):
     mr["size"] = round(STATION * 0.76, 1)
 
 # ── 5. Labels ───────────────────────────────────────────────────────────────────────────────────────
-# The dominant defect, and the part no DSL can express. Four labels land on each station: its own name,
+# The dominant defect. Four labels land on each station: its own name,
 # its resource's name, its queue's name and count, and any worker parked on it.
 SHORT = {"DiagnosticWorkers": "Diagnostics", "RepairWorkers": "Repair",
          "Test1": "Test 1", "Test2": "Test 2", "Test3": "Test 3"}

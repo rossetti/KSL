@@ -115,6 +115,70 @@ val checkBacktickNames by tasks.registering {
 
 tasks.named("check") { dependsOn(checkBacktickNames) }
 
+// The animation layout belongs to the applications: the suite's own layout type is in KSLApp
+// (ksl.app.animation.layout). KSLCore still carries its older copy of the layout, its builder DSL, the starter
+// scaffold and the distance-model placement, for one release. This fails the build if any source outside KSLCore
+// uses that copy again, by import or by fully qualified name. Capture validation (`validateAgainst` on a capture
+// spec) is KSLCore's and stays, so that name is not checked.
+val checkLayoutNotFromKslCore by tasks.registering {
+    group = "verification"
+    description = "Fail if a source outside KSLCore uses KSLCore's copy of the animation layout or its DSL."
+    val repoRoot = rootDir
+    doLast {
+        val names = listOf(
+            // the layout document
+            "AnimationLayout", "LayoutPoint", "LayoutShape", "StorageStyle", "BackgroundKind", "ObjectClassDefinition",
+            "QueueLayoutElement", "StorageLayoutElement", "ResourceLayoutElement", "GuidedPathLayoutElement",
+            "GuidedTransporterLayoutElement", "MovableResourceLayoutElement", "SegmentRoute", "ConveyorLayoutElement",
+            "ElementLabel", "NetworkStationLayoutElement", "StationLayoutElement", "LocationLayoutElement",
+            "BackgroundElement", "AnchorKind", "AnchorRef", "PathDefinition", "BarDisplayElement", "PlotDisplayElement",
+            "ClockDisplayElement", "ValueDisplayElement", "SummaryDisplayElement", "HistogramDisplayElement",
+            "NetworkNode", "NetworkEdge", "SpatialSpaceDescriptor",
+            // the builder DSL
+            "animation", "AnimationBuilder", "AnimationDsl", "MovableResourceBuilder", "StorageBuilder",
+            "ObjectClassBuilder", "QueueBuilder", "ResourceBuilder", "BarBuilder", "PlotBuilder", "HistogramBuilder",
+            "NetworkSpaceBuilder",
+            // the scaffold and the distance-model placement
+            "scaffoldLayout", "withScaffoldOverlapsNudged", "proposeCoordinates",
+        ).joinToString("|")
+        val use = Regex("""(?<![\w.])ksl\.animation\.($names)\b""")
+        // A wildcard import brings every one of those names in unqualified.
+        val wildcard = Regex("""^import\s+ksl\.animation\.\*""")
+        // A file in KSLCore's package sees them unqualified too. The browser build's own tests live in that
+        // package and compile against the browser reader, not KSLCore, so they are left out.
+        val inPackage = Regex("""^package\s+ksl\.animation\s*$""")
+        // The sources of this build's projects and of the browser build; not book material, templates built
+        // against a released KSLCore, or other trees that sit under the root without being part of the build.
+        val roots = subprojects.filter { it.name != "KSLCore" }.map { it.projectDir.resolve("src") } +
+            repoRoot.resolve("KSLAnimationCore/src")
+        val browser = repoRoot.resolve("KSLAnimationCore")
+        val violations = mutableListOf<String>()
+        roots.filter { it.isDirectory }
+            .flatMap { root -> root.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList() }
+            .forEach { file ->
+                file.useLines { lines ->
+                    lines.forEachIndexed { idx, raw ->
+                        val line = raw.trimStart()
+                        if (line.startsWith("//") || line.startsWith("*") || line.startsWith("/*")) return@forEachIndexed
+                        val where = "${file.relativeTo(repoRoot).path}:${idx + 1}"
+                        use.find(raw)?.let { violations += "$where: ${it.value}" }
+                        if (wildcard.containsMatchIn(line)) violations += "$where: $line"
+                        if (inPackage.containsMatchIn(line) && !file.startsWith(browser)) violations += "$where: $line"
+                    }
+                }
+            }
+        if (violations.isNotEmpty()) {
+            throw GradleException(buildString {
+                appendLine("Found uses of KSLCore's copy of the animation layout outside KSLCore.")
+                appendLine("Use the suite's layout type in ksl.app.animation.layout instead:")
+                violations.forEach { appendLine("  $it") }
+            })
+        }
+    }
+}
+
+tasks.named("check") { dependsOn(checkLayoutNotFromKslCore) }
+
 // ---- KSLWork payload assembly — the KSL distribution mechanism ---------------------
 // Stages the "shared lib/ + thin per-app JAR + launcher" KSLWork layout under build/kslwork,
 // which packageKSLWork zips into ksl-suite.zip. This is how the apps, the servers and kslpkg

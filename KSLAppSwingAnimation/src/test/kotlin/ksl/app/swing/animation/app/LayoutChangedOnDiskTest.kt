@@ -4,10 +4,10 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.ElementKind
-import ksl.animation.LayoutPoint
-import ksl.animation.ResourceLayoutElement
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.ResourceLayoutElement
 import ksl.app.session.RunResult
 import ksl.examples.book.chapter8.TestAndRepairShopWithMovableResources
 import ksl.simulation.ExperimentRunParametersIfc

@@ -18,10 +18,10 @@
 
 package ksl.app.animation.style
 
-import ksl.animation.AnimationLayout
-import ksl.animation.LayoutShape
-import ksl.animation.ObjectClassDefinition
-import ksl.animation.ResourceLayoutElement
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.LayoutShape
+import ksl.app.animation.layout.ObjectClassDefinition
+import ksl.app.animation.layout.ResourceLayoutElement
 
 /**
  * Resolves how an animated object should look — its color, shape and size — from an [AnimationLayout],

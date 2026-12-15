@@ -30,8 +30,8 @@ import ksl.app.animation.layout.removeView
 import ksl.app.animation.layout.takeOut
 import ksl.app.animation.layout.*
 import kotlinx.coroutines.launch
-import ksl.animation.AnchorKind
-import ksl.animation.AnchorRef
+import ksl.app.animation.layout.AnchorKind
+import ksl.app.animation.layout.AnchorRef
 import ksl.animation.AnimationTraceHeader
 import ksl.animation.ElementKind
 import ksl.app.animation.io.AnimationSource
@@ -81,7 +81,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     private val tidyButton = JButton("Tidy")
 
     /** The layout the findings shown were found in, to tell when they no longer describe the open one. */
-    private var checkedLayout: ksl.animation.AnimationLayout? = null
+    private var checkedLayout: ksl.app.animation.layout.AnimationLayout? = null
     private val legendLabel = JLabel(" ")
     private val canvasTitle = JTextField(14)
     private val canvasWidth = JTextField(6)
@@ -104,7 +104,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     private val convColor = ColorSwatchField("#1f77b4")
     private val convArrows = javax.swing.JCheckBox("direction arrows")
     private val storageListModel = javax.swing.DefaultListModel<String>()
-    private val storageStyleCombo = JComboBox(ksl.animation.StorageStyle.entries.toTypedArray())
+    private val storageStyleCombo = JComboBox(ksl.app.animation.layout.StorageStyle.entries.toTypedArray())
     private val stateColorListModel = javax.swing.DefaultListModel<String>()
     private val agentState = JTextField(10)
     private val agentColor = ColorSwatchField("#d62728")
@@ -560,12 +560,12 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
 
     private var conveyorRouteName: String? = null
     private var conveyorRouteSeg: Int = -1
-    private val conveyorWaypoints = mutableListOf<ksl.animation.LayoutPoint>()
+    private val conveyorWaypoints = mutableListOf<ksl.app.animation.layout.LayoutPoint>()
 
     /** Straight (waypoint-free) segment routes for [conveyor], from its inventory structure. */
-    private fun straightSegmentsFor(conveyor: String): List<ksl.animation.SegmentRoute> =
+    private fun straightSegmentsFor(conveyor: String): List<ksl.app.animation.layout.SegmentRoute> =
         controller.inventory.conveyorInfos.firstOrNull { it.name == conveyor }?.segments
-            ?.map { ksl.animation.SegmentRoute(it.entryLocation, it.exitLocation) } ?: emptyList()
+            ?.map { ksl.app.animation.layout.SegmentRoute(it.entryLocation, it.exitLocation) } ?: emptyList()
 
     /** Toolbar Conveyor tool: pick a conveyor + style, create the (straight) belt, and optionally route a segment. */
     private fun openAddConveyorDialog() {
@@ -592,7 +592,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         }
         if (JOptionPane.showConfirmDialog(this, form, "Add Conveyor", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return
         val name = nameCombo.selectedItem as String
-        controller.setConveyorLayout(ksl.animation.ConveyorLayoutElement(
+        controller.setConveyorLayout(ksl.app.animation.layout.ConveyorLayoutElement(
             conveyorName = name, segments = straightSegmentsFor(name),
             width = width.text.trim().toDoubleOrNull() ?: 8.0,
             color = color.text.trim().ifBlank { "#888888" },
@@ -648,11 +648,11 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         }
         if (JOptionPane.showConfirmDialog(this, form, "Guide Path", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return
         val fx = numberOrNull(floorX.text); val fy = numberOrNull(floorY.text)
-        controller.setGuidedPathLayout(ksl.animation.GuidedPathLayoutElement(
+        controller.setGuidedPathLayout(ksl.app.animation.layout.GuidedPathLayoutElement(
             spaceName = nameCombo.selectedItem as String,
-            offset = ksl.animation.LayoutPoint(numberOrNull(offsetX.text) ?: 0.0, numberOrNull(offsetY.text) ?: 0.0),
+            offset = ksl.app.animation.layout.LayoutPoint(numberOrNull(offsetX.text) ?: 0.0, numberOrNull(offsetY.text) ?: 0.0),
             scale = numberOrNull(scale.text)?.takeIf { it > 0.0 } ?: 1.0,
-            floorOffsetPerZ = if (fx == null && fy == null) null else ksl.animation.LayoutPoint(fx ?: 0.0, fy ?: 0.0),
+            floorOffsetPerZ = if (fx == null && fy == null) null else ksl.app.animation.layout.LayoutPoint(fx ?: 0.0, fy ?: 0.0),
             linkColor = linkColor.hex, linkWidth = numberOrNull(linkWidth.text)?.takeIf { it > 0.0 } ?: 2.0,
             showZones = showZones.isSelected, showIntersections = showIntersections.isSelected,
             closureColor = closureColor.hex, label = label.text.trim().ifBlank { null }
@@ -668,7 +668,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         val names = controller.inventory.guidedTransporters
         if (names.isEmpty()) { JOptionPane.showMessageDialog(this, "This model has no guided transporters."); return }
         val nameCombo = JComboBox(names.toTypedArray())
-        val shape = JComboBox(ksl.animation.LayoutShape.entries.toTypedArray())
+        val shape = JComboBox(ksl.app.animation.layout.LayoutShape.entries.toTypedArray())
         val size = JTextField(5)
         val color = ColorSwatchField("#1f77b4")
         val loaded = JTextField(8); val blocked = JTextField(8); val halted = JTextField(8)
@@ -676,7 +676,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         fun load() {
             val name = nameCombo.selectedItem as String
             val e = controller.layout.value?.guidedTransporters?.firstOrNull { it.name == name }
-                ?: ksl.animation.GuidedTransporterLayoutElement(name)
+                ?: ksl.app.animation.layout.GuidedTransporterLayoutElement(name)
             shape.selectedItem = e.shape; size.text = trimNum(e.size); color.hex = e.color
             loaded.text = e.loadedColor ?: ""; blocked.text = e.blockedColor ?: ""; halted.text = e.haltedColor ?: ""
             label.text = e.label ?: ""
@@ -693,9 +693,9 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
             add(JLabel("label")); add(label)
         }
         if (JOptionPane.showConfirmDialog(this, form, "Transporter", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return
-        controller.setGuidedTransporterLayout(ksl.animation.GuidedTransporterLayoutElement(
+        controller.setGuidedTransporterLayout(ksl.app.animation.layout.GuidedTransporterLayoutElement(
             name = nameCombo.selectedItem as String,
-            shape = shape.selectedItem as ksl.animation.LayoutShape,
+            shape = shape.selectedItem as ksl.app.animation.layout.LayoutShape,
             size = numberOrNull(size.text)?.takeIf { it > 0.0 } ?: 14.0,
             color = color.hex,
             loadedColor = loaded.text.trim().ifBlank { null },
@@ -715,7 +715,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     }
 
     private fun addConveyorWaypoint(wx: Double, wy: Double) {
-        conveyorWaypoints.add(ksl.animation.LayoutPoint(wx, wy))
+        conveyorWaypoints.add(ksl.app.animation.layout.LayoutPoint(wx, wy))
         coordLabel.text = "Segment waypoints: ${conveyorWaypoints.size}  (double-click to finish)"
     }
 
@@ -914,7 +914,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     // ── Storage tool (#15): name a delay/type, pick a style, then drag a rectangle to place the holding area ──
 
     private data class StorageArm(
-        val name: String, val style: ksl.animation.StorageStyle, val spacing: Double,
+        val name: String, val style: ksl.app.animation.layout.StorageStyle, val spacing: Double,
         val maxShown: Int, val capacity: Int, val byType: Boolean, val label: String?
     )
     private var storageArm: StorageArm? = null
@@ -930,7 +930,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         val storageNames = (controller.inventory.namesOf(ElementKind.ENTITY_TYPE).filterNot { it in internal } +
             controller.suspensionNamesFromLastTrace()).distinct()
         val nameCombo = JComboBox(storageNames.toTypedArray()).apply { isEditable = true; selectedItem = "" }
-        val styleCombo = JComboBox(ksl.animation.StorageStyle.entries.toTypedArray())
+        val styleCombo = JComboBox(ksl.app.animation.layout.StorageStyle.entries.toTypedArray())
         val spacing = JTextField("14", 5); val maxShown = JTextField("30", 5); val capacity = JTextField("0", 5)
         val byType = javax.swing.JCheckBox("by entity type (unnamed delays)", true)
         val labelField = JTextField(12)
@@ -947,7 +947,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         val name = ((nameCombo.editor.item ?: nameCombo.selectedItem) as? String)?.trim().orEmpty()
         if (name.isBlank()) { JOptionPane.showMessageDialog(this, "A storage needs a suspension or type name."); return }
         armStorage(StorageArm(
-            name, styleCombo.selectedItem as ksl.animation.StorageStyle,
+            name, styleCombo.selectedItem as ksl.app.animation.layout.StorageStyle,
             spacing.text.trim().toDoubleOrNull() ?: 14.0, maxShown.text.trim().toIntOrNull() ?: 30,
             capacity.text.trim().toIntOrNull() ?: 0, byType.isSelected, labelField.text.trim().takeIf { it.isNotEmpty() }
         ))
@@ -981,7 +981,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     private var pathArmed: Boolean = false          // is the functional-path tool active?
     private var pathArmName: String? = null         // optional pre-supplied name; null ⇒ derive from the endpoints
     private var pathFrom: AnchorRef? = null
-    private val pathWaypoints = mutableListOf<ksl.animation.LayoutPoint>()
+    private val pathWaypoints = mutableListOf<ksl.app.animation.layout.LayoutPoint>()
 
     /** Toolbar Path tool: pick a from-anchor, drop optional free waypoints, and double-click a to-anchor. The path
      *  name is derived from the two endpoints on finish — no up-front prompt (H2). */
@@ -1014,7 +1014,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
             onPathFinish(anchor)   // clicking a different placed anchor closes the path — no double-click needed
         } else if (anchor == null) {
             val w = canvas.screenToWorld(sx.toDouble(), sy.toDouble())
-            pathWaypoints.add(ksl.animation.LayoutPoint(w.x, w.y))
+            pathWaypoints.add(ksl.app.animation.layout.LayoutPoint(w.x, w.y))
             coordLabel.text = "From ${pathFrom!!.name}: ${pathWaypoints.size} waypoint(s); click the TO anchor to finish"
             refreshPathPreview()   // draw the new waypoint + segment live (H1)
         }
@@ -1072,7 +1072,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         val world = canvas.screenToWorld(sx.toDouble(), sy.toDouble())
         val scale = canvas.worldTransform().scaleX.coerceAtLeast(1e-6)
         val radius = HIT_RADIUS_PX / scale
-        fun dist(p: ksl.animation.LayoutPoint) = kotlin.math.hypot(p.x - world.x, p.y - world.y)
+        fun dist(p: ksl.app.animation.layout.LayoutPoint) = kotlin.math.hypot(p.x - world.x, p.y - world.y)
         layout.locations.filter { it.position != null }.minByOrNull { dist(it.position!!) }
             ?.takeIf { dist(it.position!!) <= radius }
             ?.let { return AnchorRef(AnchorKind.LOCATION, it.locationName) }
@@ -1428,7 +1428,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
 
     /** The storage [st]'s clickable footprint in world coordinates: a generous box around the belt/line span
      *  (anchor → anchor+width along growthDegrees) padded by the height band (label above, glyphs around) — G6. */
-    private fun storageFootprint(st: ksl.animation.StorageLayoutElement): java.awt.geom.Rectangle2D.Double {
+    private fun storageFootprint(st: ksl.app.animation.layout.StorageLayoutElement): java.awt.geom.Rectangle2D.Double {
         val p = st.position
         val rad = Math.toRadians(st.growthDegrees)
         val ex = p.x + st.width * kotlin.math.cos(rad); val ey = p.y + st.width * kotlin.math.sin(rad)
@@ -1439,11 +1439,11 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     }
 
     /** The turn the layout's appearance gives storage [st], in degrees, or null. */
-    private fun storageTurn(st: ksl.animation.StorageLayoutElement): Double? =
+    private fun storageTurn(st: ksl.app.animation.layout.StorageLayoutElement): Double? =
         controller.presentation.value.appearanceOf(MemberRef(MemberKind.STORAGE, st.suspensionName))?.rotation?.takeIf { it.isFinite() }
 
     /** The middle of storage [st]'s box, which it turns about. */
-    private fun storageMiddle(st: ksl.animation.StorageLayoutElement) =
+    private fun storageMiddle(st: ksl.app.animation.layout.StorageLayoutElement) =
         java.awt.geom.Point2D.Double(st.position.x + st.width / 2, st.position.y + st.height / 2)
 
     /** The point ([x], [y]) turned [degrees] about [middle], clockwise on screen; unturned when [degrees] is null. */
@@ -1488,7 +1488,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     private var storageResizeDrag: String? = null
 
     /** The far corner of storage [st] (anchor + width along growthDegrees + height perpendicular) — the resize grip. */
-    private fun storageResizeGrip(st: ksl.animation.StorageLayoutElement): java.awt.geom.Point2D.Double {
+    private fun storageResizeGrip(st: ksl.app.animation.layout.StorageLayoutElement): java.awt.geom.Point2D.Double {
         val rad = Math.toRadians(st.growthDegrees)
         val dx = Math.cos(rad); val dy = Math.sin(rad); val px = -Math.sin(rad); val py = Math.cos(rad)
         // Where that corner is drawn, once the storage is turned with its appearance.
@@ -1522,7 +1522,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     private fun showStorageEditor(name: String) {
         val st = controller.layout.value?.storages?.firstOrNull { it.suspensionName == name } ?: return
         val x = JTextField(trimNum(st.position.x), 6); val y = JTextField(trimNum(st.position.y), 6)
-        val style = JComboBox(ksl.animation.StorageStyle.entries.toTypedArray()).apply { selectedItem = st.style }
+        val style = JComboBox(ksl.app.animation.layout.StorageStyle.entries.toTypedArray()).apply { selectedItem = st.style }
         val w = JTextField(trimNum(st.width), 6); val h = JTextField(trimNum(st.height), 6)
         val dir = JTextField(trimNum(st.growthDegrees), 6)
         val spacing = JTextField(trimNum(st.spacing), 6); val maxShown = JTextField(st.maxShown.toString(), 6)
@@ -1544,7 +1544,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         controller.setStorageProperties(
             name,
             x.text.trim().toDoubleOrNull() ?: st.position.x, y.text.trim().toDoubleOrNull() ?: st.position.y,
-            style.selectedItem as ksl.animation.StorageStyle,
+            style.selectedItem as ksl.app.animation.layout.StorageStyle,
             w.text.trim().toDoubleOrNull() ?: st.width, h.text.trim().toDoubleOrNull() ?: st.height,
             dir.text.trim().toDoubleOrNull() ?: st.growthDegrees,
             spacing.text.trim().toDoubleOrNull() ?: st.spacing,
@@ -1566,17 +1566,17 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     private var clockDragLast: Pair<Double, Double>? = null
 
     /** The world-coordinate bounding box of background element [b], padded so thin shapes/text are clickable. */
-    private fun shapeBounds(b: ksl.animation.BackgroundElement): java.awt.geom.Rectangle2D.Double {
+    private fun shapeBounds(b: ksl.app.animation.layout.BackgroundElement): java.awt.geom.Rectangle2D.Double {
         val pts = b.points
         if (pts.isEmpty()) return java.awt.geom.Rectangle2D.Double(0.0, 0.0, 0.0, 0.0)
         var minX = pts.minOf { it.x }; var maxX = pts.maxOf { it.x }
         var minY = pts.minOf { it.y }; var maxY = pts.maxOf { it.y }
         when (b.kind) {
-            ksl.animation.BackgroundKind.TEXT -> { // anchor is baseline-left; text runs right and sits above it
+            ksl.app.animation.layout.BackgroundKind.TEXT -> { // anchor is baseline-left; text runs right and sits above it
                 val ax = pts[0].x; val ay = pts[0].y; val fs = b.fontSize.coerceAtLeast(4.0)
                 minX = ax; maxX = ax + maxOf(fs, (b.text?.length ?: 4) * fs * 0.6); minY = ay - fs; maxY = ay + fs * 0.3
             }
-            ksl.animation.BackgroundKind.LINE, ksl.animation.BackgroundKind.POLYLINE -> { minX -= 4; maxX += 4; minY -= 4; maxY += 4 }
+            ksl.app.animation.layout.BackgroundKind.LINE, ksl.app.animation.layout.BackgroundKind.POLYLINE -> { minX -= 4; maxX += 4; minY -= 4; maxY += 4 }
             else -> {}
         }
         if (maxX - minX < 6) { minX -= 3; maxX += 3 }
@@ -1585,14 +1585,14 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     }
 
     /** The turn the layout's appearance gives background image [b], in degrees, or null (and for any other shape). */
-    private fun imageTurn(b: ksl.animation.BackgroundElement): Double? {
-        if (b.kind != ksl.animation.BackgroundKind.IMAGE) return null
+    private fun imageTurn(b: ksl.app.animation.layout.BackgroundElement): Double? {
+        if (b.kind != ksl.app.animation.layout.BackgroundKind.IMAGE) return null
         val i = controller.layout.value?.background?.indexOfFirst { it === b }?.takeIf { it >= 0 } ?: return null
         return controller.presentation.value.appearanceOf(MemberRef(MemberKind.BACKGROUND, i.toString()))?.rotation?.takeIf { it.isFinite() }
     }
 
     /** The middle of the rectangle a rectangle or image [b] spans, which an image turns about. */
-    private fun shapeMiddle(b: ksl.animation.BackgroundElement) =
+    private fun shapeMiddle(b: ksl.app.animation.layout.BackgroundElement) =
         java.awt.geom.Point2D.Double((b.points[0].x + b.points[1].x) / 2, (b.points[0].y + b.points[1].y) / 2)
 
     /** The top-most background shape whose bounds contain screen point ([sx],[sy]), or null. */
@@ -1624,10 +1624,10 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
 
     /** A shape's resize grip in world coords: the far corner of a rect/image, or the bottom-right of a text box;
      *  null for lines (no size to drag). Dragging it resizes the rect/image or scales the text's font. */
-    private fun shapeResizeGrip(b: ksl.animation.BackgroundElement): java.awt.geom.Point2D.Double? = when {
-        (b.kind == ksl.animation.BackgroundKind.RECT || b.kind == ksl.animation.BackgroundKind.IMAGE) && b.points.size >= 2 ->
+    private fun shapeResizeGrip(b: ksl.app.animation.layout.BackgroundElement): java.awt.geom.Point2D.Double? = when {
+        (b.kind == ksl.app.animation.layout.BackgroundKind.RECT || b.kind == ksl.app.animation.layout.BackgroundKind.IMAGE) && b.points.size >= 2 ->
             turnAbout(b.points[1].x, b.points[1].y, shapeMiddle(b), imageTurn(b))
-        b.kind == ksl.animation.BackgroundKind.TEXT && b.points.isNotEmpty() ->
+        b.kind == ksl.app.animation.layout.BackgroundKind.TEXT && b.points.isNotEmpty() ->
             shapeBounds(b).let { java.awt.geom.Point2D.Double(it.maxX, it.maxY) }
         else -> null
     }
@@ -1647,13 +1647,13 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     private fun resizeShapeTo(index: Int, wx: Double, wy: Double) {
         val b = controller.layout.value?.background?.getOrNull(index) ?: return
         when (b.kind) {
-            ksl.animation.BackgroundKind.RECT, ksl.animation.BackgroundKind.IMAGE -> {
+            ksl.app.animation.layout.BackgroundKind.RECT, ksl.app.animation.layout.BackgroundKind.IMAGE -> {
                 if (b.points.size < 2) return
                 // The dragged corner turned back, so a turned image is resized along its own sides.
                 val back = turnAbout(wx, wy, shapeMiddle(b), imageTurn(b)?.let { -it })
-                controller.setBackgroundAt(index, b.copy(points = listOf(b.points[0], ksl.animation.LayoutPoint(back.x, back.y))))
+                controller.setBackgroundAt(index, b.copy(points = listOf(b.points[0], ksl.app.animation.layout.LayoutPoint(back.x, back.y))))
             }
-            ksl.animation.BackgroundKind.TEXT -> {
+            ksl.app.animation.layout.BackgroundKind.TEXT -> {
                 val a = b.points.firstOrNull() ?: return
                 val len = (b.text?.length ?: 4).coerceAtLeast(1)
                 val k = kotlin.math.sqrt((len * 0.6) * (len * 0.6) + 0.3 * 0.3).coerceAtLeast(1e-6) // grip ≈ fs·k from anchor
@@ -1706,7 +1706,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     }
 
     /** The world-coordinate bounding box of clock [c] (anchor baseline-left; padded so the text is clickable). */
-    private fun clockBounds(c: ksl.animation.ClockDisplayElement): java.awt.geom.Rectangle2D.Double {
+    private fun clockBounds(c: ksl.app.animation.layout.ClockDisplayElement): java.awt.geom.Rectangle2D.Double {
         val ax = c.position.x; val ay = c.position.y; val fs = c.fontSize.coerceAtLeast(4.0)
         // The rendered text is "label: <time>"; the time value varies, so estimate a generous width.
         val chars = (c.label ?: "Time").length + 8
@@ -1763,7 +1763,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         val bg = controller.layout.value?.background ?: return
         val b = bg.getOrNull(index) ?: return
         when (b.kind) {
-            ksl.animation.BackgroundKind.TEXT -> {
+            ksl.app.animation.layout.BackgroundKind.TEXT -> {
                 val text = JTextField(b.text ?: "", 16)
                 val family = JComboBox(fontFamilies).apply { selectedItem = b.fontFamily ?: "SansSerif" }
                 val size = javax.swing.JSpinner(javax.swing.SpinnerNumberModel(b.fontSize.coerceIn(4.0, 400.0), 4.0, 400.0, 1.0))
@@ -1780,7 +1780,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                     fontSize = (size.value as Number).toDouble(), fontFamily = family.selectedItem as String))
                 afterEdit()
             }
-            ksl.animation.BackgroundKind.RECT, ksl.animation.BackgroundKind.LINE, ksl.animation.BackgroundKind.POLYLINE -> {
+            ksl.app.animation.layout.BackgroundKind.RECT, ksl.app.animation.layout.BackgroundKind.LINE, ksl.app.animation.layout.BackgroundKind.POLYLINE -> {
                 val (colorBtn, colorOf) = colorPicker(b.color); val stroke = JTextField(trimNum(b.strokeWidth), 4)
                 val form = JPanel(java.awt.GridLayout(0, 2, 6, 4)).apply {
                     add(JLabel("color")); add(colorBtn); add(JLabel("stroke width")); add(stroke)
@@ -1790,7 +1790,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                     color = colorOf(), strokeWidth = stroke.text.trim().toDoubleOrNull() ?: b.strokeWidth))
                 afterEdit()
             }
-            ksl.animation.BackgroundKind.IMAGE -> { // double-click an image to replace its file (keeps its placement)
+            ksl.app.animation.layout.BackgroundKind.IMAGE -> { // double-click an image to replace its file (keeps its placement)
                 val chooser = JFileChooser(layoutsDirEnsured()).apply {
                     dialogTitle = "Replace image"
                     fileFilter = FileNameExtensionFilter("Images (png, jpg, gif)", "png", "jpg", "jpeg", "gif")
@@ -1807,7 +1807,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     private var qRotateDrag: String? = null
 
     /** The world point of queue [q]'s rotation grip (its tail: head + spacing·maxShown along growthDegrees). */
-    private fun queueGrip(q: ksl.animation.QueueLayoutElement): java.awt.geom.Point2D.Double {
+    private fun queueGrip(q: ksl.app.animation.layout.QueueLayoutElement): java.awt.geom.Point2D.Double {
         val rad = Math.toRadians(q.growthDegrees)
         val len = q.spacing * q.maxShown.coerceAtLeast(1)
         return java.awt.geom.Point2D.Double(q.position.x + len * kotlin.math.cos(rad), q.position.y + len * kotlin.math.sin(rad))
@@ -2128,13 +2128,19 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         }
         val spacePanel = JPanel(BorderLayout()).apply {
             border = BorderFactory.createTitledBorder("Spatial spaces (grid, continuous, or network)")
+            // A space the run defines is drawn as the model has it, matched by name: the layout's copy places it
+            // (a grid's cell size and origin, a network's node positions) but does not resize, unwrap or hide it.
+            add(JLabel(
+                "<html>When a run defines a space of the same name, its size, bounds and wrapping come from the " +
+                    "model. Here you set a grid's cell size and origin and where a network's nodes sit.</html>"
+            ), BorderLayout.NORTH)
             add(JScrollPane(spaces), BorderLayout.CENTER)
             add(JPanel(FlowLayout(FlowLayout.LEFT)).apply {
                 add(JButton("Add grid…").apply { toolTipText = "Add a grid space (cols/rows/cell, origin, torus)"; addActionListener { onAddGridSpace() } })
                 add(JButton("Add continuous…").apply { toolTipText = "Add a continuous space (bounds, torus)"; addActionListener { onAddContinuousSpace() } })
                 add(JButton("Add network…").apply { toolTipText = "Add a network space (nodes 'id x y', edges 'from to [weight]')"; addActionListener { onAddNetworkSpace() } })
                 add(JButton("Remove selected").apply {
-                    toolTipText = "Remove the selected spatial space"
+                    toolTipText = "Remove the selected space from the layout; a run that defines it still draws it"
                     addActionListener { spaces.selectedValue?.substringBefore("  ")?.let { controller.removeSpace(it); afterEdit() } }
                 })
             }, BorderLayout.SOUTH)
@@ -2217,11 +2223,11 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         val n = name.text.trim().ifBlank { return }
         val nodes = nodesArea.text.lineSequence().mapNotNull { line ->
             val p = line.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-            if (p.size >= 3) ksl.animation.NetworkNode(p[0], ksl.animation.LayoutPoint(p[1].toDoubleOrNull() ?: return@mapNotNull null, p[2].toDoubleOrNull() ?: return@mapNotNull null)) else null
+            if (p.size >= 3) ksl.app.animation.layout.NetworkNode(p[0], ksl.app.animation.layout.LayoutPoint(p[1].toDoubleOrNull() ?: return@mapNotNull null, p[2].toDoubleOrNull() ?: return@mapNotNull null)) else null
         }.toList()
         val edges = edgesArea.text.lineSequence().mapNotNull { line ->
             val p = line.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-            if (p.size >= 2) ksl.animation.NetworkEdge(p[0], p[1], p.getOrNull(2)?.toDoubleOrNull() ?: 1.0) else null
+            if (p.size >= 2) ksl.app.animation.layout.NetworkEdge(p[0], p[1], p.getOrNull(2)?.toDoubleOrNull() ?: 1.0) else null
         }.toList()
         controller.addNetworkSpace(n, nodes, edges); afterEdit()
     }
@@ -2238,12 +2244,12 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     }
 
     /** A legible one-line summary of a spatial space — name + kind + dimensions (10.8, §7.1). */
-    private fun describeSpace(d: ksl.animation.SpatialSpaceDescriptor): String = when (d) {
-        is ksl.animation.SpatialSpaceDescriptor.Grid ->
+    private fun describeSpace(d: ksl.app.animation.layout.SpatialSpaceDescriptor): String = when (d) {
+        is ksl.app.animation.layout.SpatialSpaceDescriptor.Grid ->
             "${d.name}  (grid ${d.cols}×${d.rows}, cell ${trimNum(d.cellSize)}${if (d.torus) ", torus" else ""})"
-        is ksl.animation.SpatialSpaceDescriptor.Continuous ->
+        is ksl.app.animation.layout.SpatialSpaceDescriptor.Continuous ->
             "${d.name}  (continuous [${trimNum(d.xMin)}..${trimNum(d.xMax)}]×[${trimNum(d.yMin)}..${trimNum(d.yMax)}]${if (d.torus) ", torus" else ""})"
-        is ksl.animation.SpatialSpaceDescriptor.Network ->
+        is ksl.app.animation.layout.SpatialSpaceDescriptor.Network ->
             "${d.name}  (network: ${d.nodes.size} nodes, ${d.edges.size} edges)"
     }
 
@@ -2310,7 +2316,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
             add(JPanel(FlowLayout(FlowLayout.LEFT)).apply {
                 add(JLabel("style")); add(storageStyleCombo)
                 add(JButton("Apply style").apply {
-                    addActionListener { selected()?.let { controller.setStorageStyle(it, storageStyleCombo.selectedItem as ksl.animation.StorageStyle); afterEdit() } }
+                    addActionListener { selected()?.let { controller.setStorageStyle(it, storageStyleCombo.selectedItem as ksl.app.animation.layout.StorageStyle); afterEdit() } }
                 })
                 add(JButton("Remove").apply { addActionListener { selected()?.let { controller.removeStorage(it); afterEdit() } } })
             }, BorderLayout.SOUTH)
@@ -2342,13 +2348,13 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
      *  single click edits just that column (I). A non-null [image] also switches the glyph to IMAGE. */
     private fun editObjectStyle(
         type: String,
-        shape: ksl.animation.LayoutShape? = null,
+        shape: ksl.app.animation.layout.LayoutShape? = null,
         color: String? = null,
         size: Double? = null,
         image: String? = null,
     ) {
         val oc = controller.layout.value?.objectClasses?.firstOrNull { it.typeName == type }
-        val newShape = shape ?: if (image != null) ksl.animation.LayoutShape.IMAGE else (oc?.shape ?: ksl.animation.LayoutShape.CIRCLE)
+        val newShape = shape ?: if (image != null) ksl.app.animation.layout.LayoutShape.IMAGE else (oc?.shape ?: ksl.app.animation.layout.LayoutShape.CIRCLE)
         controller.addObjectClass(type, newShape, color ?: oc?.color ?: "#1f77b4", size ?: oc?.size ?: 12.0, image ?: oc?.imageRef)
         afterEdit()
     }
@@ -2401,8 +2407,8 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                     2 -> { // Shape: pick from the enum
                         val choice = JOptionPane.showInputDialog(
                             this@LayoutPanel, "Shape for $type", "Shape", JOptionPane.PLAIN_MESSAGE, null,
-                            ksl.animation.LayoutShape.entries.toTypedArray(), oc?.shape ?: ksl.animation.LayoutShape.CIRCLE
-                        ) as? ksl.animation.LayoutShape ?: return
+                            ksl.app.animation.layout.LayoutShape.entries.toTypedArray(), oc?.shape ?: ksl.app.animation.layout.LayoutShape.CIRCLE
+                        ) as? ksl.app.animation.layout.LayoutShape ?: return
                         editObjectStyle(type, shape = choice)
                     }
                     3 -> { // Color: pick
@@ -2433,7 +2439,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
 
     /** Paints a small shape+color preview of an object-style row's type, for the style table's glyph column (C3). */
     private inner class GlyphSwatchRenderer : javax.swing.JComponent(), javax.swing.table.TableCellRenderer {
-        private var shape: ksl.animation.LayoutShape = ksl.animation.LayoutShape.CIRCLE
+        private var shape: ksl.app.animation.layout.LayoutShape = ksl.app.animation.layout.LayoutShape.CIRCLE
         private var fill: java.awt.Color = java.awt.Color.LIGHT_GRAY
         private var bg: java.awt.Color = java.awt.Color.WHITE
 
@@ -2441,7 +2447,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
             table: javax.swing.JTable, value: Any?, isSelected: Boolean, hasFocus: Boolean, row: Int, column: Int
         ): java.awt.Component {
             val oc = controller.layout.value?.objectClasses?.firstOrNull { it.typeName == value?.toString() }
-            shape = oc?.shape ?: ksl.animation.LayoutShape.CIRCLE
+            shape = oc?.shape ?: ksl.app.animation.layout.LayoutShape.CIRCLE
             fill = oc?.color?.let { ksl.app.animation.style.RgbaColor.parse(it) }?.let { java.awt.Color(it.r, it.g, it.b, it.a) }
                 ?: java.awt.Color.LIGHT_GRAY
             bg = if (isSelected) table.selectionBackground else table.background
@@ -2457,12 +2463,12 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
             val x = (width - d) / 2.0; val y = (height - d) / 2.0
             g2.color = fill
             when (shape) {
-                ksl.animation.LayoutShape.SQUARE, ksl.animation.LayoutShape.IMAGE ->
+                ksl.app.animation.layout.LayoutShape.SQUARE, ksl.app.animation.layout.LayoutShape.IMAGE ->
                     g2.fill(java.awt.geom.Rectangle2D.Double(x, y, d.toDouble(), d.toDouble()))
-                ksl.animation.LayoutShape.TRIANGLE -> g2.fill(java.awt.Polygon(
+                ksl.app.animation.layout.LayoutShape.TRIANGLE -> g2.fill(java.awt.Polygon(
                     intArrayOf((x + d / 2.0).toInt(), x.toInt(), (x + d).toInt()),
                     intArrayOf(y.toInt(), (y + d).toInt(), (y + d).toInt()), 3))
-                ksl.animation.LayoutShape.DIAMOND -> g2.fill(java.awt.Polygon(
+                ksl.app.animation.layout.LayoutShape.DIAMOND -> g2.fill(java.awt.Polygon(
                     intArrayOf((x + d / 2.0).toInt(), (x + d).toInt(), (x + d / 2.0).toInt(), x.toInt()),
                     intArrayOf(y.toInt(), (y + d / 2.0).toInt(), (y + d).toInt(), (y + d / 2.0).toInt()), 4))
                 else -> g2.fill(java.awt.geom.Ellipse2D.Double(x, y, d.toDouble(), d.toDouble()))
@@ -2830,7 +2836,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         }.execute()
     }
 
-    private fun showDiagnosticsResult(result: Result<Pair<Boolean, Any>>, started: ksl.animation.AnimationLayout) {
+    private fun showDiagnosticsResult(result: Result<Pair<Boolean, Any>>, started: ksl.app.animation.layout.AnimationLayout) {
         val (withRun, value) = result.getOrElse { e ->
             return showDiagnostics("Could not check the layout: ${(e.cause ?: e).message}", "")
         }
@@ -2897,7 +2903,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         legendLabel.text = legendTextFor(controller.layout.value?.objectClasses ?: emptyList())
     }
 
-    private fun legendTextFor(classes: List<ksl.animation.ObjectClassDefinition>): String =
+    private fun legendTextFor(classes: List<ksl.app.animation.layout.ObjectClassDefinition>): String =
         if (classes.isEmpty()) " " else buildString {
             append("<html>Object styles: ")
             classes.joinTo(this, "&nbsp;&nbsp; ") { "<font color='${it.color}'>●</font> ${it.typeName}" }
@@ -2980,7 +2986,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
             ksl.app.animation.layout.ElementAppearance.TAKES_ASSET
         return layout.memberRefs().filter { r ->
             r.kind in takes && (r.kind != ksl.app.animation.layout.MemberKind.BACKGROUND ||
-                layout.background.getOrNull(r.name.toInt())?.kind == ksl.animation.BackgroundKind.IMAGE)
+                layout.background.getOrNull(r.name.toInt())?.kind == ksl.app.animation.layout.BackgroundKind.IMAGE)
         }
     }
 
@@ -3361,7 +3367,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     internal fun setPathFromForTest(anchor: AnchorRef) { pathFrom = anchor; refreshPathPreview() }
 
     /** Adds a free waypoint, as clicking open canvas would. */
-    internal fun addPathWaypointForTest(x: Double, y: Double) { pathWaypoints.add(ksl.animation.LayoutPoint(x, y)); refreshPathPreview() }
+    internal fun addPathWaypointForTest(x: Double, y: Double) { pathWaypoints.add(ksl.app.animation.layout.LayoutPoint(x, y)); refreshPathPreview() }
 
     /** Finishes at [to] (the double-clicked destination anchor). */
     internal fun finishPathForTest(to: AnchorRef) = onPathFinish(to)
@@ -3391,7 +3397,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     internal fun stripLayoutExtForTest(name: String): String = stripLayoutExt(name)
 
     /** The object-class legend text for the given classes — the layout-editor hint (item 7). */
-    internal fun legendTextForTest(classes: List<ksl.animation.ObjectClassDefinition>): String = legendTextFor(classes)
+    internal fun legendTextForTest(classes: List<ksl.app.animation.layout.ObjectClassDefinition>): String = legendTextFor(classes)
 
     /** Applies per-state resource images as the double-click editor's OK would (10.7). */
     internal fun setResourceImagesForTest(name: String, idle: String?, busy: String?, failed: String?, inactive: String?) {
@@ -3435,7 +3441,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     internal fun conveyorTabListForTest(): List<String> = (0 until conveyorListModel.size()).map { conveyorListModel.getElementAt(it) }
 
     /** Adds a storage spanning the given rectangle, as the Storage tool would (#15). */
-    internal fun addStorageForTest(name: String, x: Double, y: Double, w: Double, h: Double, style: ksl.animation.StorageStyle) {
+    internal fun addStorageForTest(name: String, x: Double, y: Double, w: Double, h: Double, style: ksl.app.animation.layout.StorageStyle) {
         controller.addStorage(name, x, y, w, h, style, 14.0, 30, 0, true, null); afterEdit()
     }
 
@@ -3457,7 +3463,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
 
     /** Creates the (straight) conveyor belt for [name] from its inventory structure, as the dialog would (10.5d). */
     internal fun addConveyorForTest(name: String) {
-        controller.setConveyorLayout(ksl.animation.ConveyorLayoutElement(name, straightSegmentsFor(name))); afterEdit()
+        controller.setConveyorLayout(ksl.app.animation.layout.ConveyorLayoutElement(name, straightSegmentsFor(name))); afterEdit()
     }
 
     /** Arms waypoint routing for [name]'s segment [segmentIndex] (10.5d). */

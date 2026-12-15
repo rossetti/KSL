@@ -1,7 +1,7 @@
 package ksl.examples.general.animationbundle
 
-import ksl.animation.AnimationLayout
-import ksl.animation.validateAgainst
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.validateAgainst
 import ksl.app.animation.layout.validate
 import ksl.app.settings.WorkspaceLayout
 import org.junit.jupiter.api.DisplayName

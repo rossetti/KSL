@@ -1,15 +1,15 @@
 package ksl.app.animation.replay
 
 import ksl.app.animation.layout.*
-import ksl.animation.AnchorRef
+import ksl.app.animation.layout.AnchorRef
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
 import ksl.animation.ConveyorInfo
-import ksl.animation.LayoutPoint
-import ksl.animation.LocationLayoutElement
-import ksl.animation.NetworkStationLayoutElement
-import ksl.animation.PathDefinition
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.LocationLayoutElement
+import ksl.app.animation.layout.NetworkStationLayoutElement
+import ksl.app.animation.layout.PathDefinition
 import ksl.animation.SegmentInfo
 import ksl.app.animation.io.AnimationSource
 import ksl.app.swing.animation.view.SimulationCanvas
@@ -38,7 +38,7 @@ class AutoLayoutTest {
         AnimationEvent.ResourceStateChanged(2.0, "Server", "Server_Idle", busyUnits = 0, capacity = 1)
     )
 
-    private fun model(layout: ksl.animation.AnimationLayout?) =
+    private fun model(layout: ksl.app.animation.layout.AnimationLayout?) =
         ReplayModel.build(AnimationSource(layout = layout, header = AnimationTraceHeader(), events = events))
 
     @Test

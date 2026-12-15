@@ -5,8 +5,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import ksl.animation.animationInventory
-import ksl.animation.scaffoldLayout
-import ksl.animation.validateAgainst
+import ksl.app.animation.layout.scaffoldLayout
+import ksl.app.animation.layout.validateAgainst
 import ksl.app.session.RunResult
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel

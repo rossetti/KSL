@@ -18,8 +18,8 @@
 
 package ksl.app.animation.scene
 
-import ksl.animation.GuidedPathLayoutElement
-import ksl.animation.GuidedTransporterLayoutElement
+import ksl.app.animation.layout.GuidedPathLayoutElement
+import ksl.app.animation.layout.GuidedTransporterLayoutElement
 import ksl.app.animation.layout.ElementAppearance
 import ksl.app.animation.layout.LayoutPresentation
 import ksl.app.animation.layout.MemberKind

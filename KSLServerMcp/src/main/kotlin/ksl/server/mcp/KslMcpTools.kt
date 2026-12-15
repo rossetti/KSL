@@ -53,7 +53,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
 import ksl.app.animation.web.SelfContainedHtmlExporter
 import ksl.app.animation.io.load
@@ -62,7 +62,7 @@ import ksl.app.animation.replay.AutoLayoutSource
 import ksl.app.animation.replay.buildAutoLayout
 import ksl.app.animation.replay.autoLayout
 import ksl.animation.animationInventory
-import ksl.animation.validateAgainst
+import ksl.app.animation.layout.validateAgainst
 import ksl.app.config.ModelReference
 import ksl.app.config.RunConfiguration
 import ksl.app.config.RunConfigurationJson

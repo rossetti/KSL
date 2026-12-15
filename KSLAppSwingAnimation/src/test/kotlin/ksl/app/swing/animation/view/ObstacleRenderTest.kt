@@ -1,12 +1,12 @@
 package ksl.app.swing.animation.view
 
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
-import ksl.animation.SpatialSpaceDescriptor
+import ksl.app.animation.layout.SpatialSpaceDescriptor
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
-import ksl.modeling.agent.Cell
-import ksl.modeling.agent.GridGeometrySpec
+import ksl.app.animation.layout.GridCell
+import ksl.app.animation.layout.GridGeometry
 import java.awt.image.BufferedImage
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -20,7 +20,7 @@ class ObstacleRenderTest {
             title = "Obstacles", width = 200.0, height = 200.0,
             spaces = listOf(SpatialSpaceDescriptor.Grid("floor", cols = 10, rows = 10, cellSize = 20.0)),
             spaceGeometry = listOf(
-                GridGeometrySpec("floor", cols = 10, rows = 10, blockedCells = listOf(Cell(4, 4), Cell(4, 5), Cell(5, 4)))
+                GridGeometry("floor", cols = 10, rows = 10, blockedCells = listOf(GridCell(4, 4), GridCell(4, 5), GridCell(5, 4)))
             )
         )
         val model = ReplayModel.build(AnimationSource(layout, AnimationTraceHeader(), emptyList()))

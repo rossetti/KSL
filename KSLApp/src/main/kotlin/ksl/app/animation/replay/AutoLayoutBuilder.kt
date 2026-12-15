@@ -18,20 +18,20 @@
 
 package ksl.app.animation.replay
 
-import ksl.animation.AnchorRef
+import ksl.app.animation.layout.AnchorRef
 import ksl.animation.AnimationEvent
 import ksl.animation.AnimationInventory
-import ksl.animation.AnimationLayout
-import ksl.animation.ConveyorLayoutElement
-import ksl.animation.LayoutPoint
-import ksl.animation.LocationLayoutElement
-import ksl.animation.SegmentRoute
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.ConveyorLayoutElement
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.LocationLayoutElement
+import ksl.app.animation.layout.SegmentRoute
 import ksl.animation.SpaceInfo
-import ksl.animation.SpatialSpaceDescriptor
+import ksl.app.animation.layout.SpatialSpaceDescriptor
 import ksl.animation.animationInventory
 import ksl.app.animation.io.AnimationSource
-import ksl.animation.scaffoldLayout
-import ksl.animation.PathDefinition
+import ksl.app.animation.layout.scaffoldLayout
+import ksl.app.animation.layout.PathDefinition
 import ksl.simulation.Model
 
 /**
@@ -40,7 +40,7 @@ import ksl.simulation.Model
  *    the static model scaffold (whose MDS placement is the faithful source for coordinate-free models).
  *  - [MODEL] — the static model scaffold only.
  *
- * Relocated to KSLCore so the desktop animation app and the headless server share one auto-layout builder.
+ * The desktop animation app and the headless server share this one auto-layout builder.
  */
 enum class AutoLayoutSource { AUTO, MODEL }
 

@@ -2,6 +2,7 @@ package ksl.app.swing.animation.app
 
 import ksl.animation.animationInventory
 import ksl.examples.general.animationbundle.Example15DroneDelivery
+import ksl.examples.general.animationbundle.ShippedLayouts
 import ksl.examples.general.agent.DroneDeliveryExample
 import ksl.modeling.agent.Cell
 import ksl.simulation.Model
@@ -29,17 +30,17 @@ class VoxelObstacleTest {
         // Layers collapse: a (col,row) appears once regardless of how many layers were blocked there.
         assertEquals(geom.blockedCells.size, geom.blockedCells.toSet().size, "footprint cells are unique")
 
-        // The example layout authors the flattened obstacles as a grid-geometry overlay.
-        val layout = Example15DroneDelivery.buildLayout(Example15DroneDelivery.buildModel())
-        assertTrue(layout.spaceGeometry.isNotEmpty(), "the example draws the no-fly footprint")
+        // The shipped layout carries the flattened obstacles as a grid-geometry overlay.
+        val layout = ShippedLayouts.read("Example15DroneDelivery")
+        assertTrue(layout.spaceGeometry.isNotEmpty(), "the shipped layout draws the no-fly footprint")
         assertTrue(layout.spaceGeometry.first().blockedCells.isNotEmpty())
     }
 
     @Test
-    fun `drone layout marks the depot and the delivery points (item 9)`() {
-        val layout = Example15DroneDelivery.buildLayout(Example15DroneDelivery.buildModel())
-        assertTrue(layout.stations.any { it.label?.contains("Depot") == true }, "the depot (pickup) is marked")
-        assertEquals(4, layout.stations.count { it.stationName.startsWith("drop-") },
-            "the four delivery points are marked: ${layout.stations.map { it.stationName }}")
+    fun `drone layout marks the depot and the delivery points`() {
+        val layout = ShippedLayouts.read("Example15DroneDelivery")
+        val places = layout.locations.map { it.locationName }
+        assertTrue("Depot" in places, "the depot (pickup) is marked: $places")
+        assertEquals(4, places.count { it.startsWith("Drop ") }, "the four delivery points are marked: $places")
     }
 }

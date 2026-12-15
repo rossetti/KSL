@@ -18,8 +18,6 @@
 
 package ksl.examples.general.animationbundle
 
-import ksl.animation.AnimationLayout
-import ksl.animation.animation
 import ksl.examples.general.agent.GridEpidemicExample
 import ksl.simulation.Model
 
@@ -53,34 +51,6 @@ object Example03GridEpidemic {
         m.numberOfReplications = 1
         m.lengthOfReplication = 120.0
         return m
-    }
-
-    /**
-     * Layout in **cell units**: a [GRID]×[GRID] grid space drawn 1 world-unit per cell so the agent
-     * (column, row) positions register on it, three SIR population bars below the grid, and a clock.
-     * Agent dots are sized in world units (sub-cell). (The need to hand-match the world scale to
-     * cell coordinates is itself a finding: the renderer has no grid-cell coordinate awareness yet.)
-     */
-    fun buildLayout(model: Model): AnimationLayout = model.animation {
-        title = "SIR Epidemic on a Grid (agent demo)"
-        // World is the grid (0..GRID) plus a strip below it for the SIR bars.
-        size(GRID.toDouble(), GRID + 4.0)
-        clock(0.3, 0.7)
-
-        objectClass("Person") { color = "#1f77b4"; size = 0.7 }
-
-        // SIR state coloring (8I.2): the model reports "Susceptible"/"Infected"/"Recovered" via
-        // reportAnimationState, and these recolor each agent as the epidemic progresses.
-        agentStateColor("Susceptible", "#1f77b4") // blue
-        agentStateColor("Infected", "#d62728")    // red
-        agentStateColor("Recovered", "#2ca02c")   // green
-
-        gridSpace("people", cols = GRID, rows = GRID, cellSize = 1.0, originX = 0.0, originY = 0.0)
-
-        // SIR populations as live bars, below the grid (green/red/gray); names match the model.
-        bar("NumSusceptible", 0.5, GRID + 0.6) { width = 6.0; height = 0.7; maxValue = 50.0; color = "#2ca02c"; label = "Susceptible" }
-        bar("NumInfected", 7.0, GRID + 0.6) { width = 6.0; height = 0.7; maxValue = 50.0; color = "#d62728"; label = "Infected" }
-        bar("NumRecovered", 13.5, GRID + 0.6) { width = 6.0; height = 0.7; maxValue = 50.0; color = "#7f7f7f"; label = "Recovered" }
     }
 
 }

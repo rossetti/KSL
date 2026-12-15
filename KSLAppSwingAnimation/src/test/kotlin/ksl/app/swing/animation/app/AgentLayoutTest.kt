@@ -1,6 +1,6 @@
 package ksl.app.swing.animation.app
 
-import ksl.animation.SpatialSpaceDescriptor
+import ksl.app.animation.layout.SpatialSpaceDescriptor
 import ksl.examples.general.animationbundle.Example03GridEpidemic
 import ksl.simulation.ExperimentRunParametersIfc
 import ksl.simulation.Model

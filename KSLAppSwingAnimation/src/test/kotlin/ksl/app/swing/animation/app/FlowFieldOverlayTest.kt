@@ -3,6 +3,7 @@ package ksl.app.swing.animation.app
 import ksl.animation.OverlaySpec
 import ksl.app.swing.animation.examples.AnimationDemo
 import ksl.examples.general.animationbundle.Example05PedestrianCrowd
+import ksl.examples.general.animationbundle.ShippedLayouts
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
 import kotlin.test.Test
@@ -17,7 +18,7 @@ class FlowFieldOverlayTest {
 
     private fun crowdReplay(baseName: String, overlays: OverlaySpec): ReplayModel {
         val m = Example05PedestrianCrowd.buildModel().apply { lengthOfReplication = 5.0 } // short run; field is built at init
-        val files = AnimationDemo.generate(m, Example05PedestrianCrowd.buildLayout(m), baseName = baseName, overlays = overlays)
+        val files = AnimationDemo.generate(m, ShippedLayouts.read("Example05PedestrianCrowd"), baseName = baseName, overlays = overlays)
         return ReplayModel.build(AnimationSource.load(files.layoutFile, files.traceFile))
     }
 
@@ -35,7 +36,7 @@ class FlowFieldOverlayTest {
         // Renders without error and the frame is populated (heatmap + agents).
         val files = AnimationDemo.generate(
             Example05PedestrianCrowd.buildModel().apply { lengthOfReplication = 5.0 },
-            Example05PedestrianCrowd.buildLayout(Example05PedestrianCrowd.buildModel()),
+            ShippedLayouts.read("Example05PedestrianCrowd"),
             baseName = "CrowdFFrender", overlays = OverlaySpec(flowField = true)
         )
         val image = AnimationDemo.renderFrame(files, fraction = 0.2)

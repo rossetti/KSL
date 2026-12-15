@@ -10,7 +10,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.app.animation.io.AnimationWorkspace
 import ksl.examples.general.appsupport.ManifestBundleFixtures
 import ksl.server.mcp.KslMcpTools

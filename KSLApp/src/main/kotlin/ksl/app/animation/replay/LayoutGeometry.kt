@@ -18,7 +18,8 @@
 
 package ksl.app.animation.replay
 
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.GridGeometry
 import ksl.modeling.agent.GridGeometrySpec
 
 /**
@@ -32,5 +33,5 @@ fun AnimationLayout.withSpaceGeometry(geometry: List<GridGeometrySpec>): Animati
     val present = spaces.map { it.name }.toSet()
     val have = spaceGeometry.map { it.spaceName }.toSet()
     val added = geometry.filter { it.spaceName in present && it.spaceName !in have }
-    return if (added.isEmpty()) this else copy(spaceGeometry = spaceGeometry + added)
+    return if (added.isEmpty()) this else copy(spaceGeometry = spaceGeometry + added.map(GridGeometry::fromSpec))
 }

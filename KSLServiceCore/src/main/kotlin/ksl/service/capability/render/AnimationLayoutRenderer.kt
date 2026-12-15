@@ -22,9 +22,9 @@ import ksl.app.animation.layout.LayoutView
 import ksl.app.animation.layout.ViewProjection
 import ksl.app.animation.layout.LayoutPresentation
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
-import ksl.animation.LayoutPoint
+import ksl.app.animation.layout.LayoutPoint
 import ksl.app.animation.geom.ViewTransform
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel

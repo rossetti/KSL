@@ -18,7 +18,7 @@
 
 package ksl.app.animation.scene
 
-import ksl.animation.LayoutShape
+import ksl.app.animation.layout.LayoutShape
 import ksl.app.animation.geom.BoundingBox
 import ksl.app.animation.style.RgbaColor
 

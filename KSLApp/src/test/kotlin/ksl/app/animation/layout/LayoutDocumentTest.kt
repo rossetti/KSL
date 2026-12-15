@@ -18,12 +18,6 @@
 
 package ksl.app.animation.layout
 
-import ksl.animation.AnimationLayout
-import ksl.animation.BackgroundElement
-import ksl.animation.BackgroundKind
-import ksl.animation.LayoutPoint
-import ksl.animation.QueueLayoutElement
-import ksl.animation.ResourceLayoutElement
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir

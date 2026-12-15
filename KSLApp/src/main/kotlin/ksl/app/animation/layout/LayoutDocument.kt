@@ -18,7 +18,6 @@
 
 package ksl.app.animation.layout
 
-import ksl.animation.AnimationLayout
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonObject

@@ -18,7 +18,6 @@
 
 package ksl.app.animation.layout
 
-import ksl.animation.AnimationLayout
 
 /** What is wrong with a layout's layers, areas, views, appearances or world scale. */
 enum class PresentationProblem {
@@ -126,7 +125,7 @@ fun LayoutPresentation.validate(layout: AnimationLayout): List<PresentationIssue
         }
         a.rotation?.let {
             val image = ref.kind != MemberKind.BACKGROUND ||
-                layout.background.getOrNull(ref.name.toIntOrNull() ?: -1)?.kind == ksl.animation.BackgroundKind.IMAGE
+                layout.background.getOrNull(ref.name.toIntOrNull() ?: -1)?.kind == BackgroundKind.IMAGE
             if (ref.kind !in ElementAppearance.TAKES_ROTATION || !image) notTaken("rotation")
             else if (!it.isFinite()) issue(PresentationProblem.BAD_VALUE, "$ref has rotation $it; a rotation is a number of degrees")
         }

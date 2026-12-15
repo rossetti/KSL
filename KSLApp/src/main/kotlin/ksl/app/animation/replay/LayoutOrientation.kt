@@ -18,8 +18,8 @@
 
 package ksl.app.animation.replay
 
-import ksl.animation.AnimationLayout
-import ksl.animation.LayoutPoint
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.LayoutPoint
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot

@@ -1,11 +1,11 @@
 package ksl.app.swing.animation.view
 
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
-import ksl.animation.LayoutShape
-import ksl.animation.ObjectClassDefinition
-import ksl.animation.SpatialSpaceDescriptor
+import ksl.app.animation.layout.LayoutShape
+import ksl.app.animation.layout.ObjectClassDefinition
+import ksl.app.animation.layout.SpatialSpaceDescriptor
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
 import java.awt.Color

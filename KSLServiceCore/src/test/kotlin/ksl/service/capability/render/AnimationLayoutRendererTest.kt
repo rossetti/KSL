@@ -18,35 +18,35 @@
 
 package ksl.service.capability.render
 
-import ksl.animation.AnchorRef
-import ksl.animation.AnimationLayout
-import ksl.animation.BackgroundElement
-import ksl.animation.BackgroundKind
-import ksl.animation.BarDisplayElement
-import ksl.animation.ClockDisplayElement
-import ksl.animation.ConveyorLayoutElement
+import ksl.app.animation.layout.AnchorRef
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.BackgroundElement
+import ksl.app.animation.layout.BackgroundKind
+import ksl.app.animation.layout.BarDisplayElement
+import ksl.app.animation.layout.ClockDisplayElement
+import ksl.app.animation.layout.ConveyorLayoutElement
 import ksl.animation.ElementKind
-import ksl.animation.ElementLabel
-import ksl.animation.HistogramDisplayElement
-import ksl.animation.LayoutPoint
-import ksl.animation.LayoutShape
-import ksl.animation.LocationLayoutElement
-import ksl.animation.MovableResourceLayoutElement
-import ksl.animation.NetworkEdge
-import ksl.animation.NetworkNode
-import ksl.animation.NetworkStationLayoutElement
-import ksl.animation.ObjectClassDefinition
-import ksl.animation.PathDefinition
-import ksl.animation.PlotDisplayElement
-import ksl.animation.QueueLayoutElement
-import ksl.animation.ResourceLayoutElement
-import ksl.animation.SegmentRoute
-import ksl.animation.SpatialSpaceDescriptor
-import ksl.animation.StorageLayoutElement
-import ksl.animation.SummaryDisplayElement
-import ksl.animation.ValueDisplayElement
-import ksl.modeling.agent.Cell
-import ksl.modeling.agent.GridGeometrySpec
+import ksl.app.animation.layout.ElementLabel
+import ksl.app.animation.layout.HistogramDisplayElement
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.LayoutShape
+import ksl.app.animation.layout.LocationLayoutElement
+import ksl.app.animation.layout.MovableResourceLayoutElement
+import ksl.app.animation.layout.NetworkEdge
+import ksl.app.animation.layout.NetworkNode
+import ksl.app.animation.layout.NetworkStationLayoutElement
+import ksl.app.animation.layout.ObjectClassDefinition
+import ksl.app.animation.layout.PathDefinition
+import ksl.app.animation.layout.PlotDisplayElement
+import ksl.app.animation.layout.QueueLayoutElement
+import ksl.app.animation.layout.ResourceLayoutElement
+import ksl.app.animation.layout.SegmentRoute
+import ksl.app.animation.layout.SpatialSpaceDescriptor
+import ksl.app.animation.layout.StorageLayoutElement
+import ksl.app.animation.layout.SummaryDisplayElement
+import ksl.app.animation.layout.ValueDisplayElement
+import ksl.app.animation.layout.GridCell
+import ksl.app.animation.layout.GridGeometry
 import java.awt.geom.Point2D
 import java.awt.image.BufferedImage
 import java.nio.file.Files
@@ -246,7 +246,7 @@ class AnimationLayoutRendererTest {
         labels = listOf(ElementLabel(ElementKind.RESOURCE, "server", text = "Server A")), // a name-override
         spaces = listOf(SpatialSpaceDescriptor.Continuous("floor", 0.0, 800.0, 0.0, 600.0)),
         spaceGeometry = listOf(
-            GridGeometrySpec("floor", cols = 40, rows = 30, blockedCells = listOf(Cell(2, 26), Cell(3, 26), Cell(2, 27), Cell(3, 27))),
+            GridGeometry("floor", cols = 40, rows = 30, blockedCells = listOf(GridCell(2, 26), GridCell(3, 26), GridCell(2, 27), GridCell(3, 27))),
         ),
         background = listOf(
             BackgroundElement(BackgroundKind.TEXT, points = listOf(LayoutPoint(500.0, 560.0)), text = "Zone A", color = "#654321", fontSize = 16.0),
@@ -314,7 +314,7 @@ class AnimationLayoutRendererTest {
     /** A continuous warehouse floor with grid obstacle bands (racks) + a background text label + chargers. */
     private fun warehouse(): AnimationLayout {
         val blocked = buildList {
-            for (row in listOf(8, 9, 18, 19)) for (col in 3..26) if (col !in 14..15) add(Cell(col, row))
+            for (row in listOf(8, 9, 18, 19)) for (col in 3..26) if (col !in 14..15) add(GridCell(col, row))
         }
         return AnimationLayout(
             title = "Warehouse (AGV)",
@@ -322,7 +322,7 @@ class AnimationLayoutRendererTest {
             objectClasses = listOf(ObjectClassDefinition("AGV", LayoutShape.SQUARE, "#8c564b", 1.2)),
             agentStateColors = mapOf("Idle" to "#2ca02c", "Working" to "#ff7f0e", "Charging" to "#d62728"),
             spaces = listOf(SpatialSpaceDescriptor.Continuous("floor", 0.0, 30.0, 0.0, 30.0)),
-            spaceGeometry = listOf(GridGeometrySpec("floor", cols = 30, rows = 30, blockedCells = blocked)),
+            spaceGeometry = listOf(GridGeometry("floor", cols = 30, rows = 30, blockedCells = blocked)),
             background = listOf(
                 BackgroundElement(
                     BackgroundKind.TEXT, points = listOf(LayoutPoint(1.0, 1.6)),

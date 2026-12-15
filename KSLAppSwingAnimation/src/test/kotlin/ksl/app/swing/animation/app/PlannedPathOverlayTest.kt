@@ -3,6 +3,7 @@ package ksl.app.swing.animation.app
 import ksl.animation.OverlaySpec
 import ksl.app.swing.animation.examples.AnimationDemo
 import ksl.examples.general.animationbundle.Example06WarehouseAGV
+import ksl.examples.general.animationbundle.ShippedLayouts
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
 import kotlin.test.Test
@@ -17,7 +18,7 @@ class PlannedPathOverlayTest {
 
     private fun agvReplay(baseName: String, overlays: OverlaySpec): ReplayModel {
         val m = Example06WarehouseAGV.buildModel().apply { lengthOfReplication = 30.0 }
-        val files = AnimationDemo.generate(m, Example06WarehouseAGV.buildLayout(m), baseName = baseName, overlays = overlays)
+        val files = AnimationDemo.generate(m, ShippedLayouts.read("Example06WarehouseAGV"), baseName = baseName, overlays = overlays)
         return ReplayModel.build(AnimationSource.load(files.layoutFile, files.traceFile))
     }
 
@@ -44,6 +45,6 @@ class PlannedPathOverlayTest {
 
     private fun agvFiles(baseName: String, overlays: OverlaySpec): AnimationDemo.TraceFiles {
         val m = Example06WarehouseAGV.buildModel().apply { lengthOfReplication = 30.0 }
-        return AnimationDemo.generate(m, Example06WarehouseAGV.buildLayout(m), baseName = baseName, overlays = overlays)
+        return AnimationDemo.generate(m, ShippedLayouts.read("Example06WarehouseAGV"), baseName = baseName, overlays = overlays)
     }
 }

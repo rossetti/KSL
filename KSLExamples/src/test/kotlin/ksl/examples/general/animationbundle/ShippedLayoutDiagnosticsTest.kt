@@ -1,6 +1,6 @@
 package ksl.examples.general.animationbundle
 
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.app.animation.diagnostics.LayoutDiagnostics
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.io.load

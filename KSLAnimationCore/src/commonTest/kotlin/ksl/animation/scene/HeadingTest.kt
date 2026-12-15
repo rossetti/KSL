@@ -19,17 +19,17 @@
 package ksl.app.animation.scene
 
 import ksl.animation.AnimationEvent
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.AnimationTraceHeader
 import ksl.animation.GuidedPathIntersectionDef
 import ksl.animation.GuidedPathLinkDef
 import ksl.animation.GuidedTransporterDef
-import ksl.animation.GuidedTransporterLayoutElement
-import ksl.animation.LayoutPoint
-import ksl.animation.LayoutShape
-import ksl.animation.LocationLayoutElement
-import ksl.animation.ObjectClassDefinition
-import ksl.animation.QueueLayoutElement
+import ksl.app.animation.layout.GuidedTransporterLayoutElement
+import ksl.app.animation.layout.LayoutPoint
+import ksl.app.animation.layout.LayoutShape
+import ksl.app.animation.layout.LocationLayoutElement
+import ksl.app.animation.layout.ObjectClassDefinition
+import ksl.app.animation.layout.QueueLayoutElement
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.MotionSegment
 import ksl.app.animation.replay.MotionTrack
@@ -170,7 +170,7 @@ class HeadingTest {
 
     @Test
     fun anEntityInServiceKeepsTheWayItWalkedIn() {
-        val layout = walkers.copy(resources = listOf(ksl.animation.ResourceLayoutElement("Desk", LayoutPoint(100.0, 0.0), size = 20.0)))
+        val layout = walkers.copy(resources = listOf(ksl.app.animation.layout.ResourceLayoutElement("Desk", LayoutPoint(100.0, 0.0), size = 20.0)))
         val served = walking + lines(
             """{"event":"SeizeQueued","simTime":12.0,"entityId":1,"resourceName":"Desk","queueName":"Desk:Q","amountRequested":1}""",
             """{"event":"SeizeAllocated","simTime":12.0,"entityId":1,"resourceName":"Desk","amountAllocated":1}""",

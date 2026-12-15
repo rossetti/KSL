@@ -1,8 +1,8 @@
 package ksl.examples.general.vehiclebundle
 
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.animation.animationInventory
-import ksl.animation.validateAgainst
+import ksl.app.animation.layout.validateAgainst
 import ksl.app.animation.layout.validate
 import ksl.app.settings.WorkspaceLayout
 import ksl.simulation.ExperimentRunParametersIfc

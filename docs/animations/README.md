@@ -13,6 +13,7 @@ desktop app and the MCP server.
 |---|---|
 | `layouts/<bundleId>/<modelId>.lay.toml` | The polished layouts, as they ship. Committed artifacts, one per model the bundle carries. |
 | `polish-<model>.py` | The script that produces one, from the auto-layout starting point. |
+| `inputs/` | Starting layouts a script began from when it did not begin from the auto-layout. |
 | `polishkit.py` | The mechanics the scripts share — loading, trace facts, the JSON shapes for chrome. |
 | `polishing-playbook.md` | The reusable knowledge: what goes wrong, in what order to fix it. |
 
@@ -29,16 +30,18 @@ converts it through the app's own codec, so the shipped
 form cannot drift from what the app reads. The bundle's manifest decides which models need one, so a model
 added to the bundle fails that step until it has a layout.
 
-These are **documents, not code**. A layout is deliberately not expressed in the `AnimationBuilder` DSL,
-because the DSL cannot express five of the things polishing depends on most:
+These are **documents, not code**. A layout belongs to the animation apps, not to the model: a model builds
+and runs without one, and the same model can be shown in several. The app edits a layout and saves it as a
+file; the MCP server's layout tools work on the same files. Among the things polishing depends on most are
+sections that only an edited layout carries:
 
-| Layout section | Swing editor / MCP | `AnimationBuilder` DSL |
-|---|---|---|
-| `labels` — retitle, offset, or hide a label | yes | **no** |
-| `processColors` — tint entities by current process | yes | **no** |
-| `conveyors` — authored belt routes and waypoints | yes | **no** |
-| `layers`, `areas`, `views` — a part of the system at a time, from above or from one corner | yes | **no** |
-| `appearance`, `worldScale` — how tall a thing stands and which way it is turned; metres per unit | yes | **no** |
+| Layout section | What it does |
+|---|---|
+| `labels` | retitles, offsets or hides a label |
+| `processColors` | tints entities by their current process |
+| `conveyors` | authored belt routes and waypoints |
+| `layers`, `areas`, `views` | a part of the system at a time, from above or from one corner |
+| `appearance`, `worldScale` | how tall a thing stands and which way it is turned; metres per unit |
 
 Label overrides alone account for most of the difference between a layout that is legible and one that is
 not, because a station typically attracts four labels at the same point.
@@ -89,13 +92,12 @@ sub-pixel text placement. Output goes to `build/renderer-comparison`:
 ./gradlew :KSLExamples:showcaseCapture -PmodelName=list      # everything capturable
 ```
 
-This writes three files into `-Pout`:
+This writes two files into `-Pout`:
 
 | File | What it is |
 |---|---|
 | `<name>.atf` | The captured trace. Every overlay is on — deciding which ones help is a display choice made later while polishing, and re-capturing to add one back would invalidate the polishing already done against the old trace. |
 | `<name>.lay.json` | An auto-layout starting point — **written only when absent**. Once polishing has started, that file is the work; a re-capture must not silently discard it. Delete it deliberately to start over. |
-| `<name>.dsl.lay.json` | The example's own `AnimationBuilder` layout, for comparison. It carries the author's intent (which elements matter, what they are called) where the auto-layout carries what the run actually did. |
 
 All eighteen bundle models can be captured. The tool lists them all rather than a curated subset: which
 models are worth showcasing is a judgement that changes, but which ones *can* be captured is a fact about

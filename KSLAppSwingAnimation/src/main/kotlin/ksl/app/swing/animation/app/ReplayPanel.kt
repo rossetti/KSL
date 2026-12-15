@@ -18,7 +18,7 @@
 
 package ksl.app.swing.animation.app
 
-import ksl.animation.AnimationLayout
+import ksl.app.animation.layout.AnimationLayout
 import ksl.app.animation.layout.ViewProjection
 import ksl.app.animation.layout.LayoutDocument
 import ksl.app.animation.layout.LayoutPresentation

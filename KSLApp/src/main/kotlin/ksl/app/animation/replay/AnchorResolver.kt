@@ -18,9 +18,9 @@
 
 package ksl.app.animation.replay
 
-import ksl.animation.AnchorKind
-import ksl.animation.AnimationLayout
-import ksl.animation.PathDefinition
+import ksl.app.animation.layout.AnchorKind
+import ksl.app.animation.layout.AnimationLayout
+import ksl.app.animation.layout.PathDefinition
 
 /**
  * Resolves layout anchor names to world positions and answers "is there an authored path between A and B?".

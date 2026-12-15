@@ -20,10 +20,10 @@ Every iteration below costs a render, not a simulation.
    the ones that decorate them, so later work is not invalidated by earlier work.
 4. **Re-render and look again.** Stop when nothing in the frame is unexplained.
 
-Start from the **auto-layout**, not from an example's `AnimationBuilder` layout. The auto-layout is what a
-user actually gets — it is what the desktop app's *Auto Layout* button and the MCP `auto_layout` tool both
-produce — so anything achieved from there is reproducible by them. It also mines the trace for real
-positions, flow order, mover homes and observed extent, none of which a hand-written layout knows.
+Start from the **auto-layout**. It is what a user actually gets — what the desktop app's *Auto Layout*
+button and the MCP `auto_layout` tool both produce — so anything achieved from there is reproducible by them.
+It also mines the trace for real positions, flow order, mover homes and observed extent, none of which a
+hand-written layout knows.
 
 Keep the polish as a **script that transforms the starting layout**, not as a hand-edited JSON blob. The
 script is where each change carries its reason, and it lets the layout be regenerated when the model's
