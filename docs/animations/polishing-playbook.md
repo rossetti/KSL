@@ -227,6 +227,7 @@ the floor out of the notes layer. Where a block must stay tall, the view can loo
   | `elements-overlap` | two elements drawn over one another |
   | `display-over-elements` | a bar, plot or read-out covering an element |
   | `label-overlap` | two labels on one spot (7) |
+  | `label-over-block` | a label covering a quarter or more of a resource's or a storage's block, other than that resource's own name and count |
   | `state-color` | an entity, mover or cart in a colour that means a state (8) |
   | `too-small` | the widest block under a twenty-fifth of the arrangement's width (3) |
   | `queue-too-short`, `queue-too-long` | a queue that shows fewer than it holds, or far more |

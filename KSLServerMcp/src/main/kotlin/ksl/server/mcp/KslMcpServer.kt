@@ -759,7 +759,8 @@ object KslMcpServer {
         add(
             name = "check_animation_layout",
             description = "The defects in an animation layout, judged at rest and at moments across a run: elements, " +
-                "displays or labels drawn over one another, a process that reads right to left, a queue that grows into " +
+                "displays or labels drawn over one another, a label drawn over a resource's or storage's block, a " +
+                "process that reads right to left, a queue that grows into " +
                 "its resource, starts under it, or is drawn shorter or far longer than it gets, a colour that means a " +
                 "state, a route travelled but not drawn, elements too small for the arrangement. Each finding has a " +
                 "message for the modeler and, where one can be worked out, its fix as edit_animation_layout operations, " +

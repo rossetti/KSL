@@ -92,6 +92,9 @@ enum class LayoutCheck(val id: String, val title: String) {
     /** Two labels are drawn over one another. */
     LABEL_OVERLAP("label-overlap", "labels drawn over one another"),
 
+    /** A label is drawn over a resource's or a storage's block that is not its own element's. */
+    LABEL_OVER_BLOCK("label-over-block", "a label drawn over a block"),
+
     /** Something has a colour a state already uses, so it disappears or reads as a state. */
     STATE_COLOR("state-color", "a colour that means a state"),
 
@@ -123,8 +126,8 @@ enum class LayoutCheck(val id: String, val title: String) {
  * @property check what was found
  * @property severity how much it matters
  * @property kind the kind of element concerned, in the words the layout tools use (queue, resource, storage,
- *   location, station, mover, transporter, entity type, response, clock, route), or "label" for two labels drawn
- *   over one another, or "layout" for the arrangement as a whole
+ *   location, station, mover, transporter, entity type, response, clock, route), or "label" for a label drawn
+ *   over another label or over a block, or "layout" for the arrangement as a whole
  * @property name the element's name; for a label, which label it is ("name of queue Q")
  * @property other the second element, for a defect between two (an overlap), else null
  * @property message what is wrong, in a sentence
@@ -176,6 +179,9 @@ object LayoutDiagnostics {
 
     /** The smallest overlap, in pixels each way, that counts: less is a touch, not a collision. */
     private const val OVERLAP_PX = 2.0
+
+    /** How much of a label's box a block must cover for the label to be drawn over the block. */
+    private const val LABEL_ON_BLOCK_SHARE = 0.25
 
     /** How close two colours are before one reads as the other (the weighted RGB distance). */
     private const val COLOR_CLOSE = 90.0
@@ -307,6 +313,7 @@ object LayoutDiagnostics {
             elementsOverlap()
             displayOverElements()
             labelOverlap()
+            labelOverBlock()
             stateColors()
             tooSmall()
             queueLengths()
@@ -629,6 +636,39 @@ object LayoutDiagnostics {
             }
         }
 
+        fun labelOverBlock() {
+            // A resource's or storage's own name and count are drawn on its block by design; any other label
+            // there covers what the block shows and is itself hard to read against it.
+            val blocks = resourceBlocks.map { Triple("resource", it.key, screen(it.value)) } +
+                storageBlocks.map { Triple("storage", it.key, screen(it.value)) }
+            for ((t, _) in frames) {
+                val labels = builder.labels(t ?: replay.timeRange.start, t == null)
+                    .filter { builder.shows(layout.memberRefOf(it.kind, it.name)) }
+                    // A mover's name goes where the mover goes: passing over a machine is movement, so a mover is
+                    // judged only where it rests.
+                    .filter { t == null || it.kind != ElementKind.MOVABLE_RESOURCE }
+                for (label in labels) {
+                    val box = textBox(label.text)
+                    for ((kind, name, block) in blocks) {
+                        if (kind == "resource" && label.kind == ElementKind.RESOURCE && label.name == name) continue
+                        // Two machines drawn over one another are one defect, which elements-overlap reports.
+                        if (label.kind == ElementKind.RESOURCE &&
+                            resourceBlocks[label.name]?.let { screen(it).overlaps(block, OVERLAP_PX) } == true) continue
+                        // A label's box is measured from its text, so a graze of a few pixels is not one on the block.
+                        if (box.coveredBy(block) < LABEL_ON_BLOCK_SHARE) continue
+                        val which = "${part(label)} of ${label.kind.word()} ${label.name}"
+                        val fix = if (!label.isValue && label.kind in HIDE_ORDER) LayoutFix.HideName(label.kind, label.name) else null
+                        add(
+                            LayoutCheck.LABEL_OVER_BLOCK, FindingSeverity.WARNING, "label", which,
+                            "The $which is drawn over $kind $name's block" +
+                                (if (t == null) " at rest." else " at time ${t.short()}."),
+                            fix, other = "$kind $name", time = t
+                        )
+                    }
+                }
+            }
+        }
+
         // ── colours ─────────────────────────────────────────────────────────────────────────────────────
 
         fun stateColors() {
@@ -811,6 +851,13 @@ object LayoutDiagnostics {
         fun contains(x: Double, y: Double): Boolean = x > x0 && x < x1 && y > y0 && y < y1
         fun grown(by: Double): Box = Box(x0 - by, y0 - by, x1 + by, y1 + by)
         fun union(o: Box): Box = Box(min(x0, o.x0), min(y0, o.y0), max(x1, o.x1), max(y1, o.y1))
+        /** The share of this box's area that [o] covers, from 0 to 1. */
+        fun coveredBy(o: Box): Double {
+            val w = min(x1, o.x1) - max(x0, o.x0)
+            val h = min(y1, o.y1) - max(y0, o.y0)
+            val area = (x1 - x0) * (y1 - y0)
+            return if (w <= 0.0 || h <= 0.0 || area <= 0.0) 0.0 else w * h / area
+        }
         fun overlaps(o: Box, by: Double): Boolean =
             min(x1, o.x1) - max(x0, o.x0) > by && min(y1, o.y1) - max(y0, o.y0) > by
     }
