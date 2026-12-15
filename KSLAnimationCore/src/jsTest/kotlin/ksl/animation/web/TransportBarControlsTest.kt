@@ -6,6 +6,7 @@ import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLDivElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
+import org.w3c.dom.HTMLSelectElement
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -49,6 +50,13 @@ class TransportBarControlsTest {
             assertTrue(nodes.length > 0, "the transport bar has no checkbox")
             return nodes.item(0) as HTMLInputElement
         }
+
+        fun labeled(label: String): HTMLElement =
+            container.querySelector("[aria-label='$label']") as? HTMLElement ?: error("nothing labeled \"$label\" in the bar")
+
+        fun viewPicker(): HTMLSelectElement = labeled(VIEW_PICKER) as HTMLSelectElement
+
+        fun isometricBox(): HTMLInputElement = labeled(ISOMETRIC_BOX) as HTMLInputElement
 
         fun dispose() {
             (container.parentElement as? HTMLElement)?.removeChild(container)
@@ -131,5 +139,66 @@ class TransportBarControlsTest {
     fun theBarStillOffersPlayAndASpeedControl() = withBar { f ->
         assertNotNull(f.button("Play"), "Play is the control everything else is arranged around")
         assertTrue(f.container.querySelectorAll("select").length > 0, "the speed control survives the additions")
+    }
+
+    @Test
+    fun theViewPickerListsTheWholeLayoutThenEachViewAndChoosesOne() = withBar { f ->
+        val chosen = ArrayList<Int>()
+        f.bar.bindViews(listOf("Plan", "Isometric"), shown = 1, isometric = false, onView = { chosen.add(it) }, onIsometric = {})
+
+        val picker = f.viewPicker()
+        val names = (0 until picker.options.length).map { picker.options.item(it)?.textContent }
+        assertEquals(listOf("Whole layout", "Plan", "Isometric"), names, "the same list the desktop's View picker shows")
+        assertEquals(1, picker.selectedIndex, "it opens on the view being shown")
+
+        picker.selectedIndex = 2
+        picker.dispatchEvent(org.w3c.dom.events.Event("change"))
+        assertEquals(listOf(2), chosen, "choosing a view must tell the player which")
+    }
+
+    @Test
+    fun theIsometricBoxShowsAndChangesHowTheViewIsDrawn() = withBar { f ->
+        val turned = ArrayList<Boolean>()
+        f.bar.bindViews(emptyList(), shown = 0, isometric = true, onView = {}, onIsometric = { turned.add(it) })
+
+        val box = f.isometricBox()
+        assertTrue(box.checked, "a view drawn isometric must show a ticked box")
+        box.checked = false
+        box.dispatchEvent(org.w3c.dom.events.Event("change"))
+        assertEquals(listOf(false), turned, "unticking must ask for the plan")
+
+        f.bar.showIsometric(true)
+        assertTrue(box.checked, "the box follows a view chosen in the picker")
+    }
+
+    @Test
+    fun aLayoutWithNoViewsOffersTheBoxButNoPicker() = withBar { f ->
+        f.bar.bindViews(emptyList(), shown = 0, isometric = false, onView = {}, onIsometric = {})
+        assertEquals("none", f.viewPicker().style.display, "a picker with only the whole layout in it chooses nothing")
+        assertTrue(f.isometricBox().parentElement?.let { (it as HTMLElement).style.display != "none" } ?: false,
+            "the whole layout can still be seen from the corner")
+    }
+
+    @Test
+    fun theViewControlsWaitForALoadedAnimation() = withBar { f ->
+        // Before anything is loaded there is no view to choose or to turn.
+        assertEquals("none", f.viewPicker().style.display)
+        assertEquals("none", (f.isometricBox().parentElement as HTMLElement).style.display)
+    }
+
+    @Test
+    fun onANarrowPageTheBarWrapsRatherThanRunningOffTheEdge() = withBar { f ->
+        // A phone-width page: the bar's controls are wider than the page, and a bar that cannot wrap pushed the
+        // time and the speed out of sight.
+        f.container.style.width = "300px"
+        f.bar.bindViews(listOf("Plan", "Isometric"), shown = 1, isometric = false, onView = {}, onIsometric = {})
+        val root = f.container.lastElementChild as HTMLElement
+        assertTrue(root.scrollWidth <= root.clientWidth, "the bar ran ${root.scrollWidth - root.clientWidth}px past the page")
+        assertTrue(f.bar.heightPx > 34.0, "a wrapped bar is taller, and the canvas must be sized to what it really takes")
+    }
+
+    private companion object {
+        const val VIEW_PICKER = "View to show"
+        const val ISOMETRIC_BOX = "Draw the view from above one corner"
     }
 }

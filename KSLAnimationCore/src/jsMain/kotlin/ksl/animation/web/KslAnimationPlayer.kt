@@ -18,6 +18,8 @@
 
 package ksl.animation.web
 
+import ksl.app.animation.layout.LayoutPresentation
+import ksl.app.animation.layout.LayoutView
 import ksl.app.animation.layout.ViewProjection
 import ksl.app.animation.geom.ViewTransform
 import ksl.app.animation.scene.SceneOptions
@@ -83,6 +85,7 @@ internal class KslAnimationPlayer(
     private var controller = PlaybackController()
     private var loop: AnimationLoop? = null
     private var images: ImageCache? = null
+    private var presentation = LayoutPresentation()
 
     private var zoom = 1.0
 
@@ -98,6 +101,7 @@ internal class KslAnimationPlayer(
     // notifications that do not actually change anything.
     private var lastContainerWidth = -1
     private var lastContainerHeight = -1
+    private var lastBarHeight = -1
 
     init {
         canvas.style.width = "100%"
@@ -133,12 +137,11 @@ internal class KslAnimationPlayer(
         val replay = scaffoldIfNeeded(ReplayModel.build(source), source)
         model = replay
         images = ImageCache(source.assetBase)
-        val presentation = source.presentation
-        val shown = options.view?.let { presentation.view(it) } ?: presentation.initialView()
-        val b = SceneBuilder(
-            replay, SceneOptions(showLegend = options.showLegend, showAssignments = options.showAssignments, projection = options.projection),
-            presentation = presentation, view = shown,
-        )
+        presentation = source.presentation
+        val named = options.view?.let { presentation.view(it) } ?: presentation.initialView()
+        // The page's projection is folded into the view, so the Isometric box can turn it back.
+        val shown = options.projection?.let { named.copy(projection = it) } ?: named
+        val b = sceneFor(replay, shown)
         builder = b
         // A view plays its own part of the run.
         val range = b.viewTimeRange()
@@ -162,6 +165,15 @@ internal class KslAnimationPlayer(
             zoomOut = { zoomBy(1.0 / ZOOM_STEP) },
             fit = { resetView() }
         )
+        transport?.bindViews(
+            names = presentation.views.map { it.name },
+            shown = presentation.views.indexOfFirst { it.name == shown.name } + 1,
+            isometric = shown.projection == ViewProjection.ISOMETRIC,
+            onView = { index -> (if (index <= 0) wholeLayout() else presentation.views.getOrNull(index - 1))?.let { showView(it) } },
+            onIsometric = { on ->
+                builder?.let { showView(it.view.copy(projection = if (on) ViewProjection.ISOMETRIC else ViewProjection.PLAN)) }
+            },
+        )
 
         zoom = 1.0; userPanX = 0.0; userPanY = 0.0
         resize()
@@ -171,6 +183,49 @@ internal class KslAnimationPlayer(
         loop = AnimationLoop(controller).also { it.start() }
         if (options.autoPlay) controller.play() else render(range.start)
         transport?.showTime(controller.currentTime, controller)
+    }
+
+    private fun sceneFor(replay: ReplayModel, view: LayoutView): SceneBuilder = SceneBuilder(
+        replay, SceneOptions(showLegend = options.showLegend, showAssignments = options.showAssignments),
+        presentation = presentation, view = view,
+    )
+
+    /** The view with nothing framed but the whole layout, and only the layers set invisible hidden. */
+    private fun wholeLayout(): LayoutView =
+        LayoutView("", hiddenLayers = presentation.layers.filter { !it.visible }.map { it.name })
+
+    /**
+     * Shows [shown]: the scene rebuilt for it, the clock held to its part of the run, and the view fitted afresh,
+     * since a view frames its own part of the world and the corner sees a different shape than the plan.
+     */
+    private fun showView(shown: LayoutView) {
+        val replay = model ?: return
+        val b = sceneFor(replay, shown)
+        builder = b
+        val range = b.viewTimeRange()
+        // Asked before the range is set, which pulls the time inside it: a time outside the view's part of the
+        // run starts that part from its beginning rather than at the nearer end.
+        val outside = controller.currentTime !in range
+        controller.timeRange = range
+        if (outside) controller.seek(range.start)
+        transport?.showIsometric(b.projection == ViewProjection.ISOMETRIC)
+        zoom = 1.0; userPanX = 0.0; userPanY = 0.0
+        resize()
+        transport?.showTime(controller.currentTime, controller)
+    }
+
+    /** How the scene on screen is drawn, for tests. */
+    internal fun projectionForTest(): ViewProjection? = builder?.projection
+
+    /** The playback's current time, for tests. */
+    internal fun timeForTest(): Double = controller.currentTime
+
+    /** Moves the playback to [t], for tests. */
+    internal fun seekForTest(t: Double) = controller.seek(t)
+
+    /** Stops the frame loop, so a finished test leaves nothing running. */
+    internal fun stopForTest() {
+        loop?.stop()
     }
 
     /**
@@ -204,11 +259,7 @@ internal class KslAnimationPlayer(
     // ── rendering ───────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * Sizes the backing store to the device's pixel ratio rather than to CSS pixels, so the animation is
-     * not soft on a high-density display, and re-fits the view to the world.
-     */
-    /**
-     * Re-fits whenever the *container* changes size, by any route.
+     * Re-fits whenever the *container* changes size, by any route, or the transport bar's height changes.
      *
      * A `window` resize listener only catches one of the ways that happens. A page can grow or shrink the
      * box with a class change, a collapsing sidebar, a font that arrives late, a details element opening —
@@ -219,14 +270,19 @@ internal class KslAnimationPlayer(
      * The guard is not an optimisation. `resize` draws, drawing can change layout in principle, and an
      * observer that reacts to its own effects is the classic way to get a loop the browser then reports as
      * "ResizeObserver loop completed with undelivered notifications".
+     *
+     * The bar is watched too. It wraps onto a second row when its controls outgrow a narrow page, which a longer
+     * status or time can cause with the container unchanged, and the canvas is sized to what the bar leaves.
      */
     private fun observeContainerSize() {
         val onChange: () -> Unit = {
             val w = container.clientWidth
             val h = container.clientHeight
-            if (w != lastContainerWidth || h != lastContainerHeight) {
+            val bar = transport?.element?.offsetHeight ?: 0
+            if (w != lastContainerWidth || h != lastContainerHeight || bar != lastBarHeight) {
                 lastContainerWidth = w
                 lastContainerHeight = h
+                lastBarHeight = bar
                 resize()
             }
         }
@@ -234,14 +290,19 @@ internal class KslAnimationPlayer(
         // Kotlin locals inside a js() string: what a local is called after compilation is not this file's
         // business, and a captured name that survives today can stop surviving.
         val attach = js(
-            """(function (el, fn) {
+            """(function (els, fn) {
                    if (typeof ResizeObserver === 'undefined') { window.addEventListener('resize', fn); return; }
-                   new ResizeObserver(function () { fn(); }).observe(el);
+                   var observer = new ResizeObserver(function () { fn(); });
+                   for (var i = 0; i < els.length; i++) observer.observe(els[i]);
                })"""
         )
-        attach(container, onChange)
+        attach(listOfNotNull(container, transport?.element).toTypedArray(), onChange)
     }
 
+    /**
+     * Sizes the backing store to the device's pixel ratio rather than to CSS pixels, so the animation is
+     * not soft on a high-density display, and re-fits the view to the world.
+     */
     fun resize() {
         val cssWidth = container.clientWidth.toDouble().coerceAtLeast(1.0)
         val cssHeight = (container.clientHeight.toDouble() - (transport?.heightPx ?: 0.0)).coerceAtLeast(1.0)

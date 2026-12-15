@@ -48,6 +48,9 @@ internal class TransportBar(private val container: HTMLElement) {
     private val zoomOutButton = document.createElement("button") as HTMLButtonElement
     private val zoomInButton = document.createElement("button") as HTMLButtonElement
     private val fitButton = document.createElement("button") as HTMLButtonElement
+    private val viewSelect = document.createElement("select") as HTMLSelectElement
+    private val isometricBox = document.createElement("input") as HTMLInputElement
+    private val isometricLabel = document.createElement("label") as HTMLElement
     private val timeLabel = document.createElement("span") as HTMLElement
     private val statusLabel = document.createElement("span") as HTMLElement
     private val progressFill = document.createElement("div") as HTMLDivElement
@@ -59,13 +62,24 @@ internal class TransportBar(private val container: HTMLElement) {
 
     private var view: ViewActions? = null
 
-    /** The vertical space the bar occupies, so the canvas can be sized to what is left. */
-    val heightPx: Double get() = HEIGHT
+    /** What choosing a view and turning the box do, again as callbacks. */
+    private class ViewChoices(val choose: (Int) -> Unit, val isometric: (Boolean) -> Unit)
+
+    private var viewChoices: ViewChoices? = null
+
+    /** The bar's own element, so the player can watch its size. */
+    val element: HTMLElement get() = root
+
+    /**
+     * The vertical space the bar occupies, so the canvas can be sized to what is left: one row, or more where a
+     * narrow page makes the controls wrap.
+     */
+    val heightPx: Double get() = root.offsetHeight.toDouble().takeIf { it > 0.0 } ?: HEIGHT
 
     init {
         root.setAttribute(
             "style",
-            "display:flex;align-items:center;gap:8px;height:${HEIGHT}px;" +
+            "display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-height:${HEIGHT}px;" +
                 "font:13px system-ui,-apple-system,sans-serif;color:#333;position:relative;"
         )
 
@@ -156,6 +170,21 @@ internal class TransportBar(private val container: HTMLElement) {
         zoomInButton.addEventListener("click", { view?.zoomIn?.invoke() })
         fitButton.addEventListener("click", { view?.fit?.invoke() })
 
+        // The layout's views and the Isometric box, the desktop Replay tab's View picker and checkbox. Hidden until
+        // an animation is loaded, and the picker stays hidden for a layout with no views of its own.
+        viewSelect.setAttribute("aria-label", "View to show")
+        viewSelect.title = "Show one of the layout's views: what it frames, the layers it hides and its part of the run"
+        viewSelect.setAttribute("style", "padding:2px 4px;border:1px solid #ccc;border-radius:4px;background:#fff;font:inherit;max-width:140px;")
+        viewSelect.style.display = "none"
+        viewSelect.addEventListener("change", { viewChoices?.choose?.invoke(viewSelect.selectedIndex) })
+        isometricBox.type = "checkbox"
+        isometricBox.setAttribute("aria-label", "Draw the view from above one corner")
+        isometricBox.addEventListener("change", { viewChoices?.isometric?.invoke(isometricBox.checked) })
+        isometricLabel.title = "Draw the shown view from above one corner, with things standing up, instead of from straight above"
+        isometricLabel.setAttribute("style", "display:none;align-items:center;gap:3px;color:#555;cursor:pointer;")
+        isometricLabel.appendChild(isometricBox)
+        isometricLabel.appendChild(document.createTextNode("Isometric"))
+
         timeLabel.setAttribute("style", "font-variant-numeric:tabular-nums;color:#555;min-width:96px;text-align:right;")
         statusLabel.setAttribute("style", "color:#777;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%;")
 
@@ -172,6 +201,8 @@ internal class TransportBar(private val container: HTMLElement) {
         root.appendChild(zoomOutButton)
         root.appendChild(zoomInButton)
         root.appendChild(fitButton)
+        root.appendChild(viewSelect)
+        root.appendChild(isometricLabel)
         root.appendChild(timeLabel)
         root.appendChild(speedSelect)
         root.appendChild(statusLabel)
@@ -181,6 +212,35 @@ internal class TransportBar(private val container: HTMLElement) {
     /** Supplies what −, + and Fit should do. Until this is called they are inert. */
     fun bindView(zoomIn: () -> Unit, zoomOut: () -> Unit, fit: () -> Unit) {
         view = ViewActions(zoomIn, zoomOut, fit)
+    }
+
+    /**
+     * Offers the layout's views and the Isometric box. The picker lists the whole layout first, then [names],
+     * with the entry at [shown] selected; [onView] gets the index chosen and [onIsometric] the box's new state.
+     */
+    fun bindViews(
+        names: List<String>,
+        shown: Int,
+        isometric: Boolean,
+        onView: (Int) -> Unit,
+        onIsometric: (Boolean) -> Unit,
+    ) {
+        viewChoices = ViewChoices(onView, onIsometric)
+        while (viewSelect.firstChild != null) viewSelect.removeChild(viewSelect.firstChild!!)
+        for (name in listOf(WHOLE_LAYOUT) + names) {
+            val option = document.createElement("option") as org.w3c.dom.HTMLOptionElement
+            option.textContent = name
+            viewSelect.appendChild(option)
+        }
+        viewSelect.selectedIndex = shown.coerceIn(0, names.size)
+        viewSelect.style.display = if (names.isEmpty()) "none" else ""
+        isometricLabel.style.display = "flex"
+        isometricBox.checked = isometric
+    }
+
+    /** Shows whether the view now on screen is drawn isometric, after a view was chosen. */
+    fun showIsometric(on: Boolean) {
+        isometricBox.checked = on
     }
 
     fun attachAfter(sibling: HTMLElement) {
@@ -253,6 +313,8 @@ internal class TransportBar(private val container: HTMLElement) {
     private companion object {
         const val HEIGHT = 34.0
         const val SCRUB_STEPS = 1000.0
+        /** The picker's first entry, as the desktop names it. */
+        const val WHOLE_LAYOUT = "Whole layout"
         // The offered speeds live on PlaybackController, shared with the desktop viewer.
     }
 }

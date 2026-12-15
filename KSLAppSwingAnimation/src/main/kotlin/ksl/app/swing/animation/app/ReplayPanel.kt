@@ -236,8 +236,11 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
     /** Plays the shown view's part of the run. */
     private fun applyViewTime() {
         val range = canvas.viewTimeRange() ?: return
+        // Asked before the range is set, which pulls the time inside it: a time outside the view's part of the
+        // run starts that part from its beginning rather than at the nearer end.
+        val outside = playbackController.currentTime !in range
         playbackController.timeRange = range
-        if (playbackController.currentTime !in range) playbackController.seek(range.start)
+        if (outside) playbackController.seek(range.start)
     }
 
     /** Fills the picker from the presentation, selecting the shown view, and enables what the layout has. */
@@ -718,6 +721,12 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
 
     /** The part of the run the playback covers. */
     internal fun playbackRangeForTest(): ClosedRange<Double> = playbackController.timeRange
+
+    /** The replay's current time, for tests. */
+    internal fun playbackTimeForTest(): Double = playbackController.currentTime
+
+    /** Moves the replay to [t], for tests. */
+    internal fun seekForTest(t: Double) = playbackController.seek(t)
 
     /** The layers menu's and areas menu's items and whether each is ticked. */
     internal fun layerItemsForTest(): List<Pair<String, Boolean>> =

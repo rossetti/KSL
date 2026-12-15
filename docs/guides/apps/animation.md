@@ -257,7 +257,8 @@ floor. What stands up is drawn back to front, so a nearer block hides what is be
 labels are drawn over everything. Pan, zoom, the coordinate read-out and the tooltips work as
 in the view from above. The box follows the view shown, and ticking it overrides the view.
 The Layout tab always edits from above. **Export to HTML…** writes a page that opens on the
-view as it is set, from above or isometric.
+view as it is set, from above or isometric. The page's control bar has the same view picker
+and **Isometric** box, so a reader can switch views too; so do the gallery's pages.
 
 ---
 

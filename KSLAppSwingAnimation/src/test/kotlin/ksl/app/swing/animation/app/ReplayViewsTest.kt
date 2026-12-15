@@ -79,7 +79,9 @@ class ReplayViewsTest {
                 panel.selectViewForTest(0)
                 val run = panel.playbackRangeForTest()
                 assertTrue(run.start < 10.0 && run.endInclusive > 20.0, "the whole layout plays the whole run")
+                panel.seekForTest(run.endInclusive)
                 panel.selectViewForTest(1)
+                assertEquals(10.0, panel.playbackTimeForTest(), "a view chosen after its part of the run plays it from its start, not its last frame")
                 assertEquals(listOf("Testing" to false), panel.layerItemsForTest())
                 assertTrue(panel.areaItemsForTest().any { it == "Collapse Bench" to true })
 
