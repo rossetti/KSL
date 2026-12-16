@@ -149,13 +149,13 @@ abstract class FleetVehicle @JvmOverloads constructor(
         get() = movement.positionNow.name
 
     /**
-     * How fast this vehicle travels, as most recently sampled.
+     * How fast this vehicle travels: while it is idle, exactly the velocity its next move will use.
      *
      * For a bidding rule that wants to quote a completion time rather than a distance, since a fast
-     * vehicle slightly further off finishes first and a distance-only rule cannot say so. It is the
-     * *last sampled* value rather than a distributional mean, which is exact when velocity is
-     * constant -- the usual case -- and an estimate otherwise. A bid is a quote, not a guarantee, so
-     * an estimate is the right thing here; anything drawing on it for a hard constraint should not.
+     * vehicle slightly further off finishes first and a distance-only rule cannot say so. Reading it
+     * draws nothing the vehicle would not use, so it does not change any later travel time, however
+     * often a rule reads it. While the vehicle travels it is the velocity in force, which under
+     * per-zone or per-step sampling the rest of the journey need not keep.
      */
     val nominalVelocity: Double
         get() = body.currentVelocity
@@ -298,7 +298,10 @@ abstract class FleetVehicle @JvmOverloads constructor(
     val cumulativeBlockedTime: Double
         get() = body.cumulativeBlockedTime
 
-    /** How fast it is going now, which is not the mean of its velocity distribution. */
+    /**
+     * How fast it is going now, which is not the mean of its velocity distribution; while it is idle,
+     * the velocity its next move will use.
+     */
     val currentVelocity: Double
         get() = body.currentVelocity
 

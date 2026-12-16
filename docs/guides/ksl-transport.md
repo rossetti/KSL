@@ -96,6 +96,10 @@ Each "no" is not a matter of difficulty. Under the passive paradigm there
 is nowhere to put the decision, because no object other than the asking
 entity is running.
 
+The verbs show the same split: `transportBy` carries the calling entity on
+a transporter it has claimed, while `driveTo(vehicle, destination)` moves a
+vehicle with nothing boarding it, as an agent driving its own vehicle does.
+
 If your rule is "send the nearest free vehicle" and you are content for it
 to be evaluated the moment an entity asks, the passive subsystem is
 simpler, has fewer moving parts, and gives the same answer. With one

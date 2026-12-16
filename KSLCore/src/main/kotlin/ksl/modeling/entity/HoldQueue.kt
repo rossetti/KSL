@@ -25,6 +25,9 @@ import ksl.simulation.ModelElement
 /**
  * This class is designed to hold entities that are waiting within a process.
  *
+ * Remove a waiting entity with `removeAndResume` or `removeAndImmediateResume`. The inherited
+ * `remove` and `removeNext` take it out without resuming it, so it stays suspended with nothing to
+ * resume it.
  */
 class HoldQueue @JvmOverloads constructor(
     parent: ModelElement,

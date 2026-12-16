@@ -84,8 +84,9 @@ interface MovePathIfc {
  * @param path the geometry to move through
  * @param stepSize how far apart the decision points are, in the geometry's own distance units.
  *   Ignored where the geometry cannot interpolate, since there the whole leg is one step
- * @param velocityOf how fast the vehicle is going, asked once per step so that a vehicle whose
- *   speed depends on what it is carrying answers for itself
+ * @param velocityOf how fast the vehicle is going, asked once per step, and the answer kept for that
+ *   step: the step's duration, its operating time and the credit for part of a step all use it. Asked
+ *   per step so that a vehicle whose speed depends on what it is carrying answers for itself
  * @param onJourneyEnded told whenever a journey stops, by arrival or by [halt], and told before
  *   whoever was waiting is woken. For a vehicle that keeps its own flags about whether it is moving
  */
@@ -125,6 +126,13 @@ class InterpolatedMovement @JvmOverloads constructor(
     private var plannedStep: Double = 0.0
     private var plannedTarget: LocationIfc? = null
     private var stepStartedAt: Double = Double.NaN
+
+    /**
+     * The velocity of the step in flight, as [velocityOf] answered when the step was planned; NaN
+     * before the first step of a replication.
+     */
+    var stepVelocity: Double = Double.NaN
+        private set
 
     private var myDistanceTravelled: Double = 0.0
     private var myOperatingTime: Double = 0.0
@@ -221,6 +229,7 @@ class InterpolatedMovement @JvmOverloads constructor(
         myDistanceTravelled = 0.0
         myOperatingTime = 0.0
         travelledOnLeg = 0.0
+        stepVelocity = Double.NaN
     }
 
     /**
@@ -262,8 +271,9 @@ class InterpolatedMovement @JvmOverloads constructor(
             arrive(to)
             return
         }
-        emitLegStarted(from, to)
         planNextStep()
+        // after the first step is planned, so the leg is drawn at that step's velocity
+        emitLegStarted(from, to)
     }
 
     /**
@@ -279,14 +289,15 @@ class InterpolatedMovement @JvmOverloads constructor(
     /**
      * Emits one movement per leg, from where the vehicle actually is to where it is going, the same
      * event the classic `move` verbs emit. Per leg rather than per step keeps the trace small; a
-     * renderer interpolates along the leg. A redirection or a resume starts a new leg, and so a new
+     * renderer interpolates along the leg, at the velocity of the leg's first step, which is the
+     * leg's velocity unless the vehicle draws a velocity for every step. A redirection or a resume starts a new leg, and so a new
      * event, from the position it had reached.
      */
     private fun emitLegStarted(from: LocationIfc, to: LocationIfc) {
         val mover = animatedMover ?: return
         val sink = model.animationSink
         if (!sink.isActive || !moverCaptured(mover)) return
-        val velocity = velocityOf()
+        val velocity = stepVelocity
         val duration = legLength / velocity
         val mode = when {
             mover.isReturningHome -> ksl.animation.MoverMode.RETURNING_HOME
@@ -333,7 +344,10 @@ class InterpolatedMovement @JvmOverloads constructor(
         plannedStep = if (canInterpolate) minOf(stepSize, remaining) else remaining
         plannedTarget = to
         stepStartedAt = time
-        stepEvent = schedule(this::advance, plannedStep / velocityOf())
+        val velocity = velocityOf()
+        require(velocity > 0.0) { "(${this.name}) was given a velocity of $velocity for a step; a velocity must be > 0.0." }
+        stepVelocity = velocity
+        stepEvent = schedule(this::advance, plannedStep / velocity)
     }
 
     /**
@@ -347,7 +361,7 @@ class InterpolatedMovement @JvmOverloads constructor(
         val from = legFrom ?: return
         val to = plannedTarget ?: return
         if (stepStartedAt.isNaN()) return
-        val covered = minOf(plannedStep, (time - stepStartedAt) * velocityOf())
+        val covered = minOf(plannedStep, (time - stepStartedAt) * stepVelocity)
         if (covered <= 0.0) return
         travelledOnLeg += covered
         myDistanceTravelled += covered
@@ -366,7 +380,7 @@ class InterpolatedMovement @JvmOverloads constructor(
         val from = legFrom ?: return
         travelledOnLeg += plannedStep
         myDistanceTravelled += plannedStep
-        myOperatingTime += plannedStep / velocityOf()
+        myOperatingTime += plannedStep / stepVelocity
         val fraction = (travelledOnLeg / legLength).coerceIn(0.0, 1.0)
         val next = if (fraction >= 1.0 - 1e-12) planned else path.positionAlong(from, planned, fraction)
         if (next != null) path.placeAt(next)

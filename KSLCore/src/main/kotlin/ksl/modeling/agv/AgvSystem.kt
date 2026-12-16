@@ -19,6 +19,7 @@ package ksl.modeling.agv
 
 import ksl.controls.ControlType
 import ksl.controls.KSLControl
+import ksl.controls.KSLStringControl
 import ksl.modeling.fleet.FleetSystem
 import ksl.modeling.fleet.FleetVehicle
 
@@ -117,6 +118,27 @@ open class AgvSystem @JvmOverloads constructor(
         get() = spaceSystem.deadlockDetectionEnabled
         set(value) {
             spaceSystem.deadlockDetectionEnabled = value
+        }
+
+    /**
+     * What a circular wait among the vehicles does: raise, ending the run (the default), or end only
+     * the replication in which it formed. Delegated to the guide path underneath.
+     */
+    var deadlockPolicy: ksl.modeling.guidedpath.GuidedPathDeadlockPolicy
+        get() = spaceSystem.deadlockPolicy
+        set(value) {
+            spaceSystem.deadlockPolicy = value
+        }
+
+    /** The deadlock policy by name: THROW or END_REPLICATION. */
+    @set:KSLStringControl(
+        allowedValues = ["THROW", "END_REPLICATION"],
+        comment = "What a circular wait among vehicles does"
+    )
+    var deadlockPolicyName: String
+        get() = spaceSystem.deadlockPolicyName
+        set(value) {
+            spaceSystem.deadlockPolicyName = value
         }
 
     /**

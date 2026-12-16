@@ -29,13 +29,12 @@ import ksl.simulation.ModelElement
 import ksl.utilities.random.rvariable.ConstantRV
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /**
  *  Three guided-path changes in R1.8, on a loop A to B to C to S and back to A, with a staging area at S:
  *
  *  - a cart going to the staging area that stops behind the cart already parked there is in the staging
- *    queue, which is not an obstruction;
+ *    queue, which is not an obstruction and is not counted as blocked;
  *  - the distance-based allocation rules measure a cart from the zone it holds, so a cart queued on the
  *    approach to S no longer ties with the cart at S;
  *  - an entity can be given the location it starts at, instead of starting at the first intersection
@@ -85,8 +84,10 @@ class StagingQueueAndAllocationTest {
         m.simulate()
         assertEquals(0.0, model.system.numObstructionsDetected.acrossReplicationStatistic.average, 0.0)
         assertEquals(0.0, model.system.numBlockedByIdleVehicle.acrossReplicationStatistic.average, 0.0)
-        assertTrue(model.worker.fracTimeBlocked.acrossReplicationStatistic.average > 0.5,
-            "the queued cart is still reported as blocked, which the documentation says")
+        assertEquals(TransporterState.BLOCKED, model.worker.transporterState,
+            "the queued cart still reads as blocked")
+        assertEquals(0.0, model.worker.fracTimeBlocked.acrossReplicationStatistic.average, 0.0,
+            "but its time in the staging queue is not counted as blocked")
     }
 
     /** A cart at S and a cart queued behind it; one pickup at A, chosen by [rule]. */

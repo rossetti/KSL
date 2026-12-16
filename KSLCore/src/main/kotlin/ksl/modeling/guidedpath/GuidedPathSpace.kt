@@ -279,6 +279,50 @@ open class GuidedPathSpace @JvmOverloads constructor(
             field = value
         }
 
+    /**
+     * What a circular wait does: raise, ending the run (the default), or end only the replication in
+     * which it formed.
+     *
+     * Choosing [GuidedPathDeadlockPolicy.END_REPLICATION] adds the response `TimeToDeadlock`
+     * ([timeToDeadlock]). Changed only while the model is not running.
+     */
+    var deadlockPolicy: GuidedPathDeadlockPolicy = GuidedPathDeadlockPolicy.THROW
+        set(value) {
+            require(model.isNotRunning) {
+                "The deadlock policy cannot be changed while the model is running."
+            }
+            field = value
+            if (value == GuidedPathDeadlockPolicy.END_REPLICATION && myTimeToDeadlock == null) {
+                myTimeToDeadlock = Response(this, name = "${this.name}:TimeToDeadlock")
+            }
+        }
+
+    /**
+     * The deadlock policy by name, so a scenario or an app can change it: THROW or END_REPLICATION.
+     */
+    @set:KSLStringControl(
+        allowedValues = ["THROW", "END_REPLICATION"],
+        comment = "What a circular wait among transporters does"
+    )
+    var deadlockPolicyName: String
+        get() = deadlockPolicy.name
+        set(value) {
+            deadlockPolicy = GuidedPathDeadlockPolicy.valueOf(value)
+        }
+
+    private var myTimeToDeadlock: Response? = null
+
+    /**
+     * When the replication's deadlock formed, observed once per replication when it ends, or the
+     * time the replication ended if none formed: a time measured from zero and right-censored at
+     * the replication's end. Null unless [deadlockPolicy] is, or has been, END_REPLICATION.
+     */
+    val timeToDeadlock: ResponseCIfc?
+        get() = myTimeToDeadlock
+
+    // when this replication's deadlock formed, under END_REPLICATION; NaN while none has
+    private var myDeadlockTime: Double = Double.NaN
+
     private val myDetector: DeadlockDetector = DeadlockDetector(this)
 
     // ---- what the guide path costs the executive -----------------------------------------------
@@ -327,12 +371,12 @@ open class GuidedPathSpace @JvmOverloads constructor(
     private val myNumDeadlocks = Counter(this, name = "${this.name}:NumDeadlocksDetected")
 
     /**
-     * How many circular waits were found. At most one per replication, since finding one ends it.
+     * How many circular waits were found. At most one per replication, since finding one ends the
+     * run or, under [GuidedPathDeadlockPolicy.END_REPLICATION], the replication.
      *
-     * Counted anyway, and the reason is the parameter sweep: a study that catches the exception
-     * around each replication and records the design point as infeasible needs something in the
-     * output that says which points those were. Reading it off the counter beats keeping a tally
-     * beside the run.
+     * Under END_REPLICATION its average across replications is the fraction of replications that
+     * deadlocked. Under THROW it is counted anyway, for the parameter sweep that catches the
+     * exception and records the design point as infeasible.
      */
     val numDeadlocksDetected: CounterCIfc
         get() = myNumDeadlocks
@@ -375,17 +419,25 @@ open class GuidedPathSpace @JvmOverloads constructor(
      * there is both necessary and sufficient; checking on a timer or at every event would cost in
      * proportion to the event count and find nothing extra.
      *
-     * @throws GuidedPathDeadlockException when the transporter lies on a circular wait
+     * @throws GuidedPathDeadlockException when the transporter lies on a circular wait and the
+     *   deadlock policy is THROW
      * @throws GuidedPathObstructionException when it is behind an idle transporter and the strict
      *   policy is set
      */
     internal fun transporterBlocked(transporter: GuidedTransporter) {
-        if (!deadlockDetectionEnabled) return
+        // after a deadlock has ended the replication, the rest of the event finds nothing new
+        if (!deadlockDetectionEnabled || !myDeadlockTime.isNaN()) return
         val cycle = myDetector.findCycle(transporter)
         if (cycle != null) {
             myNumDeadlocks.increment()
-            logger.error { cycle.toString() }
-            throw GuidedPathDeadlockException(cycle)
+            if (deadlockPolicy == GuidedPathDeadlockPolicy.THROW) {
+                logger.error { cycle.toString() }
+                throw GuidedPathDeadlockException(cycle)
+            }
+            logger.warn { "Replication ${model.currentReplicationNumber} ended by a deadlock: $cycle" }
+            myDeadlockTime = time
+            stopReplication("deadlock on guide path (${this.name})")
+            return
         }
         val obstruction = myDetector.findObstruction(transporter) ?: return
         myNumObstructions.increment()
@@ -411,20 +463,37 @@ open class GuidedPathSpace @JvmOverloads constructor(
 
     /**
      * True when [transporter] is waiting in a staging queue: going home or to a staging area, behind
-     * either the idle transporter at that destination or another transporter queueing for it.
+     * either the idle transporter at that destination or another transporter queueing for it. The
+     * transporter in the way is the one holding the zone awaited or, for a wait at a spur's mouth,
+     * the one that has reserved the spur.
      */
-    private fun isInStagingQueue(
+    internal fun isInStagingQueue(
         transporter: GuidedTransporter,
         seen: MutableSet<GuidedTransporter> = mutableSetOf()
     ): Boolean {
         if (!seen.add(transporter)) return false
         if (transporter.journeyPurpose != MovePurpose.HOME) return false
         val destination = transporter.currentRoute?.destination ?: return false
-        val holder = transporter.awaitedZone?.holder as? GuidedTransporter ?: return false
+        val holder = transporter.awaitedLink?.spurReservation
+            ?: transporter.awaitedZone?.holder as? GuidedTransporter
+            ?: return false
         if (isStagingQueueWait(transporter, holder)) return true
         return holder.transporterState == TransporterState.BLOCKED &&
                 holder.currentRoute?.destination === destination &&
                 isInStagingQueue(holder, seen)
+    }
+
+    /**
+     * Re-counts the fleet when a transporter that another is blocked behind is allocated or released:
+     * whether it is parked for good, and so whether those behind it are a staging queue, has changed,
+     * though nothing moved.
+     */
+    internal fun busyChanged(transporter: GuidedTransporter) {
+        val behind = myTransporters.any {
+            it.transporterState == TransporterState.BLOCKED &&
+                    (it.awaitedZone?.holder === transporter || it.awaitedLink?.spurReservation === transporter)
+        }
+        if (behind) refreshFleetCounts()
     }
 
     private val myNumMoving = TWResponse(this, name = "${this.name}:NumTransportersMoving")
@@ -435,7 +504,10 @@ open class GuidedPathSpace @JvmOverloads constructor(
 
     private val myNumBlocked = TWResponse(this, name = "${this.name}:NumTransportersBlocked")
 
-    /** How many transporters cannot claim the space ahead of them. */
+    /**
+     * How many transporters cannot claim the space ahead of them, not counting those queued for a
+     * staging area, which count as idle.
+     */
     val numTransportersBlocked: TWResponseCIfc
         get() = myNumBlocked
 
@@ -850,9 +922,15 @@ open class GuidedPathSpace @JvmOverloads constructor(
      *
      * A waiter woken this way must not assume it has arrived. [GuidedTransporter.isHalted] is what
      * distinguishes the two, and it stays set until the transporter is given a new journey.
+     *
+     * Only a driver is woken. An entity riding the transporter or waiting for it to collect it is
+     * not driving and can decide nothing about the halt, so it goes on waiting: the route is kept,
+     * and the arrival after [resumeHaltedTransporter] wakes it as any arrival does.
      */
     internal fun transporterInterrupted(transporter: GuidedTransporter) {
         val wait = transporter.journeyWait ?: return
+        // a rider, or an entity awaiting its pickup, goes on waiting
+        if (wait.kind != MovementWait.DRIVING) return
         transporter.journeyWait = null
         if (wait.waiter.myJourney === transporter) wait.waiter.myJourney = null
         wait.queue.removeAndResume(wait.waiter)
@@ -915,11 +993,17 @@ open class GuidedPathSpace @JvmOverloads constructor(
         waiter: ProcessModel.Entity,
         wait: MovementWait
     ): HoldQueue? {
+        // first, so that nothing is re-routed before it throws
+        check(!transporter.isOnRequestJourney || transporter.journeyWait?.waiter === waiter) {
+            "Transporter (${transporter.name}) is carrying or fetching (${transporter.journeyWait?.waiter?.name}) " +
+                    "and cannot be given a journey for (${waiter.name}) until that one ends. " +
+                    "Check isOnRequestJourney first."
+        }
         if (!startMove(transporter, destinationName, purpose)) return null
         val queue = holdQueueFor(wait)
         // a waiter this journey replaces no longer waits on this transporter
         transporter.journeyWait?.waiter?.let { if (it !== waiter && it.myJourney === transporter) it.myJourney = null }
-        transporter.journeyWait = JourneyWait(waiter, queue)
+        transporter.journeyWait = JourneyWait(waiter, queue, wait)
         waiter.myJourney = transporter
         return queue
     }
@@ -1045,7 +1129,13 @@ open class GuidedPathSpace @JvmOverloads constructor(
         var byPopulation = 0
         var byIdleVehicle = 0
         for (t in myTransporters) {
+            // Reclassified on every refresh, so a staging wait follows its queue: a cart behind a
+            // leader still driving in is blocked until the leader parks, and blocked again once the
+            // parked cart is sent away and until the zone frees.
+            if (t.transporterState == TransporterState.BLOCKED) t.isInStagingWait = isInStagingQueue(t)
             when {
+                t.transporterState == TransporterState.BLOCKED && t.isInStagingWait -> idle++
+
                 t.transporterState == TransporterState.BLOCKED -> {
                     blocked++
                     // Which of the three things now in a vehicle's way is in this one's. Bucketed
@@ -2058,6 +2148,7 @@ open class GuidedPathSpace @JvmOverloads constructor(
     }
 
     override fun initialize() {
+        myDeadlockTime = Double.NaN
         // Nothing is owed from the previous replication: its last instant was audited by
         // checkClosing, and the state it left is about to be thrown away.
         myUnauditedInstant = Double.NaN
@@ -2127,6 +2218,9 @@ open class GuidedPathSpace @JvmOverloads constructor(
      * other is logged at INFO, as unfinished work is. See [classifyWait].
      */
     override fun replicationEnded() {
+        if (deadlockPolicy == GuidedPathDeadlockPolicy.END_REPLICATION) {
+            myTimeToDeadlock?.value = if (myDeadlockTime.isNaN()) time else myDeadlockTime
+        }
         if (auditAtReplicationEnd) {
             myInvariantChecker.checkClosing(myUnauditedInstant)
         }
@@ -2145,7 +2239,8 @@ open class GuidedPathSpace @JvmOverloads constructor(
         // a transporter waiting in a staging queue at the end of a run is where the staging rule put it
         val waiting = blockedTransporters.filterNot { isInStagingQueue(it) }.map { it to classifyWait(it) }
         val (stalled, queueing) = waiting.partition { (_, kind) -> kind.looksStalled }
-        if (stalled.isNotEmpty()) {
+        // a deadlock that ended the replication has already been reported, when it formed
+        if (stalled.isNotEmpty() && myDeadlockTime.isNaN()) {
             logger.warn {
                 // Named by whatever the element actually is, so an active model's diagnostic does
                 // not tell its reader to look for a transport system that is not in the model.

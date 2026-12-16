@@ -256,8 +256,9 @@ class PaintingFlowLineCrossCheckTest {
      *  the staging area, and prints both against the single figure the reference implementation
      *  reports.
      *
-     *  Neither piece needs an instrument that does not already exist. Travelling and blocked time
-     *  are exhaustive of everything except loading, unloading, and standing still, and the time a
+     *  Neither piece needs an instrument that does not already exist. Travelling, blocked time and
+     *  time queued for the staging area are exhaustive of everything except loading, unloading, and
+     *  standing still, and the time a
      *  vehicle spends travelling *on a job* -- empty out and loaded back, blocking included,
      *  because a journey's elapsed time contains its own blocking -- is what each part reports as
      *  its transfer time less the four minutes per leg of loading and unloading. The remainder is
@@ -268,7 +269,8 @@ class PaintingFlowLineCrossCheckTest {
         val vehicles = shop.transportSystem.transporters
         val travelAndBlock = vehicles.sumOf {
             it.fracTimeMoving.acrossReplicationStatistic.average +
-                    it.fracTimeBlocked.acrossReplicationStatistic.average
+                    it.fracTimeBlocked.acrossReplicationStatistic.average +
+                    it.fracTimeInStagingQueue.acrossReplicationStatistic.average
         } / vehicles.size
         val loadUnloadPerPart =
             LEGS_PER_PART * 2.0 * PaintingFlowLineWithAgvs.LOAD_UNLOAD_MINUTES
@@ -348,11 +350,13 @@ class PaintingFlowLineCrossCheckTest {
 
         // The claim the KDoc rests on, asserted rather than only described: the two fleets are
         // committed for nearly the same share of the horizon, and differ in how that time is
-        // classified. The reference implementation counts the trip to the staging area as busy; this subsystem does not.
+        // classified. The reference implementation counts the trip to the staging area, and the wait in
+        // its queue, as busy; this subsystem does not.
         val vehicles = shop.transportSystem.transporters
         val travelAndBlock = vehicles.sumOf {
             it.fracTimeMoving.acrossReplicationStatistic.average +
-                    it.fracTimeBlocked.acrossReplicationStatistic.average
+                    it.fracTimeBlocked.acrossReplicationStatistic.average +
+                    it.fracTimeInStagingQueue.acrossReplicationStatistic.average
         } / vehicles.size
         val onJobs = (shop.transferTime.acrossReplicationStatistic.average -
                 LEGS_PER_PART * 2.0 * PaintingFlowLineWithAgvs.LOAD_UNLOAD_MINUTES) *

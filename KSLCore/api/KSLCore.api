@@ -7990,6 +7990,8 @@ public class ksl/modeling/agv/AgvSystem : ksl/modeling/fleet/FleetSystem {
 	public final fun getCollectLinkStatistics ()Z
 	public final fun getCollectZoneStatistics ()Z
 	public final fun getDeadlockDetectionEnabled ()Z
+	public final fun getDeadlockPolicy ()Lksl/modeling/guidedpath/GuidedPathDeadlockPolicy;
+	public final fun getDeadlockPolicyName ()Ljava/lang/String;
 	public final fun getEventsPerZoneTraversal ()Lksl/modeling/variable/ResponseCIfc;
 	public final fun getNetwork ()Lksl/modeling/guidedpath/GuidedPathNetwork;
 	public final fun getNumDeadlocksDetected ()Lksl/modeling/variable/CounterCIfc;
@@ -8011,6 +8013,8 @@ public class ksl/modeling/agv/AgvSystem : ksl/modeling/fleet/FleetSystem {
 	public final fun setCollectLinkStatistics (Z)V
 	public final fun setCollectZoneStatistics (Z)V
 	public final fun setDeadlockDetectionEnabled (Z)V
+	public final fun setDeadlockPolicy (Lksl/modeling/guidedpath/GuidedPathDeadlockPolicy;)V
+	public final fun setDeadlockPolicyName (Ljava/lang/String;)V
 	public final fun setStrictObstructionPolicy (Z)V
 	protected fun spaceHeldBy (Lksl/modeling/fleet/FleetVehicle;)Ljava/lang/String;
 	protected fun substrateReporting (Z)V
@@ -10498,9 +10502,15 @@ public abstract interface class ksl/modeling/entity/KSLProcessBuilder {
 	public static synthetic fun move$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/MovableResource;Lksl/modeling/spatial/LocationIfc;DILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun move$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/MovableResourceWithQ;Lksl/modeling/spatial/LocationIfc;DILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun move$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/SpatialElementIfc;Lksl/modeling/spatial/LocationIfc;DILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public fun moveTo (Ljava/lang/String;DILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun moveTo (Ljava/lang/String;ILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun moveTo (Ljava/lang/String;Lksl/utilities/GetValueIfc;ILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun moveTo (Lksl/modeling/spatial/LocationIfc;DILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun moveTo (Lksl/modeling/spatial/LocationIfc;ILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun moveTo (Lksl/modeling/spatial/LocationIfc;Lksl/utilities/GetValueIfc;ILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun moveTo$default (Lksl/modeling/entity/KSLProcessBuilder;Ljava/lang/String;DILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun moveTo$default (Lksl/modeling/entity/KSLProcessBuilder;Ljava/lang/String;ILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun moveTo$default (Lksl/modeling/entity/KSLProcessBuilder;Ljava/lang/String;Lksl/utilities/GetValueIfc;ILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun moveTo$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/LocationIfc;DILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun moveTo$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/LocationIfc;ILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun moveTo$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/LocationIfc;Lksl/utilities/GetValueIfc;ILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
@@ -10723,9 +10733,15 @@ public final class ksl/modeling/entity/KSLProcessBuilder$DefaultImpls {
 	public static synthetic fun move$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/MovableResource;Lksl/modeling/spatial/LocationIfc;DILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun move$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/MovableResourceWithQ;Lksl/modeling/spatial/LocationIfc;DILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun move$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/SpatialElementIfc;Lksl/modeling/spatial/LocationIfc;DILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static fun moveTo (Lksl/modeling/entity/KSLProcessBuilder;Ljava/lang/String;DILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun moveTo (Lksl/modeling/entity/KSLProcessBuilder;Ljava/lang/String;ILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun moveTo (Lksl/modeling/entity/KSLProcessBuilder;Ljava/lang/String;Lksl/utilities/GetValueIfc;ILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun moveTo (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/LocationIfc;DILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun moveTo (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/LocationIfc;ILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun moveTo (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/LocationIfc;Lksl/utilities/GetValueIfc;ILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun moveTo$default (Lksl/modeling/entity/KSLProcessBuilder;Ljava/lang/String;DILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun moveTo$default (Lksl/modeling/entity/KSLProcessBuilder;Ljava/lang/String;ILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun moveTo$default (Lksl/modeling/entity/KSLProcessBuilder;Ljava/lang/String;Lksl/utilities/GetValueIfc;ILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun moveTo$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/LocationIfc;DILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun moveTo$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/LocationIfc;ILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun moveTo$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/LocationIfc;Lksl/utilities/GetValueIfc;ILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
@@ -12540,7 +12556,9 @@ public class ksl/modeling/fleet/FreePathVehicle : ksl/modeling/fleet/FleetVehicl
 	protected fun failureInterruption (ID)Lksl/modeling/fleet/Interruption$Failed;
 	public final fun getFleet ()Lksl/modeling/fleet/FreePathFleet;
 	public final fun getResource ()Lksl/modeling/spatial/MovableResource;
+	public final fun getVelocitySampling ()Lksl/modeling/spatial/FreePathVelocitySampling;
 	protected fun outOfChargeInterruption ()Lksl/modeling/fleet/Interruption$OutOfCharge;
+	public final fun setVelocitySampling (Lksl/modeling/spatial/FreePathVelocitySampling;)V
 	protected fun towJourney (Ljava/lang/String;Lksl/modeling/entity/ProcessModel$Entity;)Lksl/modeling/entity/HoldQueue;
 }
 
@@ -13230,6 +13248,14 @@ public final class ksl/modeling/guidedpath/GuidedPathAnimationEmitter {
 	public fun <init> (Lksl/modeling/guidedpath/GuidedPathSpace;)V
 }
 
+public final class ksl/modeling/guidedpath/GuidedPathDeadlockPolicy : java/lang/Enum {
+	public static final field END_REPLICATION Lksl/modeling/guidedpath/GuidedPathDeadlockPolicy;
+	public static final field THROW Lksl/modeling/guidedpath/GuidedPathDeadlockPolicy;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lksl/modeling/guidedpath/GuidedPathDeadlockPolicy;
+	public static fun values ()[Lksl/modeling/guidedpath/GuidedPathDeadlockPolicy;
+}
+
 public final class ksl/modeling/guidedpath/GuidedPathNetwork : ksl/modeling/spatial/SpatialModel, ksl/modeling/spatial/FleetSpaceIfc {
 	public static final field Companion Lksl/modeling/guidedpath/GuidedPathNetwork$Companion;
 	public static final fun builder (Ljava/lang/String;)Lksl/modeling/guidedpath/GuidedPathNetwork$Builder;
@@ -13336,6 +13362,8 @@ public class ksl/modeling/guidedpath/GuidedPathSpace : ksl/simulation/ModelEleme
 	public final fun getCollectLinkStatistics ()Z
 	public final fun getCollectZoneStatistics ()Z
 	public final fun getDeadlockDetectionEnabled ()Z
+	public final fun getDeadlockPolicy ()Lksl/modeling/guidedpath/GuidedPathDeadlockPolicy;
+	public final fun getDeadlockPolicyName ()Ljava/lang/String;
 	public final fun getDrivingHoldQ ()Lksl/modeling/queue/QueueCIfc;
 	public final fun getEventsPerZoneTraversal ()Lksl/modeling/variable/ResponseCIfc;
 	public final fun getIntersectionCoverage ()Ljava/util/Map;
@@ -13365,6 +13393,7 @@ public class ksl/modeling/guidedpath/GuidedPathSpace : ksl/simulation/ModelEleme
 	public final fun getRouteLengthPerTransport ()Lksl/modeling/variable/ResponseCIfc;
 	public final fun getStrictObstructionPolicy ()Z
 	public final fun getTimeToCloseZones ()Lksl/modeling/variable/ResponseCIfc;
+	public final fun getTimeToDeadlock ()Lksl/modeling/variable/ResponseCIfc;
 	public final fun getTransportBlockedTime ()Lksl/modeling/variable/ResponseCIfc;
 	public final fun getTransporters ()Ljava/util/List;
 	public final fun getWaitingRequests ()Ljava/util/List;
@@ -13395,6 +13424,8 @@ public class ksl/modeling/guidedpath/GuidedPathSpace : ksl/simulation/ModelEleme
 	public final fun setCollectLinkStatistics (Z)V
 	public final fun setCollectZoneStatistics (Z)V
 	public final fun setDeadlockDetectionEnabled (Z)V
+	public final fun setDeadlockPolicy (Lksl/modeling/guidedpath/GuidedPathDeadlockPolicy;)V
+	public final fun setDeadlockPolicyName (Ljava/lang/String;)V
 	public final fun setStrictObstructionPolicy (Z)V
 	public final fun setZoneContentionRule (Lksl/modeling/guidedpath/rules/ZoneContentionRuleIfc;)V
 	public final fun setZoneContentionRuleName (Ljava/lang/String;)V
@@ -13484,9 +13515,11 @@ public final class ksl/modeling/guidedpath/GuidedTransporter : ksl/modeling/enti
 	public final fun getCoveredZones ()Ljava/util/List;
 	public final fun getCurrentLocation ()Lksl/modeling/spatial/LocationIfc;
 	public final fun getCurrentRoute ()Lksl/modeling/guidedpath/routing/Route;
+	public final fun getCurrentVelocity ()D
 	public fun getDistanceTravelled ()D
 	public fun getFracTimeAtCapacity ()Lksl/modeling/variable/TWResponseCIfc;
 	public fun getFracTimeBlocked ()Lksl/modeling/variable/TWResponseCIfc;
+	public final fun getFracTimeInStagingQueue ()Lksl/modeling/variable/TWResponseCIfc;
 	public fun getFracTimeMoving ()Lksl/modeling/variable/TWResponseCIfc;
 	public fun getFracTimeMovingEmpty ()Lksl/modeling/variable/TWResponseCIfc;
 	public fun getFracTimeTransporting ()Lksl/modeling/variable/TWResponseCIfc;
@@ -13499,6 +13532,7 @@ public final class ksl/modeling/guidedpath/GuidedTransporter : ksl/modeling/enti
 	public fun getLoadCapacity ()I
 	public fun getLoadsPerLoadedMove ()Lksl/modeling/variable/ResponseCIfc;
 	public fun getManifest ()Ljava/util/List;
+	public fun getNumBusy ()I
 	public fun getNumLoadsAboard ()I
 	public fun getNumLoadsAboardResponse ()Lksl/modeling/variable/TWResponseCIfc;
 	public fun getNumTimesBlocked ()Lksl/modeling/variable/CounterCIfc;
@@ -13519,6 +13553,7 @@ public final class ksl/modeling/guidedpath/GuidedTransporter : ksl/modeling/enti
 	public fun isDispatchable ()Z
 	public fun isHalted ()Z
 	public fun isMoving ()Z
+	public final fun isOnRequestJourney ()Z
 	public final fun isPermanentlyStationary ()Z
 	public fun isReachable (Lksl/modeling/spatial/LocationIfc;)Z
 	public fun isUnderTow ()Z
@@ -14876,6 +14911,14 @@ public abstract interface class ksl/modeling/spatial/FleetSpaceIfc {
 	public abstract fun requireLocation (Ljava/lang/String;)Lksl/modeling/spatial/LocationIfc;
 }
 
+public final class ksl/modeling/spatial/FreePathVelocitySampling : java/lang/Enum {
+	public static final field PER_MOVE Lksl/modeling/spatial/FreePathVelocitySampling;
+	public static final field PER_STEP Lksl/modeling/spatial/FreePathVelocitySampling;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lksl/modeling/spatial/FreePathVelocitySampling;
+	public static fun values ()[Lksl/modeling/spatial/FreePathVelocitySampling;
+}
+
 public final class ksl/modeling/spatial/FurthestMovableResourceAllocationRule : ksl/modeling/spatial/MovableResourceAllocationRuleIfc {
 	public fun <init> ()V
 	public fun selectMovableResourceForAllocation (Lksl/modeling/spatial/LocationIfc;Ljava/util/List;)Lksl/modeling/spatial/MovableResource;
@@ -14939,6 +14982,7 @@ public final class ksl/modeling/spatial/InterpolatedMovement : ksl/simulation/Mo
 	public final fun getDistanceTravelled ()D
 	public final fun getOperatingTime ()D
 	public final fun getStepSize ()D
+	public final fun getStepVelocity ()D
 	public final fun getTravelQ ()Lksl/modeling/entity/HoldQueue;
 	public final fun halt ()V
 	public final fun isHalted ()Z
@@ -14983,7 +15027,9 @@ public class ksl/modeling/spatial/MovableResource : ksl/modeling/entity/Resource
 	public fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/spatial/LocationIfc;Lksl/utilities/random/rvariable/RVariableIfc;Ljava/lang/String;)V
 	public fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/spatial/LocationIfc;Lksl/utilities/random/rvariable/RVariableIfc;Ljava/lang/String;D)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/spatial/LocationIfc;Lksl/utilities/random/rvariable/RVariableIfc;Ljava/lang/String;DILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	protected fun afterReplication ()V
 	public fun attachObserver (Lksl/utilities/observers/ObserverIfc;)V
+	protected fun beforeExperiment ()V
 	public fun beginTravelTo (Lksl/modeling/spatial/LocationIfc;Lksl/modeling/spatial/MovePurpose;Lksl/modeling/entity/ProcessModel$Entity;)Lksl/modeling/entity/HoldQueue;
 	public fun countObservers ()I
 	public fun detachAllObservers ()V
@@ -14992,6 +15038,7 @@ public class ksl/modeling/spatial/MovableResource : ksl/modeling/entity/Resource
 	public fun distanceTo (Lksl/modeling/spatial/SpatialElementIfc;)D
 	public fun getCapacity ()I
 	public fun getCurrentLocation ()Lksl/modeling/spatial/LocationIfc;
+	public final fun getCurrentVelocity ()D
 	public fun getDistanceTravelled ()D
 	public fun getFracTimeMoving ()Lksl/modeling/variable/TWResponseCIfc;
 	public fun getFracTimeMovingEmpty ()Lksl/modeling/variable/TWResponseCIfc;
@@ -15019,6 +15066,7 @@ public class ksl/modeling/spatial/MovableResource : ksl/modeling/entity/Resource
 	public final fun getStepSize ()D
 	public fun getVelocity ()Lksl/utilities/GetValueIfc;
 	public fun getVelocityRV ()Lksl/modeling/variable/RandomVariableCIfc;
+	public final fun getVelocitySampling ()Lksl/modeling/spatial/FreePathVelocitySampling;
 	public final fun halt ()V
 	public final fun homeQStatistics (Z)V
 	protected fun initialize ()V
@@ -15044,6 +15092,7 @@ public class ksl/modeling/spatial/MovableResource : ksl/modeling/entity/Resource
 	public fun setInitialLocation (Lksl/modeling/spatial/LocationIfc;)V
 	public fun setMoving (Z)V
 	public final fun setStepSize (D)V
+	public final fun setVelocitySampling (Lksl/modeling/spatial/FreePathVelocitySampling;)V
 }
 
 public final class ksl/modeling/spatial/MovableResource$Companion {
@@ -15386,7 +15435,9 @@ public abstract class ksl/modeling/spatial/SpatialModel : ksl/utilities/observer
 	public final fun isTracking (Lksl/modeling/spatial/SpatialElementIfc;)Z
 	public final fun isValid (Lksl/modeling/spatial/LocationIfc;)Z
 	public final fun isValid (Lksl/modeling/spatial/SpatialElementIfc;)Z
+	public fun location (Ljava/lang/String;)Lksl/modeling/spatial/LocationIfc;
 	public fun pathWaypoints (Lksl/modeling/spatial/LocationIfc;Lksl/modeling/spatial/LocationIfc;)Ljava/util/List;
+	public fun requireLocation (Ljava/lang/String;)Lksl/modeling/spatial/LocationIfc;
 	public abstract fun setDefaultLocation (Lksl/modeling/spatial/LocationIfc;)V
 	public final fun setDefaultVelocity (Lksl/utilities/GetValueIfc;)V
 	protected final fun setLocationCount (I)V

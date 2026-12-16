@@ -92,8 +92,14 @@ open class MovableResource @JvmOverloads constructor(
     protected val myVelocity: RandomVariable = RandomVariable(this, defaultVelocity, name = "${this.name}:VelocityRV")
     override val velocityRV: RandomVariableCIfc
         get() = myVelocity
+    private val myVelocityDraw = HeldVelocityDraw(myVelocity, "Movable resource ${this.name}")
+
+    /**
+     * The velocity source the `move` verbs draw from: the velocity random variable, through a one-value
+     * buffer, so that reading [currentVelocity] first does not change the velocity a move gets.
+     */
     override val velocity: GetValueIfc
-        get() = myVelocity
+        get() = myVelocityDraw
 
     override var isMoving: Boolean
         get() = mySpatialElement.isMoving
@@ -328,9 +334,51 @@ open class MovableResource @JvmOverloads constructor(
      */
     internal var towVelocity: Double? = null
 
+    /**
+     * How often the velocity is drawn for a journey through the seam: once per journey, the default,
+     * or once per step. The `move` verbs draw once per move whatever this says.
+     */
+    var velocitySampling: FreePathVelocitySampling = FreePathVelocitySampling.PER_MOVE
+        set(value) {
+            require(model.isNotRunning) {
+                "The velocity sampling policy of (${this.name}) cannot be changed while the model is running."
+            }
+            field = value
+        }
+
+    // The velocity of the seam journey under way, under PER_MOVE. Taken on the journey's first step,
+    // so a journey that turns out to be already there draws nothing; kept across a halt and its resume,
+    // whether by resumeHalted or by commanding the same destination again; forgotten at arrival and
+    // when a new journey or a redirection is commanded.
+    private var myJourneyVelocity = Double.NaN
+
+    private fun nextStepVelocity(): Double = when (velocitySampling) {
+        FreePathVelocitySampling.PER_MOVE ->
+            if (myJourneyVelocity.isNaN()) myVelocityDraw.take().also { myJourneyVelocity = it }
+            else myJourneyVelocity
+
+        FreePathVelocitySampling.PER_STEP -> myVelocityDraw.take()
+    }
+
     private val myMovement: InterpolatedMovement = InterpolatedMovement(
-        this, FreePath(), stepSize, { towVelocity ?: myVelocity.value }, { endOfSeamJourney() }
+        this, FreePath(), stepSize, { towVelocity ?: nextStepVelocity() }, { endOfSeamJourney() }
     )
+
+    /**
+     * The resource's velocity: the tow's while it is towed; the journey's under
+     * [FreePathVelocitySampling.PER_MOVE], from its first step until it arrives, halted or not; the
+     * step's while it travels under [FreePathVelocitySampling.PER_STEP]; otherwise the velocity its
+     * next move will use.
+     *
+     * Reading it never changes which velocity a move gets, so a dispatching rule may quote a
+     * completion time from it as often as it likes.
+     */
+    val currentVelocity: Double
+        get() = towVelocity ?: when {
+            !myJourneyVelocity.isNaN() -> myJourneyVelocity
+            myMovement.isTravelling && !myMovement.stepVelocity.isNaN() -> myMovement.stepVelocity
+            else -> myVelocityDraw.peek()
+        }
 
     /** Where a waiter suspends while this resource is under way, for whoever needs to find it. */
     internal val travelQueue: ksl.modeling.entity.HoldQueue
@@ -392,6 +440,9 @@ open class MovableResource @JvmOverloads constructor(
         waiter: ProcessModel.Entity
     ): HoldQueue? {
         if (!myMovement.isTravelling) myLivePosition = mySpatialElement.currentLocation
+        // a new journey, or a redirection, takes a new velocity at its first step; a command to the
+        // destination of the journey under way, halted or not, continues that journey and keeps it
+        if (myMovement.destination !== destination) myJourneyVelocity = Double.NaN
         val q = myMovement.beginTravelTo(destination, waiter) ?: return null
         isMoving = true
         // Loaded-ness is read from what the resource is doing rather than from what the caller
@@ -414,7 +465,15 @@ open class MovableResource @JvmOverloads constructor(
      */
     fun halt() = myMovement.halt()
 
-    override fun resumeHalted() = myMovement.resumeHalted()
+    override fun resumeHalted() {
+        if (!myMovement.isHalted) return
+        myMovement.resumeHalted()
+        // the halt ended the journey's moving flags; it is under way again
+        if (myMovement.isTravelling) {
+            isMoving = true
+            isMovingEmpty = !isTransporting
+        }
+    }
 
     /** How far this resource has travelled this replication, however it was moved. Never decreases. */
     override val distanceTravelled: Double
@@ -446,6 +505,22 @@ open class MovableResource @JvmOverloads constructor(
         mySpatialElement.currentLocation = myLivePosition
         isMoving = false
         isMovingEmpty = false
+        // a halted journey keeps its velocity for the resume
+        if (!myMovement.isHalted) myJourneyVelocity = Double.NaN
+    }
+
+    override fun beforeExperiment() {
+        super.beforeExperiment()
+        // a velocity read before the run came from a stream the experiment is about to reset
+        myVelocityDraw.clear()
+    }
+
+    override fun afterReplication() {
+        super.afterReplication()
+        // after the replication, not at initialization, so that a peek made while another element
+        // initializes is the velocity the first move uses
+        myVelocityDraw.clear()
+        myJourneyVelocity = Double.NaN
     }
 
 
