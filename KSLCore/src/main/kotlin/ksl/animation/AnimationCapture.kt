@@ -58,9 +58,12 @@ import java.nio.file.Path
  *
  *  Lifecycle (all on the simulation thread, via a [ModelElementObserver] on the model):
  *   - `beforeExperiment` emits [AnimationEvent.ExperimentStarted]
- *   - `beforeReplication` calls `sink.onReplicationStart` then emits [AnimationEvent.ReplicationStarted]
+ *   - `beforeReplication` calls `sink.onReplicationStart`, emits [AnimationEvent.ReplicationStarted], then an
+ *     [AnimationEvent.SpatialModelDefined] for each spatial model the model's elements use
  *   - `afterReplication` emits [AnimationEvent.ReplicationEnded] then `sink.onReplicationEnd` (flush)
  *   - `afterExperiment` emits [AnimationEvent.ExperimentEnded] then `sink.onExperimentEnd` (drain/flush)
+ *   - [close], after a run that threw (so `afterExperiment` never ran), drains the sink the same way and
+ *     writes [AnimationEvent.RunEndedAbnormally] last
  *
  * @param model the model to capture
  * @param output the destination writer; its header is written on construction and it is closed by [close]
@@ -90,6 +93,16 @@ class AnimationCapture(
     enum class Mode { MEMORY, ASYNC }
 
     private var observer: ModelElementObserver? = null
+
+    /** Set when the experiment starts and when it ends, so [close] can tell a run that threw. */
+    private var experimentStarted = false
+    private var experimentEnded = false
+
+    /** Set by the first [close]; a later call does nothing. */
+    private var closed = false
+
+    /** The sink chain this capture installed on the model; [close] drains and releases this one only. */
+    private var installedSink: AnimationSink = NullAnimationSink
 
     /** Undo actions for every emitter registered in [registerEmitters], run on [close]. */
     private val unregisterActions = mutableListOf<() -> Unit>()
@@ -137,6 +150,7 @@ class AnimationCapture(
             sink = CaptureSpecSink(sink, captureSpec)
         }
         model.animationSink = sink
+        installedSink = sink
 
         val obs = LifecycleObserver(model)
         model.attachModelElementObserver(obs)
@@ -234,16 +248,32 @@ class AnimationCapture(
     /**
      * Runs every emitter undo action, detaches the lifecycle observer, restores the model's null
      * sink, and closes the [output] writer. Idempotent: a second call is a no-op.
+     *
+     * If the experiment started but did not end (the run threw), it first writes what the sink
+     * holds, so the trace keeps the run up to the failure in either [Mode], and then writes
+     * [AnimationEvent.RunEndedAbnormally] as the trace's last line. A run that ends normally, or a
+     * capture closed before any run, writes no such event.
      */
     override fun close() {
+        if (closed) return
+        closed = true
         unregisterActions.forEach { runCatching { it() } }
         unregisterActions.clear()
         agentCoordinators.clear()
         observer?.let { model.detachModelElementObserver(it) }
         observer = null
-        // The sink's onExperimentEnd already ran in afterExperiment (drains async, flushes any
-        // trailing memory-buffered events); now release the model's sink and close the writer.
-        model.animationSink = NullAnimationSink
+        if (experimentStarted && !experimentEnded) {
+            // The run threw, so afterExperiment never ran: flush a MEMORY buffer, or drain the ASYNC
+            // queue and join its writer thread, before the marker and the writer close. Every wrapping
+            // sink forwards onExperimentEnd to the base sink.
+            runCatching { installedSink.onExperimentEnd() }
+            runCatching {
+                output.write(AnimationEvent.RunEndedAbnormally(model.time, model.currentReplicationNumber))
+            }
+        }
+        // On a normal run the sink's onExperimentEnd already ran in afterExperiment; now release the
+        // model's sink, unless another capture has since installed its own, and close the writer.
+        if (model.animationSink === installedSink) model.animationSink = NullAnimationSink
         output.close()
     }
 
@@ -262,6 +292,8 @@ class AnimationCapture(
         }
 
         override fun beforeExperiment(modelElement: ModelElement) {
+            experimentStarted = true
+            experimentEnded = false
             emit(AnimationEvent.ExperimentStarted(model.time, model.experimentName, model.numberOfReplications))
         }
 
@@ -269,6 +301,8 @@ class AnimationCapture(
             val r = model.currentReplicationNumber
             model.animationSink.onReplicationStart(r) // set capture state before emitting markers
             emit(AnimationEvent.ReplicationStarted(model.time, r))
+            // Say what the moves' coordinates are, before any move is made.
+            for (event in spatialModelDefinitions(model, model.time)) model.animationSink.emit(event)
             // Snapshot permanent agents now that the sink is capturing (they registered at
             // construction, before this capture was installed).
             agentCoordinators.forEach { it.snapshotExistingAgents() }
@@ -281,6 +315,7 @@ class AnimationCapture(
         }
 
         override fun afterExperiment(modelElement: ModelElement) {
+            experimentEnded = true
             emit(AnimationEvent.ExperimentEnded(model.time, model.experimentName))
             model.animationSink.onExperimentEnd() // drain async / flush trailing events
             // Flush bytes to disk now, while still inside the run, so a consumer awaiting the

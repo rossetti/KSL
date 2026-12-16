@@ -148,7 +148,9 @@ data class GuidedPathInfo(
     val spaceName: String,
     val intersections: List<GuidedPathIntersectionDef> = emptyList(),
     val links: List<GuidedPathLinkDef> = emptyList(),
-    val transporters: List<GuidedTransporterDef> = emptyList()
+    val transporters: List<GuidedTransporterDef> = emptyList(),
+    /** True when KSL laid the network out because it was built without coordinates. */
+    val positionsProposed: Boolean = false
 )
 
 /** A fleet vehicle: [bodyName] is what moves (the name movement events carry), [agentName] its controller. */
@@ -359,7 +361,8 @@ fun Model.animationInventory(): AnimationInventory {
                     spaceName = space.name,
                     intersections = space.network.intersectionDefs(),
                     links = space.network.linkDefs(),
-                    transporters = space.transporters.map { it.toDef() }
+                    transporters = space.transporters.map { it.toDef() },
+                    positionsProposed = space.network.positionsProposed
                 )
                 // Station aliases are named places too, at their intersection's position.
                 for ((alias, intersection) in space.network.stationAliases) {

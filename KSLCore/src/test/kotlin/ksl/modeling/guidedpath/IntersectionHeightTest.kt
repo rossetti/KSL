@@ -242,7 +242,7 @@ class IntersectionHeightTest {
         assertEquals(
             """{"event":"GuidedPathDefined","simTime":0.0,"networkName":"N",""" +
                     """"intersections":[{"name":"A","x":1.0,"y":2.0,"z":12.0,"aliases":[]}],"links":[],""" +
-                    """"transporters":[],"spaceName":null}""",
+                    """"transporters":[],"spaceName":null,"positionsProposed":false}""",
             AnimationEvent.encodeToLine(
                 AnimationEvent.GuidedPathDefined(
                     0.0, "N", listOf(GuidedPathIntersectionDef("A", 1.0, 2.0, SHAFT))

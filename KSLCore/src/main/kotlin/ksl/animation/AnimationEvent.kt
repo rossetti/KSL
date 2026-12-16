@@ -99,6 +99,22 @@ sealed class AnimationEvent {
         val experimentName: String
     ) : AnimationEvent()
 
+    /**
+     *  The run stopped by throwing an exception: no [ReplicationEnded] or [ExperimentEnded] follows.
+     *  It is the last line of such a trace, written when the capture is closed, so a player can say
+     *  that the run ended abnormally at [simTime]. A run that ends normally has no such event.
+     *
+     *  @param simTime the simulation time when the run stopped
+     *  @param replicationNumber the replication that was running, 0 if none had started. It is given even
+     *    when the capture left that replication out, so the trace may hold none of its events.
+     */
+    @Serializable
+    @SerialName("RunEndedAbnormally")
+    data class RunEndedAbnormally(
+        override val simTime: Double,
+        val replicationNumber: Int = 0
+    ) : AnimationEvent()
+
     // ──────────────────────────────────────────────────────────────────────
     //  Entity lifecycle
     // ──────────────────────────────────────────────────────────────────────
@@ -389,10 +405,16 @@ sealed class AnimationEvent {
 
     /**
      * An entity began a point-to-point move at constant [velocity]. The renderer
-     * reconstructs the entity's position at any replay time by linearly
-     * interpolating from `(fromX, fromY, fromZ)` to `(toX, toY, toZ)` between
-     * [simTime] and [arrivalTime]. This same contract covers the agent-layer
-     * travel primitives, whose legs are also straight-line constant-velocity.
+     * reconstructs the entity's position at any replay time by interpolating from
+     * `(fromX, fromY, fromZ)` to `(toX, toY, toZ)` between [simTime] and [arrivalTime],
+     * along the [waypoints] when there are any and in a straight line otherwise. This same
+     * contract covers the agent-layer travel primitives, whose legs are straight-line
+     * constant-velocity.
+     *
+     * [spatialModelName] names the spatial model the move is in: the name of a
+     * [SpatialModelDefined] event, or for a guide path the network's name
+     * (`GuidedPathDefined.networkName`, not its `spaceName`). On a great-circle model the
+     * coordinates are NaN and [fromGeo] and [toGeo] give the latitude and longitude.
      */
     @Serializable
     @SerialName("MoveStarted")
@@ -415,10 +437,21 @@ sealed class AnimationEvent {
          * the names against the layout (decision 8H.3). Null for coordinate-only moves.
          */
         val fromLocationName: String? = null,
-        val toLocationName: String? = null
+        val toLocationName: String? = null,
+        /** The points the move passes through, in order, ends excluded; empty for a straight move. */
+        val waypoints: List<MoveWaypoint> = emptyList(),
+        /** The spatial model of the move; null in a trace written before it was recorded. */
+        val spatialModelName: String? = null,
+        /** The origin's latitude and longitude on a great-circle model; null otherwise. */
+        val fromGeo: GeoPoint? = null,
+        /** The destination's latitude and longitude on a great-circle model; null otherwise. */
+        val toGeo: GeoPoint? = null
     ) : AnimationEvent()
 
-    /** An entity completed a move and is at rest at `(toX, toY, toZ)`. */
+    /**
+     * An entity completed a move and is at rest at `(toX, toY, toZ)`, in the spatial model named
+     * [spatialModelName]; [toGeo] gives the latitude and longitude on a great-circle model.
+     */
     @Serializable
     @SerialName("MoveCompleted")
     data class MoveCompleted(
@@ -426,7 +459,9 @@ sealed class AnimationEvent {
         val entityId: Long,
         val toX: Double,
         val toY: Double,
-        val toZ: Double = 0.0
+        val toZ: Double = 0.0,
+        val spatialModelName: String? = null,
+        val toGeo: GeoPoint? = null
     ) : AnimationEvent()
 
     /**
@@ -434,6 +469,8 @@ sealed class AnimationEvent {
      * [MoveStarted] but is keyed by [name] (the spatial element's name) rather than an entity id, so
      * the renderer can animate the resource itself — including *empty* repositioning that carries no
      * entity. Carries location names so coordinate-free spaces (DistancesModel) resolve by name (8H.3).
+     * Its [waypoints], [spatialModelName], [fromGeo] and [toGeo] mean what they mean on [MoveStarted]; a
+     * free-path fleet's body moves are linked to their space by [spatialModelName].
      */
     @Serializable
     @SerialName("SpatialElementMoved")
@@ -451,22 +488,34 @@ sealed class AnimationEvent {
         val mode: MoverMode = MoverMode.EMPTY,
         /** The carried entity when [mode] is TRANSPORTING (else null), so the renderer can draw it on the mover. */
         val carriedEntityId: Long? = null,
-        val carriedEntityType: String? = null
+        val carriedEntityType: String? = null,
+        val waypoints: List<MoveWaypoint> = emptyList(),
+        val spatialModelName: String? = null,
+        val fromGeo: GeoPoint? = null,
+        val toGeo: GeoPoint? = null
     ) : AnimationEvent()
 
-    /** A named spatial element finished moving (8K.5). */
+    /**
+     * A named spatial element finished moving (8K.5), in the spatial model named [spatialModelName];
+     * [toGeo] gives the latitude and longitude on a great-circle model.
+     */
     @Serializable
     @SerialName("SpatialElementMoveCompleted")
     data class SpatialElementMoveCompleted(
         override val simTime: Double,
         val name: String,
-        val toX: Double, val toY: Double, val toZ: Double = 0.0
+        val toX: Double, val toY: Double, val toZ: Double = 0.0,
+        val spatialModelName: String? = null,
+        val toGeo: GeoPoint? = null
     ) : AnimationEvent()
 
     /**
      * Records an agent projection's spatial dimensions (8K.6a), so the renderer can draw the space
      * backdrop **from the trace** when the layout omits a `gridSpace`/`continuousSpace`. [kind] is
      * "Grid" (uses [cols]/[rows]/[cellSize]) or "Continuous" (uses [xMin]/[xMax]/[yMin]/[yMax]).
+     * [units] says what the coordinates count: `SpaceUnits.CELLS` for a grid (a cell has no physical
+     * size; a layout supplies one), `SpaceUnits.WORLD` for a continuous space, and empty in a trace
+     * written before it was recorded.
      */
     @Serializable
     @SerialName("SpaceDefined")
@@ -476,7 +525,39 @@ sealed class AnimationEvent {
         val kind: String,
         val cols: Int = 0, val rows: Int = 0, val cellSize: Double = 1.0,
         val xMin: Double = 0.0, val xMax: Double = 0.0, val yMin: Double = 0.0, val yMax: Double = 0.0,
-        val torus: Boolean = false
+        val torus: Boolean = false,
+        val units: String = ""
+    ) : AnimationEvent()
+
+    /**
+     * Defines a spatial model that moves are made in (a plane, a rectangular grid, a table of
+     * distances, the earth's surface, or a guide-path network that no guide-path space draws), so a
+     * reader knows what the move events' coordinates are. Emitted at each replication start for every
+     * spatial model the model's elements use, and restated at a capture window's start. Move events
+     * name it through their `spatialModelName`.
+     *
+     * [kind] is "Plane", "RectangularGrid", "Distances", "GreatCircle" or "GuidedPathNetwork". [units]
+     * is one of the `SpaceUnits` tags: `WORLD` coordinates, `NAMES` (no coordinates; places are
+     * resolved by name), or `DEGREES` (latitude and longitude, carried in the move events' `GeoPoint`s).
+     * A rectangular grid also gives [rows], [cols], [cellWidth], [cellHeight], its upper-left corner
+     * ([originX], [originY]), [width] and [height], and [yDown] is true: y increases downward.
+     */
+    @Serializable
+    @SerialName("SpatialModelDefined")
+    data class SpatialModelDefined(
+        override val simTime: Double,
+        val name: String,
+        val kind: String,
+        val units: String = "",
+        val yDown: Boolean = false,
+        val rows: Int = 0,
+        val cols: Int = 0,
+        val cellWidth: Double = Double.NaN,
+        val cellHeight: Double = Double.NaN,
+        val originX: Double = 0.0,
+        val originY: Double = 0.0,
+        val width: Double = Double.NaN,
+        val height: Double = Double.NaN
     ) : AnimationEvent()
 
     /**
@@ -484,7 +565,8 @@ sealed class AnimationEvent {
      * replication after the model wires the graph (e.g. in `initialize()`), since a
      * [ksl.modeling.agent.NetworkProjection] is non-spatial — node positions are assigned by a layout at
      * snapshot time. Agents are emitted at the same node positions ([AgentPositionChanged]) so their state
-     * colors render on top of the edges.
+     * colors render on top of the edges. [positionsProposed] is true for such a network: KSL placed the
+     * nodes, so an application may lay the network out again.
      */
     @Serializable
     @SerialName("NetworkDefined")
@@ -492,7 +574,9 @@ sealed class AnimationEvent {
         override val simTime: Double,
         val name: String,
         val nodes: List<NetworkNodeDef> = emptyList(),
-        val edges: List<NetworkEdgeDef> = emptyList()
+        val edges: List<NetworkEdgeDef> = emptyList(),
+        /** True when KSL placed the positions (the model gave none); an application may lay the space out again. */
+        val positionsProposed: Boolean = false
     ) : AnimationEvent()
 
     /**
@@ -667,7 +751,8 @@ sealed class AnimationEvent {
      * [transporters] describes each vehicle's size and capacity, so a multi-zone vehicle can be drawn
      * covering its zones. [spaceName] is the owning space element's unique name; every guided event
      * carries it, so two networks that happen to share a name stay distinct. Key on it, not on
-     * [networkName].
+     * [networkName]. [positionsProposed] is true when the network was built without coordinates and KSL
+     * laid it out, so an application may lay it out again.
      */
     @Serializable
     @SerialName("GuidedPathDefined")
@@ -677,7 +762,9 @@ sealed class AnimationEvent {
         val intersections: List<GuidedPathIntersectionDef> = emptyList(),
         val links: List<GuidedPathLinkDef> = emptyList(),
         val transporters: List<GuidedTransporterDef> = emptyList(),
-        val spaceName: String? = null
+        val spaceName: String? = null,
+        /** True when KSL placed the positions (the model gave none); an application may lay the space out again. */
+        val positionsProposed: Boolean = false
     ) : AnimationEvent()
 
     /**
@@ -1263,3 +1350,40 @@ data class FlowCell(val col: Int, val row: Int, val distance: Double)
 /** One world-coordinate vertex of a [AnimationEvent.PlannedPath] route polyline (G12). */
 @Serializable
 data class PathPoint(val x: Double, val y: Double)
+
+/**
+ * A point a move passes through ([AnimationEvent.MoveStarted.waypoints]): its position, the name of the
+ * location there (so a renderer can resolve it against a placed layout, as it does a move's ends), and
+ * the travel distance to it from the move's start (so a player can time each leg by path length, which
+ * may differ from the straight-line length).
+ */
+@Serializable
+data class MoveWaypoint(
+    val x: Double,
+    val y: Double,
+    val z: Double = 0.0,
+    val name: String? = null,
+    val distance: Double = Double.NaN
+)
+
+/** A latitude and longitude, in degrees, carried by move events on a great-circle spatial model. */
+@Serializable
+data class GeoPoint(val latitude: Double, val longitude: Double)
+
+/**
+ * The tags of [AnimationEvent.SpaceDefined.units] and [AnimationEvent.SpatialModelDefined.units]: what a
+ * space's coordinates count. An empty tag means unstated, as in a trace written before units were recorded.
+ */
+object SpaceUnits {
+    /** Grid cells: a cell has no physical size in the trace; a layout supplies one. */
+    const val CELLS: String = "CELLS"
+
+    /** The model's own distance units. */
+    const val WORLD: String = "WORLD"
+
+    /** No coordinates: places are resolved by name. */
+    const val NAMES: String = "NAMES"
+
+    /** Latitude and longitude in degrees. */
+    const val DEGREES: String = "DEGREES"
+}

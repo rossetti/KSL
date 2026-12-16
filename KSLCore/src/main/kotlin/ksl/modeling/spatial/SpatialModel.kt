@@ -245,6 +245,22 @@ abstract class SpatialModel() : Observable<SpatialElementIfc>() {
         fraction: Double
     ): LocationIfc? = null
 
+    /**
+     *  The locations a move from [fromLocation] to [toLocation] passes through, in order, with the
+     *  travel distance from [fromLocation] to each; the two ends are not included. Empty, the default,
+     *  when the model moves in a straight line.
+     *
+     *  It is used for drawing a move: an animation trace records these points so a player draws the
+     *  move along them instead of along the straight line between its ends. It does not change the
+     *  travel time, which comes from [distance].
+     *
+     *  @return the waypoints paired with their distance from [fromLocation]
+     */
+    open fun pathWaypoints(
+        fromLocation: LocationIfc,
+        toLocation: LocationIfc
+    ): List<Pair<LocationIfc, Double>> = emptyList()
+
     /** Represents a location within this spatial model.
      *
      * @param aName the name of the location, will be assigned based on ID_id if null

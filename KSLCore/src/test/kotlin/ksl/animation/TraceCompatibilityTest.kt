@@ -61,4 +61,60 @@ class TraceCompatibilityTest {
         assertTrue(def.spaceName == null)
         assertTrue(events.filterIsInstance<AnimationEvent.GuidedTransporterMoved>().isNotEmpty())
     }
+
+    @Test
+    fun linesWrittenByR19DecodeWithTheNewFieldsDefaulted() {
+        val moveStarted = AnimationEvent.decodeFromLine(
+            """{"event":"MoveStarted","simTime":1.0,"entityId":7,"fromX":0.0,"fromY":0.0,"toX":3.0,"toY":4.0,""" +
+                """"velocity":1.0,"duration":5.0,"arrivalTime":6.0,"fromZ":0.0,"toZ":0.0,""" +
+                """"fromLocationName":"A","toLocationName":"B"}"""
+        ) as AnimationEvent.MoveStarted
+        assertTrue(moveStarted.waypoints.isEmpty())
+        assertEquals(null, moveStarted.spatialModelName)
+        assertEquals(null, moveStarted.fromGeo)
+        assertEquals(null, moveStarted.toGeo)
+
+        val moveCompleted = AnimationEvent.decodeFromLine(
+            """{"event":"MoveCompleted","simTime":6.0,"entityId":7,"toX":3.0,"toY":4.0,"toZ":0.0}"""
+        ) as AnimationEvent.MoveCompleted
+        assertEquals(AnimationEvent.MoveCompleted(6.0, 7L, 3.0, 4.0), moveCompleted)
+
+        val moved = AnimationEvent.decodeFromLine(
+            """{"event":"SpatialElementMoved","simTime":1.0,"name":"Cart","fromX":0.0,"fromY":0.0,"fromZ":0.0,""" +
+                """"toX":3.0,"toY":4.0,"toZ":0.0,"velocity":1.0,"duration":5.0,"arrivalTime":6.0,""" +
+                """"fromLocationName":"A","toLocationName":"B","mode":"EMPTY","carriedEntityId":null,"carriedEntityType":null}"""
+        ) as AnimationEvent.SpatialElementMoved
+        assertTrue(moved.waypoints.isEmpty())
+        assertEquals(null, moved.spatialModelName)
+
+        val moveEnded = AnimationEvent.decodeFromLine(
+            """{"event":"SpatialElementMoveCompleted","simTime":6.0,"name":"Cart","toX":3.0,"toY":4.0,"toZ":0.0}"""
+        ) as AnimationEvent.SpatialElementMoveCompleted
+        assertEquals(AnimationEvent.SpatialElementMoveCompleted(6.0, "Cart", 3.0, 4.0), moveEnded)
+
+        val space = AnimationEvent.decodeFromLine(
+            """{"event":"SpaceDefined","simTime":0.0,"name":"grid","kind":"Grid","cols":8,"rows":6,"cellSize":1.0,""" +
+                """"xMin":0.0,"xMax":0.0,"yMin":0.0,"yMax":0.0,"torus":false}"""
+        ) as AnimationEvent.SpaceDefined
+        assertEquals("", space.units)
+    }
+
+    @Test
+    fun theNewFieldsRoundTrip() {
+        val events = listOf(
+            AnimationEvent.MoveStarted(
+                1.0, 7L, 0.0, 0.0, 30.0, 40.0, 10.0, 7.0, 8.0,
+                fromLocationName = "A", toLocationName = "C",
+                waypoints = listOf(MoveWaypoint(30.0, 0.0, 0.0, "B", 30.0)),
+                spatialModelName = "L", fromGeo = GeoPoint(36.0, -94.0), toGeo = GeoPoint(34.7, -92.3)
+            ),
+            AnimationEvent.MoveCompleted(8.0, 7L, 30.0, 40.0, 0.0, "L", GeoPoint(34.7, -92.3)),
+            AnimationEvent.SpatialModelDefined(
+                0.0, "Shop", "RectangularGrid", SpaceUnits.WORLD, yDown = true, rows = 5, cols = 10,
+                cellWidth = 10.0, cellHeight = 10.0, originX = 10.0, originY = 20.0, width = 100.0, height = 50.0
+            ),
+            AnimationEvent.SpatialModelDefined(0.0, "Plane", "Plane", SpaceUnits.WORLD)
+        )
+        for (event in events) assertEquals(event, AnimationEvent.decodeFromLine(AnimationEvent.encodeToLine(event)))
+    }
 }

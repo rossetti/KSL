@@ -44,20 +44,28 @@ class AtfFormatStabilityTest {
     /**
      * One representative line per event shape that carries something the refactoring touched: defaulted
      * `z` coordinates, nullable location names, an enum-valued mover mode, non-finite coordinates, the
-     * conveyor structure, and the nested list payloads.
+     * conveyor structure, and the nested list payloads. Defaulted fields are always written, so a field
+     * added to an event appears in its golden here, on purpose: the move events' waypoints, spatial model
+     * and latitude and longitude, a space's units, and a network's proposed positions.
      */
     private val goldenLines = listOf(
         """{"event":"ExperimentStarted","simTime":0.0,"experimentName":"Experiment_1","numberOfReplications":3}""",
         """{"event":"EntityCreated","simTime":1.5,"entityId":1,"entityType":"Patient"}""",
         """{"event":"DelayStarted","simTime":1.5,"entityId":1,"duration":4.0,"arrivalTime":5.5,"suspensionName":"Triage"}""",
         """{"event":"ResourceStateChanged","simTime":1.5,"resourceName":"Nurse","state":"Busy","busyUnits":1,"capacity":2}""",
-        """{"event":"MoveStarted","simTime":2.0,"entityId":1,"fromX":0.0,"fromY":0.0,"toX":10.0,"toY":20.0,"velocity":5.0,"duration":4.0,"arrivalTime":6.0,"fromZ":0.0,"toZ":0.0,"fromLocationName":"Door","toLocationName":"Exam"}""",
-        """{"event":"MoveCompleted","simTime":6.0,"entityId":1,"toX":NaN,"toY":NaN,"toZ":0.0}""",
+        """{"event":"MoveStarted","simTime":2.0,"entityId":1,"fromX":0.0,"fromY":0.0,"toX":10.0,"toY":20.0,"velocity":5.0,"duration":4.0,"arrivalTime":6.0,"fromZ":0.0,"toZ":0.0,"fromLocationName":"Door","toLocationName":"Exam","waypoints":[],"spatialModelName":null,"fromGeo":null,"toGeo":null}""",
+        """{"event":"MoveStarted","simTime":2.0,"entityId":1,"fromX":0.0,"fromY":0.0,"toX":30.0,"toY":40.0,"velocity":10.0,"duration":7.0,"arrivalTime":9.0,"fromZ":0.0,"toZ":0.0,"fromLocationName":"A","toLocationName":"C","waypoints":[{"x":30.0,"y":0.0,"z":0.0,"name":"B","distance":30.0}],"spatialModelName":"L","fromGeo":{"latitude":36.0,"longitude":-94.0},"toGeo":{"latitude":34.7,"longitude":-92.3}}""",
+        """{"event":"MoveCompleted","simTime":6.0,"entityId":1,"toX":NaN,"toY":NaN,"toZ":0.0,"spatialModelName":null,"toGeo":null}""",
         """{"event":"ConveyorDefined","simTime":0.0,"conveyorName":"Belt","anchorLocations":["In","Out"],"anchorCells":[0,12]}""",
         """{"event":"ConveyorItemMoved","simTime":3.25,"entityId":4,"conveyorName":"Belt","cellIndex":7}""",
         """{"event":"ResponseObserved","simTime":9.0,"responseName":"WaitTime","value":2.5,"count":4.0,"average":1.75,"min":0.5,"max":2.5}""",
         """{"event":"AgentPositionChanged","simTime":1.0,"agentName":"Boid_1","projectionName":"sky","x":3.5,"y":4.5,"z":0.0}""",
-        """{"event":"NetworkDefined","simTime":0.0,"name":"graph","nodes":[{"id":"a","x":0.0,"y":0.0},{"id":"b","x":1.0,"y":2.0}],"edges":[{"from":"a","to":"b","weight":1.0}]}""",
+        """{"event":"NetworkDefined","simTime":0.0,"name":"graph","nodes":[{"id":"a","x":0.0,"y":0.0},{"id":"b","x":1.0,"y":2.0}],"edges":[{"from":"a","to":"b","weight":1.0}],"positionsProposed":false}""",
+        """{"event":"NetworkDefined","simTime":0.0,"name":"graph","nodes":[],"edges":[],"positionsProposed":true}""",
+        """{"event":"SpaceDefined","simTime":0.0,"name":"grid","kind":"Grid","cols":8,"rows":6,"cellSize":1.0,"xMin":0.0,"xMax":0.0,"yMin":0.0,"yMax":0.0,"torus":false,"units":"CELLS"}""",
+        """{"event":"SpatialModelDefined","simTime":0.0,"name":"Shop","kind":"RectangularGrid","units":"WORLD","yDown":true,"rows":5,"cols":10,"cellWidth":10.0,"cellHeight":10.0,"originX":10.0,"originY":20.0,"width":100.0,"height":50.0}""",
+        """{"event":"SpatialModelDefined","simTime":0.0,"name":"Plane","kind":"Plane","units":"WORLD","yDown":false,"rows":0,"cols":0,"cellWidth":NaN,"cellHeight":NaN,"originX":0.0,"originY":0.0,"width":NaN,"height":NaN}""",
+        """{"event":"RunEndedAbnormally","simTime":5.0,"replicationNumber":1}""",
         """{"event":"FlowFieldDefined","simTime":0.0,"spaceName":"grid","cols":2,"rows":2,"cellSize":1.0,"originX":0.0,"originY":0.0,"cells":[{"col":0,"row":0,"distance":2.0}],"maxDistance":2.0}""",
         """{"event":"PlannedPath","simTime":1.0,"agentName":"Drone_1","points":[{"x":0.0,"y":0.0},{"x":5.0,"y":5.0}]}""",
         """{"event":"MarkerPulsed","simTime":4.0,"x":1.0,"y":2.0,"z":0.0,"holdTime":1.5,"label":"drop","colorHex":"#1f77b4"}""",
@@ -83,7 +91,7 @@ class AtfFormatStabilityTest {
     @Test
     @DisplayName("a mover event round-trips its enum mode and carried load")
     fun spatialElementMovedReEncodesByteIdentically() {
-        val line = """{"event":"SpatialElementMoved","simTime":2.0,"name":"AGV_1","fromX":0.0,"fromY":0.0,"fromZ":0.0,"toX":10.0,"toY":0.0,"toZ":0.0,"velocity":2.0,"duration":5.0,"arrivalTime":7.0,"fromLocationName":"Dock","toLocationName":"Cell","mode":"TRANSPORTING","carriedEntityId":3,"carriedEntityType":"Pallet"}"""
+        val line = """{"event":"SpatialElementMoved","simTime":2.0,"name":"AGV_1","fromX":0.0,"fromY":0.0,"fromZ":0.0,"toX":10.0,"toY":0.0,"toZ":0.0,"velocity":2.0,"duration":5.0,"arrivalTime":7.0,"fromLocationName":"Dock","toLocationName":"Cell","mode":"TRANSPORTING","carriedEntityId":3,"carriedEntityType":"Pallet","waypoints":[],"spatialModelName":null,"fromGeo":null,"toGeo":null}"""
         val decoded = AnimationEvent.decodeFromLine(line) as AnimationEvent.SpatialElementMoved
         assertEquals(MoverMode.TRANSPORTING, decoded.mode)
         assertEquals(3L, decoded.carriedEntityId)

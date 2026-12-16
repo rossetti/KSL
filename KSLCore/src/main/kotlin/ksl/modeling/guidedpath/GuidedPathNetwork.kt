@@ -141,6 +141,14 @@ class GuidedPathNetwork private constructor(
     private var myAttachedSystemName: String? = null
 
     /**
+     * True when KSL placed the intersections because the network was built without coordinates: the
+     * positions are a proposal, laid out from the link lengths, and an application may lay the network
+     * out again. A network rebuilt from its own settings keeps the flag.
+     */
+    var positionsProposed: Boolean = false
+        private set
+
+    /**
      * The runtime operating this network, or null when none has attached.
      *
      * A network holds the zones whose coverage a runtime owns, so two runtimes on one network
@@ -216,6 +224,36 @@ class GuidedPathNetwork private constructor(
             throw GuidedPathRoutingException.unreachable(from.name, to.name)
         }
         return d
+    }
+
+    /**
+     * The intersections the shortest path from one intersection to another enters, in order, with the
+     * path distance travelled on entering each (before its own length, when it has one); the two ends
+     * are not included. This is the path whose length [distance]
+     * returns, so a move drawn along these points takes the time the model gives it.
+     *
+     * @param fromLocation an intersection of this network
+     * @param toLocation an intersection of this network
+     * @throws IllegalArgumentException when either location belongs to another spatial model
+     * @throws GuidedPathRoutingException when no path exists
+     */
+    override fun pathWaypoints(
+        fromLocation: LocationIfc,
+        toLocation: LocationIfc
+    ): List<Pair<LocationIfc, Double>> {
+        val from = asIntersection(fromLocation)
+        val to = asIntersection(toLocation)
+        if (from === to) return emptyList()
+        var travelled = 0.0
+        val waypoints = mutableListOf<Pair<LocationIfc, Double>>()
+        for (zone in shortestPathZones(from.zone, true, to)) {
+            // a waypoint is reached on entering its junction, before the junction's own length
+            if (zone is IntersectionZone && zone.intersection !== to) {
+                waypoints.add(zone.intersection to travelled)
+            }
+            travelled += zone.length
+        }
+        return waypoints
     }
 
     /** True when some path runs from one intersection to the other. */
@@ -494,7 +532,8 @@ class GuidedPathNetwork private constructor(
         intersections = myIntersections.map {
             IntersectionData(it.name, it.length, it.velocityFactor, it.x, it.y, it.z)
         },
-        stationAliases = myStationAliases.mapValues { (_, v) -> v.name }
+        stationAliases = myStationAliases.mapValues { (_, v) -> v.name },
+        positionsProposed = positionsProposed
     )
 
     /** This network as JSON, which reconstructs an equivalent network through `fromJson`. */
@@ -693,6 +732,7 @@ class GuidedPathNetwork private constructor(
             intersection.x = xSign * xs[k]
             intersection.y = ySign * ys[k]
         }
+        positionsProposed = true
     }
 
     private fun finish() {
@@ -885,6 +925,12 @@ class GuidedPathNetwork private constructor(
             return this
         }
 
+        /** Marks the positions as proposed, for a network rebuilt from settings whose positions KSL laid out. */
+        internal fun markPositionsProposed(): Builder {
+            myNetwork.positionsProposed = true
+            return this
+        }
+
         /**
          * Validates the whole specification, computes the distance matrix, and returns the finished
          * network.
@@ -928,6 +974,7 @@ class GuidedPathNetwork private constructor(
             for ((alias, target) in data.stationAliases) {
                 b.station(alias, target)
             }
+            if (data.positionsProposed) b.markPositionsProposed()
             return b.build()
         }
 

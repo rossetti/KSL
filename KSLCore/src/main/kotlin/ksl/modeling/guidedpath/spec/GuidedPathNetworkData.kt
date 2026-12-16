@@ -208,13 +208,16 @@ data class LinkData(
  * @param links the links, at least one
  * @param intersections optional property overrides for named junctions
  * @param stationAliases additional names by which process code may address intersections
+ * @param positionsProposed true when the intersections' coordinates were laid out by KSL, not given;
+ *   a network rebuilt from this specification says so too
  */
 @Serializable
 data class GuidedPathNetworkData(
     var name: String,
     var links: List<LinkData>,
     var intersections: List<IntersectionData> = emptyList(),
-    var stationAliases: Map<String, String> = emptyMap()
+    var stationAliases: Map<String, String> = emptyMap(),
+    var positionsProposed: Boolean = false
 ) {
     init {
         if (links.isEmpty()) {

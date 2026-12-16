@@ -153,4 +153,24 @@ class NetworkSerializationTest {
         assertTrue(json.contains(SimpleAgvNetwork.ENTRY_STATION), json)
         assertTrue(json.contains("\n"), "the JSON should be pretty printed")
     }
+
+    @Test
+    fun `a network laid out by KSL says its positions are proposed, after a round trip too`() {
+        val laidOut = GuidedPathNetwork.builder("NoCoordinates")
+            .link("AB", "A", "B", length = 10.0, zoneLength = 5.0)
+            .link("BC", "B", "C", length = 20.0, zoneLength = 5.0)
+            .build()
+        assertTrue(laidOut.positionsProposed)
+        assertTrue(laidOut.currentSettings().positionsProposed)
+        val rebuilt = GuidedPathNetwork.fromJson(laidOut.settingsToJson())
+        assertTrue(rebuilt.positionsProposed)
+        assertEquals(laidOut.intersection("C")!!.x, rebuilt.intersection("C")!!.x)
+    }
+
+    @Test
+    fun `a network given coordinates does not say its positions are proposed`() {
+        val given = SimpleAgvNetwork.create()
+        assertEquals(false, given.positionsProposed)
+        assertEquals(false, GuidedPathNetwork.fromJson(given.settingsToJson()).positionsProposed)
+    }
 }

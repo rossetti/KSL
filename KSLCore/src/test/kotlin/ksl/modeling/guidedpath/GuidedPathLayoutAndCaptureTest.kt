@@ -126,6 +126,8 @@ class GuidedPathLayoutAndCaptureTest {
         assertEquals(1, t.lengthInZones)
         assertEquals(1, t.loadCapacity)
         assertTrue(def.intersections.all { it.x.isFinite() && it.y.isFinite() })
+        // The line was built without coordinates, so KSL's layout is marked as a proposal.
+        assertTrue(def.positionsProposed)
         // Nothing about a transporter is reported before the path it stands on.
         val first = sink.events.indexOfFirst { it is AnimationEvent.GuidedTransporterStateChanged }
         assertTrue(first > sink.events.indexOf(def), "a transporter state preceded its guide path")
@@ -145,6 +147,13 @@ class GuidedPathLayoutAndCaptureTest {
         m.simulate()
         val spaces = sink.events.filterIsInstance<AnimationEvent.GuidedPathDefined>().map { it.spaceName }.toSet()
         assertEquals(setOf("Left", "Right"), spaces)
+    }
+
+    @Test
+    fun theInventorySaysWhetherAGuidePathsPositionsAreProposed() {
+        val m = Model("InventoryProposed")
+        Line(m)
+        assertTrue(m.animationInventory().guidedPaths.single().positionsProposed)
     }
 
     @Test
