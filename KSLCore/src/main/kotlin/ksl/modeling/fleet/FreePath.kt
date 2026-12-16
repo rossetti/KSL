@@ -24,6 +24,7 @@ import ksl.modeling.entity.ProcessModel
 import ksl.modeling.entity.Resource
 import ksl.modeling.guidedpath.TransporterState
 import ksl.modeling.spatial.FleetSpaceIfc
+import ksl.modeling.spatial.FreePathVelocitySampling
 import ksl.modeling.spatial.LocationIfc
 import ksl.modeling.spatial.MovePurpose
 import ksl.modeling.spatial.MovableResource
@@ -190,7 +191,7 @@ class FreePathBody internal constructor(
     // ---- being commanded -----------------------------------------------------------------------
 
     override val currentVelocity: Double
-        get() = resource.towVelocity ?: resource.velocity.value
+        get() = resource.currentVelocity
 
     override var homeBase: String? = null
 
@@ -266,6 +267,18 @@ open class FreePathVehicle @JvmOverloads constructor(
     )
 
     override val body: VehicleBodyIfc = FreePathBody(resource, loadCapacity)
+
+    /**
+     * How often the velocity is drawn when it is random: once per journey, or once per step.
+     *
+     * Delegated to the resource, which owns the movement. `PER_MOVE` by default, matching a guided
+     * vehicle's default.
+     */
+    var velocitySampling: FreePathVelocitySampling
+        get() = resource.velocitySampling
+        set(value) {
+            resource.velocitySampling = value
+        }
 
     /**
      * A tow along the free path: the same geometry an ordinary journey uses, at whatever speed

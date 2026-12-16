@@ -18,6 +18,9 @@
 
 package ksl.modeling.spatial.guiderules
 
+import java.io.StringWriter
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import ksl.animation.AnimationCapture
 import ksl.animation.AnimationEvent
 import ksl.animation.GeoPoint
@@ -26,22 +29,26 @@ import ksl.modeling.entity.KSLProcess
 import ksl.modeling.entity.ProcessModel
 import ksl.modeling.spatial.DistancesModel
 import ksl.modeling.spatial.Euclidean2DPlane
+import ksl.modeling.spatial.FreePathVelocitySampling
 import ksl.modeling.spatial.GreatCircleBasedSpatialModel
 import ksl.modeling.spatial.LocationIfc
+import ksl.modeling.spatial.MovableResource
 import ksl.modeling.spatial.RectangularGridSpatialModel2D
 import ksl.modeling.spatial.SpatialModel
 import ksl.simulation.Model
 import ksl.simulation.ModelElement
+import ksl.utilities.random.rvariable.UniformRV
 import org.junit.jupiter.api.Test
-import java.io.StringWriter
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /**
  *  Rules stated in the spatial guide (`ksl-spatial.md`, "...pick a spatial model"): an animation trace
  *  defines each spatial model a move is made in, with the units the guide's table gives, and each move
  *  names its model; a grid also gives its frame with y running downward, and a great-circle move gives
  *  latitude and longitude in place of x and y.
+ *
+ *  And ("...interrupt or redirect a move"): `driveTo` draws a random velocity once per journey and
+ *  keeps it through a halt and its resume; a redirection draws again; `PER_STEP` draws per step; and
+ *  reading `currentVelocity` draws nothing.
  */
 class SpatialGuideRulesTest {
 
@@ -126,5 +133,114 @@ class SpatialGuideRulesTest {
         assertTrue(c.move.fromX.isNaN() && c.move.fromY.isNaN())
         assertEquals(GeoPoint(36.0, -94.0), c.move.fromGeo)
         assertEquals(GeoPoint(35.0, -92.0), c.move.toGeo)
+    }
+
+    /** A cart driven from A, (0, 0), to B, (100, 0), with a velocity Uniform(5, 15) on stream 7. */
+    private class Drive(
+        parent: ModelElement,
+        sampling: FreePathVelocitySampling,
+        private val haltAt: Double? = null,
+        private val redirectAt: Double? = null,
+        private val readAt: Double? = null,
+        private val resumeFromOutsideAt: Double? = null
+    ) : ProcessModel(parent, "Drive") {
+        val plane = Euclidean2DPlane()
+
+        init {
+            spatialModel = plane
+        }
+
+        val a = plane.Point(0.0, 0.0, "A")
+        val b = plane.Point(100.0, 0.0, "B")
+        val c = plane.Point(0.0, 100.0, "C")
+        val cart = MovableResource(this, a, UniformRV(5.0, 15.0, 7), name = "Cart", stepSize = 10.0)
+        var read = Double.NaN
+        var movingWhenRead = false
+        var arrivedAt = Double.NaN
+
+        init {
+            cart.velocitySampling = sampling
+        }
+
+        private inner class Driver : Entity() {
+            val p: KSLProcess = process {
+                if (!driveTo(cart, b)) {
+                    // resumed by someone else: this driver walks away
+                    if (resumeFromOutsideAt != null) return@process
+                    cart.resumeHalted()
+                    driveTo(cart, b)
+                }
+                arrivedAt = time
+            }
+        }
+
+        private inner class Redirect : Entity() {
+            val p: KSLProcess = process {
+                driveTo(cart, c)
+            }
+        }
+
+        override fun initialize() {
+            activate(Driver().p)
+            haltAt?.let { t -> schedule<Nothing>({ cart.halt() }, t) }
+            redirectAt?.let { activate(Redirect().p, it) }
+            resumeFromOutsideAt?.let { t -> schedule<Nothing>({ cart.resumeHalted() }, t) }
+            readAt?.let { t -> schedule<Nothing>({ read = cart.currentVelocity; movingWhenRead = cart.isMoving }, t) }
+        }
+    }
+
+    private fun drive(
+        sampling: FreePathVelocitySampling = FreePathVelocitySampling.PER_MOVE,
+        haltAt: Double? = null,
+        redirectAt: Double? = null,
+        readAt: Double? = null,
+        resumeFromOutsideAt: Double? = null
+    ): Drive {
+        val model = Model("SpatialGuideRules", autoCSVReports = false)
+        val d = Drive(model, sampling, haltAt, redirectAt, readAt, resumeFromOutsideAt)
+        model.numberOfReplications = 1
+        model.lengthOfReplication = 1000.0
+        model.simulate()
+        return d
+    }
+
+    private fun draws(n: Int): List<Double> {
+        val rv = UniformRV(5.0, 15.0, 7)
+        rv.resetStartStream()
+        return List(n) { rv.value }
+    }
+
+    @Test
+    fun aJourneyResumedReadsAsMovingAgain() {
+        // halted at 3, resumed at 4 by an event rather than by a new journey, read at 5
+        val d = drive(haltAt = 3.0, resumeFromOutsideAt = 4.0, readAt = 5.0)
+        assertTrue(d.movingWhenRead)
+    }
+
+    @Test
+    fun aJourneyKeepsItsVelocityThroughAHaltAndItsResume() {
+        val d = drive(haltAt = 3.0)
+        assertEquals(100.0 / draws(1)[0], d.arrivedAt, 1.0e-9)
+        assertEquals(d.arrivedAt, d.cart.operatingTime, 1.0e-9)
+    }
+
+    @Test
+    fun aRedirectionDrawsAgain() {
+        // at velocities of 5 or more a 10-ft step lasts at most 2, so by time 5 the new leg is under way
+        val d = drive(redirectAt = 1.0, readAt = 5.0)
+        assertEquals(draws(2)[1], d.read, 0.0)
+    }
+
+    @Test
+    fun perStepSamplingDrawsForEveryStep() {
+        val d = drive(FreePathVelocitySampling.PER_STEP)
+        assertEquals(draws(10).sumOf { 10.0 / it }, d.arrivedAt, 1.0e-9)
+    }
+
+    @Test
+    fun readingTheVelocityDrawsNothing() {
+        val d = drive(readAt = 0.0)
+        assertEquals(draws(1)[0], d.read, 0.0)
+        assertEquals(100.0 / draws(1)[0], d.arrivedAt, 1.0e-9)
     }
 }

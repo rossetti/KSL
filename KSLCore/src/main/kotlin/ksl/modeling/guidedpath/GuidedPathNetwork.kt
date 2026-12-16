@@ -778,16 +778,22 @@ class GuidedPathNetwork private constructor(
      * Reports the two topology choices that make deadlock reachable, so that a modeler meets them
      * at construction rather than in a stalled run. Neither is an error: both are legal and
      * sometimes necessary.
+     *
+     * Each warning gives the count and the first five names, once per topology in a JVM, so that a
+     * sweep that builds the same network for every configuration warns once. Repeats, and the full
+     * lists, are at debug.
      */
     private fun warnAboutDeadlockRisks() {
-        val bidirectional = myLinks.filter { it.type == LinkType.BIDIRECTIONAL }
+        val bidirectional = myLinks.filter { it.type == LinkType.BIDIRECTIONAL }.map { it.name }
         if (bidirectional.isNotEmpty()) {
-            logger.warn {
+            warnOncePerTopology(
+                "bidirectional|$name|${bidirectional.sorted().joinToString()}",
                 "GuidedPathNetwork ($name): ${bidirectional.size} bidirectional link(s) " +
-                        "(${bidirectional.joinToString { it.name }}). Two transporters meeting head on " +
-                        "cannot pass, so these are the usual source of deadlock. Prefer a pair of " +
-                        "unidirectional links where the layout allows it."
-            }
+                        "(${firstFew(bidirectional)}). Two transporters meeting head on cannot pass, so " +
+                        "these are the usual source of deadlock. Prefer a pair of unidirectional links " +
+                        "where the layout allows it."
+            )
+            logger.debug { "GuidedPathNetwork ($name) bidirectional links: ${bidirectional.joinToString()}" }
         }
         val unreachable = mutableListOf<String>()
         for (i in myIntersections.indices) {
@@ -798,12 +804,21 @@ class GuidedPathNetwork private constructor(
             }
         }
         if (unreachable.isNotEmpty()) {
-            logger.warn {
+            warnOncePerTopology(
+                "unreachable|$name|${unreachable.joinToString()}",
                 "GuidedPathNetwork ($name): ${unreachable.size} ordered intersection pair(s) have " +
-                        "no path. Requesting a route between one of them raises. First few: " +
-                        unreachable.take(5).joinToString()
-            }
+                        "no path. Requesting a route between one of them raises. (${firstFew(unreachable)})"
+            )
+            logger.debug { "GuidedPathNetwork ($name) pairs with no path: ${unreachable.joinToString()}" }
         }
+    }
+
+    private fun firstFew(names: List<String>): String =
+        names.take(5).joinToString() +
+                if (names.size > 5) ", and ${names.size - 5} more; the full list is logged at DEBUG" else ""
+
+    private fun warnOncePerTopology(key: String, message: String) {
+        if (warnedTopologies.add(key)) logger.warn { message } else logger.debug { message }
     }
 
     // ---- builder ------------------------------------------------------------------------------
@@ -952,6 +967,9 @@ class GuidedPathNetwork private constructor(
     companion object {
 
         val logger: KLogger = KotlinLogging.logger {}
+
+        // the topologies already warned about in this JVM, so a sweep warns once
+        private val warnedTopologies: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
         /** Starts building a network. */
         @JvmStatic

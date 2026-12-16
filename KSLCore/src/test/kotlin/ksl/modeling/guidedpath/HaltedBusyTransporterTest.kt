@@ -64,7 +64,7 @@ class HaltedBusyTransporterTest {
                 currentLocation = network.requireLocation("P")
                 val request = requestGuidedTransporter(carts, "P")
                 transportBy(request, "A")
-                // a halted journey returns at the halt; this part keeps the cart while it decides what to do
+                // the gate is never reopened, so the part rides on the halted cart to the end of the run
                 delay(100.0)
                 releaseGuidedTransporter(request, carts)
             }

@@ -111,9 +111,12 @@ class ZoneUtilizationDerivationTest {
         // Anti-vacuity. Both derivations would agree at zero, and a model in which the carts never
         // moved or never contended would prove nothing about either.
         assertTrue(aggregate > 0.0, "nothing was ever covered, so the comparison is empty")
-        assertTrue(
-            c.long.numTimesBlocked.value + c.short.numTimesBlocked.value > 0.0,
-            "the carts never contended, so the moments this test exists for never arose"
-        )
+        // Each cart is sent on its own, so it waits behind the other idle at its destination: a
+        // staging wait, which is still a wait for a zone the other covers.
+        val waited = listOf(c.long, c.short).sumOf {
+            it.fracTimeBlocked.withinReplicationStatistic.weightedAverage +
+                    it.fracTimeInStagingQueue.withinReplicationStatistic.weightedAverage
+        }
+        assertTrue(waited > 0.0, "the carts never contended, so the moments this test exists for never arose")
     }
 }

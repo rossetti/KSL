@@ -76,6 +76,23 @@ abstract class SpatialModel() : Observable<SpatialElementIfc>() {
         get() = emptyList()
 
     /**
+     * The location with this name, or null. By default a search of [namedLocations]; a model with its
+     * own way of naming places (a guide-path network's station aliases) answers for itself.
+     */
+    open fun location(name: String): LocationIfc? = namedLocations.firstOrNull { it.name == name }
+
+    /**
+     * The location with this name.
+     *
+     * @throws IllegalArgumentException when this model has no location by that name
+     */
+    open fun requireLocation(name: String): LocationIfc = location(name)
+        ?: throw IllegalArgumentException(
+            "Spatial model (${this.name}) has no location named ($name). Named locations: " +
+                    namedLocations.joinToString { it.name }.ifEmpty { "none; this model does not name its locations" }
+        )
+
+    /**
      *  Causes the element to be tracked, held, by the spatial model. The user
      *  is responsible for maintaining this list
      */

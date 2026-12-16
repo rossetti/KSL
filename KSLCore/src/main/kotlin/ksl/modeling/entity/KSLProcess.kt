@@ -2292,6 +2292,10 @@ interface KSLProcessBuilder {
     /**
      *  Causes movement of the entity from its current location to the specified location at
      *  the supplied velocity.
+     *
+     *  When the spatial model is a `GuidedPathNetwork`, `moveTo` uses only its shortest-path distances.
+     *  Zones, link types and direction locks govern guided transporters and AGVs, not entities moving
+     *  themselves.
      *  @param toLoc the location to which the entity is supposed to move
      *  @param velocity the velocity associated with the movement
      *  @param movePriority, since the move is scheduled, a priority can be used to determine the order of events for
@@ -2311,6 +2315,10 @@ interface KSLProcessBuilder {
     /**
      *  Causes movement of the entity from its current location to the specified location at
      *  the supplied velocity.
+     *
+     *  When the spatial model is a `GuidedPathNetwork`, `moveTo` uses only its shortest-path distances.
+     *  Zones, link types and direction locks govern guided transporters and AGVs, not entities moving
+     *  themselves.
      *  @param toLoc the location to which the entity is supposed to move
      *  @param velocity the velocity associated with the movement
      *  @param movePriority, since the move is scheduled, a priority can be used to determine the order of events for
@@ -2331,6 +2339,10 @@ interface KSLProcessBuilder {
      *  Causes movement of the entity from its current location to the specified location
      *  using the entity's default velocity.
      *
+     *  When the spatial model is a `GuidedPathNetwork`, `moveTo` uses only its shortest-path distances.
+     *  Zones, link types and direction locks govern guided transporters and AGVs, not entities moving
+     *  themselves.
+     *
      *  @param toLoc the location to which the entity is supposed to move
      *  @param movePriority, since the move is scheduled, a priority can be used to determine the order of events for
      *  moves that might be scheduled to complete at the same time.
@@ -2343,6 +2355,62 @@ interface KSLProcessBuilder {
         suspensionName: String? = null
     ) {
         move(entity.currentLocation, toLoc, entity.velocity, movePriority, suspensionName)
+    }
+
+    /**
+     *  Moves the entity to the location named [locationName] in its own spatial model (the model of
+     *  its current location) at the supplied velocity. See the `moveTo` that takes a location.
+     *
+     *  @param locationName the name of the location, as that spatial model's `requireLocation` knows it
+     *  @param velocity the velocity associated with the movement
+     *  @param movePriority a priority for moves scheduled to complete at the same time
+     *  @param suspensionName the name of the delay
+     *  @throws IllegalArgumentException when the spatial model has no location by that name
+     */
+    suspend fun moveTo(
+        locationName: String,
+        velocity: Double,
+        movePriority: Int = MOVE_PRIORITY,
+        suspensionName: String? = null
+    ) {
+        moveTo(entity.currentLocation.spatialModel.requireLocation(locationName), velocity, movePriority, suspensionName)
+    }
+
+    /**
+     *  Moves the entity to the location named [locationName] in its own spatial model (the model of
+     *  its current location), drawing the velocity from [velocity]. See the `moveTo` that takes a
+     *  location.
+     *
+     *  @param locationName the name of the location, as that spatial model's `requireLocation` knows it
+     *  @param velocity the velocity associated with the movement
+     *  @param movePriority a priority for moves scheduled to complete at the same time
+     *  @param suspensionName the name of the delay
+     *  @throws IllegalArgumentException when the spatial model has no location by that name
+     */
+    suspend fun moveTo(
+        locationName: String,
+        velocity: GetValueIfc = entity.velocity,
+        movePriority: Int = MOVE_PRIORITY,
+        suspensionName: String? = null
+    ) {
+        moveTo(entity.currentLocation.spatialModel.requireLocation(locationName), velocity, movePriority, suspensionName)
+    }
+
+    /**
+     *  Moves the entity to the location named [locationName] in its own spatial model (the model of
+     *  its current location) at the entity's default velocity. See the `moveTo` that takes a location.
+     *
+     *  @param locationName the name of the location, as that spatial model's `requireLocation` knows it
+     *  @param movePriority a priority for moves scheduled to complete at the same time
+     *  @param suspensionName the name of the delay
+     *  @throws IllegalArgumentException when the spatial model has no location by that name
+     */
+    suspend fun moveTo(
+        locationName: String,
+        movePriority: Int = MOVE_PRIORITY,
+        suspensionName: String? = null
+    ) {
+        moveTo(entity.currentLocation.spatialModel.requireLocation(locationName), movePriority, suspensionName)
     }
 
     /**
@@ -3102,6 +3170,12 @@ interface KSLProcessBuilder {
      * during which the transporter is stationary and still holding its space -- which is why they
      * belong here rather than being left to a separate delay: a transporter loading in a junction
      * blocks that junction for exactly as long.
+     *
+     * `transportBy` carries the calling entity. To move a vehicle you have claimed without boarding
+     * anything, for example an agent driving its own vehicle, use `driveTo(vehicle, destination)`,
+     * which returns false when a gate halts the vehicle. `transportBy` instead waits through a halt:
+     * the entity stays aboard and arrives once the transporter is resumed, the halt counted in the
+     * ride time.
      *
      * @param request the claim obtained from requestGuidedTransporter
      * @param destination the junction or station to be carried to

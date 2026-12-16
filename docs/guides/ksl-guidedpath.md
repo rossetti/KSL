@@ -243,7 +243,14 @@ releaseGuidedTransporter(request, carts)
 
 The request is your claim on that transporter. It goes inert the moment
 you release it: using it again raises rather than quietly commanding a
-transporter that now belongs to someone else.
+transporter that now belongs to someone else. While it fetches or carries
+the entity, the transporter's `isOnRequestJourney` is true, and giving it
+another journey from elsewhere (`driveTo`, `beginTravelTo`) raises.
+
+`transportBy` carries the calling entity. To move a vehicle you have
+claimed without boarding anything, for example an agent driving its own
+vehicle, use `driveTo(vehicle, destination)`, which returns false when a
+gate halts the vehicle. `transportBy` waits through a halt instead.
 
 ### …find out what a journey cost?
 
@@ -579,8 +586,8 @@ traffic costs.
 Always registered, whatever the network size: `numTransportersMoving`,
 `numTransportersBlocked`, `numTransportersIdle`, `zoneUtilization`,
 `numDeadlocksDetected`, `numObstructionsDetected`, `numBlockedByIdleVehicle`,
-the six per-transport responses, and per transporter `fracTimeBlocked` and
-`numTimesBlocked`.
+the six per-transport responses, and per transporter `fracTimeBlocked`,
+`fracTimeInStagingQueue` and `numTimesBlocked`.
 
 ### …read how far a transporter has travelled, or how long it has worked?
 
@@ -620,12 +627,19 @@ ahead, so a stop there would leave a claimed zone with no arrival.
 Answering `false` lets it finish entering the zone and halt on it.
 
 A halted transporter is `isHalted`, reads as `IDLE` because that is what it
-is doing, and **does not resume by itself**: nothing is scheduled for it
-and nobody is waiting on it. `system.resumeHaltedTransporter(cart)` is what
-starts it again, and whatever halted it is responsible for calling that. A
-transporter halted and never released holds its zones for the rest of the
-replication, which is the honest model of a vehicle stopped mid-aisle and
-is exactly as obstructive as it sounds.
+is doing, and **does not resume by itself**: nothing is scheduled for it.
+`system.resumeHaltedTransporter(cart)` is what starts it again, and
+whatever halted it is responsible for calling that. A transporter halted
+and never released holds its zones for the rest of the replication, which
+is the honest model of a vehicle stopped mid-aisle and is exactly as
+obstructive as it sounds.
+
+A driver waiting on the journey (`driveTo` returns false) is woken and
+sees `isHalted`. An entity riding the transporter, or waiting for it to
+arrive and collect it, keeps waiting: once the transporter is resumed it
+carries on, and `transportBy` or `guidedTransport` completes at the
+destination, with the halt counted in the ride or approach time. If
+nothing resumes it, the entity waits to the end of the replication.
 
 The guide path neither knows nor asks why. A flat battery, a breakdown, a
 shift ending and an operator stopping the line are all the same event here:
@@ -1005,6 +1019,19 @@ on the canvas, and the recording shows carts halting for no visible reason.
 A reservation given up while still draining emits `RELEASED` too, so
 nothing stays shaded after it has gone.
 
+### …make a guided model and a free-path model draw the same velocities?
+
+Give both vehicles the same velocity random variable on the same stream,
+and leave each at its default sampling, `PER_MOVE`. A guided transporter
+then draws once per move and a free-path `MovableResource` once per
+journey, each taking the next value on its stream, so the two models'
+moves get the same velocities in the same order and differ only by what
+the guide path adds: congestion and the route. Nothing is drawn at the
+start of a replication or for a journey under tow, and reading
+`currentVelocity` while a vehicle is idle shows the velocity its next
+move will use without using it up. Under `PER_ZONE` a guided transporter
+draws once per zone instead, and the two no longer agree.
+
 ### …check the subsystem's own bookkeeping?
 
 Two audits, at two costs:
@@ -1047,6 +1074,31 @@ for (fleetSize in 1..12) {
         // A domain outcome, not a defect: this fleet size cannot run on this layout.
         recordInfeasible(fleetSize, e.report)
     }
+}
+```
+
+To estimate how often a configuration deadlocks, and how soon, rather than
+stopping at the first, set `deadlockPolicy = END_REPLICATION`. A deadlock
+then ends only the replication it formed in, and the next one runs.
+`NumDeadlocksDetected` is at most one per replication, so its average is
+the fraction of replications that deadlocked, and the response
+`TimeToDeadlock` records when it formed, or the replication's length when
+none did (a time censored at the end of the replication). Every other
+statistic of a deadlocked replication ends at the deadlock. The policy is
+also a string control, `deadlockPolicyName`, so a scenario can set it.
+
+```kotlin
+for (fleetSize in 1..12) {
+    val model = Model("Sweep$fleetSize")
+    val shop = buildShop(model, fleetSize)
+    shop.system.deadlockPolicy = GuidedPathDeadlockPolicy.END_REPLICATION
+    model.numberOfReplications = 30
+    model.simulate()
+    recordDeadlocks(
+        fleetSize,
+        shop.system.numDeadlocksDetected.acrossReplicationStatistic.average,   // fraction deadlocked
+        shop.system.timeToDeadlock!!.acrossReplicationStatistic.average
+    )
 }
 ```
 
@@ -1188,8 +1240,14 @@ Outbound holds [Both.Zone3] and awaits B
 Inbound  holds [B]          and awaits Both.Zone3
 ```
 
-The network warns at `build()` about every two-way link, and about any
-spur too short to contain the longest declared vehicle.
+The network warns at `build()` about its two-way links, with the count and
+the first few names, once for a given network however often it is built
+(the full list is logged at DEBUG), and about any spur too short to contain
+the longest declared vehicle.
+
+A spur's ending intersection must be the dead end; `build()` refuses one
+drawn the other way. When importing a network drawn elsewhere, reverse any
+spur drawn from the dead end outward.
 
 ### A closure must be given back, and by its allocation
 
@@ -1248,8 +1306,15 @@ That is sometimes exactly what a layout intends — a queue of idle vehicles
 waiting their turn — and it is reported as one. A cart waiting behind the
 cart at its own staging area, or behind others queued for it, is not
 counted as an obstruction and is not named at the end of a replication.
-It is still waiting to move, though, so its time there counts as blocked,
-not idle, in `fracTimeBlocked`.
+It reads `BLOCKED`, because it is waiting to move, but its time there
+counts in none of the blocking statistics (`fracTimeBlocked`,
+`numTimesBlocked`, `NumTransportersBlocked`, a transport's `blockedTime`):
+its time is in `fracTimeInStagingQueue`, and the guide path's fleet counts
+count it as idle. The same holds at the mouth of a spur whose dead end is
+the staging area and another cart is parked in it. Blocked behind a cart
+still driving in, behind the parked cart while it is allocated, or behind
+it once it has been sent away, it is blocked as usual, and that block is
+counted when it begins.
 
 **A cart stopped on the approach is still available.** It is in the pool
 and can be allocated, but on a one-way link it cannot leave until whatever
@@ -1376,6 +1441,10 @@ digit.
 If your material has no say in where it goes and moves in lockstep, it is
 a conveyor. If each vehicle decides its own route and stops independently,
 it is a guide path.
+
+When the spatial model is a `GuidedPathNetwork`, an entity's own `moveTo`
+uses only its shortest-path distances. Zones, link types and direction
+locks govern guided transporters and AGVs, not entities moving themselves.
 
 ### One network per model
 

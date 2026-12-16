@@ -16,6 +16,7 @@ import ksl.modeling.guidedpath.ZoneCrossing
 import ksl.modeling.guidedpath.rules.BoundedBatchArbiter
 import ksl.modeling.guidedpath.LinkType
 import ksl.modeling.guidedpath.TransporterPlacement
+import ksl.modeling.guidedpath.GuidedPathDeadlockPolicy
 import ksl.modeling.guidedpath.exceptions.DeadlockReport
 import ksl.modeling.guidedpath.exceptions.GuidedPathDeadlockException
 import ksl.modeling.guidedpath.rules.GuidedTransporterAllocationRuleIfc
@@ -213,6 +214,22 @@ private object GuidedPathGuideSnippets {
         }
     }
 
+    // …handle a deadlock in a parameter sweep? (counting deadlocks instead)
+    fun sweepCountingDeadlocks() {
+        for (fleetSize in 1..12) {
+            val model = Model("Sweep$fleetSize")
+            val shop = buildShop(model, fleetSize)
+            shop.system.deadlockPolicy = GuidedPathDeadlockPolicy.END_REPLICATION
+            model.numberOfReplications = 30
+            model.simulate()
+            recordDeadlocks(
+                fleetSize,
+                shop.system.numDeadlocksDetected.acrossReplicationStatistic.average,   // fraction deadlocked
+                shop.system.timeToDeadlock!!.acrossReplicationStatistic.average
+            )
+        }
+    }
+
     // -- §4 …close an aisle, model a spill, or occupy space -------------
 
     class CleanupCrew(id: Int) : ZoneHolderIfc {
@@ -327,9 +344,11 @@ private object GuidedPathGuideSnippets {
     // Stand-ins for the study's own code, so the sweep snippet compiles as written.
     private class SweptShop(parent: ModelElement, fleetSize: Int) : ModelElement(parent, "SweptShop") {
         val systemTime = ksl.modeling.variable.Response(this, "SystemTime")
+        val system = GuidedPathTransportSystem(this, buildNetwork(), name = "Sys")
     }
 
     private fun buildShop(model: Model, fleetSize: Int): SweptShop = SweptShop(model, fleetSize)
     private fun record(fleetSize: Int, average: Double) = Unit
     private fun recordInfeasible(fleetSize: Int, report: DeadlockReport) = Unit
+    private fun recordDeadlocks(fleetSize: Int, fraction: Double, timeToDeadlock: Double) = Unit
 }

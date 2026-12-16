@@ -88,9 +88,11 @@ internal class MovementEngine(
         // work nobody needs while an entity waits for one. But it is on a waiter list, and that
         // has to be given up first: leaving it there would put it on the list twice once it
         // blocked again, and would have it woken later for a journey it is no longer making.
+        // the journey under way, read before the wait is cancelled, which forgets its route
+        val journeyDestination = transporter.currentRoute?.destination
         cancelWait(transporter)
         if (front === destination.zone) return false
-        transporter.currentVelocity = transporter.sampleVelocity()
+        takeMoveVelocity(transporter, destination, journeyDestination)
         transporter.currentRoute =
             myNetwork.routeFrom(front, destination, transporter.travellingForward)
         creditOwnLengthIfReversing(transporter, front)
@@ -99,6 +101,37 @@ internal class MovementEngine(
         mySystem.refreshFleetCounts()
         advance(transporter)
         return true
+    }
+
+    /**
+     * Takes the velocity of a move that is starting, when the move has one: under
+     * [VelocitySampling.PER_ZONE] each zone takes its own, and under tow the tow sets it, so neither
+     * takes one here and no draw goes unused.
+     *
+     * A move to the destination of the journey under way, halted, blocked or travelling, continues
+     * that journey and keeps its velocity, as a free-path vehicle does: a fleet re-issues the journey
+     * after every interruption, and a fresh draw there would put a guided model out of step with its
+     * free-path twin.
+     *
+     * @param journeyDestination where the journey under way is going, read before anything forgets
+     * its route; null when there is none
+     */
+    private fun takeMoveVelocity(
+        transporter: GuidedTransporter,
+        destination: GuidedPathNetwork.Intersection,
+        journeyDestination: GuidedPathNetwork.Intersection?
+    ) {
+        when {
+            transporter.velocitySampling == VelocitySampling.PER_ZONE ->
+                // the last zone's velocity says nothing about this move's first
+                transporter.keptVelocity = Double.NaN
+
+            transporter.isUnderTow -> Unit
+
+            journeyDestination === destination && !transporter.keptVelocity.isNaN() -> Unit
+
+            else -> transporter.keptVelocity = transporter.takeVelocity()
+        }
     }
 
     /**
@@ -136,7 +169,7 @@ internal class MovementEngine(
         acquireLinkHolds(transporter, next, route)
         val velocity = transporter.velocityForNextZone()
         if (transporter.velocitySampling == VelocitySampling.PER_ZONE) {
-            transporter.currentVelocity = velocity
+            transporter.keptVelocity = velocity
         }
         val plan = traversalPlan(transporter, next, velocity)
         val traversalTime = plan.duration
@@ -422,7 +455,9 @@ internal class MovementEngine(
         if (transporter.transporterState != TransporterState.BLOCKED) {
             transporter.stateBeforeBlocking = transporter.transporterState
             transporter.transporterState = TransporterState.BLOCKED
-            transporter.countBlocking()
+            // a wait in a staging area's queue is not counted as a block
+            transporter.isInStagingWait = mySystem.isInStagingQueue(transporter)
+            if (!transporter.isInStagingWait) transporter.countBlocking()
         }
         mySystem.refreshFleetCounts()
         // Nothing is scheduled. A waiting transporter costs the executive nothing while it waits,
@@ -494,7 +529,7 @@ internal class MovementEngine(
                 arrive(transporter)
                 return
             }
-            transporter.currentVelocity = transporter.sampleVelocity()
+            takeMoveVelocity(transporter, redirect, transporter.currentRoute?.destination)
             transporter.currentRoute =
                 myNetwork.routeFrom(zone, redirect, transporter.travellingForward)
             // Derived when the redirection is actually applied rather than when it was issued, so
@@ -509,6 +544,7 @@ internal class MovementEngine(
         // has reached its destination arrives, whatever a gate would have said about carrying on.
         if (transporter.currentRoute?.nextZone != null && !transporter.mayContinuePast(zone)) {
             transporter.halt()
+            mySystem.refreshFleetCounts()
             // The route is kept, so that a consumer which merely wants the transporter to pause and
             // then carry on the same way can say so with `resumeHaltedTransporter`. One that intends
             // to move it somewhere else instead issues a fresh journey, which computes its own route
@@ -530,6 +566,7 @@ internal class MovementEngine(
     fun resumeHalted(transporter: GuidedTransporter) {
         if (!transporter.isHalted) return
         transporter.releaseHalt()
+        mySystem.refreshFleetCounts()
         advance(transporter)
     }
 

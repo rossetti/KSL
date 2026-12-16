@@ -26,6 +26,7 @@ import ksl.modeling.guidedpath.exceptions.GuidedPathNetworkException
 import ksl.modeling.guidedpath.routing.Route
 import ksl.modeling.guidedpath.rules.EndOfZoneControl
 import ksl.modeling.guidedpath.rules.ZoneControlRuleIfc
+import ksl.modeling.spatial.HeldVelocityDraw
 import ksl.modeling.spatial.LocationIfc
 import ksl.modeling.spatial.MovePurpose
 import ksl.modeling.spatial.SpatialElement
@@ -106,6 +107,11 @@ enum class TransporterState {
 
 /**
  * How often a transporter's velocity is drawn when its velocity is random.
+ *
+ * Each draw takes the next value on the velocity's stream, and nothing is drawn that a move does not
+ * use: nothing at the start of a replication, and nothing for a journey made under tow. Reading
+ * `GuidedTransporter.currentVelocity` while the transporter is idle shows the velocity its next move
+ * will use without changing it.
  */
 enum class VelocitySampling {
 
@@ -149,10 +155,17 @@ fun interface TransporterArrivalListenerIfc {
  * as [TransporterState.IDLE], because that is what it is doing; the reason belongs to whatever
  * installed the gate and is reported there.
  *
- * **A halted transporter does not resume by itself.** Nothing is scheduled for it and nothing waits
- * on it, which is the honest model of a vehicle stopped mid-aisle: it obstructs everyone behind it
- * for the rest of the run. [GuidedPathSpace.resumeHaltedTransporter] is what starts it again, and
- * whatever halted it is responsible for calling that.
+ * **A halted transporter does not resume by itself.** Nothing is scheduled for it, which is the
+ * honest model of a vehicle stopped mid-aisle: it obstructs everyone behind it for the rest of the
+ * run. [GuidedPathSpace.resumeHaltedTransporter] is what starts it again, and whatever halted it is
+ * responsible for calling that.
+ *
+ * **Who is woken.** A driver waiting on the journey (`driveTo`, a fleet vehicle's agent) is woken
+ * and sees [GuidedTransporter.isHalted]. An entity riding the transporter, or waiting for it to
+ * arrive and collect it, keeps waiting: when the transporter is resumed it carries on, and the
+ * entity's `transportBy` or `guidedTransport` completes at the destination, its ride or approach
+ * time including the halt. A transporter never resumed keeps it waiting to the end of the
+ * replication.
  *
  * One gate per transporter, because a gate is a veto: two of them would need a rule for what to do
  * when they disagree, and the only sensible rule -- any veto stops the vehicle -- is something the
@@ -203,14 +216,16 @@ fun interface TransporterMovementGateIfc {
  * @param name a name for it
  */
 /**
- * Who is waiting on a transporter's journey, and the queue holding them.
+ * Who is waiting on a transporter's journey, the queue holding them, and what they wait for.
  *
  * @param waiter the entity suspended until the journey ends
  * @param queue the movement queue it is suspended in, which decides how the wait is described
+ * @param kind what the waiter is waiting for, which decides whether a halt wakes it
  */
 internal class JourneyWait(
     val waiter: ProcessModel.Entity,
-    val queue: HoldQueue
+    val queue: HoldQueue,
+    val kind: MovementWait
 )
 
 class GuidedTransporter @JvmOverloads constructor(
@@ -411,16 +426,20 @@ class GuidedTransporter @JvmOverloads constructor(
                 // the NaN travelling into the next replication's first transport result and
                 // failing the run thousands of simulated minutes from its cause.
                 // `BlockedTransporterTransitionTest` is what holds the ordering in place now.
-                if (!blockedSince.isNaN()) {
-                    myCumulativeBlockedTime += time - blockedSince
+                if (!blockedStatSince.isNaN()) {
+                    myCumulativeBlockedTime += time - blockedStatSince
                 }
                 blockedSince = Double.NaN
+                blockedStatSince = Double.NaN
+                myInStagingWait = false
                 // Going back to moving doesn't end the wait: that is a retry, and only entering a
                 // zone shows that it worked. Nor does standing down, if it is blocked again at the
                 // same instant: that is a redirect, and it is still waiting where it was.
                 if (value == TransporterState.IDLE) stoodDownAt = time
             } else if (field != TransporterState.BLOCKED && value == TransporterState.BLOCKED) {
                 blockedSince = time
+                // a staging wait is decided just after, by the engine, and stops this clock then
+                blockedStatSince = time
                 if (waitingSince.isNaN() || stoodDownAt < time) waitingSince = time
                 stoodDownAt = Double.NaN
             }
@@ -438,7 +457,8 @@ class GuidedTransporter @JvmOverloads constructor(
             }
             field = value
             myFracTimeMoving.value = isMoving.toDouble()
-            myFracTimeBlocked.value = (value == TransporterState.BLOCKED).toDouble()
+            myFracTimeBlocked.value = (value == TransporterState.BLOCKED && !myInStagingWait).toDouble()
+            myFracTimeInStagingQueue.value = (value == TransporterState.BLOCKED && myInStagingWait).toDouble()
             myFracTimeTransporting.value = (value == TransporterState.MOVING_LOADED).toDouble()
             if (value == TransporterState.MOVING_LOADED) {
                 val r = myLoadsPerLoadedMove
@@ -526,6 +546,14 @@ class GuidedTransporter @JvmOverloads constructor(
     internal var journeyWait: JourneyWait? = null
 
     /**
+     * True while the transporter is fetching an entity or carrying one for a pool request
+     * (`transportBy`, `guidedTransport`). Such a transporter cannot be given another journey by
+     * anyone else until that one ends; ask this before calling [beginTravelTo] or `driveTo` on it.
+     */
+    val isOnRequestJourney: Boolean
+        get() = journeyWait?.kind.let { it == MovementWait.RIDING || it == MovementWait.AWAITING_PICKUP }
+
+    /**
      * The spur this transporter has taken over, or null.
      *
      * Held separately from the zones it covers, because a transporter parked at the dead end of a
@@ -578,8 +606,33 @@ class GuidedTransporter @JvmOverloads constructor(
         // dispatching rule needs to see it.
         internal set
 
-    /** The velocity in force for the current movement, held when sampling is per movement. */
-    internal var currentVelocity: Double = 1.0
+    private val myVelocityDraw = HeldVelocityDraw(myVelocity, "Transporter ${this.name}")
+
+    /** Allocation and release can turn those behind this transporter into a staging queue, or out of one. */
+    override var numBusy: Int
+        get() = super.numBusy
+        protected set(value) {
+            val changed = value != super.numBusy
+            super.numBusy = value
+            if (changed) system.busyChanged(this)
+        }
+
+    /**
+     * The velocity of the zone being travelled: the move's under [VelocitySampling.PER_MOVE], the
+     * zone's under [VelocitySampling.PER_ZONE]. Written by the movement engine.
+     */
+    internal var keptVelocity: Double = Double.NaN
+
+    /**
+     * The transporter's velocity: the tow's while it is towed, the velocity of the zone it is
+     * travelling while it travels, and otherwise the velocity its next move will use.
+     *
+     * Reading it never changes which velocity a move gets, so a dispatching rule may quote a
+     * completion time from it as often as it likes.
+     */
+    val currentVelocity: Double
+        get() = towVelocity
+            ?: if (currentRoute != null && !keptVelocity.isNaN()) keptVelocity else myVelocityDraw.peek()
 
     /**
      * How fast the transporter is being moved, or null when it is driving itself.
@@ -599,19 +652,27 @@ class GuidedTransporter @JvmOverloads constructor(
     override val isUnderTow: Boolean
         get() = towVelocity != null
 
-    /** The velocity to use for the next zone, drawn according to the sampling policy. */
+    /** The velocity to use for the next zone, according to the sampling policy. */
     internal fun velocityForNextZone(): Double = towVelocity ?: when (velocitySampling) {
-        VelocitySampling.PER_MOVE -> currentVelocity
-        VelocitySampling.PER_ZONE -> sampleVelocity()
+        // a move that began under tow and goes on under its own power takes its velocity here
+        VelocitySampling.PER_MOVE -> if (keptVelocity.isNaN()) takeVelocity().also { keptVelocity = it } else keptVelocity
+        VelocitySampling.PER_ZONE -> myVelocityDraw.take()
     }
 
-    internal fun sampleVelocity(): Double {
-        val v = myVelocity.value
-        check(v > 0.0) {
-            "Transporter (${this.name}) drew a velocity of $v. A velocity must be > 0.0, so the " +
-                    "velocity random variable must not be able to produce zero or a negative value."
-        }
-        return v
+    /** Takes the next velocity on the stream for a move that is starting. */
+    internal fun takeVelocity(): Double = myVelocityDraw.take()
+
+    override fun beforeExperiment() {
+        super.beforeExperiment()
+        // a velocity read before the run came from a stream the experiment is about to reset
+        myVelocityDraw.clear()
+    }
+
+    override fun afterReplication() {
+        super.afterReplication()
+        // after the replication, not at initialization, so that a peek made while another element
+        // initializes is the velocity the first move uses
+        myVelocityDraw.clear()
     }
 
     private val myArrivalListeners = mutableListOf<TransporterArrivalListenerIfc>()
@@ -667,13 +728,31 @@ class GuidedTransporter @JvmOverloads constructor(
     /**
      * The fraction of time spent unable to claim the space ahead. The statistic a free-path model
      * cannot produce, and the one that says how much a fleet is getting in its own way.
+     *
+     * Time spent queued for a staging area, behind the transporter parked there or behind others
+     * queued for it, is not counted: the transporter reads [TransporterState.BLOCKED], but it is
+     * waiting its turn to park, not being got in the way of. That time is [fracTimeInStagingQueue].
      */
     override val fracTimeBlocked: TWResponseCIfc
         get() = myFracTimeBlocked
 
+    private val myFracTimeInStagingQueue = TWResponse(this, name = "${this.name}:FracTimeInStagingQueue")
+
+    /**
+     * The fraction of time spent queued for a staging area, behind the transporter parked there or
+     * behind others queued for it: the time [fracTimeBlocked] leaves out. The transporter is on its
+     * way to park, so this time is committed to the trip home, though not to a job.
+     */
+    val fracTimeInStagingQueue: TWResponseCIfc
+        get() = myFracTimeInStagingQueue
+
     private val myNumTimesBlocked = Counter(this, name = "${this.name}:NumTimesBlocked")
 
-    /** How many times the transporter has been unable to claim the space ahead. */
+    /**
+     * How many times the transporter has been unable to claim the space ahead. A wait in a staging
+     * area's queue is not counted; if it turns into a block, because the transporter parked ahead is
+     * sent away, the block is counted when it begins.
+     */
     override val numTimesBlocked: CounterCIfc
         get() = myNumTimesBlocked
 
@@ -682,16 +761,47 @@ class GuidedTransporter @JvmOverloads constructor(
     }
 
     private var blockedSince: Double = Double.NaN
+
+    // The start of the blocked time the statistics are counting now: NaN while not blocked, and
+    // while blocked in a staging area's queue. `blockedSince` is the wait clock, which zone
+    // contention and the audit use, and does not stop for a staging wait.
+    private var blockedStatSince: Double = Double.NaN
     private var myCumulativeBlockedTime: Double = 0.0
+    private var myInStagingWait: Boolean = false
+
+    /**
+     * True while the transporter is blocked in a staging area's queue: going home behind the
+     * transporter parked there, or behind others queued for it. Decided by the guide path each time
+     * its fleet counts are refreshed, so it follows the queue as it forms and as it clears. While it is
+     * true the blocking statistics stand still.
+     */
+    internal var isInStagingWait: Boolean
+        get() = myInStagingWait
+        set(value) {
+            if (myInStagingWait == value) return
+            if (transporterState == TransporterState.BLOCKED) {
+                if (value) {
+                    if (!blockedStatSince.isNaN()) myCumulativeBlockedTime += time - blockedStatSince
+                    blockedStatSince = Double.NaN
+                } else {
+                    // a staging wait that has become a block, its leader sent away: a block begins
+                    blockedStatSince = time
+                    countBlocking()
+                }
+            }
+            myInStagingWait = value
+            myFracTimeBlocked.value = (transporterState == TransporterState.BLOCKED && !value).toDouble()
+            myFracTimeInStagingQueue.value = (transporterState == TransporterState.BLOCKED && value).toDouble()
+        }
 
     /**
      * How long this transporter has spent blocked so far in this replication, including any block
-     * still in progress. Differences of this between two instants give the blocked time within a
-     * journey.
+     * still in progress, and not counting time queued for a staging area. Differences of this
+     * between two instants give the blocked time within a journey.
      */
     internal val cumulativeBlockedTime: Double
-        get() = if (blockedSince.isNaN()) myCumulativeBlockedTime
-        else myCumulativeBlockedTime + (time - blockedSince)
+        get() = if (blockedStatSince.isNaN()) myCumulativeBlockedTime
+        else myCumulativeBlockedTime + (time - blockedStatSince)
 
     /**
      * When the wait now in progress began. Unlike [blockedSince] it survives a retry that fails, so
@@ -1140,6 +1250,8 @@ class GuidedTransporter @JvmOverloads constructor(
         // After the state, so that a transporter still blocked when the previous replication ended
         // leaves that state through the setter above before its running totals are cleared.
         blockedSince = Double.NaN
+        blockedStatSince = Double.NaN
+        myInStagingWait = false
         waitingSince = Double.NaN
         stoodDownAt = Double.NaN
         myCumulativeBlockedTime = 0.0
@@ -1151,7 +1263,7 @@ class GuidedTransporter @JvmOverloads constructor(
         traversalDistance = 0.0
         traversalDuration = 0.0
         traversalStartedAt = Double.NaN
-        currentVelocity = sampleVelocity()
+        keptVelocity = Double.NaN
         val zones = system.resolvePlacement(this, initialPlacement)
         for (zone in zones) {
             if (!zone.claim(this)) {

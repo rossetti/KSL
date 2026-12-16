@@ -152,7 +152,8 @@ import ksl.utilities.random.rvariable.UniformRV
  *  warehouse looks like when the clock stops, and a run of study 1 that ended otherwise would mean
  *  the building had not been loaded at all.
  *
- *  **The bidirectional-link advisory**, from the network, once per study-2 configuration:
+ *  **The bidirectional-link advisory**, from the network, once in the run (a repeat of the same
+ *  network is logged at DEBUG):
  *  `Two transporters meeting head on cannot pass, so these are the usual source of deadlock.
  *  Prefer a pair of unidirectional links where the layout allows it.` The advice is correct and
  *  study 2 is deliberately ignoring it -- that is the entire point of study 2, which exists to put

@@ -117,10 +117,14 @@ class GuidedAllocationBaselineTest {
         // declared blocked most because the rule could not tell it from the cart in front of it.
         const val LOOP_OBSTRUCTIONS = 0.33333333333333337
         const val LOOP_BLOCKED_BY_IDLE = 8.842261068775479E-5
-        const val LOOP_FRAC_BLOCKED = "0.07214973115431222, 0.0647676949233117, 0.06384743632620969"
+        // Since R1.10, a cart queued behind the cart parked at the staging area is not counted as
+        // blocked. Before: 0.07214973115431222, 0.0647676949233117, 0.06384743632620969.
+        const val LOOP_FRAC_BLOCKED = "0.013845505552212579, 0.013864933343694083, 0.012584499385027785"
 
         // Since R1.8. Before (c06710b0c): system time 375.577127270315, transfer time 17.72067045647517.
-        const val CH8_SYSTEM_TIME = 374.8466694550758
-        const val CH8_TRANSFER_TIME = 16.354477993200543
+        // Since R1.10, a transporter's first move uses the first walking speed drawn, not the second.
+        // Before: system time 374.8466694550758, transfer time 16.354477993200543.
+        const val CH8_SYSTEM_TIME = 374.9719836931615
+        const val CH8_TRANSFER_TIME = 16.29938916716338
     }
 }

@@ -352,7 +352,9 @@ binding first.
 
 `moveTo(location)` lives on `KSLProcessBuilder` (in the entity
 package). It uses the entity's default velocity unless you override
-it. Initialize `currentLocation` before the first move:
+it. It also takes a location's name, `moveTo("B")`, looked up in the
+spatial model of the entity's current location; a name that model does
+not know raises. Initialize `currentLocation` before the first move:
 
 ```kotlin
 class MoveToDemo(parent: ModelElement) : ProcessModel(parent) {
@@ -642,6 +644,15 @@ Smaller means sooner and more events. It is ignored entirely on a
 spatial model that cannot interpolate, where there is no next point
 until arrival.
 
+A random velocity is drawn once per journey and kept to arrival,
+through a halt and its resume; a redirection is a new journey and
+draws again. Set `velocitySampling = FreePathVelocitySampling.PER_STEP`
+to draw once per step instead. Either way each step keeps one velocity,
+so `operatingTime` equals the time spent moving. Reading
+`currentVelocity` (or a fleet vehicle's `nominalVelocity`) shows the
+velocity the next journey will use and draws nothing, so a dispatching
+rule may read it as often as it likes without changing any travel time.
+
 ### ...take a vehicle off shift
 
 All three kinds of vehicle — a free-path `MovableResource`, a
@@ -786,8 +797,10 @@ machinery to a spatial model. See [`ksl-fleet`](ksl-fleet.md).
 - **Distances are absolute, not edge lists.** `DistancesModel` does
   *not* compose `a → b → c` to derive `a → c`. Declare every pair
   you'll ever query.
-- **Velocity is sampled once per move.** No acceleration model. For
-  variable in-leg speed (slow then fast), split the move into legs.
+- **Velocity is sampled once per move.** No acceleration model. `driveTo`
+  and free-path fleet vehicles draw once per journey too, unless
+  `velocitySampling` is `PER_STEP`. For variable in-leg speed (slow then
+  fast), split the move into legs.
 
 ---
 
