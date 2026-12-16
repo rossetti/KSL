@@ -962,8 +962,10 @@ described here are `ksl.modeling.guidedpath`, `fleet` and `agv`, shipped as
 the *KSL Vehicle Examples* bundle.
 
 The layout is drawn from the intersections' coordinates when the network
-has them, and from its link lengths when it has none. To draw it your own
-way, give every intersection coordinates; they change no result:
+has them, and from its link lengths when it has none, and the trace marks
+positions laid out from link lengths as proposed (`positionsProposed`), so an
+application may lay the network out again. To draw it your own way, give
+every intersection coordinates; they change no result:
 
 ```kotlin
 GuidedPathNetwork.builder("SimpleAgv")
@@ -977,6 +979,10 @@ When an animation sink is active the system emits
 time a transporter enters a zone, and a `GuidedTransporterStateChanged`
 when one starts or stops. The guide path carries its own coordinates, so —
 unlike a conveyor — it needs no authored layout.
+
+An entity's own `moveTo` over a guide-path network records the intersections
+it passes through (`waypoints` on `MoveStarted`), so it is drawn along the
+path it travels, not in a straight line between its ends.
 
 Every guided event names the owning space (`spaceName`), which is unique
 even when two networks share a name. `GuidedPathDefined` also carries each

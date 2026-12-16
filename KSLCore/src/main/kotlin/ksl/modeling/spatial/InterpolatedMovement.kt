@@ -17,6 +17,7 @@
  */
 package ksl.modeling.spatial
 
+import ksl.animation.geoPointOrNull
 import ksl.modeling.entity.HoldQueue
 import ksl.modeling.entity.ProcessModel
 import ksl.simulation.KSLEvent
@@ -299,7 +300,9 @@ class InterpolatedMovement @JvmOverloads constructor(
                 toX = to.x, toY = to.y, toZ = to.z,
                 velocity = velocity, duration = duration, arrivalTime = time + duration,
                 fromLocationName = from.name, toLocationName = to.name,
-                mode = mode
+                mode = mode,
+                spatialModelName = from.spatialModel.name,
+                fromGeo = from.geoPointOrNull(), toGeo = to.geoPointOrNull()
             )
         )
     }
@@ -309,7 +312,11 @@ class InterpolatedMovement @JvmOverloads constructor(
         val mover = animatedMover ?: return
         val sink = model.animationSink
         if (!sink.isActive || !moverCaptured(mover)) return
-        sink.emit(ksl.animation.AnimationEvent.SpatialElementMoveCompleted(time, mover.spatialName, at.x, at.y, at.z))
+        sink.emit(
+            ksl.animation.AnimationEvent.SpatialElementMoveCompleted(
+                time, mover.spatialName, at.x, at.y, at.z, at.spatialModel.name, at.geoPointOrNull()
+            )
+        )
     }
 
     private fun planNextStep() {

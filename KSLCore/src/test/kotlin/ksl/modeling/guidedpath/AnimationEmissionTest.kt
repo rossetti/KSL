@@ -311,7 +311,7 @@ class AnimationEmissionTest {
         // state and closure details). Additive in the same way: tags unchanged, old recordings still
         // decode (TraceCompatibilityTest replays one recorded by R1.7).
         assertEquals(
-            """{"event":"GuidedPathDefined","simTime":0.0,"networkName":"N","intersections":[{"name":"A","x":1.0,"y":2.0,"z":0.0,"aliases":[]}],"links":[{"name":"L","from":"A","to":"B","numZones":3,"bidirectional":false,"spur":true,"length":NaN}],"transporters":[],"spaceName":null}""",
+            """{"event":"GuidedPathDefined","simTime":0.0,"networkName":"N","intersections":[{"name":"A","x":1.0,"y":2.0,"z":0.0,"aliases":[]}],"links":[{"name":"L","from":"A","to":"B","numZones":3,"bidirectional":false,"spur":true,"length":NaN}],"transporters":[],"spaceName":null,"positionsProposed":false}""",
             AnimationEvent.encodeToLine(
                 AnimationEvent.GuidedPathDefined(
                     0.0, "N",

@@ -197,6 +197,18 @@ Switching later is painful — locations are spatial-model-specific, so
 plan on picking one per `ProcessModel`. The recipes below show each in
 turn.
 
+An animation trace says which of these each move is made in. At each
+replication start it defines every spatial model the model's elements use
+(`SpatialModelDefined`), and each move event names its model
+(`spatialModelName`):
+
+| Model | What the trace reports |
+|---|---|
+| `DistancesModel` | Units `NAMES`: there are no coordinates, so places are drawn by their names. |
+| `Euclidean2DPlane` | Units `WORLD`: coordinates in the model's distance units. |
+| `RectangularGridSpatialModel2D` | Units `WORLD`, with its rows, columns, cell width and height, upper-left corner, and `yDown`, since y runs downward. |
+| `GreatCircleBasedSpatialModel` | Units `DEGREES`: a move's x and y are not numbers, and its `fromGeo` and `toGeo` give latitude and longitude. |
+
 ### ...use a `DistancesModel`
 
 A graph of named locations with explicit distances. Symmetric routes

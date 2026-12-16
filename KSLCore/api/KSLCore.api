@@ -1331,20 +1331,22 @@ public final class ksl/animation/AnimationEvent$GuidedPathClosureChanged$Compani
 
 public final class ksl/animation/AnimationEvent$GuidedPathDefined : ksl/animation/AnimationEvent {
 	public static final field Companion Lksl/animation/AnimationEvent$GuidedPathDefined$Companion;
-	public fun <init> (DLjava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;)V
-	public synthetic fun <init> (DLjava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (DLjava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Z)V
+	public synthetic fun <init> (DLjava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()D
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/util/List;
 	public final fun component4 ()Ljava/util/List;
 	public final fun component5 ()Ljava/util/List;
 	public final fun component6 ()Ljava/lang/String;
-	public final fun copy (DLjava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;)Lksl/animation/AnimationEvent$GuidedPathDefined;
-	public static synthetic fun copy$default (Lksl/animation/AnimationEvent$GuidedPathDefined;DLjava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lksl/animation/AnimationEvent$GuidedPathDefined;
+	public final fun component7 ()Z
+	public final fun copy (DLjava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Z)Lksl/animation/AnimationEvent$GuidedPathDefined;
+	public static synthetic fun copy$default (Lksl/animation/AnimationEvent$GuidedPathDefined;DLjava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;ZILjava/lang/Object;)Lksl/animation/AnimationEvent$GuidedPathDefined;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getIntersections ()Ljava/util/List;
 	public final fun getLinks ()Ljava/util/List;
 	public final fun getNetworkName ()Ljava/lang/String;
+	public final fun getPositionsProposed ()Z
 	public fun getSimTime ()D
 	public final fun getSpaceName ()Ljava/lang/String;
 	public final fun getTransporters ()Ljava/util/List;
@@ -1555,18 +1557,22 @@ public final class ksl/animation/AnimationEvent$MarkerPulsed$Companion {
 
 public final class ksl/animation/AnimationEvent$MoveCompleted : ksl/animation/AnimationEvent {
 	public static final field Companion Lksl/animation/AnimationEvent$MoveCompleted$Companion;
-	public fun <init> (DJDDD)V
-	public synthetic fun <init> (DJDDDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (DJDDDLjava/lang/String;Lksl/animation/GeoPoint;)V
+	public synthetic fun <init> (DJDDDLjava/lang/String;Lksl/animation/GeoPoint;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()D
 	public final fun component2 ()J
 	public final fun component3 ()D
 	public final fun component4 ()D
 	public final fun component5 ()D
-	public final fun copy (DJDDD)Lksl/animation/AnimationEvent$MoveCompleted;
-	public static synthetic fun copy$default (Lksl/animation/AnimationEvent$MoveCompleted;DJDDDILjava/lang/Object;)Lksl/animation/AnimationEvent$MoveCompleted;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Lksl/animation/GeoPoint;
+	public final fun copy (DJDDDLjava/lang/String;Lksl/animation/GeoPoint;)Lksl/animation/AnimationEvent$MoveCompleted;
+	public static synthetic fun copy$default (Lksl/animation/AnimationEvent$MoveCompleted;DJDDDLjava/lang/String;Lksl/animation/GeoPoint;ILjava/lang/Object;)Lksl/animation/AnimationEvent$MoveCompleted;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getEntityId ()J
 	public fun getSimTime ()D
+	public final fun getSpatialModelName ()Ljava/lang/String;
+	public final fun getToGeo ()Lksl/animation/GeoPoint;
 	public final fun getToX ()D
 	public final fun getToY ()D
 	public final fun getToZ ()D
@@ -1591,13 +1597,17 @@ public final class ksl/animation/AnimationEvent$MoveCompleted$Companion {
 
 public final class ksl/animation/AnimationEvent$MoveStarted : ksl/animation/AnimationEvent {
 	public static final field Companion Lksl/animation/AnimationEvent$MoveStarted$Companion;
-	public fun <init> (DJDDDDDDDDDLjava/lang/String;Ljava/lang/String;)V
-	public synthetic fun <init> (DJDDDDDDDDDLjava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (DJDDDDDDDDDLjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lksl/animation/GeoPoint;Lksl/animation/GeoPoint;)V
+	public synthetic fun <init> (DJDDDDDDDDDLjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lksl/animation/GeoPoint;Lksl/animation/GeoPoint;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()D
 	public final fun component10 ()D
 	public final fun component11 ()D
 	public final fun component12 ()Ljava/lang/String;
 	public final fun component13 ()Ljava/lang/String;
+	public final fun component14 ()Ljava/util/List;
+	public final fun component15 ()Ljava/lang/String;
+	public final fun component16 ()Lksl/animation/GeoPoint;
+	public final fun component17 ()Lksl/animation/GeoPoint;
 	public final fun component2 ()J
 	public final fun component3 ()D
 	public final fun component4 ()D
@@ -1606,22 +1616,26 @@ public final class ksl/animation/AnimationEvent$MoveStarted : ksl/animation/Anim
 	public final fun component7 ()D
 	public final fun component8 ()D
 	public final fun component9 ()D
-	public final fun copy (DJDDDDDDDDDLjava/lang/String;Ljava/lang/String;)Lksl/animation/AnimationEvent$MoveStarted;
-	public static synthetic fun copy$default (Lksl/animation/AnimationEvent$MoveStarted;DJDDDDDDDDDLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lksl/animation/AnimationEvent$MoveStarted;
+	public final fun copy (DJDDDDDDDDDLjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lksl/animation/GeoPoint;Lksl/animation/GeoPoint;)Lksl/animation/AnimationEvent$MoveStarted;
+	public static synthetic fun copy$default (Lksl/animation/AnimationEvent$MoveStarted;DJDDDDDDDDDLjava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lksl/animation/GeoPoint;Lksl/animation/GeoPoint;ILjava/lang/Object;)Lksl/animation/AnimationEvent$MoveStarted;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getArrivalTime ()D
 	public final fun getDuration ()D
 	public final fun getEntityId ()J
+	public final fun getFromGeo ()Lksl/animation/GeoPoint;
 	public final fun getFromLocationName ()Ljava/lang/String;
 	public final fun getFromX ()D
 	public final fun getFromY ()D
 	public final fun getFromZ ()D
 	public fun getSimTime ()D
+	public final fun getSpatialModelName ()Ljava/lang/String;
+	public final fun getToGeo ()Lksl/animation/GeoPoint;
 	public final fun getToLocationName ()Ljava/lang/String;
 	public final fun getToX ()D
 	public final fun getToY ()D
 	public final fun getToZ ()D
 	public final fun getVelocity ()D
+	public final fun getWaypoints ()Ljava/util/List;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -1643,18 +1657,20 @@ public final class ksl/animation/AnimationEvent$MoveStarted$Companion {
 
 public final class ksl/animation/AnimationEvent$NetworkDefined : ksl/animation/AnimationEvent {
 	public static final field Companion Lksl/animation/AnimationEvent$NetworkDefined$Companion;
-	public fun <init> (DLjava/lang/String;Ljava/util/List;Ljava/util/List;)V
-	public synthetic fun <init> (DLjava/lang/String;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (DLjava/lang/String;Ljava/util/List;Ljava/util/List;Z)V
+	public synthetic fun <init> (DLjava/lang/String;Ljava/util/List;Ljava/util/List;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()D
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/util/List;
 	public final fun component4 ()Ljava/util/List;
-	public final fun copy (DLjava/lang/String;Ljava/util/List;Ljava/util/List;)Lksl/animation/AnimationEvent$NetworkDefined;
-	public static synthetic fun copy$default (Lksl/animation/AnimationEvent$NetworkDefined;DLjava/lang/String;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lksl/animation/AnimationEvent$NetworkDefined;
+	public final fun component5 ()Z
+	public final fun copy (DLjava/lang/String;Ljava/util/List;Ljava/util/List;Z)Lksl/animation/AnimationEvent$NetworkDefined;
+	public static synthetic fun copy$default (Lksl/animation/AnimationEvent$NetworkDefined;DLjava/lang/String;Ljava/util/List;Ljava/util/List;ZILjava/lang/Object;)Lksl/animation/AnimationEvent$NetworkDefined;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getEdges ()Ljava/util/List;
 	public final fun getName ()Ljava/lang/String;
 	public final fun getNodes ()Ljava/util/List;
+	public final fun getPositionsProposed ()Z
 	public fun getSimTime ()D
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -2096,6 +2112,36 @@ public final class ksl/animation/AnimationEvent$ResponseObserved$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class ksl/animation/AnimationEvent$RunEndedAbnormally : ksl/animation/AnimationEvent {
+	public static final field Companion Lksl/animation/AnimationEvent$RunEndedAbnormally$Companion;
+	public fun <init> (DI)V
+	public synthetic fun <init> (DIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()D
+	public final fun component2 ()I
+	public final fun copy (DI)Lksl/animation/AnimationEvent$RunEndedAbnormally;
+	public static synthetic fun copy$default (Lksl/animation/AnimationEvent$RunEndedAbnormally;DIILjava/lang/Object;)Lksl/animation/AnimationEvent$RunEndedAbnormally;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReplicationNumber ()I
+	public fun getSimTime ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ksl/animation/AnimationEvent$RunEndedAbnormally$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lksl/animation/AnimationEvent$RunEndedAbnormally$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lksl/animation/AnimationEvent$RunEndedAbnormally;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lksl/animation/AnimationEvent$RunEndedAbnormally;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ksl/animation/AnimationEvent$RunEndedAbnormally$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public final class ksl/animation/AnimationEvent$SeizeAllocated : ksl/animation/AnimationEvent {
 	public static final field Companion Lksl/animation/AnimationEvent$SeizeAllocated$Companion;
 	public fun <init> (DJLjava/lang/String;I)V
@@ -2261,11 +2307,12 @@ public final class ksl/animation/AnimationEvent$SignalReceived$Companion {
 
 public final class ksl/animation/AnimationEvent$SpaceDefined : ksl/animation/AnimationEvent {
 	public static final field Companion Lksl/animation/AnimationEvent$SpaceDefined$Companion;
-	public fun <init> (DLjava/lang/String;Ljava/lang/String;IIDDDDDZ)V
-	public synthetic fun <init> (DLjava/lang/String;Ljava/lang/String;IIDDDDDZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (DLjava/lang/String;Ljava/lang/String;IIDDDDDZLjava/lang/String;)V
+	public synthetic fun <init> (DLjava/lang/String;Ljava/lang/String;IIDDDDDZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()D
 	public final fun component10 ()D
 	public final fun component11 ()Z
+	public final fun component12 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()I
@@ -2274,8 +2321,8 @@ public final class ksl/animation/AnimationEvent$SpaceDefined : ksl/animation/Ani
 	public final fun component7 ()D
 	public final fun component8 ()D
 	public final fun component9 ()D
-	public final fun copy (DLjava/lang/String;Ljava/lang/String;IIDDDDDZ)Lksl/animation/AnimationEvent$SpaceDefined;
-	public static synthetic fun copy$default (Lksl/animation/AnimationEvent$SpaceDefined;DLjava/lang/String;Ljava/lang/String;IIDDDDDZILjava/lang/Object;)Lksl/animation/AnimationEvent$SpaceDefined;
+	public final fun copy (DLjava/lang/String;Ljava/lang/String;IIDDDDDZLjava/lang/String;)Lksl/animation/AnimationEvent$SpaceDefined;
+	public static synthetic fun copy$default (Lksl/animation/AnimationEvent$SpaceDefined;DLjava/lang/String;Ljava/lang/String;IIDDDDDZLjava/lang/String;ILjava/lang/Object;)Lksl/animation/AnimationEvent$SpaceDefined;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCellSize ()D
 	public final fun getCols ()I
@@ -2284,6 +2331,7 @@ public final class ksl/animation/AnimationEvent$SpaceDefined : ksl/animation/Ani
 	public final fun getRows ()I
 	public fun getSimTime ()D
 	public final fun getTorus ()Z
+	public final fun getUnits ()Ljava/lang/String;
 	public final fun getXMax ()D
 	public final fun getXMin ()D
 	public final fun getYMax ()D
@@ -2309,18 +2357,22 @@ public final class ksl/animation/AnimationEvent$SpaceDefined$Companion {
 
 public final class ksl/animation/AnimationEvent$SpatialElementMoveCompleted : ksl/animation/AnimationEvent {
 	public static final field Companion Lksl/animation/AnimationEvent$SpatialElementMoveCompleted$Companion;
-	public fun <init> (DLjava/lang/String;DDD)V
-	public synthetic fun <init> (DLjava/lang/String;DDDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (DLjava/lang/String;DDDLjava/lang/String;Lksl/animation/GeoPoint;)V
+	public synthetic fun <init> (DLjava/lang/String;DDDLjava/lang/String;Lksl/animation/GeoPoint;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()D
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()D
 	public final fun component4 ()D
 	public final fun component5 ()D
-	public final fun copy (DLjava/lang/String;DDD)Lksl/animation/AnimationEvent$SpatialElementMoveCompleted;
-	public static synthetic fun copy$default (Lksl/animation/AnimationEvent$SpatialElementMoveCompleted;DLjava/lang/String;DDDILjava/lang/Object;)Lksl/animation/AnimationEvent$SpatialElementMoveCompleted;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Lksl/animation/GeoPoint;
+	public final fun copy (DLjava/lang/String;DDDLjava/lang/String;Lksl/animation/GeoPoint;)Lksl/animation/AnimationEvent$SpatialElementMoveCompleted;
+	public static synthetic fun copy$default (Lksl/animation/AnimationEvent$SpatialElementMoveCompleted;DLjava/lang/String;DDDLjava/lang/String;Lksl/animation/GeoPoint;ILjava/lang/Object;)Lksl/animation/AnimationEvent$SpatialElementMoveCompleted;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getName ()Ljava/lang/String;
 	public fun getSimTime ()D
+	public final fun getSpatialModelName ()Ljava/lang/String;
+	public final fun getToGeo ()Lksl/animation/GeoPoint;
 	public final fun getToX ()D
 	public final fun getToY ()D
 	public final fun getToZ ()D
@@ -2345,8 +2397,8 @@ public final class ksl/animation/AnimationEvent$SpatialElementMoveCompleted$Comp
 
 public final class ksl/animation/AnimationEvent$SpatialElementMoved : ksl/animation/AnimationEvent {
 	public static final field Companion Lksl/animation/AnimationEvent$SpatialElementMoved$Companion;
-	public fun <init> (DLjava/lang/String;DDDDDDDDDLjava/lang/String;Ljava/lang/String;Lksl/animation/MoverMode;Ljava/lang/Long;Ljava/lang/String;)V
-	public synthetic fun <init> (DLjava/lang/String;DDDDDDDDDLjava/lang/String;Ljava/lang/String;Lksl/animation/MoverMode;Ljava/lang/Long;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (DLjava/lang/String;DDDDDDDDDLjava/lang/String;Ljava/lang/String;Lksl/animation/MoverMode;Ljava/lang/Long;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lksl/animation/GeoPoint;Lksl/animation/GeoPoint;)V
+	public synthetic fun <init> (DLjava/lang/String;DDDDDDDDDLjava/lang/String;Ljava/lang/String;Lksl/animation/MoverMode;Ljava/lang/Long;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lksl/animation/GeoPoint;Lksl/animation/GeoPoint;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()D
 	public final fun component10 ()D
 	public final fun component11 ()D
@@ -2355,7 +2407,11 @@ public final class ksl/animation/AnimationEvent$SpatialElementMoved : ksl/animat
 	public final fun component14 ()Lksl/animation/MoverMode;
 	public final fun component15 ()Ljava/lang/Long;
 	public final fun component16 ()Ljava/lang/String;
+	public final fun component17 ()Ljava/util/List;
+	public final fun component18 ()Ljava/lang/String;
+	public final fun component19 ()Lksl/animation/GeoPoint;
 	public final fun component2 ()Ljava/lang/String;
+	public final fun component20 ()Lksl/animation/GeoPoint;
 	public final fun component3 ()D
 	public final fun component4 ()D
 	public final fun component5 ()D
@@ -2363,13 +2419,14 @@ public final class ksl/animation/AnimationEvent$SpatialElementMoved : ksl/animat
 	public final fun component7 ()D
 	public final fun component8 ()D
 	public final fun component9 ()D
-	public final fun copy (DLjava/lang/String;DDDDDDDDDLjava/lang/String;Ljava/lang/String;Lksl/animation/MoverMode;Ljava/lang/Long;Ljava/lang/String;)Lksl/animation/AnimationEvent$SpatialElementMoved;
-	public static synthetic fun copy$default (Lksl/animation/AnimationEvent$SpatialElementMoved;DLjava/lang/String;DDDDDDDDDLjava/lang/String;Ljava/lang/String;Lksl/animation/MoverMode;Ljava/lang/Long;Ljava/lang/String;ILjava/lang/Object;)Lksl/animation/AnimationEvent$SpatialElementMoved;
+	public final fun copy (DLjava/lang/String;DDDDDDDDDLjava/lang/String;Ljava/lang/String;Lksl/animation/MoverMode;Ljava/lang/Long;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lksl/animation/GeoPoint;Lksl/animation/GeoPoint;)Lksl/animation/AnimationEvent$SpatialElementMoved;
+	public static synthetic fun copy$default (Lksl/animation/AnimationEvent$SpatialElementMoved;DLjava/lang/String;DDDDDDDDDLjava/lang/String;Ljava/lang/String;Lksl/animation/MoverMode;Ljava/lang/Long;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lksl/animation/GeoPoint;Lksl/animation/GeoPoint;ILjava/lang/Object;)Lksl/animation/AnimationEvent$SpatialElementMoved;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getArrivalTime ()D
 	public final fun getCarriedEntityId ()Ljava/lang/Long;
 	public final fun getCarriedEntityType ()Ljava/lang/String;
 	public final fun getDuration ()D
+	public final fun getFromGeo ()Lksl/animation/GeoPoint;
 	public final fun getFromLocationName ()Ljava/lang/String;
 	public final fun getFromX ()D
 	public final fun getFromY ()D
@@ -2377,11 +2434,14 @@ public final class ksl/animation/AnimationEvent$SpatialElementMoved : ksl/animat
 	public final fun getMode ()Lksl/animation/MoverMode;
 	public final fun getName ()Ljava/lang/String;
 	public fun getSimTime ()D
+	public final fun getSpatialModelName ()Ljava/lang/String;
+	public final fun getToGeo ()Lksl/animation/GeoPoint;
 	public final fun getToLocationName ()Ljava/lang/String;
 	public final fun getToX ()D
 	public final fun getToY ()D
 	public final fun getToZ ()D
 	public final fun getVelocity ()D
+	public final fun getWaypoints ()Ljava/util/List;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -2398,6 +2458,58 @@ public final synthetic class ksl/animation/AnimationEvent$SpatialElementMoved$$s
 }
 
 public final class ksl/animation/AnimationEvent$SpatialElementMoved$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class ksl/animation/AnimationEvent$SpatialModelDefined : ksl/animation/AnimationEvent {
+	public static final field Companion Lksl/animation/AnimationEvent$SpatialModelDefined$Companion;
+	public fun <init> (DLjava/lang/String;Ljava/lang/String;Ljava/lang/String;ZIIDDDDDD)V
+	public synthetic fun <init> (DLjava/lang/String;Ljava/lang/String;Ljava/lang/String;ZIIDDDDDDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()D
+	public final fun component10 ()D
+	public final fun component11 ()D
+	public final fun component12 ()D
+	public final fun component13 ()D
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Z
+	public final fun component6 ()I
+	public final fun component7 ()I
+	public final fun component8 ()D
+	public final fun component9 ()D
+	public final fun copy (DLjava/lang/String;Ljava/lang/String;Ljava/lang/String;ZIIDDDDDD)Lksl/animation/AnimationEvent$SpatialModelDefined;
+	public static synthetic fun copy$default (Lksl/animation/AnimationEvent$SpatialModelDefined;DLjava/lang/String;Ljava/lang/String;Ljava/lang/String;ZIIDDDDDDILjava/lang/Object;)Lksl/animation/AnimationEvent$SpatialModelDefined;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCellHeight ()D
+	public final fun getCellWidth ()D
+	public final fun getCols ()I
+	public final fun getHeight ()D
+	public final fun getKind ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getOriginX ()D
+	public final fun getOriginY ()D
+	public final fun getRows ()I
+	public fun getSimTime ()D
+	public final fun getUnits ()Ljava/lang/String;
+	public final fun getWidth ()D
+	public final fun getYDown ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ksl/animation/AnimationEvent$SpatialModelDefined$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lksl/animation/AnimationEvent$SpatialModelDefined$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lksl/animation/AnimationEvent$SpatialModelDefined;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lksl/animation/AnimationEvent$SpatialModelDefined;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ksl/animation/AnimationEvent$SpatialModelDefined$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
@@ -3506,21 +3618,52 @@ public final class ksl/animation/FlowCell$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class ksl/animation/GeoPoint {
+	public static final field Companion Lksl/animation/GeoPoint$Companion;
+	public fun <init> (DD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun copy (DD)Lksl/animation/GeoPoint;
+	public static synthetic fun copy$default (Lksl/animation/GeoPoint;DDILjava/lang/Object;)Lksl/animation/GeoPoint;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLatitude ()D
+	public final fun getLongitude ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ksl/animation/GeoPoint$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lksl/animation/GeoPoint$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lksl/animation/GeoPoint;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lksl/animation/GeoPoint;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ksl/animation/GeoPoint$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public final class ksl/animation/GuidedPathInfo {
 	public static final field Companion Lksl/animation/GuidedPathInfo$Companion;
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/util/List;
 	public final fun component4 ()Ljava/util/List;
 	public final fun component5 ()Ljava/util/List;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;)Lksl/animation/GuidedPathInfo;
-	public static synthetic fun copy$default (Lksl/animation/GuidedPathInfo;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lksl/animation/GuidedPathInfo;
+	public final fun component6 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Z)Lksl/animation/GuidedPathInfo;
+	public static synthetic fun copy$default (Lksl/animation/GuidedPathInfo;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;ZILjava/lang/Object;)Lksl/animation/GuidedPathInfo;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getIntersections ()Ljava/util/List;
 	public final fun getLinks ()Ljava/util/List;
 	public final fun getNetworkName ()Ljava/lang/String;
+	public final fun getPositionsProposed ()Z
 	public final fun getSpaceName ()Ljava/lang/String;
 	public final fun getTransporters ()Ljava/util/List;
 	public fun hashCode ()I
@@ -4003,6 +4146,42 @@ public final synthetic class ksl/animation/MovableResourceLayoutElement$$seriali
 }
 
 public final class ksl/animation/MovableResourceLayoutElement$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class ksl/animation/MoveWaypoint {
+	public static final field Companion Lksl/animation/MoveWaypoint$Companion;
+	public fun <init> (DDDLjava/lang/String;D)V
+	public synthetic fun <init> (DDDLjava/lang/String;DILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()D
+	public final fun copy (DDDLjava/lang/String;D)Lksl/animation/MoveWaypoint;
+	public static synthetic fun copy$default (Lksl/animation/MoveWaypoint;DDDLjava/lang/String;DILjava/lang/Object;)Lksl/animation/MoveWaypoint;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDistance ()D
+	public final fun getName ()Ljava/lang/String;
+	public final fun getX ()D
+	public final fun getY ()D
+	public final fun getZ ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ksl/animation/MoveWaypoint$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lksl/animation/MoveWaypoint$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lksl/animation/MoveWaypoint;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lksl/animation/MoveWaypoint;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ksl/animation/MoveWaypoint$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
@@ -4719,6 +4898,14 @@ public final class ksl/animation/SpaceInfo$SpaceKind : java/lang/Enum {
 
 public final class ksl/animation/SpaceInfo$SpaceKind$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class ksl/animation/SpaceUnits {
+	public static final field CELLS Ljava/lang/String;
+	public static final field DEGREES Ljava/lang/String;
+	public static final field INSTANCE Lksl/animation/SpaceUnits;
+	public static final field NAMES Ljava/lang/String;
+	public static final field WORLD Ljava/lang/String;
 }
 
 public abstract class ksl/animation/SpatialSpaceDescriptor {
@@ -13056,6 +13243,7 @@ public final class ksl/modeling/guidedpath/GuidedPathNetwork : ksl/modeling/spat
 	public final fun getIntersections ()Ljava/util/List;
 	public final fun getLinks ()Ljava/util/List;
 	public fun getNamedLocations ()Ljava/util/List;
+	public final fun getPositionsProposed ()Z
 	public final fun getRouteSelectionRule ()Lksl/modeling/guidedpath/rules/RouteSelectionRuleIfc;
 	public final fun getStationAliases ()Ljava/util/Map;
 	public final fun getZones ()Ljava/util/List;
@@ -13065,6 +13253,7 @@ public final class ksl/modeling/guidedpath/GuidedPathNetwork : ksl/modeling/spat
 	public final fun link (Ljava/lang/String;)Lksl/modeling/guidedpath/Link;
 	public fun location (Ljava/lang/String;)Lksl/modeling/guidedpath/GuidedPathNetwork$Intersection;
 	public synthetic fun location (Ljava/lang/String;)Lksl/modeling/spatial/LocationIfc;
+	public fun pathWaypoints (Lksl/modeling/spatial/LocationIfc;Lksl/modeling/spatial/LocationIfc;)Ljava/util/List;
 	public fun requireLocation (Ljava/lang/String;)Lksl/modeling/guidedpath/GuidedPathNetwork$Intersection;
 	public synthetic fun requireLocation (Ljava/lang/String;)Lksl/modeling/spatial/LocationIfc;
 	public final fun route (Lksl/modeling/spatial/LocationIfc;Lksl/modeling/spatial/LocationIfc;)Lksl/modeling/guidedpath/routing/Route;
@@ -14024,24 +14213,27 @@ public final class ksl/modeling/guidedpath/rules/ZoneReleaseTiming$AtStart : ksl
 
 public final class ksl/modeling/guidedpath/spec/GuidedPathNetworkData {
 	public static final field Companion Lksl/modeling/guidedpath/spec/GuidedPathNetworkData$Companion;
-	public fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/Map;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/Map;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/util/List;
 	public final fun component3 ()Ljava/util/List;
 	public final fun component4 ()Ljava/util/Map;
-	public final fun copy (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/Map;)Lksl/modeling/guidedpath/spec/GuidedPathNetworkData;
-	public static synthetic fun copy$default (Lksl/modeling/guidedpath/spec/GuidedPathNetworkData;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/Map;ILjava/lang/Object;)Lksl/modeling/guidedpath/spec/GuidedPathNetworkData;
+	public final fun component5 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Z)Lksl/modeling/guidedpath/spec/GuidedPathNetworkData;
+	public static synthetic fun copy$default (Lksl/modeling/guidedpath/spec/GuidedPathNetworkData;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/Map;ZILjava/lang/Object;)Lksl/modeling/guidedpath/spec/GuidedPathNetworkData;
 	public fun equals (Ljava/lang/Object;)Z
 	public static final fun fromJson (Ljava/lang/String;)Lksl/modeling/guidedpath/spec/GuidedPathNetworkData;
 	public final fun getIntersections ()Ljava/util/List;
 	public final fun getLinks ()Ljava/util/List;
 	public final fun getName ()Ljava/lang/String;
+	public final fun getPositionsProposed ()Z
 	public final fun getStationAliases ()Ljava/util/Map;
 	public fun hashCode ()I
 	public final fun setIntersections (Ljava/util/List;)V
 	public final fun setLinks (Ljava/util/List;)V
 	public final fun setName (Ljava/lang/String;)V
+	public final fun setPositionsProposed (Z)V
 	public final fun setStationAliases (Ljava/util/Map;)V
 	public final fun toJson ()Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
@@ -15026,19 +15218,27 @@ public final class ksl/modeling/spatial/RectangularGridSpatialModel2D : ksl/mode
 	public final fun elementsInCell (Lksl/modeling/spatial/LocationIfc;)Ljava/util/List;
 	public final fun elementsInCell (Lksl/modeling/spatial/SpatialElementIfc;)Ljava/util/List;
 	public final fun getBottomLine ()Ljava/awt/geom/Line2D;
+	public final fun getCellHeight ()D
 	public final fun getCellIterator ()Ljava/util/Iterator;
+	public final fun getCellWidth ()D
 	public final fun getCells ()Ljava/util/List;
 	public fun getDefaultLocation ()Lksl/modeling/spatial/LocationIfc;
 	public final fun getDefaultLocationPrecision ()D
+	public final fun getHeight ()D
 	public final fun getLeftLine ()Ljava/awt/geom/Line2D;
 	public final fun getLowerLeftCorner ()Ljava/awt/geom/Point2D;
 	public final fun getLowerRightCorner ()Ljava/awt/geom/Point2D;
+	public final fun getNumCols ()I
+	public final fun getNumRows ()I
 	public final fun getRightLine ()Ljava/awt/geom/Line2D;
 	public final fun getRowMajorIndex (II)I
 	public final fun getShape ()Ljava/awt/Shape;
 	public final fun getTopLine ()Ljava/awt/geom/Line2D;
 	public final fun getUpperLeftCorner ()Ljava/awt/geom/Point2D;
 	public final fun getUpperRightCorner ()Ljava/awt/geom/Point2D;
+	public final fun getUpperX ()D
+	public final fun getUpperY ()D
+	public final fun getWidth ()D
 	public final fun mooreNeighborhood (Lksl/modeling/spatial/RectangularGridSpatialModel2D$RectangularCell2D;)[[Lksl/modeling/spatial/RectangularGridSpatialModel2D$RectangularCell2D;
 	public final fun mooreNeighborhood (Lksl/modeling/spatial/RectangularGridSpatialModel2D$RectangularCell2D;[[Lksl/modeling/spatial/RectangularGridSpatialModel2D$RectangularCell2D;)V
 	public final fun mooreNeighborhoodAsList (Lksl/modeling/spatial/RectangularGridSpatialModel2D$RectangularCell2D;Z)Ljava/util/List;
@@ -15186,6 +15386,7 @@ public abstract class ksl/modeling/spatial/SpatialModel : ksl/utilities/observer
 	public final fun isTracking (Lksl/modeling/spatial/SpatialElementIfc;)Z
 	public final fun isValid (Lksl/modeling/spatial/LocationIfc;)Z
 	public final fun isValid (Lksl/modeling/spatial/SpatialElementIfc;)Z
+	public fun pathWaypoints (Lksl/modeling/spatial/LocationIfc;Lksl/modeling/spatial/LocationIfc;)Ljava/util/List;
 	public abstract fun setDefaultLocation (Lksl/modeling/spatial/LocationIfc;)V
 	public final fun setDefaultVelocity (Lksl/utilities/GetValueIfc;)V
 	protected final fun setLocationCount (I)V

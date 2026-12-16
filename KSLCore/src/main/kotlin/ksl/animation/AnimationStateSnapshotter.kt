@@ -53,6 +53,8 @@ import ksl.simulation.ModelElement
  *
  * **What it emits** (each guarded by `sink.isActive`, gated by [captureSpec] just as the live emitters
  * are), in dependency order so every reference resolves:
+ *  0. [AnimationEvent.SpatialModelDefined] for each spatial model the model's elements use, so the moves
+ *     that follow have their frame.
  *  1. [AnimationEvent.EntityCreated] for every live in-flight entity (the union of every [ProcessModel]'s
  *     `suspendedEntitiesSnapshot`, 9B.1) — at a scheduled instant that set is exactly the in-flight
  *     entities. Entities are not a [CaptureSpec] kind, so all live ones register (matching the live
@@ -76,7 +78,7 @@ import ksl.simulation.ModelElement
  *  8. Residual entity placement (the **position-resolution order**): any live entity *not* already placed
  *     by a queue (step 4), an allocation (step 2), or a conveyor (step 5) is given a *rest* placement via
  *     [AnimationEvent.MoveCompleted] at its `currentLocation`, but only when that location is Cartesian
- *     (finite `x`/`y`); coordinate-free models (e.g. `DistancesModel`, whose coordinates are `NaN`) leave
+ *     (finite `x`/`y`) or has a latitude and longitude (a great-circle location); coordinate-free models (e.g. `DistancesModel`, whose coordinates are `NaN`) leave
  *     the entity registered-but-unplaced rather than emit a meaningless `NaN` position.
  *
  * **Semantics / limitation.** The opening frame is a **static rest snapshot**. An entity that was
@@ -110,6 +112,9 @@ class AnimationStateSnapshotter(
         if (!sink.isActive) return
         val now = time
 
+        // (0) The spatial models the moves are in, as at a replication start.
+        for (event in spatialModelDefinitions(model, now)) sink.emit(event)
+
         // (1) Register every live in-flight entity first, so later references resolve.
         val liveEntities = LinkedHashSet<ProcessModel.Entity>()
         for (element in model.getModelElements()) {
@@ -141,8 +146,8 @@ class AnimationStateSnapshotter(
                     if (!captureSpec.captures(elementKindOf(element) ?: ElementKind.RESOURCE, element.name)) continue
                     if (element is MovableResource) {
                         val loc = element.currentLocation
-                        if (loc.x.isFinite() && loc.y.isFinite()) {
-                            sink.emit(AnimationEvent.SpatialElementMoveCompleted(now, element.spatialName, loc.x, loc.y, loc.z))
+                        if (loc.x.isFinite() && loc.y.isFinite() || loc.geoPointOrNull() != null) {
+                            sink.emit(AnimationEvent.SpatialElementMoveCompleted(now, element.spatialName, loc.x, loc.y, loc.z, loc.spatialModel.name, loc.geoPointOrNull()))
                         }
                     }
                     sink.emit(
@@ -246,34 +251,15 @@ class AnimationStateSnapshotter(
         for (entity in liveEntities) {
             if (entity.id in placedIds) continue
             val loc = entity.currentLocation
-            if (loc.x.isFinite() && loc.y.isFinite()) {
-                sink.emit(AnimationEvent.MoveCompleted(now, entity.id, loc.x, loc.y, loc.z))
+            if (loc.x.isFinite() && loc.y.isFinite() || loc.geoPointOrNull() != null) {
+                sink.emit(AnimationEvent.MoveCompleted(now, entity.id, loc.x, loc.y, loc.z, loc.spatialModel.name, loc.geoPointOrNull()))
             }
         }
     }
 
     /** Emits a projection's spatial backdrop as a [AnimationEvent.SpaceDefined] (mirrors the coordinator's). */
     private fun emitSpace(sink: AnimationSink, p: Projection<*>, now: Double) {
-        val event = when (p) {
-            is GridProjection<*> -> AnimationEvent.SpaceDefined(
-                now, p.name, "Grid", cols = p.columns, rows = p.rows, cellSize = 1.0, torus = p.torus
-            )
-            is ContinuousProjection<*> -> AnimationEvent.SpaceDefined(
-                now, p.name, "Continuous",
-                xMin = p.xRange.start, xMax = p.xRange.endInclusive,
-                yMin = p.yRange.start, yMax = p.yRange.endInclusive, torus = p.torus
-            )
-            // 3D spaces flattened to their x–y (col/row) footprint (G8).
-            is ContinuousVolume<*> -> AnimationEvent.SpaceDefined(
-                now, p.name, "Continuous",
-                xMin = p.xRange.start, xMax = p.xRange.endInclusive,
-                yMin = p.yRange.start, yMax = p.yRange.endInclusive, torus = p.torus
-            )
-            is VoxelProjection<*> -> AnimationEvent.SpaceDefined(
-                now, p.name, "Grid", cols = p.columns, rows = p.rows, cellSize = 1.0, torus = p.torus
-            )
-            else -> return // Network backdrops not derived yet
-        }
+        val event = p.spaceDefinedEvent(now) ?: return // Network backdrops not derived yet
         sink.emit(event)
     }
 }

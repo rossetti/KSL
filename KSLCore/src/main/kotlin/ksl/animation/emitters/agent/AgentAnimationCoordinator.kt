@@ -21,12 +21,9 @@ package ksl.animation.emitters.agent
 import ksl.animation.AnimationEvent
 import ksl.modeling.agent.AgentLike
 import ksl.modeling.agent.AgentModel
-import ksl.modeling.agent.ContinuousProjection
-import ksl.modeling.agent.ContinuousVolume
-import ksl.modeling.agent.GridProjection
+import ksl.animation.spaceDefinedEvent
 import ksl.modeling.agent.NetworkProjection
 import ksl.modeling.agent.Projection
-import ksl.modeling.agent.VoxelProjection
 import ksl.observers.ModelElementObserver
 import ksl.simulation.ModelElement
 
@@ -131,26 +128,7 @@ class AgentAnimationCoordinator(
     }
 
     private fun emitSpace(p: Projection<*>) {
-        val event = when (p) {
-            is GridProjection<*> -> AnimationEvent.SpaceDefined(
-                model.time, p.name, "Grid", cols = p.columns, rows = p.rows, cellSize = 1.0, torus = p.torus
-            )
-            is ContinuousProjection<*> -> AnimationEvent.SpaceDefined(
-                model.time, p.name, "Continuous",
-                xMin = p.xRange.start, xMax = p.xRange.endInclusive,
-                yMin = p.yRange.start, yMax = p.yRange.endInclusive, torus = p.torus
-            )
-            // 3D spaces flattened to their x–y (col/row) footprint so the 2D renderer has a backdrop — G8.
-            is ContinuousVolume<*> -> AnimationEvent.SpaceDefined(
-                model.time, p.name, "Continuous",
-                xMin = p.xRange.start, xMax = p.xRange.endInclusive,
-                yMin = p.yRange.start, yMax = p.yRange.endInclusive, torus = p.torus
-            )
-            is VoxelProjection<*> -> AnimationEvent.SpaceDefined(
-                model.time, p.name, "Grid", cols = p.columns, rows = p.rows, cellSize = 1.0, torus = p.torus
-            )
-            else -> return // Network backdrops not derived yet
-        }
+        val event = p.spaceDefinedEvent(model.time) ?: return // Network backdrops not derived yet
         model.animationSink.emit(event)
     }
 

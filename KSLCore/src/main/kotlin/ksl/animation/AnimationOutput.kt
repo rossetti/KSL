@@ -69,6 +69,7 @@ class JsonLinesAnimationOutput(
 ) : Closeable {
 
     private var headerWritten = false
+    private var closed = false
 
     /** Writes the trace header as the first line. Must be called exactly once, before any [write]. */
     fun writeHeader(header: AnimationTraceHeader) {
@@ -98,7 +99,10 @@ class JsonLinesAnimationOutput(
         writer.flush()
     }
 
+    /** Flushes and closes the underlying writer. Idempotent: a second call does nothing. */
     override fun close() {
+        if (closed) return
+        closed = true
         writer.flush()
         writer.close()
     }

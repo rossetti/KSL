@@ -197,7 +197,8 @@ class NetworkProjection<A : AgentLike> @JvmOverloads constructor(
      * layout (by membership order), emits a [AnimationEvent.NetworkDefined] (positioned nodes + weighted
      * edges), and emits an [AnimationEvent.AgentPositionChanged] per member so agents render — with their
      * state colors — at their node slots, on top of the edges. A [NetworkProjection] is non-spatial, so the
-     * positions are a presentation layout assigned here, not model state. Internal: an animation concern.
+     * positions are a presentation layout assigned here, not model state, and the event marks them as proposed.
+     * Internal: an animation concern.
      */
     internal fun snapshotNetwork(sink: ksl.animation.AnimationSink, time: Double) {
         val members = context.members.toList()
@@ -212,7 +213,8 @@ class NetworkProjection<A : AgentLike> @JvmOverloads constructor(
         }
         val nodes = members.map { a -> ksl.animation.NetworkNodeDef(a.name, pos.getValue(a).first, pos.getValue(a).second) }
         val edgeDefs = edges().map { e -> ksl.animation.NetworkEdgeDef(e.from.name, e.to.name, e.weight) }
-        sink.emit(AnimationEvent.NetworkDefined(time, name, nodes, edgeDefs))
+        // A network projection has no positions of its own: these are a proposal an application may redo.
+        sink.emit(AnimationEvent.NetworkDefined(time, name, nodes, edgeDefs, positionsProposed = true))
         for (a in members) {
             val (x, y) = pos.getValue(a)
             sink.emit(AnimationEvent.AgentPositionChanged(time, a.name, name, x, y))

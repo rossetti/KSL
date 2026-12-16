@@ -50,13 +50,36 @@ class RectangularGridSpatialModel2D(
     upperX: Double = 0.0,
     upperY: Double = 0.0,
 ) : SpatialModel() {
-    override var defaultLocation: LocationIfc = GridPoint(0.0, 0.0, "defaultLocation")
     init {
         require(numRows >= 1) { "The number of rows must be >=1" }
         require(numCols >= 1) { "The number of rows must be >=1" }
         require(width > 0.0) { "The width must be > 0.0" }
         require(height > 0.0) { "The height must be > 0.0" }
     }
+
+    /** The number of rows of cells. */
+    val numRows: Int = numRows
+
+    /** The number of columns of cells. */
+    val numCols: Int = numCols
+
+    /** The width of the grid, along the x-axis. */
+    val width: Double = width
+
+    /** The height of the grid, along the y-axis, which runs downward. */
+    val height: Double = height
+
+    /** The x coordinate of the grid's upper-left corner. */
+    val upperX: Double = upperX
+
+    /** The y coordinate of the grid's upper-left corner. */
+    val upperY: Double = upperY
+
+    /** The width of each cell. */
+    val cellWidth: Double = width / numCols
+
+    /** The height of each cell. */
+    val cellHeight: Double = height / numRows
 
     var defaultLocationPrecision : Double = KSLMath.defaultNumericalPrecision
         set(precision) {
@@ -122,6 +145,12 @@ class RectangularGridSpatialModel2D(
         }
         myPoints = to2DArray(oList)
     }
+
+    /**
+     * The location an element is placed at when none is given: the grid's upper-left corner. It is
+     * created after the grid's outline, which a grid point checks itself against.
+     */
+    override var defaultLocation: LocationIfc = GridPoint(upperX, upperY, "defaultLocation")
 
     private val myUpperLeftCornerPt: Point2D = myPoints[0][0]
 
@@ -288,15 +317,17 @@ class RectangularGridSpatialModel2D(
 
     /**
      * The cell that contains this ([x],[y]) coordinate or null if no cell
-     * contains the coordinate.
+     * contains the coordinate. Rows and columns are counted from the grid's
+     * upper-left corner; a point on the grid's right or bottom edge is in
+     * the last column or row.
      */
     fun cell(x: Double, y: Double): RectangularCell2D? {
         if (!contains(x, y)) {
             return null
         }
-        val col = (x / myCellWidth).toInt()
-        val row = (y / myCellHeight).toInt()
-        return cell(row.toDouble(), col.toDouble())
+        val col = ((x - myOuterRectangle.x) / myCellWidth).toInt().coerceAtMost(myNumCols - 1)
+        val row = ((y - myOuterRectangle.y) / myCellHeight).toInt().coerceAtMost(myNumRows - 1)
+        return cell(row, col)
     }
 
     /**
@@ -399,6 +430,8 @@ class RectangularGridSpatialModel2D(
 
     override fun updatedElementLocation(element: SpatialElementIfc) {
         super.updatedElementLocation(element)
+        // only a tracked element is held by a cell
+        if (!element.isTracked) return
         val p = element.previousLocation as AbstractLocation
         val c = element.currentLocation as AbstractLocation
         val prevCell = cell(p)!!
@@ -433,6 +466,8 @@ class RectangularGridSpatialModel2D(
     }
 
     override fun track(element: SpatialElement) {
+        // an element already tracked is already in its cell
+        if (isTracking(element)) return
         // add it to the model
         super.track(element)
         // add it to the cell within the model

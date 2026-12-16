@@ -80,7 +80,8 @@ class GuidedPathAnimationEmitter(private val system: GuidedPathSpace) {
                 intersections = network.intersectionDefs(),
                 links = network.linkDefs(),
                 transporters = system.transporters.map { it.toDef() },
-                spaceName = system.name
+                spaceName = system.name,
+                positionsProposed = network.positionsProposed
             )
         )
     }
