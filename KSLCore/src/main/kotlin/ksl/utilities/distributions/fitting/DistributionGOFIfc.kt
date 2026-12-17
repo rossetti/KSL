@@ -27,8 +27,28 @@ interface DistributionGOFIfc {
     val binProbabilities: DoubleArray
     val expectedCounts: DoubleArray
     val binCounts: DoubleArray
+
+    /**
+     *  The chi-squared test's degrees of freedom: the number of bins, less one, less the number of estimated
+     *  parameters. It can be zero or negative when there are too few bins for the parameters estimated, as
+     *  with a small sample; then the test is not available (see [isChiSquaredTestAvailable]).
+     */
     val chiSquaredTestDOF: Int
+
+    /** The chi-squared test statistic. It is computed even when the test is not available. */
     val chiSquaredTestStatistic: Double
+
+    /**
+     *  True if the chi-squared test can be done: it has at least one degree of freedom. When it is false,
+     *  [chiSquaredPValue] is `NaN`.
+     */
+    val isChiSquaredTestAvailable: Boolean
+        get() = chiSquaredTestDOF >= 1
+
+    /**
+     *  The chi-squared test's p-value, or `NaN` when the test is not available because there are too few
+     *  bins for the parameters estimated (see [isChiSquaredTestAvailable]).
+     */
     val chiSquaredPValue: Double
 
     fun chiSquaredTestResults(type1Error: Double = 0.05): String {
@@ -54,6 +74,10 @@ interface DistributionGOFIfc {
         sb.appendLine("Number of intervals = ${histogram.numberBins}")
         sb.appendLine("Degrees of Freedom = $chiSquaredTestDOF")
         sb.appendLine("Chi-Squared Test Statistic = $chiSquaredTestStatistic")
+        if (!isChiSquaredTestAvailable) {
+            sb.appendLine("P-value: $CHI_SQUARED_NOT_AVAILABLE")
+            return sb.toString()
+        }
         sb.appendLine("P-value = $chiSquaredPValue")
         sb.appendLine("Hypothesis test at $type1Error level: ")
         if (chiSquaredPValue >= type1Error){
@@ -62,5 +86,10 @@ interface DistributionGOFIfc {
             sb.appendLine("The p-value = $chiSquaredPValue is < $type1Error : Reject the null hypothesis")
         }
         return sb.toString()
+    }
+
+    companion object {
+        /** What the summary and the reports say in place of a p-value when the chi-squared test is not available. */
+        const val CHI_SQUARED_NOT_AVAILABLE = "not available (too few bins for the parameters estimated)"
     }
 }

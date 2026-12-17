@@ -31,8 +31,11 @@ import ksl.app.dist.config.DistributionKind
  * distribution — see the design plan).
  *
  * `recommendedFamilyId` is the family ID of the top-ranked successful fit, or
- * null when no estimator produced a usable result. `fits` is sorted best-first
- * (rank 1 first) with failed attempts at the bottom.
+ * null when no estimator produced a usable result. For a discrete fit it is the
+ * top-ranked candidate whose chi-squared test was available, or null when no
+ * candidate could be tested (too few bins for the parameters estimated). `fits`
+ * is sorted best-first (rank 1 first), discrete candidates without a test after
+ * those with one, and failed attempts at the bottom.
  *
  * The exploratory-data fields follow the engine's continuous/discrete asymmetry:
  * `histogram` and `shiftAnalysis` are populated only on the continuous path,

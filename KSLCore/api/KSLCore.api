@@ -31573,6 +31573,7 @@ public final class ksl/utilities/distributions/fitting/DiscreteDistributionGOFIf
 	public static fun chiSquaredTestResults (Lksl/utilities/distributions/fitting/DiscreteDistributionGOFIfc;D)Ljava/lang/String;
 	public static fun getIndexOfDispersion (Lksl/utilities/distributions/fitting/DiscreteDistributionGOFIfc;)D
 	public static fun getPoissonVarianceTestStatistic (Lksl/utilities/distributions/fitting/DiscreteDistributionGOFIfc;)D
+	public static fun isChiSquaredTestAvailable (Lksl/utilities/distributions/fitting/DiscreteDistributionGOFIfc;)Z
 }
 
 public class ksl/utilities/distributions/fitting/DiscretePMFGoodnessOfFit : ksl/utilities/distributions/fitting/DistributionGOF, ksl/utilities/distributions/fitting/DiscreteDistributionGOFIfc {
@@ -31613,6 +31614,7 @@ public abstract class ksl/utilities/distributions/fitting/DistributionGOF : ksl/
 	protected final fun getData ()[D
 	public final fun getHistogram ()Lksl/utilities/statistic/HistogramIfc;
 	public final fun getNumEstimatedParameters ()I
+	public fun isChiSquaredTestAvailable ()Z
 }
 
 public final class ksl/utilities/distributions/fitting/DistributionGOF$Companion {
@@ -31621,6 +31623,8 @@ public final class ksl/utilities/distributions/fitting/DistributionGOF$Companion
 }
 
 public abstract interface class ksl/utilities/distributions/fitting/DistributionGOFIfc {
+	public static final field CHI_SQUARED_NOT_AVAILABLE Ljava/lang/String;
+	public static final field Companion Lksl/utilities/distributions/fitting/DistributionGOFIfc$Companion;
 	public fun chiSquaredTestResults (D)Ljava/lang/String;
 	public static synthetic fun chiSquaredTestResults$default (Lksl/utilities/distributions/fitting/DistributionGOFIfc;DILjava/lang/Object;)Ljava/lang/String;
 	public abstract fun getBinCounts ()[D
@@ -31632,11 +31636,17 @@ public abstract interface class ksl/utilities/distributions/fitting/Distribution
 	public abstract fun getExpectedCounts ()[D
 	public abstract fun getHistogram ()Lksl/utilities/statistic/HistogramIfc;
 	public abstract fun getNumEstimatedParameters ()I
+	public fun isChiSquaredTestAvailable ()Z
+}
+
+public final class ksl/utilities/distributions/fitting/DistributionGOFIfc$Companion {
+	public static final field CHI_SQUARED_NOT_AVAILABLE Ljava/lang/String;
 }
 
 public final class ksl/utilities/distributions/fitting/DistributionGOFIfc$DefaultImpls {
 	public static fun chiSquaredTestResults (Lksl/utilities/distributions/fitting/DistributionGOFIfc;D)Ljava/lang/String;
 	public static synthetic fun chiSquaredTestResults$default (Lksl/utilities/distributions/fitting/DistributionGOFIfc;DILjava/lang/Object;)Ljava/lang/String;
+	public static fun isChiSquaredTestAvailable (Lksl/utilities/distributions/fitting/DistributionGOFIfc;)Z
 }
 
 public final class ksl/utilities/distributions/fitting/EstimationResult {

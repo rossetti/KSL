@@ -52,6 +52,7 @@ abstract class DistributionGOF(
 
     final override val chiSquaredPValue: Double
         get() {
+            if (!isChiSquaredTestAvailable) return Double.NaN
             val chiDist = ChiSquaredDistribution(chiSquaredTestDOF.toDouble())
             return chiDist.complementaryCDF(chiSquaredTestStatistic)
         }

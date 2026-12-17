@@ -27,8 +27,12 @@ class ACFPlot @JvmOverloads constructor(
     val ci : Interval = Interval(-2.0 / sqrt(data.size.toDouble()), 2.0 / sqrt(data.size.toDouble()))
 
     companion object {
+        /**
+         *  The default maximum lag for [size] observations: 10 times the whole part of log10 of [size],
+         *  kept between 1 and one less than [size] so that a small sample still has a lag to plot.
+         */
         fun defaultMaxLag(size: Int): Int {
-            return 10 * log10(size.toDouble()).toInt()
+            return (10 * log10(size.toDouble()).toInt()).coerceAtLeast(1).coerceAtMost(size - 1)
         }
     }
 

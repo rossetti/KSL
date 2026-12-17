@@ -569,6 +569,25 @@ class KslMcpToolsTest {
     }
 
     @Test
+    fun `fit_dataset lists a discrete candidate without a chi-squared test and keeps to the schema`() = runBlocking {
+        // 20 counts: both Binomial candidates have too few bins for their two parameters, so no test.
+        val counts = intArrayOf(2, 6, 3, 2, 4, 4, 2, 3, 4, 2, 4, 4, 2, 5, 5, 4, 3, 4, 4, 4)
+        val result = tools.fitDataset(buildJsonObject {
+            putJsonArray("data") { counts.forEach { add(it.toDouble()) } }
+            put("name", "small")
+            put("kind", "DISCRETE")
+        })
+        assertEquals(false, result.isError ?: false, "discrete fit failed: ${firstText(result)}")
+        val text = firstText(result)
+        assertTrue("recommended: poisson" in text.lowercase(), text)
+        assertTrue("not available" in text, "the table says the untested candidates have no p-value: $text")
+        val fits = structured(result)["fits"]!!.jsonArray
+        fits.forEach { f -> assertTrue(f.jsonObject.values.none { it is JsonNull }, "a fit carries no null fields: $f") }
+        assertNotNull(fits.first().jsonObject["chiSquaredPValue"], "the tested candidate is first")
+        assertTrue(fits.any { it.jsonObject["chiSquaredPValue"] == null }, "an untested candidate has no p-value key")
+    }
+
+    @Test
     fun `fit_dataset rejects a missing data argument`() = runBlocking {
         val result = tools.fitDataset(buildJsonObject { put("name", "x") })
         assertEquals(true, result.isError)

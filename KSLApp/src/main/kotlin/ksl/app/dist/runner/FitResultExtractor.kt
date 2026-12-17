@@ -201,13 +201,18 @@ object FitResultExtractor {
             scored += Scored(fit, gof.chiSquaredPValue, gof)
         }
 
-        val sortedScored = scored.sortedByDescending { it.pValue }
+        // A candidate whose chi-squared test is not available (too few bins for its parameters) has a NaN
+        // p-value, which a plain descending sort would put first; rank the tested candidates first.
+        val sortedScored = scored.sortedWith(
+            compareBy<Scored> { it.pValue.isNaN() }.thenByDescending { it.pValue }
+        )
         val rankedScored = sortedScored.mapIndexed { idx, s -> s.fit.copy(rank = idx + 1) }
         val failedFits = failed.mapIndexed { idx, er ->
             discreteFailedSummary(er, rankedScored.size + idx + 1, resultToId, catalog)
         }
         val allFits = rankedScored + failedFits
-        val recommendedFamilyId = rankedScored.firstOrNull()?.familyId
+        // Recommend only a candidate whose chi-squared test was available; with none, recommend nothing.
+        val recommendedFamilyId = rankedScored.firstOrNull { it.chiSquaredPValue?.isNaN() == false }?.familyId
 
         val standardReport = if (includeStandardReport) {
             runCatching {
