@@ -5,6 +5,7 @@ import ksl.utilities.io.KSLFileUtil
 import org.jetbrains.letsPlot.Figure
 import org.jetbrains.letsPlot.core.util.PlotHtmlExport
 import org.jetbrains.letsPlot.core.util.PlotHtmlHelper
+import org.jetbrains.letsPlot.core.util.PlotSvgExport
 import org.jetbrains.letsPlot.export.VersionChecker
 import org.jetbrains.letsPlot.export.ggsave
 import org.jetbrains.letsPlot.intern.Plot
@@ -77,8 +78,10 @@ interface PlotIfc {
     fun toEmbeddedHTML(): String
 
     /**
-     * Returns a complete HTML document for the plot that carries its own copy of the Lets-Plot JS
-     * library, so it renders wherever it is put without the surrounding page doing anything.
+     * Returns a complete HTML document for the plot that loads the Lets-Plot JS library itself, so it
+     * renders wherever it is put without the surrounding page doing anything. The library is loaded from
+     * the web (`PlotHtmlHelper.scriptUrl`), so without a network connection the plot is an empty box;
+     * use [toSVG] for output that has to open offline.
      *
      * Differs from [toHTML] only in that the plot is not wrapped in an iframe. Prefer
      * [toEmbeddedHTML] for anything being composited into a larger page: a document nested inside
@@ -86,6 +89,13 @@ interface PlotIfc {
      * HTML need not.
      */
     fun toSelfContainedHTML(): String
+
+    /**
+     * Returns the plot as a static SVG image: an `<svg>` element with its own styles and no script,
+     * at the plot's own size. It needs no library and no network connection, so it can be inlined in
+     * an HTML page that opens offline, but it has no tooltips.
+     */
+    fun toSVG(): String = toSVG(buildPlot())
 
     /**
      * @param fileName the name of the file without an extension
@@ -152,9 +162,16 @@ interface PlotIfc {
         }
 
         /**
-         * Produces a complete HTML document from a [Figure] that carries its own copy of the
-         * Lets-Plot JS library, so it renders wherever it is put. Differs from [toHTML] only in
-         * that the plot is not wrapped in an iframe.
+         * Produces a static SVG image of a [Figure]: an `<svg>` element with its own styles and no
+         * script, so it needs no library and no network connection, but has no tooltips.
+         */
+        fun toSVG(figure: Figure): String = PlotSvgExport.buildSvgImageFromRawSpecs(figure.toSpec())
+
+        /**
+         * Produces a complete HTML document from a [Figure] that loads the Lets-Plot JS library
+         * itself, from the web, so it renders wherever it is put when there is a network connection.
+         * Differs from [toHTML] only in that the plot is not wrapped in an iframe. Use [toSVG] for
+         * output that has to open offline.
          */
         fun toSelfContainedHTML(figure: Figure): String {
             val spec = figure.toSpec()

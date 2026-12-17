@@ -257,7 +257,8 @@ sealed class ReportNode {
      * A plot node wrapping any [PlotIfc] implementation.
      *
      * Renderers decide how to handle the plot based on their output format:
-     * - HTML renderers call [PlotIfc.toEmbeddedHTML] to inline the Lets-Plot fragment
+     * - HTML renderers call [PlotIfc.toEmbeddedHTML] to inline the Lets-Plot fragment, or
+     *   [PlotIfc.toSVG] when the render context asks for static plots
      * - File-based renderers call [PlotIfc.saveToFile] and embed a reference
      * - Text renderers write the file path as a caption line
      *

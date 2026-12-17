@@ -32,7 +32,7 @@ import java.time.format.DateTimeFormatter
  * A `ReportVisitor` that renders a [ReportNode] tree to a self-contained HTML file.
  *
  * **Structure:**
- * - `<html><head>` — inline [REPORT_CSS] + Lets-Plot CDN `<script>` (emitted once)
+ * - `<html><head>` — inline [REPORT_CSS] + Lets-Plot `<script>` from the web (emitted once, interactive mode only)
  * - `<body>` — content; `<h1>` document title
  * - `<details open><summary>` — collapsible sections (nested sections indent)
  * - `<footer>` — generated timestamp
@@ -47,13 +47,18 @@ import java.time.format.DateTimeFormatter
  * - [ReportNode.WeightedStatTable] — HTML `<table>` with all weighted-statistic fields
  * - [ReportNode.DataTable]         — HTML `<table>`; numeric columns right-aligned
  * - [ReportNode.PlotNode]          — `<div class="plot-container">` +
- *                                    [ksl.utilities.io.plotting.PlotIfc.toEmbeddedHTML]
+ *                                    [ksl.utilities.io.plotting.PlotIfc.toEmbeddedHTML], or
+ *                                    [ksl.utilities.io.plotting.PlotIfc.toSVG] in static mode
  * - [ReportNode.RawText]           — `<pre>content</pre>`
  * - [ReportNode.PageBreak]         — `<hr/>`
  *
- * The Lets-Plot CDN `<script>` is emitted exactly once inside `<head>` so all
- * embedded plot fragments can share it. Plots beyond [RenderContext.maxPlotsPerSection]
- * per section are replaced with a `<p class="plot-omitted">` notice.
+ * [RenderContext.plotMode] chooses how plots are written. In [PlotMode.INTERACTIVE] (the default) the
+ * Lets-Plot `<script>`, loaded from the web, is emitted exactly once inside `<head>` so all embedded plot
+ * fragments can share it; without a network connection the plots are empty boxes. In
+ * [PlotMode.STATIC_SVG] each plot is an inline SVG image and the page has no script, so it opens offline
+ * but the plots have no tooltips. Plots beyond [RenderContext.maxPlotsPerSection]
+ * per section are replaced with a `<p class="plot-omitted">` notice. In static mode a plot that
+ * lets-plot cannot build is replaced with a `<p class="plot-omitted plot-error">` notice giving the reason.
  *
  * All mutable state uses the `my` prefix per KSL coding conventions.
  *
@@ -86,7 +91,8 @@ class HtmlReportRenderer(
         // loading lets-plot.min.js alone leaves it undefined and every plot fails with
         // "window.letsPlotCall is not a function", rendering the page with blank space where the
         // plots should be.
-        val myPlotBootstrap = PlotHtmlHelper.getDynamicConfigureHtml(
+        // A static page draws its plots as inline SVG and needs no script at all.
+        val plotBootstrap = if (ctx.plotMode == PlotMode.STATIC_SVG) "" else PlotHtmlHelper.getDynamicConfigureHtml(
             PlotHtmlHelper.scriptUrl(VersionChecker.letsPlotJsVersion), false
         )
         val myStyleBlock = when {
@@ -104,7 +110,7 @@ class HtmlReportRenderer(
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>${node.title.escapeHtml()}</title>
-$myPlotBootstrap
+$plotBootstrap
 $myStyleBlock
 </head>
 <body>
@@ -250,16 +256,30 @@ $myStyleBlock
             )
             return
         }
-        val myCaption = node.caption ?: node.plot.title.ifBlank { null }
+        val caption = node.caption ?: node.plot.title.ifBlank { null }
         myOutput.appendLine("""<div class="plot-container">""")
-        myOutput.appendLine(node.plot.toEmbeddedHTML())
-        if (myCaption != null) {
-            myOutput.appendLine("""<p class="plot-caption">${myCaption.escapeHtml()}</p>""")
+        myOutput.appendLine(
+            if (ctx.plotMode == PlotMode.STATIC_SVG) staticPlot(node) else node.plot.toEmbeddedHTML()
+        )
+        if (caption != null) {
+            myOutput.appendLine("""<p class="plot-caption">${caption.escapeHtml()}</p>""")
         }
         myOutput.appendLine("</div>")
         myOutput.appendLine()
         mySectionPlotCount++
     }
+
+    /**
+     *  The plot as an inline SVG image. lets-plot throws when it cannot build a plot (an interactive plot
+     *  shows that error in its own box instead), so a plot that fails becomes a notice and the rest of the
+     *  report is still written.
+     */
+    private fun staticPlot(node: ReportNode.PlotNode): String =
+        try {
+            node.plot.toSVG()
+        } catch (e: RuntimeException) {
+            """<p class="plot-omitted plot-error">⚠️ Plot not drawn: ${(e.message ?: e.javaClass.simpleName).escapeHtml()}</p>"""
+        }
 
     override fun visit(node: ReportNode.RawText) {
         myOutput.appendLine("<pre>${node.content.escapeHtml()}</pre>")

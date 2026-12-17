@@ -24,6 +24,7 @@ import ksl.utilities.io.report.ast.ReportNode
 import ksl.utilities.io.report.renderer.HtmlReportRenderer
 import ksl.utilities.io.report.renderer.LaTeXReportRenderer
 import ksl.utilities.io.report.renderer.MarkdownReportRenderer
+import ksl.utilities.io.report.renderer.PlotMode
 import ksl.utilities.io.report.renderer.RenderContext
 import ksl.utilities.io.report.renderer.TextReportRenderer
 import java.io.File
@@ -60,7 +61,7 @@ import java.nio.file.Path
  * 3. Both null (default) → the built-in KSL stylesheet is inlined
  *
  * @param path    output file path; defaults to `ctx.outputDir/<sanitised-title>.html`
- * @param ctx     shared render configuration (output directory, plot directory,
+ * @param ctx     shared render configuration (output directory, plot directory, plot mode,
  *                confidence level, numeric precision, max plots per section)
  * @param cssPath path to an external CSS file; when non-null a `<link>` tag is emitted
  *                and [css] is ignored
@@ -267,16 +268,28 @@ fun ReportNode.Document.printMarkdown(
 fun OutputDirectory.toRenderContext(
     confidenceLevel: Double = 0.95,
     numericPrecision: Int = 4,
-    maxPlotsPerSection: Int = 20
+    maxPlotsPerSection: Int = 20,
+    plotMode: PlotMode = PlotMode.INTERACTIVE
 ): RenderContext {
     return RenderContext(
         outputDir = outDir,
         plotDir = plotDir,
         confidenceLevel = confidenceLevel,
         numericPrecision = numericPrecision,
-        maxPlotsPerSection = maxPlotsPerSection
+        maxPlotsPerSection = maxPlotsPerSection,
+        plotMode = plotMode
     )
 }
+
+/**
+ * Creates a [RenderContext] with interactive plots whose output and plot directories are rooted in this
+ * [OutputDirectory]; keeps the three-argument form callable from Java.
+ */
+fun OutputDirectory.toRenderContext(
+    confidenceLevel: Double,
+    numericPrecision: Int,
+    maxPlotsPerSection: Int
+): RenderContext = toRenderContext(confidenceLevel, numericPrecision, maxPlotsPerSection, PlotMode.INTERACTIVE)
 
 // ── Private helpers ───────────────────────────────────────────────────────────
 
