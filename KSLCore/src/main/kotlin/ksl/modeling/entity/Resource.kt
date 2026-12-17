@@ -84,12 +84,45 @@ open class Resource @JvmOverloads constructor(
      */
     internal val myResourcePools = mutableSetOf<ResourcePool>()
 
+    /** A resource removed from the model leaves every pool it belongs to. */
+    override fun removedFromModel() {
+        for (pool in myResourcePools.toList()) pool.leave(this)
+    }
+
+    /**
+     *  False keeps every statistic this resource reports by default, and those of a queue it made for itself, off
+     *  the default reports, including the failure statistics declared later; true gives back each statistic's own
+     *  choice, so one hidden through its own option stays hidden. While false, a statistic's option is the
+     *  resource's: a change made to it then is replaced by its own choice when the option turns true again. A
+     *  queue given to the resource is governed by whoever made it, and statistics hidden by default (such as a
+     *  movable resource's home-base queue) by their own functions. The state statistics report only when
+     *  [stateReportingOption] is also true.
+     */
     override var defaultReportingOption: Boolean = true
         set(value) {
-            myNumBusy.defaultReportingOption = value
-            stateReportingOption = value
+            if (field == value) return
             field = value
+            for (stat in ownReportableStatistics()) {
+                if (!value) {
+                    myOwnReportingChoices[stat] = stat.defaultReportingOption
+                    stat.defaultReportingOption = false
+                } else {
+                    stat.defaultReportingOption = myOwnReportingChoices.remove(stat) ?: true
+                }
+            }
+            applyStateReporting()
         }
+
+    /** Each statistic's own choice, kept while the resource's option hides it. */
+    private val myOwnReportingChoices = mutableMapOf<DefaultReportingOptionIfc, Boolean>()
+
+    /**
+     *  The statistics this resource reports by default, which [defaultReportingOption] reaches; subclasses add
+     *  their own. Not every child: a statistic hidden by default, such as a movable resource's home-base queue,
+     *  is not in it. The state statistics are governed together with [stateReportingOption].
+     */
+    protected open fun ownReportableStatistics(): List<DefaultReportingOptionIfc> =
+        listOfNotNull(instantUtilTW, myNumBusy, myFractionBusy, mySeizeCounter, myFailedProp, myNumFailures)
 
     override var selectionCriteria: Double = 0.0
 
@@ -273,19 +306,21 @@ open class Resource @JvmOverloads constructor(
 
     final override var stateReportingOption: Boolean = false
         set(value) {
-            myCapacity.defaultReportingOption = value
-            myInactiveProp.defaultReportingOption = value
-            myIdleProp.defaultReportingOption = value
-            myBusyProp.defaultReportingOption = value
             field = value
+            applyStateReporting()
         }
 
+    /** The state statistics report when both the resource's option and the state option are true. */
+    private fun applyStateReporting() {
+        val option = defaultReportingOption && stateReportingOption
+        myCapacity.defaultReportingOption = option
+        myInactiveProp.defaultReportingOption = option
+        myIdleProp.defaultReportingOption = option
+        myBusyProp.defaultReportingOption = option
+    }
+
     init {
-        stateReportingOption = false
-        myCapacity.defaultReportingOption = false
-        myInactiveProp.defaultReportingOption = false
-        myIdleProp.defaultReportingOption = false
-        myBusyProp.defaultReportingOption = false
+        applyStateReporting()
     }
 
     @set:KSLControl(
@@ -1218,8 +1253,12 @@ open class Resource @JvmOverloads constructor(
     fun collectFailureStatistics() {
         check(model.isNotRunning) { "The failure statistics of $name must be asked for before the model runs." }
         if (myFailedProp != null) return
-        myFailedProp = Response(this, name = "${this.name}:PTimeFailed")
-        myNumFailures = Counter(this, name = "${this.name}:NumFailures")
+        myFailedProp = Response(this, name = "${this.name}:PTimeFailed").also {
+            it.defaultReportingOption = defaultReportingOption
+        }
+        myNumFailures = Counter(this, name = "${this.name}:NumFailures").also {
+            it.defaultReportingOption = defaultReportingOption
+        }
     }
 
     /** The entity waiting out this replication's failures; null when none are declared. */
@@ -2173,8 +2212,9 @@ open class Resource @JvmOverloads constructor(
      */
     fun useSchedule(schedule: CapacitySchedule, changeRule: CapacityChangeRule) {
         check(model.isNotRunning) { "$time > Tried to change the schedule of $name during replication ${model.currentReplicationNumber}." }
-        stateReportingOption = true
+        // stopping a schedule already in use turns the state statistics off, so they are turned on after it
         stopUsingSchedule()
+        stateReportingOption = true
         capacityChangeRule = changeRule
         myCapacityChangeListener = CapacityChangeListener()
         myCapacitySchedule = schedule
@@ -2409,6 +2449,24 @@ open class Resource @JvmOverloads constructor(
     }
 
     /**
+     * Offers this resource's free units to the requests waiting for them, now, as a release does. Call it after
+     * changing anything a queue's request selection rule reads: units are otherwise offered only when they are
+     * freed. Callable from an event or a process while the model is running; `model.isRunning` is the check.
+     * With no free units it does nothing.
+     *
+     * @throws IllegalStateException when the model is not running
+     */
+    fun reofferFreeUnits() {
+        check(model.isRunning) { "The free units of resource $name can be re-offered only while the model is running." }
+        reoffer(ResumeSource.REQUEST_Q_RESOURCE_RELEASE, "reoffer_resource=$name")
+    }
+
+    /** Offers the free units, if any, as a release does; for [reofferFreeUnits] and a pool's re-offer. */
+    internal fun reoffer(source: ResumeSource, detail: String) {
+        if (numAvailableUnits > 0) offerFreedUnits(ProcessModel.RELEASE_PRIORITY, source, detail)
+    }
+
+    /**
      * Offers this resource's available units to the requests waiting for them, wherever they wait: in the
      * queues registered on this resource, and in [alsoQueue], the queue of an allocation just released,
      * when that queue is not registered. A waiting request may name this resource or a pool it belongs to.
@@ -2422,6 +2480,7 @@ open class Resource @JvmOverloads constructor(
      * queues, is offered the units first; each queue keeps its own discipline. A rule of the model's own
      * offers them queue by queue, in the order it gives.
      */
+
     internal fun offerFreedUnits(
         priority: Int,
         source: ResumeSource,

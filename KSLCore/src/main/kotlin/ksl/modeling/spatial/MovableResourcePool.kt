@@ -65,6 +65,11 @@ open class MovableResourcePool(
         resource.myMovableResourcePools.add(this)
     }
 
+    override fun memberLeft(resource: MovableResource) {
+        if (myResourcesByName[resource.name] === resource) myResourcesByName.remove(resource.name)
+        resource.myMovableResourcePools.remove(this)
+    }
+
     var initialDefaultMovableResourceSelectionRule: MovableResourceSelectionRuleIfc = MovableResourceSelectionRule()
         set(value) {
             require(model.isNotRunning) { "Changing the initial resource selection rule during a replication will cause replications to not have the same starting conditions" }

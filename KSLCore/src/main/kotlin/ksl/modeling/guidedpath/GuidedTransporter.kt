@@ -31,6 +31,7 @@ import ksl.modeling.spatial.LocationIfc
 import ksl.modeling.spatial.MovePurpose
 import ksl.modeling.spatial.SpatialElement
 import ksl.modeling.variable.Counter
+import ksl.modeling.variable.DefaultReportingOptionIfc
 import ksl.modeling.variable.CounterCIfc
 import ksl.modeling.variable.RandomVariable
 import ksl.modeling.variable.Response
@@ -748,6 +749,14 @@ class GuidedTransporter @JvmOverloads constructor(
 
     private val myNumTimesBlocked = Counter(this, name = "${this.name}:NumTimesBlocked")
 
+    /** Adds the movement, blocking and, for a transporter that carries several loads, the load statistics. */
+    override fun ownReportableStatistics(): List<DefaultReportingOptionIfc> =
+        super.ownReportableStatistics() + listOfNotNull(
+            myFracTimeMoving, myFracTimeTransporting, myFracTimeMovingEmpty, myFracTimeBlocked,
+            myFracTimeInStagingQueue, myNumTimesBlocked, myNumLoadsAboard, myCapacityUtilization,
+            myFracTimeAtCapacity, myLoadsPerLoadedMove
+        )
+
     /**
      * How many times the transporter has been unable to claim the space ahead. A wait in a staging
      * area's queue is not counted; if it turns into a block, because the transporter parked ahead is
@@ -1194,6 +1203,18 @@ class GuidedTransporter @JvmOverloads constructor(
         get() = numBusy == 0 && capacity > 0 && !isHalted && !isUnderTow && !isOffShift && !isFailed
 
     private val myPools = mutableListOf<GuidedTransporterPoolWithQ>()
+
+    /** Called by a pool this transporter has left. */
+    internal fun leavePool(pool: GuidedTransporterPoolWithQ) {
+        myPools.removeIf { it === pool }
+    }
+
+    /** A transporter removed from the model leaves its pools and its guide path. */
+    override fun removedFromModel() {
+        super.removedFromModel()
+        for (pool in myPools.toList()) pool.leave(this)
+        system.removeTransporter(this)
+    }
 
     /** Records a pool this transporter belongs to, so it can be re-offered when it can move again. */
     internal fun joinPool(pool: GuidedTransporterPoolWithQ) {

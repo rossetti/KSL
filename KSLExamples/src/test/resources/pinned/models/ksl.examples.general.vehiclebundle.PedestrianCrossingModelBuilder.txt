@@ -1,5 +1,6 @@
 reps=1 length=120.0 warmup=0.0
 R Cart:FracTimeBlocked n=1.0 avg=0.0 sd=NaN min=0.0 max=0.0
+R Cart:FracTimeInStagingQueue n=1.0 avg=0.0 sd=NaN min=0.0 max=0.0
 R Cart:FracTimeMoving n=1.0 avg=0.75 sd=NaN min=0.75 max=0.75
 R Cart:FracTimeMovingEmpty n=1.0 avg=0.75 sd=NaN min=0.75 max=0.75
 R Cart:FracTimeTransporting n=1.0 avg=0.0 sd=NaN min=0.0 max=0.0

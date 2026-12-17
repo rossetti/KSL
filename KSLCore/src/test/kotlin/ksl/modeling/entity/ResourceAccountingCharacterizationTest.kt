@@ -139,6 +139,7 @@ class ResourceAccountingCharacterizationTest {
                 "R B:Q:TimeInQ NaN n=0",
                 "R B:WIP 0.090000000 n=3",
                 "R P:NumBusy 0.640000000 n=3",
+                "R P:NumActiveUnits 2.000000000 n=3",
                 "R P:FractionBusy 0.320000000 n=3",
                 "R P:Q:NumInQ 0.000000000 n=3",
                 "R P:Q:TimeInQ 0.000000000 n=3",

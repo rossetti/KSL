@@ -9655,8 +9655,10 @@ public abstract class ksl/modeling/entity/AbstractResourcePool : ksl/simulation/
 	public final fun getFractionBusyUnits ()Lksl/modeling/variable/ResponseCIfc;
 	public fun getHasAvailableUnits ()Z
 	protected final fun getMyFractionBusy ()Lksl/modeling/variable/Response;
+	protected final fun getMyNumActiveUnits ()Lksl/modeling/variable/AggregateTWResponse;
 	protected final fun getMyNumBusy ()Lksl/modeling/variable/AggregateTWResponse;
 	protected final fun getMyResources ()Ljava/util/List;
+	public final fun getNumActiveUnits ()Lksl/modeling/variable/TWResponseCIfc;
 	public fun getNumAvailableUnits ()I
 	public fun getNumBusy ()I
 	public final fun getNumBusyUnits ()Lksl/modeling/variable/TWResponseCIfc;
@@ -9664,6 +9666,9 @@ public abstract class ksl/modeling/entity/AbstractResourcePool : ksl/simulation/
 	public fun isBusy ()Z
 	public fun isIdle ()Z
 	public fun isInactive ()Z
+	public final fun isMember (Lksl/modeling/entity/Resource;)Z
+	protected fun memberLeft (Lksl/modeling/entity/Resource;)V
+	protected fun removedFromModel ()V
 	protected fun replicationEnded ()V
 	public fun toString ()Ljava/lang/String;
 }
@@ -11376,9 +11381,12 @@ public class ksl/modeling/entity/Resource : ksl/modeling/entity/ProcessModel, ks
 	protected final fun notifyWaitingRequestsOfCapacityIncrease (II)V
 	public final fun numberOfAllocations (Lksl/modeling/entity/ProcessModel$Entity;)I
 	public final fun onBehaviorStopped (Lkotlin/jvm/functions/Function0;)V
+	protected fun ownReportableStatistics ()Ljava/util/List;
 	protected final fun processPositiveCapacityChange (Lksl/modeling/entity/Resource$CapacityChangeNotice;)V
 	public final fun registerCapacityChangeQueue (Lksl/modeling/entity/RequestQ;)V
 	public final fun removeAllocationListener (Lksl/modeling/entity/AllocationListenerIfc;)V
+	protected fun removedFromModel ()V
+	public final fun reofferFreeUnits ()V
 	public final fun repair ()V
 	protected fun replicationEnded ()V
 	protected fun resourceBecameActive ()V
@@ -11534,12 +11542,16 @@ public class ksl/modeling/entity/ResourcePool : ksl/modeling/entity/AbstractReso
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun addResource (Lksl/modeling/entity/Resource;)V
 	public final fun canAllocate (Lksl/modeling/entity/ResourceSelectionRuleIfc;I)Z
+	public final fun canRemoveResource (Lksl/modeling/entity/Resource;)Z
 	public final fun getDefaultResourceAllocationRule ()Lksl/modeling/entity/ResourceAllocationRuleIfc;
 	public final fun getDefaultResourceSelectionRule ()Lksl/modeling/entity/ResourceSelectionRuleIfc;
 	public fun getInitialDefaultResourceAllocationRule ()Lksl/modeling/entity/ResourceAllocationRuleIfc;
 	public fun getInitialDefaultResourceSelectionRule ()Lksl/modeling/entity/ResourceSelectionRuleIfc;
 	protected fun initialize ()V
 	protected fun makeAllocations (Lksl/modeling/entity/ResourceAllocationRuleIfc;ILjava/util/List;)Ljava/util/Map;
+	protected fun memberLeft (Lksl/modeling/entity/Resource;)V
+	public final fun removeResource (Lksl/modeling/entity/Resource;)V
+	public final fun reofferFreeUnits ()V
 	public final fun seizeTrigger (IILksl/modeling/entity/RequestQ;Lksl/modeling/entity/ResourceSelectionRuleIfc;Lksl/modeling/entity/ResourceAllocationRuleIfc;Z)Lksl/modeling/entity/WaitTrigger;
 	public static synthetic fun seizeTrigger$default (Lksl/modeling/entity/ResourcePool;IILksl/modeling/entity/RequestQ;Lksl/modeling/entity/ResourceSelectionRuleIfc;Lksl/modeling/entity/ResourceAllocationRuleIfc;ZILjava/lang/Object;)Lksl/modeling/entity/WaitTrigger;
 	protected fun selectResources (Lksl/modeling/entity/ResourceSelectionRuleIfc;I)Ljava/util/List;
@@ -11619,13 +11631,12 @@ public class ksl/modeling/entity/ResourceWithQ : ksl/modeling/entity/Resource, k
 	public fun <init> (Lksl/simulation/ModelElement;Ljava/lang/String;I)V
 	public fun <init> (Lksl/simulation/ModelElement;Ljava/lang/String;ILksl/modeling/entity/RequestQ;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Ljava/lang/String;ILksl/modeling/entity/RequestQ;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun getDefaultReportingOption ()Z
 	protected final fun getMyWIP ()Lksl/modeling/variable/AggregateTWResponse;
 	public fun getWaitingQ ()Lksl/modeling/queue/QueueCIfc;
 	public fun getWip ()Lksl/modeling/variable/TWResponseCIfc;
+	protected fun ownReportableStatistics ()Ljava/util/List;
 	public final fun seizeTrigger (IIZ)Lksl/modeling/entity/WaitTrigger;
 	public static synthetic fun seizeTrigger$default (Lksl/modeling/entity/ResourceWithQ;IIZILjava/lang/Object;)Lksl/modeling/entity/WaitTrigger;
-	public fun setDefaultReportingOption (Z)V
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -13631,6 +13642,8 @@ public class ksl/modeling/guidedpath/GuidedTransporterPoolWithQ : ksl/modeling/e
 	public fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/guidedpath/GuidedPathTransportSystem;Ljava/util/List;Lksl/modeling/guidedpath/rules/GuidedTransporterAllocationRuleIfc;Lksl/modeling/guidedpath/rules/IdleDispositionRuleIfc;)V
 	public fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/guidedpath/GuidedPathTransportSystem;Ljava/util/List;Lksl/modeling/guidedpath/rules/GuidedTransporterAllocationRuleIfc;Lksl/modeling/guidedpath/rules/IdleDispositionRuleIfc;Ljava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/guidedpath/GuidedPathTransportSystem;Ljava/util/List;Lksl/modeling/guidedpath/rules/GuidedTransporterAllocationRuleIfc;Lksl/modeling/guidedpath/rules/IdleDispositionRuleIfc;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun addResource (Lksl/modeling/entity/Resource;)V
+	public fun addResource (Lksl/modeling/guidedpath/GuidedTransporter;)V
 	public fun getAllocationRule ()Lksl/modeling/guidedpath/rules/GuidedTransporterAllocationRuleIfc;
 	public fun getAllocationRuleName ()Ljava/lang/String;
 	public fun getHaltedTransporters ()Ljava/util/List;
@@ -13643,6 +13656,9 @@ public class ksl/modeling/guidedpath/GuidedTransporterPoolWithQ : ksl/modeling/e
 	public fun getTransporters ()Ljava/util/List;
 	public fun getWaitingQ ()Lksl/modeling/queue/QueueCIfc;
 	protected fun initialize ()V
+	public synthetic fun memberLeft (Lksl/modeling/entity/Resource;)V
+	protected fun memberLeft (Lksl/modeling/guidedpath/GuidedTransporter;)V
+	protected fun removedFromModel ()V
 	public fun setAllocationRule (Lksl/modeling/guidedpath/rules/GuidedTransporterAllocationRuleIfc;)V
 	public fun setAllocationRuleName (Ljava/lang/String;)V
 	public fun setIdleDispositionRule (Lksl/modeling/guidedpath/rules/IdleDispositionRuleIfc;)V
@@ -15081,7 +15097,9 @@ public class ksl/modeling/spatial/MovableResource : ksl/modeling/entity/Resource
 	public final fun isReturningHome ()Z
 	public fun isTracked ()Z
 	public final fun isTransporting ()Z
+	protected fun ownReportableStatistics ()Ljava/util/List;
 	public fun pathDistanceTo (Lksl/modeling/spatial/LocationIfc;)D
+	protected fun removedFromModel ()V
 	public fun resumeHalted ()V
 	public final fun sendToHomeBase ()V
 	protected fun setCapacity (I)V
@@ -15153,6 +15171,8 @@ public class ksl/modeling/spatial/MovableResourcePool : ksl/modeling/entity/Abst
 	public fun getVelocity ()Lksl/utilities/GetValueIfc;
 	public final fun getVelocityRV ()Lksl/modeling/variable/RandomVariableCIfc;
 	protected fun initialize ()V
+	public synthetic fun memberLeft (Lksl/modeling/entity/Resource;)V
+	protected fun memberLeft (Lksl/modeling/spatial/MovableResource;)V
 	public final fun seizeTrigger (Lksl/modeling/entity/RequestQ;Lksl/modeling/spatial/LocationIfc;ILksl/modeling/spatial/MovableResourceSelectionRuleIfc;Lksl/modeling/spatial/MovableResourceAllocationRuleIfc;Z)Lksl/modeling/entity/WaitTrigger;
 	public static synthetic fun seizeTrigger$default (Lksl/modeling/spatial/MovableResourcePool;Lksl/modeling/entity/RequestQ;Lksl/modeling/spatial/LocationIfc;ILksl/modeling/spatial/MovableResourceSelectionRuleIfc;Lksl/modeling/spatial/MovableResourceAllocationRuleIfc;ZILjava/lang/Object;)Lksl/modeling/entity/WaitTrigger;
 	protected fun selectMovableResourceForAllocation (Lksl/modeling/spatial/LocationIfc;Lksl/modeling/spatial/MovableResourceAllocationRuleIfc;Ljava/util/List;)Lksl/modeling/spatial/MovableResource;
@@ -15191,10 +15211,8 @@ public final class ksl/modeling/spatial/MovableResourceWithQ : ksl/modeling/spat
 	public static final field Companion Lksl/modeling/spatial/MovableResourceWithQ$Companion;
 	public fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/spatial/LocationIfc;Lksl/utilities/random/rvariable/RVariableIfc;Lksl/modeling/entity/RequestQ;Ljava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/spatial/LocationIfc;Lksl/utilities/random/rvariable/RVariableIfc;Lksl/modeling/entity/RequestQ;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun getDefaultReportingOption ()Z
 	public fun getWaitingQ ()Lksl/modeling/queue/QueueCIfc;
 	public fun getWip ()Lksl/modeling/variable/TWResponseCIfc;
-	public fun setDefaultReportingOption (Z)V
 	public fun toString ()Ljava/lang/String;
 }
 

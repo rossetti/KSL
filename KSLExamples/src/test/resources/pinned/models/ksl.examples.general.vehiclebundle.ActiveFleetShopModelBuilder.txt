@@ -54,6 +54,7 @@ R Agv:Space:ZoneUtilization n=20.0 avg=0.03333333333333333 sd=0.0 min=0.03333333
 R Agv:Space:ZonesTraversedPerTransport n=20.0 avg=21.0 sd=0.0 min=21.0 max=21.0
 R Agv:TimeAboard n=20.0 avg=20.399999999997476 sd=8.973081894771932E-14 min=20.399999999997295 max=20.399999999997597
 R Cart:Body:FracTimeBlocked n=20.0 avg=0.0 sd=0.0 min=0.0 max=0.0
+R Cart:Body:FracTimeInStagingQueue n=20.0 avg=0.0 sd=0.0 min=0.0 max=0.0
 R Cart:Body:FracTimeMoving n=20.0 avg=0.8731216869849201 sd=0.0281279069204411 min=0.8197754851399893 max=0.9262586078095877
 R Cart:Body:FracTimeMovingEmpty n=20.0 avg=0.36355415185996753 sd=0.011608556978243771 min=0.345679476949495 max=0.3812871792382248
 R Cart:Body:FracTimeTransporting n=20.0 avg=0.5095675351249527 sd=0.02509385758191833 min=0.46371834228289044 max=0.5546016057326724

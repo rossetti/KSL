@@ -53,6 +53,7 @@ R Test3:ScheduledUtil n=1.0 avg=0.638381674346227 sd=NaN min=0.638381674346227 m
 R Test3:WIP n=1.0 avg=1.5502645970009834 sd=NaN min=1.5502645970009834 max=1.5502645970009834
 R TimeInSystem n=1.0 avg=235.06642364214576 sd=NaN min=235.06642364214576 max=235.06642364214576
 R TransportWorkerPool:FractionBusy n=1.0 avg=0.08962231167004558 sd=NaN min=0.08962231167004558 max=0.08962231167004558
+R TransportWorkerPool:NumActiveUnits n=1.0 avg=3.0 sd=NaN min=3.0 max=3.0
 R TransportWorkerPool:NumBusy n=1.0 avg=0.26886693501013675 sd=NaN min=0.26886693501013675 max=0.26886693501013675
 R TransportWorkerPool:Q:NumInQ n=1.0 avg=0.0 sd=NaN min=0.0 max=0.0
 R TransportWorkerPool:Q:TimeInQ n=1.0 avg=0.0 sd=NaN min=0.0 max=0.0

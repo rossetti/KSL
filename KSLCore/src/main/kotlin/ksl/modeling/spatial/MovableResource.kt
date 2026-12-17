@@ -5,6 +5,7 @@ import ksl.animation.KSLAnimatedProcess
 import ksl.controls.ControlType
 import ksl.controls.KSLControl
 import ksl.modeling.entity.*
+import ksl.modeling.variable.DefaultReportingOptionIfc
 import ksl.modeling.variable.RandomVariableCIfc
 import ksl.modeling.variable.RandomVariable
 import ksl.modeling.variable.TWResponse
@@ -67,6 +68,11 @@ open class MovableResource @JvmOverloads constructor(
      *  which pools it is within.
      */
     internal val myMovableResourcePools = mutableSetOf<MovableResourcePool>()
+
+    override fun removedFromModel() {
+        super.removedFromModel()
+        for (pool in myMovableResourcePools.toList()) pool.leave(this)
+    }
 
     @set:KSLControl(
         controlType = ControlType.INTEGER,
@@ -215,6 +221,10 @@ open class MovableResource @JvmOverloads constructor(
     }
 
     protected val myHomeQ: RequestQ = RequestQ(this, "${this.name}:HomeBaseQ")
+
+    /** Adds the movement statistics; the home-base queue, hidden by default, is governed by [homeQStatistics]. */
+    override fun ownReportableStatistics(): List<DefaultReportingOptionIfc> =
+        super.ownReportableStatistics() + listOf(myFracTimeMoving, myFracTimeTransporting, myFracTimeMovingEmpty)
 
     init {
         myHomeQ.waitTimeStatOption = false

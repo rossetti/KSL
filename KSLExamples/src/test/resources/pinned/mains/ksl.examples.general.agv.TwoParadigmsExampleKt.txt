@@ -39,7 +39,9 @@ Cart:FracTimeMoving                                                    	        
 Cart:FracTimeTransporting                                              	           20 	       0.5096 	       0.0117
 Cart:FracTimeMovingEmpty                                               	           20 	       0.3636 	       0.0054
 Cart:FracTimeBlocked                                                   	           20 	       0.0000 	       0.0000
+Cart:FracTimeInStagingQueue                                            	           20 	       0.0000 	       0.0000
 Carts:NumBusy                                                          	           20 	       0.8079 	       0.0167
+Carts:NumActiveUnits                                                   	           20 	       1.0000 	       0.0000
 Carts:FractionBusy                                                     	           20 	       0.8079 	       0.0167
 Carts:Q:NumInQ                                                         	           20 	       1.4102 	       0.2427
 Carts:Q:TimeInQ                                                        	           20 	      55.9486 	       8.7174
@@ -126,6 +128,7 @@ Cart:Body:FracTimeMoving                                               	        
 Cart:Body:FracTimeTransporting                                         	           20 	       0.5096 	       0.0117
 Cart:Body:FracTimeMovingEmpty                                          	           20 	       0.3636 	       0.0054
 Cart:Body:FracTimeBlocked                                              	           20 	       0.0000 	       0.0000
+Cart:Body:FracTimeInStagingQueue                                       	           20 	       0.0000 	       0.0000
 TimeInSystem                                                           	           20 	      88.2894 	       8.6860
 Agv:Dispatcher:NumTasksPosted                                          	           20 	     175.0000 	       3.7991
 Agv:Dispatcher:NumTasksCompleted                                       	           20 	     174.9000 	       4.0882

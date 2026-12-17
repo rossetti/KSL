@@ -71,12 +71,7 @@ open class GuidedTransporterPoolWithQ @JvmOverloads constructor(
     init {
         require(transporters.isNotEmpty()) { "A transporter pool must contain at least one transporter." }
         for (t in transporters) {
-            require(t.system === system) {
-                "Transporter (${t.name}) belongs to system (${t.system.name}), not to " +
-                        "(${system.name}), so it cannot be pooled here."
-            }
             addResource(t)
-            t.joinPool(this)
         }
         // So the space can count entities waiting here when the horizon falls: a journey that never
         // started is invisible from the space's own hold queues.
@@ -193,11 +188,35 @@ open class GuidedTransporterPoolWithQ @JvmOverloads constructor(
     override val numAvailableUnits: Int
         get() = idleTransporters.size
 
+    override fun memberLeft(resource: GuidedTransporter) {
+        resource.leavePool(this)
+    }
+
+    /**
+     * Adds a transporter of this pool's system, before the run, and records the pool on it, as the
+     * constructor does for the transporters it is given.
+     */
+    override fun addResource(resource: GuidedTransporter) {
+        require(resource.system === system) {
+            "Transporter (${resource.name}) belongs to system (${resource.system.name}), not to " +
+                    "(${system.name}), so it cannot be pooled here."
+        }
+        super.addResource(resource)
+        resource.joinPool(this)
+    }
+
+    /** A pool removed from the model leaves its members and its system. */
+    override fun removedFromModel() {
+        super.removedFromModel()
+        system.removePool(this)
+    }
+
     /**
      * Clears any state the allocation rule carries, so a replication cannot inherit the end of the
      * one before it. Most rules do nothing here; a rule that takes turns does.
      */
     override fun initialize() {
+        require(myResources.isNotEmpty()) { "There were no transporters in transporter pool ${this.name} during initialization" }
         super.initialize()
         allocationRule.reset()
     }

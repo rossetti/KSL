@@ -3,6 +3,7 @@ package ksl.modeling.spatial
 import ksl.modeling.entity.*
 import ksl.modeling.queue.QueueCIfc
 import ksl.modeling.variable.AggregateTWResponse
+import ksl.modeling.variable.DefaultReportingOptionIfc
 import ksl.modeling.variable.TWResponseCIfc
 import ksl.simulation.KSLEvent
 import ksl.simulation.ModelElement
@@ -63,12 +64,13 @@ class MovableResourceWithQ(
         myWIP.observe(myNumBusy)
     }
 
-    override var defaultReportingOption: Boolean
-        get() = super.defaultReportingOption
-        set(value) {
-            super.defaultReportingOption = value
-            myWaitingQ.defaultReportingOption = value
-        }
+    /** True when this resource made its own queue; a queue given to it is governed by whoever made it. */
+    private val myOwnsQueue: Boolean = queue == null
+
+    override fun ownReportableStatistics(): List<DefaultReportingOptionIfc> =
+        super.ownReportableStatistics() + listOf(myWIP) + if (myOwnsQueue) {
+            listOf(myWaitingQ.numInQ as DefaultReportingOptionIfc, myWaitingQ.timeInQ as DefaultReportingOptionIfc)
+        } else emptyList()
 
 
     override fun toString(): String {

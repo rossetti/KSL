@@ -2363,6 +2363,7 @@ bid from the book.
 ## Pitfalls
 
 - **A signal has no memory** (cases 5 and 8). Send it when someone is waiting, or use a structure that keeps it.
+  Nor does it count: `signalFirst()` called twice in one event wakes one entity; use `signal(0 until n)` for n.
 - **Count those who give up yourself,** from `timedOut` or `result.trigger == null`. Nothing counts them
   for you.
 - **`recordRenegedWait` changes what time in queue means** (case 1). Decide which you want, and report

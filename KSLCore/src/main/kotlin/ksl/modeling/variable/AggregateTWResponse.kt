@@ -64,6 +64,12 @@ class AggregateTWResponse @JvmOverloads constructor(
     }
 
     private inner class ResponseObserver: ModelElementObserver(){
+        override fun removedFromModel(modelElement: ModelElement) {
+            // a source removed from the model leaves the sum; removal happens only between runs, so the next
+            // initialize sets the sum from the sources that remain
+            responses.remove(modelElement as TWResponse)
+        }
+
         override fun update(modelElement: ModelElement) {
             // must be a TWResponse because only attached to TWResponse
             val response = modelElement as TWResponse
@@ -88,7 +94,8 @@ class AggregateTWResponse @JvmOverloads constructor(
     }
 
     /** The response will be observed by the aggregate such that whenever the response
-     * changes, the aggregate will be assigned the same value.
+     * changes, the aggregate changes by the same amount. Observed while the model runs, the response's
+     * current value joins the sum at once.
      *
      * @param response the response to observe
      */
@@ -96,6 +103,7 @@ class AggregateTWResponse @JvmOverloads constructor(
         if(!responses.contains(response)){
             responses.add(response)
             response.attachModelElementObserver(myObserver)
+            if (model.isRunning && response.value > 0.0) increment(response.value)
         }
     }
 
@@ -117,6 +125,8 @@ class AggregateTWResponse @JvmOverloads constructor(
         if (responses.contains(response)){
             responses.remove(response)
             response.detachModelElementObserver(myObserver)
+            // between runs the next initialize sets the sum from the sources
+            if (model.isRunning && response.value > 0.0) decrement(minOf(response.value, value))
         }
     }
 

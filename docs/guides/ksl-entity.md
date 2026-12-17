@@ -362,6 +362,24 @@ is served at once only when its queue would choose it next, as a seize of
 one resource is. With a request selection rule, it is judged by what the
 rule chooses for the pool.
 
+**Units are offered when they are freed.** A change to what a selection
+rule reads, such as moving an idle unit, offers nothing: call
+`pool.reofferFreeUnits()` after it. Its units are then offered as at a
+release, in the same event. A resource has the same function, for a
+queue's request selection rule that reads the model's state.
+
+**A pool's `FractionBusy` divides by its members' active units.** It is
+the pool's time-averaged busy units over the time average of its
+members' active units, the pool's `NumActiveUnits` (off the default
+reports), as a resource's `ScheduledUtil` is. So it stays right when
+members follow capacity schedules.
+
+**Members are set before the run.** `addResource` and `removeResource`
+work only while the model is not running, and a pool keeps at least one
+member: `canRemoveResource` is the check. A member removed from the
+model leaves every pool it belongs to, and a pool left with no members
+refuses to run.
+
 ### ...renege (give up waiting for a resource)
 
 *Experimental in R1.9.* Worked examples: [`ksl-waits-tutorial`](ksl-waits-tutorial.md), cases 1 and 2.
