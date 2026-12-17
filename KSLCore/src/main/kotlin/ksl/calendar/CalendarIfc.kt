@@ -26,14 +26,16 @@ import ksl.simulation.KSLEvent
  * Canceling is lazy, in every shipped calendar. Setting `KSLEvent.cancel` to true only marks the event,
  * and the event stays in the calendar until its time comes, when the executive drops it. This avoids
  * rebuilding the underlying structure, and it costs nothing unless a model cancels very many events
- * far in the future, which then stay in memory. A model that does so can supply a calendar that purges
- * them.
+ * far in the future, which then stay in memory. Such a model can call `KSLEvent.cancelAndRemove()`
+ * instead, which tells the calendar through [remove]; the tree-set, priority-queue and linked-list
+ * calendars remove the event, and [TreeSetEventCalendar] does so in logarithmic time, so it suits a
+ * model that cancels very many events.
  *
  * A calendar must:
  *  - be used by one model only, since it holds that model's events;
  *  - return events in their natural order, by time, then priority, then order of scheduling;
  *  - keep returning canceled events, or remove them itself, since it isn't told about a cancellation
- *    and has to read `KSLEvent.cancel`;
+ *    and has to read `KSLEvent.cancel` (except through [remove]);
  *  - remove everything in clear(), which the executive calls to reset the calendar.
  */
 interface CalendarIfc {
@@ -82,6 +84,16 @@ interface CalendarIfc {
      * from the data structure.
      */
     fun clear()
+
+    /**
+     * Removes a canceled event from the calendar, if this calendar can. Called by
+     * `KSLEvent.cancelAndRemove()`. The default removes nothing and returns false: the event stays,
+     * canceled, for the executive to drop when its time comes.
+     *
+     * @param event the canceled event
+     * @return true if the event was in the calendar and was removed
+     */
+    fun remove(event: KSLEvent<*>): Boolean = false
 
     /**
      * Cancels the supplied JSLEvent in the calendar. Canceling does not remove

@@ -25,6 +25,7 @@ import ksl.animation.NullAnimationSink
 import ksl.animation.animationInventory
 import ksl.calendar.CalendarIfc
 import ksl.calendar.PriorityQueueEventCalendar
+import ksl.controls.ControlType
 import ksl.controls.Controls
 import ksl.controls.experiments.ExperimentRunDefaults
 import ksl.modeling.elements.RandomElementIfc
@@ -349,11 +350,14 @@ class Model @JvmOverloads constructor(
     }
 
     /**
-     * If the model parameters change, then the user is responsible for
-     * calling extractParameters(model) on the returned RVParameterSetter
+     *  The model's parameter setter, made the first time this property is read with the parameters the
+     *  model's random variables have then. Changes staged through it are applied at the start of every
+     *  run. Only what was staged through the setter is applied: a random source set by hand on a random
+     *  variable is kept, and changing one random variable both ways is an error (see
+     *  `RVParameterSetter.canApplyParameterChanges`). Reading the model's descriptor or catalog does not
+     *  make a setter.
      *
-     * @returns a RVParameterSetter configured with the parameters of the model at
-     * the time of accessing the property.
+     * @returns the RVParameterSetter of this model
      */
     val rvParameterSetter: RVParameterSetter
         get() {
@@ -428,7 +432,7 @@ class Model @JvmOverloads constructor(
             responseNames          = this.responseNames.toSet(),
             experimentRunDefaults  = runDefaults,
             controls               = this.controls().exportAll(),
-            rvParameterData        = this.rvParameterSetter.rvParametersData,
+            rvParameterData        = RVParameterSetter(this).rvParametersData,
             configuration          = this.configuration,
             baseTimeUnit           = this.baseTimeUnit,
             catalog                = this.modelCatalog,
@@ -1845,7 +1849,77 @@ class Model @JvmOverloads constructor(
     }
 
     /**
+     *  Every input an experiment can set on this model, in one list with one key scheme: the numeric,
+     *  boolean, string and JSON controls (see [controls]), then each parameter of each parameterized random
+     *  variable, array parameters included. Each entry gives its key, its kind (which says whether it is
+     *  set through the controls or the parameter setter), the element that holds it, and its current value,
+     *  with a numeric control's bounds and a string control's allowed values. A bound that is not finite is
+     *  left out. A value is kept exactly, and a control's value can be infinite (an event generator's
+     *  ending time, by default), so encode the list with a `Json` that allows special floating-point
+     *  values, such as `Controls.exportJson`.
+     *
+     *  The parameter values are those the model's random variables have now; a change staged through
+     *  [rvParameterSetter] appears once it is applied. Reading the listing does not give the model a
+     *  parameter setter. [inputKeys] and [inputSettings] are the numeric views of the same inputs.
+     *
+     *  @param conCatString the character joining a random variable's name to its parameter's name
+     *  @return the model's inputs, controls first
+     */
+    @JvmOverloads
+    fun modelInputs(conCatString: Char = rvParamConCatChar): List<ModelInput> {
+        val inputs = mutableListOf<ModelInput>()
+        val controls = controls()
+        for (c in controls.asList()) {
+            inputs.add(
+                ModelInput(
+                    key = c.keyName,
+                    kind = if (c.type == ControlType.BOOLEAN) ModelInputKind.BOOLEAN_CONTROL else ModelInputKind.NUMERIC_CONTROL,
+                    elementName = c.elementName,
+                    value = c.value,
+                    lowerBound = c.lowerBound.takeIf { it.isFinite() },
+                    upperBound = c.upperBound.takeIf { it.isFinite() }
+                )
+            )
+        }
+        for (c in controls.stringControlsAsList()) {
+            inputs.add(
+                ModelInput(
+                    key = c.keyName, kind = ModelInputKind.STRING_CONTROL, elementName = c.elementName,
+                    text = c.value, allowedValues = c.allowedValues
+                )
+            )
+        }
+        for (c in controls.jsonControlsAsList()) {
+            inputs.add(
+                ModelInput(key = c.keyName, kind = ModelInputKind.JSON_CONTROL, elementName = c.elementName, text = c.value)
+            )
+        }
+        for ((rvName, parameters) in RVParameterSetter(this).rvParameters) {
+            for (p in parameters.doubleParameterNames) {
+                inputs.add(
+                    ModelInput("$rvName$conCatString$p", ModelInputKind.DOUBLE_PARAMETER, rvName,
+                        value = parameters.doubleParameter(p))
+                )
+            }
+            for (p in parameters.integerParameterNames) {
+                inputs.add(
+                    ModelInput("$rvName$conCatString$p", ModelInputKind.INTEGER_PARAMETER, rvName,
+                        value = parameters.integerParameter(p).toDouble())
+                )
+            }
+            for (p in parameters.doubleArrayParameterNames) {
+                inputs.add(
+                    ModelInput("$rvName$conCatString$p", ModelInputKind.DOUBLE_ARRAY_PARAMETER, rvName,
+                        values = parameters.doubleArrayParameter(p).toList())
+                )
+            }
+        }
+        return inputs
+    }
+
+    /**
      * Combines input keys from control keys and parameter keys into a single list.
+     * These are the numeric inputs only; [modelInputs] lists every input.
      *
      * @param conCatString A character used as a delimiter for concatenating parameter keys. Defaults to `rvParamConCatChar`.
      * @return A list of strings representing combined input keys from controls and parameter keys.
@@ -1866,6 +1940,7 @@ class Model @JvmOverloads constructor(
 
     /**
      * Combines inputs from controls and from random variable parameters single map of inputs (key, value)
+     * These are the numeric inputs only; [modelInputs] lists every input.
      *
      * @param conCatString A character used as a delimiter for concatenating parameter keys. Defaults to `rvParamConCatChar`.
      * @return the map of current inputs for the model

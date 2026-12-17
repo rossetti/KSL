@@ -27,6 +27,8 @@ import java.util.*
 class PriorityQueueEventCalendar : CalendarIfc {
     private val myEventSet: PriorityQueue<KSLEvent<*>> = PriorityQueue()
 
+    override fun remove(event: KSLEvent<*>): Boolean = myEventSet.remove(event)
+
     override fun add(event: KSLEvent<*>) {
         myEventSet.add(event)
     }

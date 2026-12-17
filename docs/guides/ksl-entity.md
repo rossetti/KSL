@@ -122,6 +122,9 @@ as termination does for any seize.
   entity constructor; the two RVs are the time-until-first and the
   inter-arrival distribution. Requires `defaultProcess` to be set on
   the entity.
+- **`NHPPEntityGenerator(::Customer, rateFunction)`** — arrivals whose
+  rate varies over time (a nonhomogeneous Poisson process), from a
+  piecewise rate function. Also requires `defaultProcess`.
 - **`ProcessActivator(::Customer, initialCountLimit = N)`** — count-based.
   Activates the entity after every N counter increments.
 - **`activate(process)`** — direct activation from an event callback or
@@ -214,7 +217,7 @@ class HelloWorld(parent: ModelElement) : ProcessModel(parent) {
 `isDefaultProcess = true`, the entity's `defaultProcess` slot is set —
 which is what `EntityGenerator` activates.
 
-### ...generate entities — three ways
+### ...generate entities — four ways
 
 ```kotlin
 class GeneratorPatterns(parent: ModelElement) : ProcessModel(parent) {
@@ -243,6 +246,38 @@ class GeneratorPatterns(parent: ModelElement) : ProcessModel(parent) {
 `EntityGenerator` is the workhorse for stochastic arrivals; `ProcessActivator`
 covers count-driven scenarios; `activate(...)` is for one-off launches
 from inside an event handler or another process body.
+
+(d) When the arrival rate varies over time, use `NHPPEntityGenerator` with a
+rate function. It takes one time argument: the time-varying process also
+gives the first arrival.
+
+```kotlin
+class SpecimenArrivals(parent: ModelElement) : ProcessModel(parent) {
+    private inner class Specimen : Entity() {
+        val default: KSLProcess = process(isDefaultProcess = true) { delay(1.0) }
+    }
+
+    // 2 per hour for 4 hours, then 6 per hour for 4 hours
+    private val myDemandRateFn = PiecewiseConstantRateFunction(
+        doubleArrayOf(4.0, 4.0), doubleArrayOf(2.0, 6.0)
+    )
+    private val myArrivals = NHPPEntityGenerator(::Specimen, myDemandRateFn, streamNum = 3)
+
+    // a busy or quiet day scales every rate of this replication
+    private val myDayFactor = RandomVariable(this, UniformRV(0.8, 1.2, 4))
+    override fun initialize() {
+        myArrivals.rateMultiplier = myDayFactor.value
+    }
+}
+```
+
+After the rate function's last interval the pattern repeats: the last rate,
+`Double.NaN` by default, means "repeat". Give a number instead, `lastRate = 3.0`,
+and the arrivals continue at that rate once the pattern ends.
+`rateMultiplier` scales every rate for the current replication only; it returns
+to 1 after each replication. Set it in `initialize()` or later in the
+replication. When each arrival is an event action rather than an entity, use
+`NHPPPiecewiseRateFunctionEventGenerator` instead.
 
 ### ...use a `Resource` — three patterns
 
@@ -1323,6 +1358,8 @@ on the Dokka pages.
 
 - `EntityGenerator(creator, tba, tba)` — stochastic inter-arrival
   generation (inner class of `ProcessModel`).
+- `NHPPEntityGenerator(creator, rateFunction)` — arrivals at a rate that
+  varies over time (inner class of `ProcessModel`).
 - `ProcessActivator(creator, initialCountLimit)` — count-based.
 - `activate(process, …)` — direct activation.
 

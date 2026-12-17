@@ -88,6 +88,27 @@ private object AgentGuideSnippets {
         }
     }
 
+    class RobotModel(parent: ModelElement) : AgentModel(parent) {
+        // An agent whose statechart starts one process per state
+        inner class Robot : Agent("Robot") {
+            private val arrived = AgentSignal("arrived")
+            private fun travel(): KSLProcess = process("Travel") {
+                delay(4.0)
+                arrived.fire()          // the last step moves the chart on
+            }
+            init {
+                statechart {
+                    initial("Travelling")
+                    state("Travelling") {
+                        onEntry { activate(travel()) }
+                        onSignal(arrived) { transitionTo("Unloading") }
+                    }
+                    final("Unloading")
+                }
+            }
+        }
+    }
+
     // -- Recipe: statechart with hierarchical state + signal + condition --
 
     class ControllerModel(parent: ModelElement) : AgentModel(parent) {

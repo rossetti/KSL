@@ -99,13 +99,15 @@ class ConstantRateSegment(crLower: Double, tLower: Double, duration: Double, rat
         get() = Double.NaN
 
     /** Returns the value of the cumulative rate function for the interval
-     * given a value of time within that interval
+     * given a value of time within that interval, its upper limit included
      *
      * @param time the time to be evaluated
      * @return cumulative rate at time t
      */
     override fun cumulativeRate(time: Double): Double {
-        require(contains(time)) { "The time $time was not in [$timeRangeLowerLimit, $timeRangeUpperLimit)" }
+        require(time in timeRangeLowerLimit..timeRangeUpperLimit) {
+            "The time $time was not in the segment's closed range, $timeRangeLowerLimit to $timeRangeUpperLimit"
+        }
         val t = time - timeRangeLowerLimit
         return cumulativeRateLowerLimit + rateAtLowerTimeLimit * t
     }

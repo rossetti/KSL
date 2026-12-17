@@ -1136,6 +1136,10 @@ open class AgentModel(
                 val finalName = targetLeaf.name
                 stop()
                 completionHandler?.invoke(finalName)
+                // an agent whose disposal waited for its chart is disposed now, unless the
+                // completion handler started another chart
+                val agent = owner as? Agent
+                if (agent != null && agent.statechart?.isRunning != true) agent.completeDeferredDisposal()
             }
         }
     }
@@ -1192,6 +1196,7 @@ open class AgentModel(
         for (a in _agents) {
             if (a is Agent) {
                 a.mailbox.reset()
+                a.forgetDeferredDisposal()
                 a.statechart?.start()
             }
         }
@@ -1306,6 +1311,19 @@ open class AgentModel(
 
         override var statechart: Statechart? = null
             internal set
+
+        /** An agent whose statechart is running outlives its process; see `Entity.autoDispose`. */
+        override val defersAutoDispose: Boolean
+            get() = statechart?.isRunning == true
+
+        /**
+         *  Stops the statechart and clears the mailbox (see `AgentLike.dispose`), and completes the
+         *  agent's disposal if it was waiting for this since its last process ended.
+         */
+        override fun dispose() {
+            super<AgentLike>.dispose()
+            completeDeferredDisposal()
+        }
 
         /**
          *  Declare and install this agent's statechart in one step. May

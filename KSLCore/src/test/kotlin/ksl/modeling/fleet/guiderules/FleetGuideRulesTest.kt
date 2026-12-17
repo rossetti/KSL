@@ -35,10 +35,13 @@ import ksl.modeling.fleet.Stop
 import ksl.modeling.fleet.StopContextIfc
 import ksl.modeling.fleet.TourStopActionIfc
 import ksl.modeling.fleet.doc.BoardOnePerMinute
+import ksl.modeling.fleet.AssignmentProposal
+import ksl.modeling.fleet.policies.AssignmentPolicyIfc
 import ksl.modeling.fleet.policies.BatchedAssignmentPolicy
 import ksl.modeling.fleet.policies.ConsolidatingPolicy
 import ksl.modeling.fleet.policies.Disposition
 import ksl.modeling.fleet.policies.DispositionPolicyIfc
+import ksl.modeling.fleet.policies.ScoringAssignmentPolicy
 import ksl.modeling.guidedpath.GuidedPathNetwork
 import ksl.modeling.guidedpath.TransporterPlacement
 import ksl.simulation.KSLEvent
@@ -60,6 +63,8 @@ import kotlin.test.assertTrue
  *  - a breakdown is never counted as stranding: `NumVehiclesStranded` and `NumTimesStranded` count only vehicles
  *    that ran out of charge (the same section);
  *  - `Dispatcher.removeAndTerminate` refuses a load already aboard ("...abandon an outstanding request?");
+ *  - a scoring policy takes the pairing with the lowest score, and on a tie the vehicle first by name
+ *    ("...write my own policy?");
  *  - a boarding action that counts `seatsForRiders`, not `spareCapacity`, keeps free the places later pickups in
  *    the round need ("...run a fixed route: writing your own action").
  *
@@ -394,5 +399,50 @@ class FleetGuideRulesTest {
         // the contrast: both riders board at B, filling the bus before it reaches T
         val (town, _) = runTown { BoardBySpareCapacity(it) }
         assertEquals(2.0, town.stops[1].numBoarded.value, "riders boarded at B: ${town.log}")
+    }
+
+    // ---------- a scoring policy: a lower score wins, ties go to the vehicle's name ----------
+
+    /** One load from NearStation, two idle carts; the name of the cart that carried it. */
+    private fun carrierUnder(policy: AssignmentPolicyIfc): String? {
+        val m = Model("ScoreWins")
+        val shop = object : ProcessModel(m, "Shop") {
+            val network = AgvTestNetworks.ringWithTwoParks()
+
+            init {
+                spatialModel = network
+            }
+
+            val agv = AgvSystem(this, network, assignmentPolicy = policy, name = "Agv")
+            val carts = listOf(AgvTestNetworks.DEPOT, AgvTestNetworks.SECOND_DEPOT).mapIndexed { i, home ->
+                AgvVehicle(agv, TransporterPlacement.At(home), ConstantRV(10.0), name = "Cart${i + 1}")
+                    .apply { homeBase = home }
+            }
+            var carrier: String? = null
+
+            inner class Load : Entity("Load") {
+                val p = process(isDefaultProcess = true) {
+                    currentLocation = network.requireLocation(AgvTestNetworks.NEAR)
+                    carrier = transportByFleet(agv, AgvTestNetworks.ALT_DROP, origin = AgvTestNetworks.NEAR).vehicleName
+                }
+            }
+
+            override fun initialize() {
+                carrier = null
+                activate(Load().p, timeUntilActivation = 1.0)
+            }
+        }
+        m.numberOfReplications = 1
+        m.lengthOfReplication = 1000.0
+        m.simulate()
+        return shop.carrier
+    }
+
+    @Test
+    @DisplayName("a scoring policy takes the lowest score; on a tie, the vehicle first by name")
+    fun aLowerScoreWins() {
+        assertEquals("Cart2", carrierUnder(ScoringAssignmentPolicy { p: AssignmentProposal -> if (p.vehicle.name == "Cart2") 0.0 else 1.0 }))
+        assertEquals("Cart1", carrierUnder(ScoringAssignmentPolicy { p: AssignmentProposal -> if (p.vehicle.name == "Cart1") 0.0 else 1.0 }))
+        assertEquals("Cart1", carrierUnder(ScoringAssignmentPolicy { _: AssignmentProposal -> 5.0 }))
     }
 }

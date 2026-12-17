@@ -282,6 +282,11 @@ private object AgvGuideSnippets {
         }
     }
 
+    /** The free vehicle that has travelled least gets the job. */
+    fun leastTravelled(proposal: AssignmentProposal): Double = proposal.vehicle.distanceTravelled
+
+    val leastTravelledFirst = ScoringAssignmentPolicy(::leastTravelled)
+
     /** The same shape as a cost-function rule: enumerate the actions, score each, take the best. */
     fun scoreEveryPairing(): AssignmentPolicyIfc = ScoringAssignmentPolicy { proposal, feasible ->
         val travel = feasible.cost(proposal.vehicle, proposal.task)

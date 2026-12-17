@@ -36,25 +36,25 @@ RecruitingOnlySystemTime                                               	        
 P(Recruiting Only < 30 minutes)                                        	          400 	       0.3476 	       0.0109
 MixingStudentSystemTime                                                	          400 	      77.0839 	       1.6698
 MixingStudentThatLeavesSystemTime                                      	          400 	      19.7856 	       0.1747
-NumInSystem                                                            	          400 	      26.8967 	       0.6080
-NumInConversationArea                                                  	          400 	       3.0302 	       0.0350
+NumInSystem                                                            	          400 	      26.9090 	       0.6066
+NumInConversationArea                                                  	          400 	       3.0320 	       0.0349
 NumAtJHBuntAtClosing                                                   	          400 	      35.1475 	       1.2781
 NumAtMalWartAtClosing                                                  	          400 	       8.3775 	       0.8870
 NumAtConversationAtClosing                                             	          400 	       0.6025 	       0.0743
 NumInSystemAtClosing                                                   	          400 	      44.4675 	       1.7363
-JHBuntR:InstantaneousUtil                                              	          400 	       0.7839 	       0.0037
-JHBuntR:NumBusyUnits                                                   	          400 	       2.3517 	       0.0110
-JHBuntR:ScheduledUtil                                                  	          400 	       0.7839 	       0.0037
-JHBuntR:Q:NumInQ                                                       	          400 	      13.2569 	       0.4312
+JHBuntR:InstantaneousUtil                                              	          400 	       0.7844 	       0.0036
+JHBuntR:NumBusyUnits                                                   	          400 	       2.3531 	       0.0109
+JHBuntR:ScheduledUtil                                                  	          400 	       0.7844 	       0.0036
+JHBuntR:Q:NumInQ                                                       	          400 	      13.2614 	       0.4307
 JHBuntR:Q:TimeInQ                                                      	          400 	      33.8850 	       1.1915
-JHBuntR:WIP                                                            	          400 	      15.6085 	       0.4375
-MalWartR:InstantaneousUtil                                             	          400 	       0.5948 	       0.0056
-MalWartR:NumBusyUnits                                                  	          400 	       1.1895 	       0.0112
-MalWartR:ScheduledUtil                                                 	          400 	       0.5948 	       0.0056
-MalWartR:Q:NumInQ                                                      	          400 	       6.4689 	       0.2683
+JHBuntR:WIP                                                            	          400 	      15.6145 	       0.4367
+MalWartR:InstantaneousUtil                                             	          400 	       0.5952 	       0.0056
+MalWartR:NumBusyUnits                                                  	          400 	       1.1904 	       0.0112
+MalWartR:ScheduledUtil                                                 	          400 	       0.5952 	       0.0056
+MalWartR:Q:NumInQ                                                      	          400 	       6.4721 	       0.2683
 MalWartR:Q:TimeInQ                                                     	          400 	      16.3365 	       0.6658
-MalWartR:WIP                                                           	          400 	       7.6584 	       0.2742
-StudentsAtRecruiters                                                   	          400 	      23.2670 	       0.6071
+MalWartR:WIP                                                           	          400 	       7.6625 	       0.2741
+StudentsAtRecruiters                                                   	          400 	      23.2770 	       0.6060
 JHBuntR:NumBusyUnits:IntervalAvg:Hourly:01:[0_0,60_0]                  	          400 	       0.4607 	       0.0269
 JHBuntR:NumBusyUnits:ValueAtStart:Hourly:01:[0_0,60_0]                 	          400 	       0.0000 	       0.0000
 JHBuntR:NumBusyUnits:IntervalAvg:Hourly:02:[60_0,120_0]                	          400 	       1.4812 	       0.0441
@@ -121,7 +121,7 @@ JHBuntR:InstantaneousUtil:IntervalAvg:PeakPeriod:[150_0,270_0]         	        
 JHBuntR:InstantaneousUtil:ValueAtStart:PeakPeriod:[150_0,270_0]        	          400 	       0.9267 	       0.0196
 MalWartR:InstantaneousUtil:IntervalAvg:PeakPeriod:[150_0,270_0]        	          400 	       0.9709 	       0.0041
 MalWartR:InstantaneousUtil:ValueAtStart:PeakPeriod:[150_0,270_0]       	          400 	       0.8238 	       0.0322
-Mixer Ending Time                                                      	          400 	     429.6310 	       3.3911
+Mixer Ending Time                                                      	          400 	     429.3831 	       3.4264
 Prob(EndTime>360_0)                                                    	          400 	       0.9925 	       0.0085
 JHBuntR:SeizeCount                                                     	          400 	     169.4350 	       1.2817
 MalWartR:SeizeCount                                                    	          400 	     169.4350 	       1.2817

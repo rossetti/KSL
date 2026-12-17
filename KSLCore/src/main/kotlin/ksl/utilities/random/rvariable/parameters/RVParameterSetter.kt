@@ -107,10 +107,18 @@ class RVParameterSetter(private val model: Model) {
     val rvParametersData: List<RVParameterData>
         get() = extractParameters().second
 
+    /**
+     *  The parameters each random variable had when it was last brought in line with this setter: when the
+     *  setter was made, or when a staged change was applied. A variable whose staged parameters equal these
+     *  has nothing staged. Separate copies, sharing nothing with [rvParameters].
+     */
+    private val myBaseline: MutableMap<String, RVParameters>
+
     init{
         val pair = extractParameters()
         rvParameters = pair.first
- //       rvParametersData = pair.second
+        // parameters returns a fresh copy each time, so a second extraction shares nothing with the first
+        myBaseline = extractParameters().first.toMutableMap()
     }
 
     /**
@@ -393,17 +401,40 @@ class RVParameterSetter(private val model: Model) {
     val numberOfParameterizedRandomVariables: Int
         get() = rvParameters.size
 
-    /** If a RVParameterSetter has been created based on a model, then
-     *  this method can be used to apply changed parameters to the model.
-     *  The primary use of the function occurs in the setUpExperiment()
-     *  function of the model.  If the model has a RVParameterSetter
-     *  then it is used to apply any potential parameter changes to the model
-     *  automatically prior to running the experiment.
-     *  This method could be used at any time to change the parameters of the model;
-     *  however, changing the parameter setting during the execution of a model
-     *  is highly discouraged.  The parameter changes ensure that the underlying
-     *  random number stream remains the same.
+    /**
+     *  The names of the random variables that have a change staged through this setter and whose source was
+     *  also replaced by hand since the setter last applied to them (or since it was made). Applying would
+     *  drop one of the two, so [applyParameterChanges] refuses while this list is not empty.
      *
+     *  @param model the model this setter was made from
+     */
+    fun conflictingRandomVariables(model: Model): List<String> {
+        return model.randomVariables().filter { rv ->
+            val staged = rvParameters[rv.name] ?: return@filter false
+            val base = myBaseline[rv.name] ?: return@filter false
+            staged != base && (rv.initialRandomSource as? ParameterizedRV)?.parameters != base
+        }.map { it.name }
+    }
+
+    /**
+     *  True if [applyParameterChanges] can apply: no random variable has both a staged change and a source
+     *  set by hand (see [conflictingRandomVariables]).
+     *
+     *  @param model the model this setter was made from
+     */
+    fun canApplyParameterChanges(model: Model): Boolean = conflictingRandomVariables(model).isEmpty()
+
+    /** Applies the changes staged through this setter to the model: each random variable whose parameters
+     *  were changed through the setter gets a new source with those parameters, on the same random number
+     *  stream. A random variable with nothing staged is left as it is, so a source set by hand, directly on
+     *  the random variable, is kept.
+     *
+     *  The model calls this at the start of every run when it has a setter (once its `rvParameterSetter`
+     *  property has been read), so a staged change applies to the run. Changing a random variable both
+     *  through the setter and by hand is an error; check with [canApplyParameterChanges].
+     *  Changing the parameters during the execution of a model is highly discouraged.
+     *
+     * @param model the model this setter was made from
      * @return the number of parameterized random variables that had their parameters changed in some way
      */
     fun applyParameterChanges(model: Model): Int {
@@ -415,27 +446,22 @@ class RVParameterSetter(private val model: Model) {
             "Cannot apply parameters from model id =, " + model.id +
                     ", to model with id = " + modelId
         }
+        val conflicts = conflictingRandomVariables(model)
+        require(conflicts.isEmpty()) {
+            "The random variables $conflicts of model $modelName have a parameter change staged through the parameter setter " +
+                    "and a source set by hand since; change each one way only"
+        }
         if (model.isRunning) {
             Model.logger.warn { "The model was running when attempting to apply parameter changes" }
         }
         var countChanged = 0
-        val rvList: List<RandomVariable> = model.randomVariables()
-        for (rv in rvList) {
-            val rs: RandomIfc = rv.initialRandomSource
-            if (rs is ParameterizedRV) {
-                val rvName: String = rv.name
-                // compare the map entries
-                val toBe: RVParameters? = rvParameters[rvName]
-                val current: RVParameters = rs.parameters
-//                println("rv = $rvName")
-//                println("current = $current")
-//                println("toBe = $toBe")
-                if (current != toBe) {
-//                    println("current and toBe are different, make changes")
-                    // change has occurred
-                    countChanged++
-                    rv.initialRandomSource = toBe!!.createRVariable(rv.streamNumber)
-                }
+        for (rv in model.randomVariables()) {
+            val staged: RVParameters = rvParameters[rv.name] ?: continue
+            val base: RVParameters = myBaseline[rv.name] ?: continue
+            if (staged != base) {
+                countChanged++
+                rv.initialRandomSource = staged.createRVariable(rv.streamNumber)
+                (rv.initialRandomSource as? ParameterizedRV)?.parameters?.let { myBaseline[rv.name] = it }
             }
         }
         Model.logger.info{ "$countChanged out of $numberOfParameterizedRandomVariables random variable parameters were changed in the model via the parameter setter."}

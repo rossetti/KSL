@@ -5,6 +5,7 @@ import ksl.modeling.agv.AgvVehicle
 
 import ksl.examples.general.guidedpath.SimpleAgvNetwork
 import ksl.modeling.fleet.policies.AssignmentPolicyIfc
+import ksl.modeling.fleet.policies.FeasibleAssignments
 import ksl.modeling.fleet.policies.NearestVehiclePolicy
 import ksl.modeling.fleet.policies.ScoringAssignmentPolicy
 import ksl.modeling.entity.ProcessModel
@@ -147,51 +148,6 @@ class ScoringPolicyTest {
         // the fleet is. The alternative drop sits between the two pickups instead. That this had to
         // be found by instrumenting a run, rather than reasoned about, is the useful part: a layout
         // can make two genuinely different policies indistinguishable without anything looking wrong.
-        fun runRing(policy: AssignmentPolicyIfc): List<String> {
-            val m = Model("ScoringRing")
-            val shop = object : ProcessModel(m, "Shop") {
-                val network = AgvTestNetworks.ringWithTwoParks()
-
-                init {
-                    spatialModel = network
-                }
-
-                val agv = AgvSystem(this, network, assignmentPolicy = policy, name = "Agv")
-                val carts = listOf(AgvTestNetworks.DEPOT, AgvTestNetworks.SECOND_DEPOT)
-                    .mapIndexed { i, home ->
-                        AgvVehicle(agv, TransporterPlacement.At(home), ConstantRV(10.0), name = "Cart${i + 1}")
-                            .apply { homeBase = home }
-                    }
-                val carriers = mutableListOf<String>()
-
-                inner class Load(val label: String, val from: String) : Entity(label) {
-                    val p = process(isDefaultProcess = true) {
-                        currentLocation = network.requireLocation(from)
-                        val r = transportByFleet(agv, AgvTestNetworks.ALT_DROP, origin = from)
-                        // The *load* delivered, not the vehicle that carried it. Which cart does the
-                        // work is a poor probe: with two carts they alternate under any rule, so the
-                        // sequence of carrier names is the same however the tasks were ordered. What
-                        // an ordering decision changes is which load goes when.
-                        carriers.add("$label/${r.vehicleName}")
-                    }
-                }
-
-                override fun initialize() {
-                    carriers.clear()
-                    // A burst of alternating origins against two carts, so the board backs up and a
-                    // freed cart faces a genuine choice among several waiting tasks.
-                    for (i in 0 until 10) {
-                        val t = i * 8.0
-                        activate(Load("Far$i", AgvTestNetworks.FAR).p, timeUntilActivation = t)
-                        activate(Load("Near$i", AgvTestNetworks.NEAR).p, timeUntilActivation = t + 4.0)
-                    }
-                }
-            }
-            m.numberOfReplications = 1
-            m.lengthOfReplication = 3000.0
-            m.simulate()
-            return shop.carriers
-        }
 
         val byRule = runRing(NearestVehiclePolicy())
         val byGlobal = runRing(ScoringAssignmentPolicy { p, f -> f.cost(p.vehicle, p.task) })
@@ -205,4 +161,80 @@ class ScoringPolicyTest {
                     "shapes are no longer distinguishable and this test documents nothing"
         )
     }
+
+    /** The two-pickup ring, a burst of loads against two carts; the delivered loads in order. */
+    private fun runRing(policy: AssignmentPolicyIfc): List<String> {
+        val m = Model("ScoringRing")
+        val shop = object : ProcessModel(m, "Shop") {
+            val network = AgvTestNetworks.ringWithTwoParks()
+
+            init {
+                spatialModel = network
+            }
+
+            val agv = AgvSystem(this, network, assignmentPolicy = policy, name = "Agv")
+            val carts = listOf(AgvTestNetworks.DEPOT, AgvTestNetworks.SECOND_DEPOT)
+                .mapIndexed { i, home ->
+                    AgvVehicle(agv, TransporterPlacement.At(home), ConstantRV(10.0), name = "Cart${i + 1}")
+                        .apply { homeBase = home }
+                }
+            val carriers = mutableListOf<String>()
+
+            inner class Load(val label: String, val from: String) : Entity(label) {
+                val p = process(isDefaultProcess = true) {
+                    currentLocation = network.requireLocation(from)
+                    val r = transportByFleet(agv, AgvTestNetworks.ALT_DROP, origin = from)
+                    // The *load* delivered, not the vehicle that carried it. Which cart does the
+                    // work is a poor probe: with two carts they alternate under any rule, so the
+                    // sequence of carrier names is the same however the tasks were ordered. What
+                    // an ordering decision changes is which load goes when.
+                    carriers.add("$label/${r.vehicleName}")
+                }
+            }
+
+            override fun initialize() {
+                carriers.clear()
+                // A burst of alternating origins against two carts, so the board backs up and a
+                // freed cart faces a genuine choice among several waiting tasks.
+                for (i in 0 until 10) {
+                    val t = i * 8.0
+                    activate(Load("Far$i", AgvTestNetworks.FAR).p, timeUntilActivation = t)
+                    activate(Load("Near$i", AgvTestNetworks.NEAR).p, timeUntilActivation = t + 4.0)
+                }
+            }
+        }
+        m.numberOfReplications = 1
+        m.lengthOfReplication = 3000.0
+        m.simulate()
+        return shop.carriers
+    }
+
+    @Test
+    @DisplayName("a rule written as a one-input named function chooses as the two-input form that ignores the set")
+    fun aOneInputRuleChoosesAsTheTwoInputForm() {
+        val oneInput = runRing(ScoringAssignmentPolicy(::leastTravelled))
+        val twoInputs = runRing(ScoringAssignmentPolicy { p, _ -> leastTravelled(p) })
+        assertTrue(oneInput.size > 10, "too little work to compare: ${oneInput.size}")
+        assertEquals(twoInputs, oneInput)
+    }
+
+    @Test
+    @DisplayName("every form of a scoring rule compiles: one-input and two-input, named and lambda")
+    fun everyFormCompiles() {
+        val forms = listOf(
+            ScoringAssignmentPolicy(::leastTravelled),
+            ScoringAssignmentPolicy(::relativeToTheSet),
+            ScoringAssignmentPolicy { p, _ -> p.vehicle.distanceTravelled },
+            ScoringAssignmentPolicy { p: AssignmentProposal -> p.vehicle.distanceTravelled },
+        )
+        assertEquals(4, forms.size)
+    }
+
 }
+
+/** The free vehicle that has travelled least gets the job. */
+private fun leastTravelled(proposal: AssignmentProposal): Double = proposal.vehicle.distanceTravelled
+
+/** A two-input rule, scoring a pairing against the rest of the set. */
+private fun relativeToTheSet(proposal: AssignmentProposal, set: FeasibleAssignments): Double =
+    set.cost(proposal.vehicle, proposal.task)

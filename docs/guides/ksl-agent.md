@@ -296,6 +296,35 @@ source's `marking` hook, from another agent's process body, from an
 > replication. A generator held as a field is fine, and is the standard
 > shape, because it manufactures a new agent every firing.
 
+A transient agent is disposed (its model's `dispose(entity)` runs) when its
+last process ends, unless its statechart is still running. Then the
+disposal waits: the statechart keeps governing the agent until the agent
+calls `dispose()` or the statechart reaches a final state. So a statechart
+can start one process per state, each process moving the chart on as its
+last step:
+
+```kotlin
+inner class Robot : Agent("Robot") {
+    private val arrived = AgentSignal("arrived")
+    private fun travel(): KSLProcess = process("Travel") {
+        delay(4.0)
+        arrived.fire()          // the last step moves the chart on
+    }
+    init {
+        statechart {
+            initial("Travelling")
+            state("Travelling") {
+                onEntry { activate(travel()) }
+                onSignal(arrived) { transitionTo("Unloading") }
+            }
+            final("Unloading")
+        }
+    }
+}
+```
+
+The robot is disposed when it enters `Unloading`, a final state.
+
 ### ...generate agents over time
 
 `AgentGenerator` schedules agent creation on a random interval and
@@ -789,6 +818,11 @@ end of replication.
 
 Disposal is idempotent, and is not a one-way door: a disposed
 statechart can be restarted with `statechart?.start()`.
+
+A transient agent whose statechart never reaches a final state outlives
+its process (see "...add a transient `Agent`") and stays until it is
+disposed or the replication ends. Call `dispose()` on such an agent when it
+is done, or a model that makes many of them keeps them all.
 
 ### ...make an agent a seizable resource
 

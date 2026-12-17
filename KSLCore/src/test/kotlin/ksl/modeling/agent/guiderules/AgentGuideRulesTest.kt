@@ -44,7 +44,9 @@ import kotlin.test.assertTrue
  *  - in a Contract-Net round, a proposal that arrives after the deadline is not collected and its sender is sent
  *    neither an `Accept` nor a `Reject`; the round closes at most the deadline after a bid is sent; and the decision
  *    is sent at the close, before a bidder's timer at the same instant, so a bidder waiting for the decision with
- *    the deadline as its limit is never cut off ("...delegate work with Contract-Net").
+ *    the deadline as its limit is never cut off ("...delegate work with Contract-Net");
+ *  - a transient agent whose statechart is running outlives its process, so a statechart can start one process
+ *    per state, and the agent is disposed when its statechart reaches a final state ("...add a transient `Agent`").
  */
 class AgentGuideRulesTest {
 
@@ -216,5 +218,51 @@ class AgentGuideRulesTest {
         assertNull(error, "the run stopped: $error")
         assertEquals("A", a.outcome?.winner?.name)
         assertEquals(listOf("A Accept@2.0", "B Reject@2.0"), a.log.sorted())
+    }
+
+    // ---------- an agent whose statechart is running outlives its process ----------
+
+    private class Robots(parent: ModelElement) : AgentModel(parent, "robots") {
+        val log = mutableListOf<String>()
+
+        inner class Robot : Agent("Robot") {
+            private val arrived = ksl.modeling.agent.AgentSignal("arrived")
+            private fun travel(): KSLProcess = process("Travel") {
+                delay(4.0)
+                arrived.fire()          // the last step moves the chart on
+            }
+            init {
+                statechart {
+                    initial("Travelling")
+                    state("Travelling") {
+                        onEntry { log.add("Travelling@$time"); activate(travel()) }
+                        onSignal(arrived) { transitionTo("Unloading") }
+                    }
+                    final("Unloading") { onEntry { log.add("Unloading@$time") } }
+                }
+            }
+        }
+
+        override fun dispose(entity: Entity) {
+            super.dispose(entity)
+            log.add("disposed@$time")
+        }
+
+        override fun initialize() {
+            super.initialize()
+            log.clear()
+            Robot()
+        }
+    }
+
+    @Test
+    @DisplayName("a statechart can start one process per state: the agent outlives the process and is disposed at the final state")
+    fun oneProcessPerState() {
+        val m = Model("Robots", autoCSVReports = false)
+        val r = Robots(m)
+        m.numberOfReplications = 1
+        m.lengthOfReplication = 10.0
+        m.simulate()
+        assertEquals(listOf("Travelling@0.0", "Unloading@4.0", "disposed@4.0"), r.log)
     }
 }

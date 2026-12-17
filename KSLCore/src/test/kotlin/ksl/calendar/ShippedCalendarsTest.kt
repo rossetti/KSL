@@ -19,7 +19,7 @@ class ShippedCalendarsTest {
 
     /**
      * A queue, plus what a calendar has to get right: events tied in time and priority, a higher
-     * priority scheduled later at the same time, and canceled events.
+     * priority scheduled later at the same time, and canceled events, some also removed.
      */
     private class Shop(parent: ModelElement) : ProcessModel(parent, "Shop") {
         val log = mutableListOf<String>()
@@ -57,6 +57,7 @@ class ShippedCalendarsTest {
                 schedule(::mark, t, "second of three, tied $i")
                 schedule(::mark, t, "ahead of the others $i", priority = KSLEvent.VERY_HIGH_PRIORITY)
                 schedule(::mark, t, "canceled $i").cancel = true
+                schedule(::mark, t + 1.0, "removed $i").cancelAndRemove()
             }
         }
     }
@@ -78,6 +79,7 @@ class ShippedCalendarsTest {
         val expected = run(PriorityQueueEventCalendar())
         assertTrue(expected.size > 100, "the model should do something: ${expected.size}")
         assertTrue(expected.none { it.startsWith("canceled") }, "a canceled event ran")
+        assertTrue(expected.none { it.startsWith("removed") }, "a canceled and removed event ran")
         assertEquals(expected, run(TreeSetEventCalendar()), "TreeSetEventCalendar")
         assertEquals(expected, run(SkewHeapEventCalendar()), "SkewHeapEventCalendar")
         assertEquals(expected, run(LinkedListEventCalendar()), "LinkedListEventCalendar")

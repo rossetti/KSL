@@ -111,6 +111,36 @@ open class NHPPEventGenerator (
 
     protected var myNHPPRV : NHPPTimeBtwEventRV = nhpp
 
+    init {
+        nhpp.rateMultiplierListener = ::rateMultiplierChanged
+    }
+
+    /**
+     *  Multiplies every rate of the arrival process for the current replication; see
+     *  [NHPPTimeBtwEventRV.rateMultiplier]. Set in an `initialize()` override, it applies from the first
+     *  event, which the generator has already scheduled by then: that event is rescheduled from the same
+     *  random draw. It returns to 1 after each replication.
+     */
+    var rateMultiplier: Double
+        get() = myNHPPRV.rateMultiplier
+        set(value) {
+            myNHPPRV.rateMultiplier = value
+        }
+
+    /** Reschedules the pending event when its time between events was drawn at the current instant. */
+    private fun rateMultiplierChanged(previousMultiplier: Double) {
+        val event = myNextEvent ?: return
+        if (!event.isScheduled || event.cancel || event.timeCreated != time) return
+        val t = myNHPPRV.redrawWithCurrentMultiplier(previousMultiplier) ?: return
+        event.cancel = true
+        if (t + time > endingTime) {
+            turnOffGenerator()
+        }
+        if (!isDone) {
+            myNextEvent = myEventHandler.schedule(t, priority = eventPriority)
+        }
+    }
+
     protected val myTimeBtwEvents: GetValueIfc
         get() = myNHPPRV
 
@@ -214,8 +244,13 @@ open class NHPPEventGenerator (
             return
         }
         isStarted = true
+        myRestartAtNextEvent = true
         scheduleFirstEvent(t)
     }
+
+    /** Set when the generator is turned on with a given time until its first event: at that event the
+     *  nonhomogeneous process is moved to the event's time before the next time between events is drawn. */
+    private var myRestartAtNextEvent = false
 
     override fun turnOffGenerator() {
         isDone = true
@@ -254,6 +289,8 @@ open class NHPPEventGenerator (
     override fun resume() {
         if (isSuspended) {
             isSuspended = false
+            // the process runs from now, not from where it was suspended
+            myNHPPRV.restartAtCurrentTime()
             // get the time until next event
             val t: Double = myTimeBtwEvents.value
             // check if it is past end time
@@ -279,6 +316,7 @@ open class NHPPEventGenerator (
         isSuspended = false
         eventCount = 0
         myNextEvent = null
+        myRestartAtNextEvent = false
         // set ending time based on the initial setting for replications
         endingTime = initialEndingTime
         // set the max number of events based on initial setting for replications
@@ -339,6 +377,11 @@ open class NHPPEventGenerator (
         override fun action(event: KSLEvent<Nothing>) {
             incrementNumberOfEvents()
             if (!isDone) {
+                if (myRestartAtNextEvent) {
+                    // turned on after the start: the process runs from now
+                    myRestartAtNextEvent = false
+                    myNHPPRV.restartAtCurrentTime()
+                }
                 generatorAction?.generate(this@NHPPEventGenerator) ?: generate()
                 // get the time until next event
                 val t: Double = myTimeBtwEvents.value
@@ -348,7 +391,7 @@ open class NHPPEventGenerator (
                 }
                 if (!isSuspended) {
                     if (!isDone) {// I'm not done generating, schedule the next event
-                        schedule(t, priority = eventPriority)
+                        myNextEvent = schedule(t, priority = eventPriority)
                     }
                 }
             }

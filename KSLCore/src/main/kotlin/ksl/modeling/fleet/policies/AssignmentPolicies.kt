@@ -532,6 +532,14 @@ fun lowestBidByName(bids: List<Bid>): Bid? =
  * from what remains. That can be beaten on a set of tasks better matched jointly; a policy wanting
  * that has the same enumerable set to solve over and should do so rather than reaching for this.
  *
+ * A lower score wins; ties go to the vehicle's name, then the task's. A rule that scores each pairing
+ * on its own can be a named function of one input:
+ * ```
+ * // the free vehicle that has travelled least gets the job
+ * private fun leastTravelled(proposal: AssignmentProposal): Double = proposal.vehicle.distanceTravelled
+ * private val myPolicy = ScoringAssignmentPolicy(::leastTravelled)
+ * ```
+ *
  * @param score lower is better. Given the candidate and the whole feasible set, so a score may be
  *   relative -- "how much worse than the best alternative for this task" is a legitimate thing to
  *   want, and it needs the set.
@@ -539,6 +547,13 @@ fun lowestBidByName(bids: List<Bid>): Bid? =
 class ScoringAssignmentPolicy(
     val score: (AssignmentProposal, FeasibleAssignments) -> Double
 ) : AssignmentPolicyIfc {
+
+    /**
+     * A policy whose rule scores each pairing on its own, without the rest of the feasible set.
+     *
+     * @param rule lower is better; ties go to the vehicle's name, then the task's
+     */
+    constructor(rule: (AssignmentProposal) -> Double) : this({ proposal, _ -> rule(proposal) })
 
     override suspend fun KSLProcessBuilder.assign(context: DispatchContext): List<AssignmentProposal> {
         val taken = mutableSetOf<FleetVehicle>()

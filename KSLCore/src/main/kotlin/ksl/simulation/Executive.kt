@@ -271,6 +271,9 @@ class Executive @JvmOverloads constructor(
         return event
     }
 
+    /** Asks the calendar to remove a canceled event; see `KSLEvent.cancelAndRemove`. */
+    internal fun removeFromCalendar(event: KSLEvent<*>): Boolean = myEventCalendar.remove(event)
+
     /**
      * Executes the provided event
      *

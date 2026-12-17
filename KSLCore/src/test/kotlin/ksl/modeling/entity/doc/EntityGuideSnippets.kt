@@ -44,12 +44,14 @@ import ksl.modeling.entity.Resource
 import ksl.modeling.entity.ResourceFailureBasis
 import ksl.modeling.entity.ResourcePoolWithQ
 import ksl.modeling.entity.Signal
+import ksl.modeling.nhpp.PiecewiseConstantRateFunction
 import ksl.modeling.spatial.LocationIfc
 import ksl.modeling.spatial.MovableResourceWithQ
 import ksl.modeling.variable.Counter
 import ksl.modeling.variable.TWResponse
 import ksl.simulation.KSLEvent
 import ksl.utilities.random.rvariable.ConstantRV
+import ksl.utilities.random.rvariable.UniformRV
 import ksl.modeling.entity.KSLProcess
 import ksl.modeling.entity.ProcessModel
 import ksl.modeling.entity.ResourceWithQ
@@ -121,6 +123,24 @@ class GeneratorPatterns(parent: ModelElement) : ProcessModel(parent) {
     private fun startSomething(e: KSLEvent<Nothing>) {
         val j = Job()
         activate(j.default)
+    }
+}
+
+class SpecimenArrivals(parent: ModelElement) : ProcessModel(parent) {
+    private inner class Specimen : Entity() {
+        val default: KSLProcess = process(isDefaultProcess = true) { delay(1.0) }
+    }
+
+    // 2 per hour for 4 hours, then 6 per hour for 4 hours
+    private val myDemandRateFn = PiecewiseConstantRateFunction(
+        doubleArrayOf(4.0, 4.0), doubleArrayOf(2.0, 6.0)
+    )
+    private val myArrivals = NHPPEntityGenerator(::Specimen, myDemandRateFn, streamNum = 3)
+
+    // a busy or quiet day scales every rate of this replication
+    private val myDayFactor = RandomVariable(this, UniformRV(0.8, 1.2, 4))
+    override fun initialize() {
+        myArrivals.rateMultiplier = myDayFactor.value
     }
 }
 

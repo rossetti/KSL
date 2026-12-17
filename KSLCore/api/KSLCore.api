@@ -5328,12 +5328,14 @@ public abstract interface class ksl/calendar/CalendarIfc {
 	public fun isNotEmpty ()Z
 	public abstract fun nextEvent ()Lksl/simulation/KSLEvent;
 	public abstract fun peekNext ()Lksl/simulation/KSLEvent;
+	public fun remove (Lksl/simulation/KSLEvent;)Z
 	public abstract fun size ()I
 }
 
 public final class ksl/calendar/CalendarIfc$DefaultImpls {
 	public static fun cancel (Lksl/calendar/CalendarIfc;Lksl/simulation/KSLEvent;)V
 	public static fun isNotEmpty (Lksl/calendar/CalendarIfc;)Z
+	public static fun remove (Lksl/calendar/CalendarIfc;Lksl/simulation/KSLEvent;)Z
 }
 
 public final class ksl/calendar/LinkedListEventCalendar : ksl/calendar/CalendarIfc {
@@ -5345,6 +5347,7 @@ public final class ksl/calendar/LinkedListEventCalendar : ksl/calendar/CalendarI
 	public fun isNotEmpty ()Z
 	public fun nextEvent ()Lksl/simulation/KSLEvent;
 	public fun peekNext ()Lksl/simulation/KSLEvent;
+	public fun remove (Lksl/simulation/KSLEvent;)Z
 	public fun size ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -5358,6 +5361,7 @@ public final class ksl/calendar/PriorityQueueEventCalendar : ksl/calendar/Calend
 	public fun isNotEmpty ()Z
 	public fun nextEvent ()Lksl/simulation/KSLEvent;
 	public fun peekNext ()Lksl/simulation/KSLEvent;
+	public fun remove (Lksl/simulation/KSLEvent;)Z
 	public fun size ()I
 }
 
@@ -5370,6 +5374,7 @@ public final class ksl/calendar/SkewHeapEventCalendar : ksl/calendar/CalendarIfc
 	public fun isNotEmpty ()Z
 	public fun nextEvent ()Lksl/simulation/KSLEvent;
 	public fun peekNext ()Lksl/simulation/KSLEvent;
+	public fun remove (Lksl/simulation/KSLEvent;)Z
 	public fun size ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -5383,6 +5388,7 @@ public final class ksl/calendar/TreeSetEventCalendar : ksl/calendar/CalendarIfc 
 	public fun isNotEmpty ()Z
 	public fun nextEvent ()Lksl/simulation/KSLEvent;
 	public fun peekNext ()Lksl/simulation/KSLEvent;
+	public fun remove (Lksl/simulation/KSLEvent;)Z
 	public fun size ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -11200,6 +11206,15 @@ protected final class ksl/modeling/entity/ProcessModel$EntitySequenceGenerator :
 	public final fun setActivationPriority (I)V
 }
 
+protected final class ksl/modeling/entity/ProcessModel$NHPPEntityGenerator : ksl/modeling/nhpp/NHPPEventGenerator {
+	public fun <init> (Lksl/modeling/entity/ProcessModel;Lkotlin/jvm/functions/Function0;Lksl/modeling/nhpp/NHPPTimeBtwEventRV;JDILjava/lang/String;)V
+	public synthetic fun <init> (Lksl/modeling/entity/ProcessModel;Lkotlin/jvm/functions/Function0;Lksl/modeling/nhpp/NHPPTimeBtwEventRV;JDILjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lksl/modeling/entity/ProcessModel;Lkotlin/jvm/functions/Function0;Lksl/modeling/nhpp/PiecewiseRateFunction;IDJDILjava/lang/String;)V
+	public synthetic fun <init> (Lksl/modeling/entity/ProcessModel;Lkotlin/jvm/functions/Function0;Lksl/modeling/nhpp/PiecewiseRateFunction;IDJDILjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getActivationPriority ()I
+	public final fun setActivationPriority (I)V
+}
+
 protected final class ksl/modeling/entity/ProcessModel$ProcessActivator : ksl/simulation/ModelElement {
 	public fun <init> (Lksl/modeling/entity/ProcessModel;Lkotlin/jvm/functions/Function0;ILjava/lang/String;ZILjava/lang/String;)V
 	public synthetic fun <init> (Lksl/modeling/entity/ProcessModel;Lkotlin/jvm/functions/Function0;ILjava/lang/String;ZILjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -13206,6 +13221,7 @@ public final class ksl/modeling/fleet/policies/ReturnToHomeBaseDisposition : ksl
 }
 
 public final class ksl/modeling/fleet/policies/ScoringAssignmentPolicy : ksl/modeling/fleet/policies/AssignmentPolicyIfc {
+	public fun <init> (Lkotlin/jvm/functions/Function1;)V
 	public fun <init> (Lkotlin/jvm/functions/Function2;)V
 	public fun assign (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/fleet/policies/DispatchContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getScore ()Lkotlin/jvm/functions/Function2;
@@ -14497,6 +14513,7 @@ public class ksl/modeling/nhpp/NHPPEventGenerator : ksl/simulation/ModelElement,
 	protected final fun getMyNHPPRV ()Lksl/modeling/nhpp/NHPPTimeBtwEventRV;
 	protected final fun getMyTimeBtwEvents ()Lksl/utilities/GetValueIfc;
 	public final fun getRateFunction ()Lksl/modeling/nhpp/InvertibleCumulativeRateFunctionIfc;
+	public final fun getRateMultiplier ()D
 	public fun getStartOnInitializeOption ()Z
 	protected fun initialize ()V
 	public fun isDone ()Z
@@ -14515,6 +14532,7 @@ public class ksl/modeling/nhpp/NHPPEventGenerator : ksl/simulation/ModelElement,
 	public fun setMaximumNumberOfEvents (J)V
 	protected final fun setMyNHPPRV (Lksl/modeling/nhpp/NHPPTimeBtwEventRV;)V
 	public final fun setRateFunction (Lksl/modeling/nhpp/InvertibleCumulativeRateFunctionIfc;)V
+	public final fun setRateMultiplier (D)V
 	public fun setStartOnInitializeOption (Z)V
 	protected fun setStarted (Z)V
 	protected fun setSuspended (Z)V
@@ -14541,10 +14559,12 @@ public class ksl/modeling/nhpp/NHPPTimeBtwEventRV : ksl/simulation/ModelElement,
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/nhpp/InvertibleCumulativeRateFunctionIfc;DILjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun advanceSubStreams (J)V
 	public fun advanceToNextSubStream ()V
+	protected fun afterReplication ()V
 	public fun getAdvanceToNextSubStreamOption ()Z
 	public fun getAntithetic ()Z
 	public fun getPreviousValue ()D
 	public final fun getRateFunction ()Lksl/modeling/nhpp/InvertibleCumulativeRateFunctionIfc;
+	public final fun getRateMultiplier ()D
 	public fun getResetStartStreamOption ()Z
 	public fun getStreamNumber ()I
 	public fun getValue ()D
@@ -14561,13 +14581,13 @@ public class ksl/modeling/nhpp/NHPPTimeBtwEventRV : ksl/simulation/ModelElement,
 	public fun setAntithetic (Z)V
 	protected fun setPreviousValue (D)V
 	public final fun setRateFunction (Lksl/modeling/nhpp/InvertibleCumulativeRateFunctionIfc;)V
+	public final fun setRateMultiplier (D)V
 	public fun setResetStartStreamOption (Z)V
 	public fun value ()D
 }
 
 public final class ksl/modeling/nhpp/PiecewiseConstantRateFunction : ksl/modeling/nhpp/PiecewiseRateFunction {
 	public fun <init> ([D[D)V
-	public fun contains (D)Z
 	public fun findTimeInterval (D)I
 	public fun getDurations ()[D
 	public fun getRates ()[D
@@ -28103,6 +28123,7 @@ public final class ksl/simulation/KSLEvent : java/lang/Comparable {
 	public static final field MEDIUM_PRIORITY I
 	public static final field VERY_HIGH_PRIORITY I
 	public static final field VERY_LOW_PRIORITY I
+	public final fun cancelAndRemove ()Z
 	public synthetic fun compareTo (Ljava/lang/Object;)I
 	public fun compareTo (Lksl/simulation/KSLEvent;)I
 	public final fun getCancel ()Z
@@ -28250,6 +28271,9 @@ public final class ksl/simulation/Model : ksl/simulation/ModelElement, ksl/simul
 	public final fun isRunning ()Z
 	public final fun isUnfinished ()Z
 	public final fun modelDescriptor ()Lksl/simulation/ModelDescriptor;
+	public final fun modelInputs ()Ljava/util/List;
+	public final fun modelInputs (C)Ljava/util/List;
+	public static synthetic fun modelInputs$default (Lksl/simulation/Model;CILjava/lang/Object;)Ljava/util/List;
 	public fun numberOfReplications (IZ)V
 	public final fun print ()V
 	public final fun print (Z)V
@@ -28885,6 +28909,68 @@ protected abstract class ksl/simulation/ModelElement$TimedEventAction : ksl/simu
 	public final fun schedule (Ljava/lang/Object;ILjava/lang/String;)Lksl/simulation/KSLEvent;
 	public static synthetic fun schedule$default (Lksl/simulation/ModelElement$TimedEventAction;Ljava/lang/Object;ILjava/lang/String;ILjava/lang/Object;)Lksl/simulation/KSLEvent;
 	protected final fun setTimeBetweenEvents (Lksl/utilities/GetValueIfc;)V
+}
+
+public final class ksl/simulation/ModelInput {
+	public static final field Companion Lksl/simulation/ModelInput$Companion;
+	public fun <init> (Ljava/lang/String;Lksl/simulation/ModelInputKind;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Lksl/simulation/ModelInputKind;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lksl/simulation/ModelInputKind;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Ljava/util/List;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/Double;
+	public final fun component8 ()Ljava/lang/Double;
+	public final fun component9 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Lksl/simulation/ModelInputKind;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/util/List;)Lksl/simulation/ModelInput;
+	public static synthetic fun copy$default (Lksl/simulation/ModelInput;Ljava/lang/String;Lksl/simulation/ModelInputKind;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/util/List;ILjava/lang/Object;)Lksl/simulation/ModelInput;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAllowedValues ()Ljava/util/List;
+	public final fun getElementName ()Ljava/lang/String;
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getKind ()Lksl/simulation/ModelInputKind;
+	public final fun getLowerBound ()Ljava/lang/Double;
+	public final fun getText ()Ljava/lang/String;
+	public final fun getUpperBound ()Ljava/lang/Double;
+	public final fun getValue ()Ljava/lang/Double;
+	public final fun getValues ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ksl/simulation/ModelInput$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lksl/simulation/ModelInput$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lksl/simulation/ModelInput;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lksl/simulation/ModelInput;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ksl/simulation/ModelInput$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class ksl/simulation/ModelInputKind : java/lang/Enum {
+	public static final field BOOLEAN_CONTROL Lksl/simulation/ModelInputKind;
+	public static final field Companion Lksl/simulation/ModelInputKind$Companion;
+	public static final field DOUBLE_ARRAY_PARAMETER Lksl/simulation/ModelInputKind;
+	public static final field DOUBLE_PARAMETER Lksl/simulation/ModelInputKind;
+	public static final field INTEGER_PARAMETER Lksl/simulation/ModelInputKind;
+	public static final field JSON_CONTROL Lksl/simulation/ModelInputKind;
+	public static final field NUMERIC_CONTROL Lksl/simulation/ModelInputKind;
+	public static final field STRING_CONTROL Lksl/simulation/ModelInputKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lksl/simulation/ModelInputKind;
+	public static fun values ()[Lksl/simulation/ModelInputKind;
+}
+
+public final class ksl/simulation/ModelInputKind$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
 public abstract interface class ksl/simulation/ModelProviderIfc {
@@ -41923,8 +42009,10 @@ public final class ksl/utilities/random/rvariable/parameters/RVParameterSetter {
 	public static final field Companion Lksl/utilities/random/rvariable/parameters/RVParameterSetter$Companion;
 	public fun <init> (Lksl/simulation/Model;)V
 	public final fun applyParameterChanges (Lksl/simulation/Model;)I
+	public final fun canApplyParameterChanges (Lksl/simulation/Model;)Z
 	public final fun changeParameter (Ljava/lang/String;Ljava/lang/String;D)Z
 	public final fun changeParameters (Ljava/util/Map;)V
+	public final fun conflictingRandomVariables (Lksl/simulation/Model;)Ljava/util/List;
 	public final fun containsParameter (Ljava/lang/String;Ljava/lang/String;)Z
 	public final fun flatParametersAsDoubles (C)Ljava/util/Map;
 	public final fun flatParametersAsJson ()Ljava/lang/String;
