@@ -11,11 +11,11 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * A plot has two HTML forms and they are not interchangeable.
+ * A plot has two HTML forms and they are not interchangeable, plus a static SVG form.
  *
  * [PlotIfc.toEmbeddedHTML] is a **fragment** for compositing into a page that has already loaded the
- * Lets-Plot library; [PlotIfc.toSelfContainedHTML] is a **complete document** that carries its own
- * copy and renders anywhere. The embedded form used to return the self-contained one, so a report
+ * Lets-Plot library; [PlotIfc.toSelfContainedHTML] is a **complete document** that loads the library
+ * itself, from the web. [PlotIfc.toSVG] is an image that needs no library at all. The embedded form used to return the self-contained one, so a report
  * with twelve plots emitted twelve documents inside its own document. Browsers recover from that and
  * the plots did render, but the markup is invalid and every plot container ended up holding the
  * flattened head of its nested document.
@@ -118,5 +118,16 @@ class PlotHtmlFormTest {
         assertEquals(1, countOf("<meta charset", html)) {
             "more than one charset declaration means a nested document's head leaked into the page"
         }
+    }
+
+    @Test
+    @DisplayName("The SVG form is a static image: no script, and it carries the plot's title")
+    fun theSvgFormIsAStaticImage() {
+        val plot = samplePlot()
+        plot.title = "Static scatter"
+        val svg = plot.toSVG()
+        assertTrue(svg.startsWith("<svg")) { "expected an svg element; got:\n${svg.take(200)}" }
+        assertEquals(0, countOf("<script", svg))
+        assertTrue(svg.contains("Static scatter"))
     }
 }

@@ -41,14 +41,30 @@ import java.nio.file.Path
  * @param maxPlotsPerSection maximum number of plots rendered per section before a
  *                           truncation notice is emitted; prevents very large HTML files
  *                           in models with many responses
+ * @param plotMode         how an HTML report writes its plots: [PlotMode.INTERACTIVE] (the default)
+ *                         loads the Lets-Plot library from the web, so plots have tooltips but are empty
+ *                         boxes without a network connection; [PlotMode.STATIC_SVG] writes each plot as
+ *                         an inline SVG image, so the file opens offline but has no tooltips. Other
+ *                         renderers ignore it.
  */
 data class RenderContext(
     val outputDir: Path = KSL.outDir,
     val plotDir: Path = KSL.plotDir,
     val confidenceLevel: Double = 0.95,
     val numericPrecision: Int = 4,
-    val maxPlotsPerSection: Int = 20
+    val maxPlotsPerSection: Int = 20,
+    val plotMode: PlotMode = PlotMode.INTERACTIVE
 ) {
+
+    /** The context with interactive plots; keeps the five-argument constructor callable from Java. */
+    constructor(
+        outputDir: Path,
+        plotDir: Path,
+        confidenceLevel: Double,
+        numericPrecision: Int,
+        maxPlotsPerSection: Int
+    ) : this(outputDir, plotDir, confidenceLevel, numericPrecision, maxPlotsPerSection, PlotMode.INTERACTIVE)
+
     init {
         require(confidenceLevel > 0.0 && confidenceLevel < 1.0) {
             "confidenceLevel must be in (0, 1), was $confidenceLevel"
@@ -111,4 +127,13 @@ data class RenderContext(
         value.isNaN() || value.isInfinite() -> "—"
         else -> "%.${numericPrecision}f%%".format(value * 100.0)
     }
+}
+
+/** How an HTML report writes its plots; see [RenderContext.plotMode]. */
+enum class PlotMode {
+    /** Each plot is a script that draws it with the Lets-Plot library, loaded from the web: tooltips, no offline view. */
+    INTERACTIVE,
+
+    /** Each plot is an inline SVG image and the page loads no script: it opens offline, without tooltips. */
+    STATIC_SVG
 }

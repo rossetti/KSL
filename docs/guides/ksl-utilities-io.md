@@ -466,6 +466,24 @@ visitor-based renderer — `HtmlReportRenderer`, `MarkdownReportRenderer`,
 make. An optional `RenderContext` (and CSS, for HTML) lets you customize output
 directories and styling.
 
+An HTML report draws its plots with lets-plot, whose library the page loads from
+the web, so offline its plots are empty boxes. For a file that opens anywhere,
+render with a context whose `plotMode` is `PlotMode.STATIC_SVG`: each plot is
+written as an inline SVG image and the page loads no script, but the plots have no
+tooltips. `OutputDirectory.toRenderContext(plotMode = ...)` builds that context and
+keeps the report in the model's own output folder; a bare `RenderContext(...)`
+writes to `KSL.outDir`. A single plot gives the same image with `plot.toSVG()`.
+
+```kotlin
+import ksl.utilities.io.report.extensions.buildReport
+import ksl.utilities.io.report.renderer.PlotMode
+import ksl.utilities.io.report.toRenderContext
+import ksl.utilities.io.report.writeHtml
+
+val doc = model.buildReport(title = "M/M/1 results")
+doc.writeHtml(ctx = model.outputDirectory.toRenderContext(plotMode = PlotMode.STATIC_SVG))
+```
+
 ---
 
 ## 6. The key types at a glance
@@ -530,6 +548,11 @@ the `toReport` / `buildReport` and per-domain builder extensions
 - **Plotting is uniform via `PlotIfc`.** Whatever the plot type, you display with
   `showInBrowser(plotTitle = ...)` and persist with
   `saveToFile(fileName, plotTitle = ...)`. Plots render through lets-plot to HTML.
+
+- **HTML report plots need the web unless you ask for static ones.** The default
+  interactive plots load lets-plot from the web and are empty boxes offline;
+  render with `plotMode = PlotMode.STATIC_SVG` (see "How it renders") for a report
+  that will be opened without a network connection or sent to someone else.
 
 - **Build a report once, render it many ways.** A `ReportNode.Document` is
   format-agnostic; the *render call* (`showInBrowser`, `writeHtml`,
