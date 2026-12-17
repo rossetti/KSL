@@ -862,7 +862,7 @@ internal object McpResultSchemas {
                         }
                         putJsonObject("chiSquaredPValue") {
                             put("type", "number")
-                            put("description", "Chi-squared goodness-of-fit p-value — the ranking basis (discrete fits).")
+                            put("description", "Chi-squared goodness-of-fit p-value — the ranking basis (discrete fits). Absent when the candidate's test is not available (too few bins for the parameters estimated).")
                         }
                         putJsonObject("parameters") { put("type", "object") }
                         putJsonObject("goodnessOfFit") { put("type", "object"); put("description", "Statistic(s) + p-value(s).") }

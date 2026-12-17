@@ -19,6 +19,7 @@
 package ksl.utilities.io.report.extensions
 
 import ksl.utilities.distributions.fitting.ContinuousCDFGoodnessOfFit
+import ksl.utilities.distributions.fitting.DistributionGOFIfc
 import ksl.utilities.distributions.fitting.PDFData
 import ksl.utilities.distributions.fitting.PDFFitData
 import ksl.utilities.distributions.fitting.PDFModeler
@@ -362,7 +363,8 @@ fun ReportBuilder.goodnessOfFit(
             val myTestRows = listOf(
                 listOf("Chi-Squared (DOF = ${myGof.chiSquaredTestDOF})",
                     fmtDouble(myGof.chiSquaredTestStatistic),
-                    fmtDouble(myGof.chiSquaredPValue)),
+                    if (myGof.isChiSquaredTestAvailable) fmtDouble(myGof.chiSquaredPValue)
+                    else DistributionGOFIfc.CHI_SQUARED_NOT_AVAILABLE),
                 listOf("Kolmogorov-Smirnov",
                     fmtDouble(myGof.ksStatistic),
                     fmtDouble(myGof.ksPValue)),

@@ -90,6 +90,16 @@ object BinomialMaxParameterEstimator : ParameterEstimatorIfc,
         val range = PDFModeler.rangeEstimate(statistics.min, statistics.max, statistics.count.toInt())
         val n = range.upperLimit
         val p = statistics.average/n
+        if (n.toInt() < 1) {
+            // the distribution is built with the whole number of trials, which must be at least 1
+            return EstimationResult(
+                originalData = data,
+                statistics = statistics,
+                message = "The estimated number of trials, $n, is less than 1",
+                success = false,
+                estimator = this
+            )
+        }
         val parameters = BinomialRVParameters()
         parameters.changeDoubleParameter("probOfSuccess", p)
         parameters.changeDoubleParameter("numTrials", n)

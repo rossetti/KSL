@@ -146,4 +146,53 @@ class FitResultExtractorTest {
         assertEquals(a.fits.map { it.goodnessOfFit }, b.fits.map { it.goodnessOfFit })
         assertEquals(a.recommendedFamilyId, b.recommendedFamilyId)
     }
+
+    /**
+     *  On a small sample the Binomial candidates have no chi-squared degrees of freedom, so no p-value: the
+     *  fit completes, and the candidate with a test, Poisson, is ranked first.
+     */
+    @Test
+    fun `a discrete candidate without a chi-squared test is ranked after those with one`() {
+        val counts = doubleArrayOf(2.0, 6.0, 3.0, 2.0, 4.0, 4.0, 2.0, 3.0, 4.0, 2.0, 4.0, 4.0, 2.0, 5.0, 5.0, 4.0, 3.0, 4.0, 4.0, 4.0)
+        val report = FittingRunner.fit(
+            FitConfiguration(
+                dataSource = DataSourceReference.Inline(mapOf("x" to counts)),
+                kind = ksl.app.dist.config.DistributionKind.DISCRETE
+            )
+        )
+        val ranked = report.fits.filter { it.success }.sortedBy { it.rank }
+        assertTrue(ranked.size >= 3, "expected Poisson and two Binomial fits; got ${ranked.map { it.displayName }}")
+        assertTrue(ranked.first().displayName.startsWith("Poisson"), "ranked: ${ranked.map { it.displayName }}")
+        val untested = ranked.filter { it.chiSquaredPValue?.isNaN() == true }
+        assertTrue(untested.isNotEmpty())
+        assertTrue(ranked.takeLast(untested.size) == untested, "untested candidates come last")
+    }
+
+    /** With four counts no candidate has a chi-squared test, so none is recommended. */
+    @Test
+    fun `a discrete fit with no tested candidate recommends none`() {
+        val counts = doubleArrayOf(0.0, 1.0, 0.0, 1.0)
+        val report = FittingRunner.fit(
+            FitConfiguration(
+                dataSource = DataSourceReference.Inline(mapOf("x" to counts)),
+                kind = ksl.app.dist.config.DistributionKind.DISCRETE
+            )
+        )
+        val fits = report.fits.filter { it.success }
+        assertTrue(fits.isNotEmpty())
+        assertTrue(fits.all { it.chiSquaredPValue?.isNaN() == true }, "p-values: ${fits.map { it.displayName to it.chiSquaredPValue }}")
+        assertNull(report.recommendedFamilyId)
+    }
+
+    /** A Binomial estimate with fewer than one trial is a failed candidate, not the end of the fit. */
+    @Test
+    fun `a tiny discrete sample still fits`() {
+        val report = FittingRunner.fit(
+            FitConfiguration(
+                dataSource = DataSourceReference.Inline(mapOf("x" to doubleArrayOf(0.0, 0.0, 1.0))),
+                kind = ksl.app.dist.config.DistributionKind.DISCRETE
+            )
+        )
+        assertTrue(report.fits.any { it.success }, "fits: ${report.fits.map { it.displayName to it.message }}")
+    }
 }

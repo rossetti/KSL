@@ -2133,6 +2133,12 @@ class KslMcpTools(
 
     private fun JsonObject.str(key: String): String = this[key]?.jsonPrimitive?.contentOrNull ?: ""
 
+    /** A p-value cell: the number, or "not available" when the test could not be done (stored as NaN or null). */
+    private fun JsonObject.pValueText(key: String): String {
+        val v = this[key] as? JsonPrimitive ?: return "not available"
+        return if (v is JsonNull || v.doubleOrNull?.isFinite() == false) "not available" else v.content
+    }
+
     companion object {
         /**
          * The most characters of structured result a run tool returns inline. Above it the reply is the result's
@@ -3103,7 +3109,9 @@ class KslMcpTools(
             // The full fit payload (datasetName, kind, fits[...], recommendedFamilyId, …). The payload is
             // stored with explicit nulls, and a field that does not apply to this kind of fit (scoring, and
             // weightedValue on each candidate, for a discrete fit) would otherwise arrive as null where the
-            // outputSchema declares an object or a number. Leaving it out is what the schema allows.
+            // outputSchema declares an object or a number. Leaving it out is what the schema allows. A discrete
+            // candidate with no chi-squared test (too few bins for its parameters) has a NaN p-value, which the
+            // reply would turn into null, so it is left out the same way.
             cached.stored.payload.jsonObject.forEach { (k, v) ->
                 when {
                     v is JsonNull -> {}
@@ -3113,7 +3121,9 @@ class KslMcpTools(
             }
         }
 
-    private fun JsonObject.withoutNulls(): JsonObject = JsonObject(filterValues { it !is JsonNull })
+    private fun JsonObject.withoutNulls(): JsonObject = JsonObject(filterValues {
+        it !is JsonNull && !(it is JsonPrimitive && !it.isString && it.doubleOrNull?.isFinite() == false)
+    })
 
     /** A complete summary of a distribution fit: the recommendation plus the full ranked candidates. */
     /** A complete fit summary: the recommendation + the MODA-ranked candidates (scaled MODA score + GOF). */
@@ -3130,7 +3140,12 @@ class KslMcpTools(
             (p["scoring"] as? JsonObject)?.let {
                 appendLine("Ranked by MODA (${it.str("rankingMethod")}) over weighted metrics — full scaled-scores matrix via get_fit_scoring.")
             }
-            if (discrete) appendLine("Ranked by the chi-squared goodness-of-fit p-value, highest first.")
+            if (discrete) {
+                appendLine("Ranked by the chi-squared goodness-of-fit p-value, highest first; a candidate whose test is not available (too few bins for the parameters estimated) is listed last.")
+                if (p["recommendedFamilyId"]?.jsonPrimitive?.contentOrNull == null && (p["fits"] as? JsonArray)?.isNotEmpty() == true) {
+                    appendLine("No candidate could be tested (too few observations for the parameters estimated), so none is recommended.")
+                }
+            }
             appendLine()
             appendLine("| Rank | Family | MODA score | Avg rank | Parameters | GOF stat | p-value |")
             appendLine("|---|---|---|---|---|---|---|")
@@ -3141,7 +3156,7 @@ class KslMcpTools(
                     ?.joinToString(", ") { "${it.key}=${it.value.jsonPrimitive.contentOrNull}" } ?: ""
                 appendLine(
                     "| ${o.str("rank")} | ${o.str("familyId")} | ${o.str("weightedValue")} | ${o.str("averageRanking")} | " +
-                        "$params | ${gof?.str("chiSquaredStatistic") ?: ""} | ${gof?.str("chiSquaredPValue") ?: ""} |",
+                        "$params | ${gof?.str("chiSquaredStatistic") ?: ""} | ${gof?.pValueText("chiSquaredPValue") ?: ""} |",
                 )
             }
             appendLine()

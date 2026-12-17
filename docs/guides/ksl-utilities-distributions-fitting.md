@@ -182,7 +182,11 @@ println(result)
 
 `ContinuousCDFGoodnessOfFit` computes chi-squared, K-S, and Anderson-Darling
 statistics. Tell it how many parameters you estimated (it affects the degrees of
-freedom).
+freedom). On a small sample there can be too few bins for the parameters
+estimated, leaving the chi-squared test with no degrees of freedom: then
+`isChiSquaredTestAvailable` is false, `chiSquaredPValue` is `NaN`, and the
+summary and reports say the test is not available. The statistic and the other
+tests are still computed.
 
 ```kotlin
 import ksl.utilities.distributions.Exponential
@@ -295,7 +299,8 @@ Continuous: `NormalMLEParameterEstimator`, `ExponentialMLEParameterEstimator`,
 
 **Goodness-of-fit tests** — `ContinuousCDFGoodnessOfFit` (continuous),
 `DiscretePMFGoodnessOfFit` and `PoissonGoodnessOfFit` (discrete). Key members:
-`chiSquaredTestStatistic`, `chiSquaredPValue`, `chiSquaredTestResults(...)`.
+`chiSquaredTestStatistic`, `chiSquaredPValue`, `isChiSquaredTestAvailable`,
+`chiSquaredTestResults(...)`.
 
 **Scoring models (`fitting.scoring`)** — the metrics used to rank candidates,
 e.g. `AndersonDarlingScoringModel`, `KSScoringModel`, `ChiSquaredScoringModel`,
@@ -320,6 +325,11 @@ supply your own.
 - **Pass `numEstimatedParameters` to the GOF test.** It adjusts the degrees of
   freedom for the chi-squared test. `ScoringResult.numberOfParameters` gives the
   right value for a fitted distribution.
+
+- **Check `isChiSquaredTestAvailable` before reading the chi-squared p-value.**
+  With fewer than one degree of freedom the p-value is `NaN`, and comparing `NaN`
+  with a significance level is always false, so test the check rather than the
+  number.
 
 - **Continuous vs. discrete is a hard fork.** Use `PDFModeler` +
   `ContinuousCDFGoodnessOfFit` for continuous data, and `PMFModeler` +

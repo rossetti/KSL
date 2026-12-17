@@ -19,6 +19,7 @@
 package ksl.utilities.io.report.extensions
 
 import ksl.utilities.distributions.fitting.DiscretePMFGoodnessOfFit
+import ksl.utilities.distributions.fitting.DistributionGOFIfc
 import ksl.utilities.distributions.fitting.PMFData
 import ksl.utilities.distributions.fitting.PMFFitData
 import ksl.utilities.distributions.fitting.PMFModeler
@@ -257,18 +258,24 @@ fun ReportBuilder.discreteGoodnessOfFit(
         dataTable(myBinHeaders, myBinRows, caption = "Chi-Squared Bin Table")
 
         // ── Goodness of fit test summary ──────────────────────────────────────
-        val myAlpha      = 1.0 - confidenceLevel
-        val myConclusion = if (gof.chiSquaredPValue >= myAlpha)
-            "p-value ${fmtDouble(gof.chiSquaredPValue)} \u2265 \u03b1 ${fmtDouble(myAlpha)}: Do not reject"
-        else
-            "p-value ${fmtDouble(gof.chiSquaredPValue)} < \u03b1 ${fmtDouble(myAlpha)}: Reject"
+        val alpha      = 1.0 - confidenceLevel
+        val conclusion = when {
+            !gof.isChiSquaredTestAvailable ->
+                "No test: ${DistributionGOFIfc.CHI_SQUARED_NOT_AVAILABLE}"
+            gof.chiSquaredPValue >= alpha ->
+                "p-value ${fmtDouble(gof.chiSquaredPValue)} \u2265 \u03b1 ${fmtDouble(alpha)}: Do not reject"
+            else ->
+                "p-value ${fmtDouble(gof.chiSquaredPValue)} < \u03b1 ${fmtDouble(alpha)}: Reject"
+        }
+        val pValueText = if (gof.isChiSquaredTestAvailable) fmtDouble(gof.chiSquaredPValue)
+                         else DistributionGOFIfc.CHI_SQUARED_NOT_AVAILABLE
         val myTestRows = listOf(
             listOf("Estimated Parameters",  gof.numEstimatedParameters.toString()),
             listOf("Number of Intervals",   gof.histogram.numberBins.toString()),
             listOf("Degrees of Freedom",    gof.chiSquaredTestDOF.toString()),
             listOf("Chi-Squared Statistic", fmtDouble(gof.chiSquaredTestStatistic)),
-            listOf("p-value",               fmtDouble(gof.chiSquaredPValue)),
-            listOf("Conclusion",            myConclusion)
+            listOf("p-value",               pValueText),
+            listOf("Conclusion",            conclusion)
         )
         dataTable(listOf("Property", "Value"), myTestRows,
             caption = "Goodness of Fit Test (Chi-Squared)")
