@@ -18,7 +18,9 @@
 package ksl.modeling.nhpp
 
 /** Adds the segments represented by the duration, rate pairs
- * The arrays must be the same length, not null, and have at least 1 pair
+ * The arrays must be the same length, not null, and have at least 1 pair.
+ * The function's time range is closed: at its upper time limit the rate is
+ * the last segment's rate and the cumulative rate is the total over the range.
  *
  * @param durations the durations
  * @param rates the rates
@@ -115,12 +117,11 @@ class PiecewiseConstantRateFunction(durations: DoubleArray, rates: DoubleArray) 
             return durations
         }
 
-    override fun contains(time: Double): Boolean {
-        return timeRangeLowerLimit <= time && time < timeRangeUpperLimit
-    }
-
     /** Searches for the interval that the supplied time
-     * falls within.  Returns -1 if no interval is found
+     * falls within.  Returns -1 if no interval is found.
+     * The function's range is closed: its upper time limit falls within
+     * the last interval, so the cumulative rate there is the total over
+     * the range and the rate there is the last interval's rate.
      *
      * Interval indexing starts at index 0 (i.e. 0 is the first interval,
      * silly Java zero based indexing)
@@ -129,13 +130,11 @@ class PiecewiseConstantRateFunction(durations: DoubleArray, rates: DoubleArray) 
      * @return the index of the interval
      */
     override fun findTimeInterval(time: Double): Int {
-        var k = -1
-        for (i in myRateSegments) {
-            k = k + 1
-            if (time < i.timeRangeUpperLimit) {
+        for ((k, s) in myRateSegments.withIndex()) {
+            if (time < s.timeRangeUpperLimit) {
                 return k
             }
         }
-        return -1
+        return if (time == timeRangeUpperLimit) myRateSegments.lastIndex else -1
     }
 }

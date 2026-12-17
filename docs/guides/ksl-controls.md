@@ -238,6 +238,28 @@ controls.printControls()      // human-readable dump
 println(controls.controlDataAsString())
 ```
 
+### ...see every input of a model?
+
+`model.modelInputs()` lists everything an experiment can set on the model, in one
+list with one key scheme: the numeric, boolean, string and JSON controls, then each
+parameter of each parameterized random variable, array parameters included.
+
+```kotlin
+for (input in model.modelInputs()) {
+    println("${input.key}  ${input.kind}  ${input.value ?: input.values ?: input.text}")
+}
+```
+
+A control's key is its control key (`Van_1.numSeats`); a parameter's key is the
+random variable's name and the parameter's name (`ServiceTimeRV.mean`). The kind says
+how to set the input: a control through `model.controls()`, a parameter through
+`model.rvParameterSetter`. Each entry also carries a numeric control's bounds and a
+string control's allowed values. The list is serializable; a control's value can be
+infinite (an event generator's ending time, by default), so encode it with
+`Controls.exportJson`, which allows special floating-point values. `model.inputKeys()` and
+`model.inputSettings()` are the numeric views: they leave out string and JSON controls
+and array parameters.
+
 ### ...read and set a control by key?
 
 ```kotlin

@@ -468,7 +468,7 @@ open class EventGenerator @JvmOverloads constructor(
                 }
                 if (!isSuspended) {
                     if (!isDone) {// I'm not done generating, schedule the next event
-                        schedule(t, priority = eventPriority)
+                        myNextEvent = schedule(t, priority = eventPriority)
                     }
                 }
             }

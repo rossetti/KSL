@@ -25,6 +25,8 @@ import java.util.*
 class TreeSetEventCalendar : CalendarIfc {
     private val myEventSet: SortedSet<KSLEvent<*>> = TreeSet()
 
+    override fun remove(event: KSLEvent<*>): Boolean = myEventSet.remove(event)
+
     override fun add(event: KSLEvent<*>) {
         myEventSet.add(event)
     }

@@ -27,6 +27,8 @@ import java.util.*
 class LinkedListEventCalendar : CalendarIfc {
     private val myEventSet: MutableList<KSLEvent<*>> = LinkedList()
 
+    override fun remove(event: KSLEvent<*>): Boolean = myEventSet.remove(event)
+
     override fun add(event: KSLEvent<*>) {
 
         // nothing in calendar, just add it, and return

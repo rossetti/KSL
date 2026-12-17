@@ -122,6 +122,23 @@ class KSLEvent<out T> internal constructor(
         internal set
 
     /**
+     * Cancels the event, as setting [cancel] to true does, and asks the event calendar to remove it, so
+     * a model that cancels very many events far ahead does not keep them in memory. The tree-set,
+     * priority-queue and linked-list calendars remove it; another calendar may keep it, canceled, until
+     * its time comes. Either way it does not execute. Only a scheduled event can be canceled and removed
+     * ([isScheduled]); once removed it is no longer scheduled.
+     *
+     * @return true if the calendar removed the event
+     */
+    fun cancelAndRemove(): Boolean {
+        require(isScheduled) { "Cannot cancel and remove event ${name ?: id}: it is not scheduled" }
+        cancel = true
+        val removed = modelElement.model.myExecutive.removeFromCalendar(this)
+        if (removed) isScheduled = false
+        return removed
+    }
+
+    /**
      * Allows the association of an Entity with the event
      */
     var entity: Entity? = null

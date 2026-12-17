@@ -30,8 +30,11 @@ import ksl.simulation.ModelElement
 import ksl.utilities.GetValueIfc
 import ksl.utilities.IdentityIfc
 import io.github.oshai.kotlinlogging.KotlinLogging
-import ksl.modeling.elements.GeneratorActionIfc
 import ksl.modeling.guidedpath.GuidedPathNetwork
+import ksl.modeling.nhpp.NHPPEventGenerator
+import ksl.modeling.nhpp.NHPPPiecewiseRateFunctionTimeBtwEventRV
+import ksl.modeling.nhpp.NHPPTimeBtwEventRV
+import ksl.modeling.nhpp.PiecewiseRateFunction
 import ksl.modeling.guidedpath.GuidedTransporterPoolWithQ
 import ksl.modeling.guidedpath.GuidedPathSpace
 import ksl.modeling.guidedpath.Zone
@@ -130,6 +133,7 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
      * @param timeOfTheLastEvent the time of the last entity creation
      * @param activationPriority the priority for the activation of the entity
      * @param name a name for the generator
+     * @see NHPPEntityGenerator for entities that arrive at a rate that varies over time
      */
     protected inner class EntityGenerator<T : Entity>(
         private val entityCreator: () -> T,
@@ -144,7 +148,70 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
         timeBtwEvents, maxNumberOfEvents, timeOfTheLastEvent, name
     ) {
 
-        private val myEntityGeneratorAction = GeneratorActionIfc { generate() }
+        override fun generate() {
+            val entity = entityCreator()
+            require(entity.defaultProcess != null) { "There was no default process specified for the entity. Ensure that the `defaultProcess` property is set via the process() function or directly." }
+            activate(entity.defaultProcess!!, priority = activationPriority)
+        }
+
+    }
+
+    /** Creates entities whose arrivals follow a nonhomogeneous Poisson process, a rate that varies
+     *  over time, and activates each entity's default process, as an [EntityGenerator] does for
+     *  arrivals with a fixed distribution. The time-varying process also gives the time of the
+     *  first entity, so there is one time argument.
+     *
+     *  With a piecewise rate function, the second constructor builds the times between entities:
+     *  ```
+     *  private val myArrivals = NHPPEntityGenerator(::Specimen, myDemandRateFn, streamNum = 3)
+     *  ```
+     *  The entity must have a default process, as for an [EntityGenerator].
+     *
+     * @param entityCreator the thing that creates the entities of the particular type. Typically,
+     * a reference to the constructor of the class
+     * @param timeBetweenEntities the times between entity creations, from a rate function
+     * @param maxNumberOfEvents the maximum number of entities to create
+     * @param timeOfTheLastEvent the time of the last entity creation
+     * @param activationPriority the priority for the activation of the entity
+     * @param name a name for the generator
+     */
+    protected inner class NHPPEntityGenerator<T : Entity>(
+        private val entityCreator: () -> T,
+        timeBetweenEntities: NHPPTimeBtwEventRV,
+        maxNumberOfEvents: Long = Long.MAX_VALUE,
+        timeOfTheLastEvent: Double = Double.POSITIVE_INFINITY,
+        var activationPriority: Int = KSLEvent.DEFAULT_PRIORITY + 1,
+        name: String? = null
+    ) : NHPPEventGenerator(
+        this@ProcessModel, null, timeBetweenEntities,
+        maxNumberOfEvents, timeOfTheLastEvent, name
+    ) {
+
+        /**
+         * @param entityCreator the thing that creates the entities of the particular type
+         * @param rateFunction the piecewise rate function of the arrivals
+         * @param streamNum the random number stream number, 0 for the next stream
+         * @param lastRate `Double.NaN` (the default) repeats the rate function's pattern; a number
+         * is the rate used from the end of the pattern onwards
+         * @param maxNumberOfEvents the maximum number of entities to create
+         * @param timeOfTheLastEvent the time of the last entity creation
+         * @param activationPriority the priority for the activation of the entity
+         * @param name a name for the generator
+         */
+        constructor(
+            entityCreator: () -> T,
+            rateFunction: PiecewiseRateFunction,
+            streamNum: Int = 0,
+            lastRate: Double = Double.NaN,
+            maxNumberOfEvents: Long = Long.MAX_VALUE,
+            timeOfTheLastEvent: Double = Double.POSITIVE_INFINITY,
+            activationPriority: Int = KSLEvent.DEFAULT_PRIORITY + 1,
+            name: String? = null
+        ) : this(
+            entityCreator,
+            NHPPPiecewiseRateFunctionTimeBtwEventRV(this@ProcessModel, rateFunction, lastRate, streamNum),
+            maxNumberOfEvents, timeOfTheLastEvent, activationPriority, name
+        )
 
         override fun generate() {
             val entity = entityCreator()
@@ -651,9 +718,44 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
 
         /**
          *  Controls whether the entity goes through the function dispose() of its containing ProcessModel.
-         *  The default is true.
+         *  The default is true. An agent (`ksl.modeling.agent.AgentModel.Agent`) whose statechart is
+         *  running when its last process ends is not disposed then: its disposal waits until the agent
+         *  calls `dispose()` or its statechart reaches a final state, so the statechart keeps governing
+         *  the agent after the process.
          */
         var autoDispose = true
+
+        /** True if this entity's disposal must wait when its last process ends; see [autoDispose]. */
+        internal open val defersAutoDispose: Boolean
+            get() = false
+
+        /** Set when the disposal waited for [completeDeferredDisposal]. */
+        private var myDisposalDeferred = false
+
+        /**
+         *  Completes a disposal that waited when the entity's last process ended, if the entity is not
+         *  running another process now. Does nothing if no disposal is waiting.
+         */
+        internal fun completeDeferredDisposal() {
+            if (myDisposalDeferred && !hasCurrentProcess && !hasPendingProcess) {
+                completeDisposal()
+            }
+        }
+
+        /**
+         *  Forgets a disposal that waited and was never completed, so it does not carry into the next
+         *  replication of an entity that lives across replications.
+         */
+        internal fun forgetDeferredDisposal() {
+            myDisposalDeferred = false
+        }
+
+        private fun completeDisposal() {
+            myDisposalDeferred = false
+            logger.trace { "r = ${model.currentReplicationNumber} : $time > entity $id is being disposed by ${processModel.name}" }
+            emitAnimation { AnimationEvent.EntityDisposed(time, id) }
+            dispose(this)
+        }
 
 //        var defaultFailureActions: ResourceFailureActionsIfc = DefaultFailureActions()
 
@@ -1822,9 +1924,12 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
                 // step-off -- and that one does clean up.
                 // okay to dispose of the entity
                 if (autoDispose) {
-                    logger.trace { "r = ${model.currentReplicationNumber} : $time > entity $id is being disposed by ${processModel.name}" }
-                    emitAnimation { AnimationEvent.EntityDisposed(time, id) }
-                    dispose(this)
+                    if (defersAutoDispose) {
+                        logger.trace { "r = ${model.currentReplicationNumber} : $time > entity $id disposal waits" }
+                        myDisposalDeferred = true
+                    } else {
+                        completeDisposal()
+                    }
                 }
             }
         }

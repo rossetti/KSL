@@ -578,7 +578,20 @@ in a way no test would catch.
 `context.feasible` is the vehicle-to-task pairings available at this
 instant, as an object to enumerate and search rather than a predicate to
 apply after guessing — the shape a cost-function or value-function policy
-has, and the shape a decision epoch has:
+has, and the shape a decision epoch has. `ScoringAssignmentPolicy` scores
+every pairing and takes the best: a lower score wins, and ties go to the
+vehicle's name, then the task's. A rule that scores each pairing on its own
+is a named function of one input:
+
+```kotlin
+/** The free vehicle that has travelled least gets the job. */
+fun leastTravelled(proposal: AssignmentProposal): Double = proposal.vehicle.distanceTravelled
+
+val leastTravelledFirst = ScoringAssignmentPolicy(::leastTravelled)
+```
+
+A score relative to the other pairings takes the feasible set as a second
+input:
 
 ```kotlin
 ScoringAssignmentPolicy { proposal, feasible ->

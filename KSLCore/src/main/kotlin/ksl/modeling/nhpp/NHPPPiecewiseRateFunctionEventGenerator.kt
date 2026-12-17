@@ -69,7 +69,8 @@ class NHPPPiecewiseRateFunctionEventGenerator private constructor(
      *  up or down by the provided factor. Each rate is multiplied by the factor for its
      *  new setting. For example, to increase all rates by 20 percent, the factor should be 1.2.
      *  The previous rate function will be replaced by a new rate function with the adjusted rates.
-     *  Allows the changing of the rate function only if the model is not running.
+     *  Allows the changing of the rate function only if the model is not running. The change applies
+     *  to every replication; to scale the rates of one replication, set `rateMultiplier` instead.
      * @param factor The factor must be positive
      */
     fun adjustRates(factor: Double) {

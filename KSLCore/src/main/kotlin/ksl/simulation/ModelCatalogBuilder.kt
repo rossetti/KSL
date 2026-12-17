@@ -29,6 +29,8 @@ import ksl.utilities.random.rvariable.parameters.RVParameterSetter
  */
 class ModelCatalogBuilder internal constructor(private val model: Model) : CatalogCurationScope {
 
+    /** The model's random-variable parameters, read without giving the model a parameter setter of its own. */
+    private val myRvParameters by lazy { RVParameterSetter(model) }
     private val inputs = LinkedHashMap<String, NominatedInput>()
     private val inputSource = HashMap<String, Int?>()
     private val outputs = LinkedHashMap<String, NominatedOutput>()
@@ -58,7 +60,7 @@ class ModelCatalogBuilder internal constructor(private val model: Model) : Catal
     override fun rvParameter(rvName: String, paramName: String, configure: NominationSpec.() -> Unit) {
         val spec = NominationSpec().apply(configure)
         val key = "$rvName$cc$paramName"
-        if (!model.rvParameterSetter.containsParameter(rvName, paramName)) {
+        if (!myRvParameters.containsParameter(rvName, paramName)) {
             problem("No random-variable parameter '$key'.${didYouMean(key, rvCandidates())}")
             return
         }
@@ -161,7 +163,7 @@ class ModelCatalogBuilder internal constructor(private val model: Model) : Catal
     }
 
     private fun rvCandidates(): Set<String> =
-        model.rvParameterSetter.flatParametersAsDoubles.keys
+        myRvParameters.flatParametersAsDoubles.keys
 
     private fun didYouMean(target: String, candidates: Collection<String>): String {
         if (candidates.isEmpty()) return ""
