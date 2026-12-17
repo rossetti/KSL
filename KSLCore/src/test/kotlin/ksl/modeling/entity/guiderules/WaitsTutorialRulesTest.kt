@@ -193,6 +193,32 @@ class WaitsTutorialRulesTest {
         assertEquals(listOf("A resumed@1.0"), s.log)
     }
 
+    @Test
+    @DisplayName("signalFirst called twice in one event wakes one entity; a range wakes several")
+    fun repeatedSignalFirstInOneEventWakesOne() {
+        fun waiters(body: Signals.() -> Unit): List<String> {
+            val m = Model("SignalFirstTwice${System.nanoTime()}", autoCSVReports = false)
+            val model = Signals(m)
+            model.setups.add { with(model) {
+                actor("A") { waitFor(signal); log.add("A resumed@$time") }
+                actor("B") { waitFor(signal); log.add("B resumed@$time") }
+                body()
+            } }
+            val (s, error) = run(m, model)
+            assertNull(error, "the run stopped: $error")
+            return s.log
+        }
+        // A stays first until its resume runs, so the second call reaches A again and does nothing
+        assertEquals(listOf("A resumed@5.0"), waiters { at(5.0) { signal.signalFirst(); signal.signalFirst() } })
+        // in two events, the second finds B first
+        assertEquals(
+            listOf("A resumed@5.0", "B resumed@6.0"),
+            waiters { at(5.0) { signal.signalFirst() }; at(6.0) { signal.signalFirst() } }
+        )
+        // a range collects its entities once
+        assertEquals(listOf("A resumed@5.0", "B resumed@5.0"), waiters { at(5.0) { signal.signal(0..1) } })
+    }
+
     // ---------- case 4, the event version: an event due after the end ----------
 
     /** The replication lasts 10. At 5 one event is scheduled for 8 and one for 25, after the end. */

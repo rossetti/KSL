@@ -18,6 +18,8 @@
 
 package ksl.modeling.entity.guiderules
 
+import ksl.modeling.entity.CapacityChangeRule
+import ksl.modeling.entity.CapacitySchedule
 import ksl.modeling.entity.RequestQ
 import ksl.modeling.entity.RequestSelectionRuleIfc
 import ksl.modeling.entity.Resource
@@ -28,12 +30,16 @@ import ksl.modeling.queue.Queue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 
 /**
  *  Rules of the entity guide's section on pool resources: a request selection rule's list is the order of
  *  service, a rule built by filtering the queue keeps the queue's list order (not its discipline), the rule's
  *  choices for a member come before its choices for the member's pools, and a pool seize trigger of
- *  `waitForFirst` is served at once only when its queue would choose it next.
+ *  `waitForFirst` is served at once only when its queue would choose it next. Units are offered when freed, and
+ *  `reofferFreeUnits()` offers them after a change a rule reads; `FractionBusy` divides by the members' active
+ *  units; members are set before the run, and one removed from the model leaves its pools.
  */
 class EntityPoolResourceRulesTest {
 
@@ -189,5 +195,83 @@ class EntityPoolResourceRulesTest {
     @DisplayName("a rule that would choose the request ahead: the pool seize trigger is not served at once, as a pool seize is not")
     fun poolTriggerWaitsItsTurnUnderARule() {
         assertEquals(listOf("T timeout@10.0", "U timeout@10.0", "B got@30.0"), poolTriggerShop(strictHead = true))
+    }
+
+    /**
+     *  Pool P of one member M, and a queue whose rule serves only while a flag is up. A asks at 1 with the flag
+     *  down; the flag goes up at 3. Without a re-offer nothing is freed, so A waits on; with one, A is served at 3.
+     */
+    private fun flagShop(reoffer: Boolean): List<String> {
+        val m = RuleModel("Reoffer$reoffer")
+        var up = false
+        val q = RequestQ(m, "Q")
+        q.requestSelectionRule = RequestSelectionRuleIfc { resource, requestQ ->
+            if (up) requestQ.filter { it.resource === resource }.take(1) else emptyList()
+        }
+        val pool = ResourcePool(m, listOf(Resource(m, "M", capacity = 1)), "P")
+        m.plan {
+            actor("A") {
+                delay(1.0)
+                val a = seize(pool, queue = q)
+                log.add("A got@$time")
+                release(a)
+            }
+            at(3.0) {
+                up = true
+                if (reoffer) pool.reofferFreeUnits()
+            }
+        }
+        return m.simulate(10.0).log
+    }
+
+    @Test
+    @DisplayName("a change a rule reads offers nothing; reofferFreeUnits offers the free units then")
+    fun freeUnitsAreOfferedAgainOnRequest() {
+        assertEquals(emptyList(), flagShop(reoffer = false))
+        assertEquals(listOf("A got@3.0"), flagShop(reoffer = true))
+    }
+
+    /**
+     *  Pool P of M1 and M2, kept busy: a job every 0.5 holds a unit for 1. M2 has 1 unit for 5, then none for 5.
+     *  Busy units average 1.5 over 10 and active units 1.5, so FractionBusy is 1, not 1.5 over the 1 at the end.
+     */
+    @Test
+    @DisplayName("a pool's FractionBusy divides by its members' time-averaged active units")
+    fun poolFractionBusyUsesActiveUnits() {
+        val m = RuleModel("PoolFraction")
+        val m2 = Resource(m, "M2", capacity = 1)
+        m2.useSchedule(CapacitySchedule(m, 0.0, name = "S").apply {
+            addItem(1, 5.0)
+            addItem(0, 5.0)
+        }, CapacityChangeRule.IGNORE)
+        val pool = ResourcePoolWithQ(m, listOf(Resource(m, "M1", capacity = 1), m2), name = "P")
+        m.plan {
+            for (k in 0 until 20) {
+                actor("J$k") {
+                    delay(0.5 * k)
+                    val a = seize(pool)
+                    delay(1.0)
+                    release(a)
+                }
+            }
+        }
+        m.simulate(10.0)
+        assertEquals(1.5, pool.numActiveUnits.acrossReplicationStatistic.average, 1.0e-9)
+        assertEquals(1.0, pool.fractionBusyUnits.acrossReplicationStatistic.average, 1.0e-9)
+    }
+
+    @Test
+    @DisplayName("members are set before the run; one removed from the model leaves its pools")
+    fun membersAreSetBeforeTheRun() {
+        val m = RuleModel("PoolMembers")
+        val m1 = Resource(m, "M1", capacity = 1)
+        val m2 = Resource(m, "M2", capacity = 1)
+        val m3 = Resource(m, "M3", capacity = 1)
+        val pool = ResourcePoolWithQ(m, listOf(m1, m2, m3), name = "P")
+        pool.removeResource(m3)
+        m.model.removeFromModel(m2)
+        assertEquals(listOf("M1"), pool.resources.map { it.name })
+        assertFalse(pool.canRemoveResource(m1))
+        assertFailsWith<IllegalArgumentException> { pool.removeResource(m1) }
     }
 }

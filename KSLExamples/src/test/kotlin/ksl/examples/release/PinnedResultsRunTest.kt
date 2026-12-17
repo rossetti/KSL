@@ -361,7 +361,11 @@ class PinnedResultsRunTest {
         val logConfig = File(pinRoot, "logback-silent.xml").absolutePath
         // an example run with the invariant checks on checks them in its own JVM too
         val invariants = System.getProperty("ksl.checkInvariants")?.let { listOf("-Dksl.checkInvariants=$it") } ?: emptyList()
-        val command = listOf(java, "-Djava.awt.headless=true", "-Dlogback.configurationFile=$logConfig") + invariants +
+        // kotlin-logging 8, which a dependency brings onto the classpath, prints a startup line to stdout otherwise
+        val command = listOf(
+            java, "-Djava.awt.headless=true", "-Dlogback.configurationFile=$logConfig",
+            "-Dkotlin-logging.logStartupMessage=false"
+        ) + invariants +
             listOf("-cp", System.getProperty("java.class.path")) + args
         val output = work.resolve("stdout.txt").toFile()
         val process = ProcessBuilder(command).directory(work.toFile())

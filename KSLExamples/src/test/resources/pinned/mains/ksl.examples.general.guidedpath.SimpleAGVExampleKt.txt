@@ -39,6 +39,7 @@ Cart1:FracTimeMoving                                                   	        
 Cart1:FracTimeTransporting                                             	           10 	       0.4974 	       0.0143
 Cart1:FracTimeMovingEmpty                                              	           10 	       0.3566 	       0.0068
 Cart1:FracTimeBlocked                                                  	           10 	       0.0053 	       0.0014
+Cart1:FracTimeInStagingQueue                                           	           10 	       0.0000 	       0.0000
 Cart2:NumActiveUnits                                                   	           10 	       1.0000 	       0.0000
 Cart2:PTimeInactive                                                    	           10 	       0.0000 	       0.0000
 Cart2:PTimeIdle                                                        	           10 	       0.1691 	       0.0172
@@ -50,7 +51,9 @@ Cart2:FracTimeMoving                                                   	        
 Cart2:FracTimeTransporting                                             	           10 	       0.5229 	       0.0124
 Cart2:FracTimeMovingEmpty                                              	           10 	       0.3804 	       0.0103
 Cart2:FracTimeBlocked                                                  	           10 	       0.0053 	       0.0019
+Cart2:FracTimeInStagingQueue                                           	           10 	       0.0000 	       0.0000
 Carts:NumBusy                                                          	           10 	       1.6403 	       0.0376
+Carts:NumActiveUnits                                                   	           10 	       2.0000 	       0.0000
 Carts:FractionBusy                                                     	           10 	       0.8201 	       0.0188
 Carts:Q:NumInQ                                                         	           10 	       1.4633 	       0.2418
 Carts:Q:TimeInQ                                                        	           10 	      29.0625 	       4.3784
@@ -108,6 +111,7 @@ Cart1:FracTimeMoving                                                   	        
 Cart1:FracTimeTransporting                                             	           10 	       0.5105 	       0.0128
 Cart1:FracTimeMovingEmpty                                              	           10 	       0.2699 	       0.0069
 Cart1:FracTimeBlocked                                                  	           10 	       0.0676 	       0.0094
+Cart1:FracTimeInStagingQueue                                           	           10 	       0.0000 	       0.0000
 Cart2:NumActiveUnits                                                   	           10 	       1.0000 	       0.0000
 Cart2:PTimeInactive                                                    	           10 	       0.0000 	       0.0000
 Cart2:PTimeIdle                                                        	           10 	       0.1145 	       0.0161
@@ -119,7 +123,9 @@ Cart2:FracTimeMoving                                                   	        
 Cart2:FracTimeTransporting                                             	           10 	       0.5097 	       0.0127
 Cart2:FracTimeMovingEmpty                                              	           10 	       0.2701 	       0.0068
 Cart2:FracTimeBlocked                                                  	           10 	       0.0807 	       0.0104
+Cart2:FracTimeInStagingQueue                                           	           10 	       0.0000 	       0.0000
 Carts:NumBusy                                                          	           10 	       1.7585 	       0.0275
+Carts:NumActiveUnits                                                   	           10 	       2.0000 	       0.0000
 Carts:FractionBusy                                                     	           10 	       0.8793 	       0.0138
 Carts:Q:NumInQ                                                         	           10 	       1.4027 	       0.2210
 Carts:Q:TimeInQ                                                        	           10 	      27.8676 	       3.9650

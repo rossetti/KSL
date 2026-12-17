@@ -178,6 +178,10 @@ class Signal @JvmOverloads constructor(
 
     /**
      *  If the queue is not empty, the first entity in the queue is signaled to proceed.
+     *
+     *  A signaled entity keeps its place until its process resumes, so further calls within the same event reach
+     *  the same entity and do nothing: they wake one entity, not one per call. To wake several in one event, use
+     *  `signal(0 until n)` or the form that takes a predicate.
      */
     fun signalFirst(resumePriority: Int = ProcessModel.RESUME_PRIORITY) {
         if (holdQueue.isEmpty) {
@@ -189,6 +193,10 @@ class Signal @JvmOverloads constructor(
 
     /**
      *  If the queue is not empty, the last entity in the queue is signaled to proceed.
+     *
+     *  A signaled entity keeps its place until its process resumes, so further calls within the same event reach
+     *  the same entity and do nothing: they wake one entity, not one per call. To wake several in one event, use
+     *  `signal(0 until n)` or the form that takes a predicate.
      */
     fun signalLast(resumePriority: Int = ProcessModel.RESUME_PRIORITY) {
         if (holdQueue.isEmpty) {
@@ -200,6 +208,8 @@ class Signal @JvmOverloads constructor(
 
     /** The entity removes itself from the waiting condition.
      *  If there are no entities, or the rank is out of range, then nothing happens (no signal)
+     *  A signaled entity keeps its rank until its process resumes, so a second call for the same rank within the
+     *  same event reaches the same entity and does nothing. To wake several in one event, use `signal(0 until n)`.
      * @param rank the rank goes from 0 to size-1
      *  @param resumePriority to use to order resumptions that occur at the same time
      */

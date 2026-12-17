@@ -74,6 +74,48 @@ open class ResourcePool @JvmOverloads constructor(
         resource.myResourcePools.add(this)
     }
 
+    override fun memberLeft(resource: Resource) {
+        resource.myResourcePools.remove(this)
+    }
+
+    /**
+     * Offers the members' free units to the requests waiting for them, now, as a release does. Call it after
+     * changing anything a selection rule reads, such as a unit's location or its eligibility: units are otherwise
+     * offered only when they are freed. Callable from an event or a process while the model is running;
+     * `model.isRunning` is the check. A member with no free units offers nothing.
+     *
+     * @throws IllegalStateException when the model is not running
+     */
+    fun reofferFreeUnits() {
+        check(model.isRunning) { "The free units of pool $name can be re-offered only while the model is running." }
+        for (member in myResources.toList()) {
+            member.reoffer(ResumeSource.REQUEST_Q_RESOURCE_POOL_RELEASE, "reoffer_pool=$name")
+        }
+    }
+
+    /**
+     *  True when [resource] may be removed from this pool now: the model is not running, the resource is a member,
+     *  and it is not the last member.
+     */
+    fun canRemoveResource(resource: Resource): Boolean =
+        model.isNotRunning && isMember(resource) && myResources.size > 1
+
+    /**
+     *  Removes [resource] from this pool, between runs. The resource stays in the model. A resource removed from
+     *  the model leaves every pool it belongs to without this call.
+     *  @throws IllegalArgumentException when [canRemoveResource] is false
+     */
+    fun removeResource(resource: Resource) {
+        require(canRemoveResource(resource)) {
+            "Resource ${resource.name} cannot be removed from pool $name: " + when {
+                model.isRunning -> "the model is running."
+                !isMember(resource) -> "it is not a member."
+                else -> "it is the last member."
+            }
+        }
+        leave(resource)
+    }
+
     override var initialDefaultResourceSelectionRule: ResourceSelectionRuleIfc = ResourceSelectionRule()
         set(value) {
             require(model.isNotRunning) {"Changing the initial resource selection rule during a replication will cause replications to not have the same starting conditions"}

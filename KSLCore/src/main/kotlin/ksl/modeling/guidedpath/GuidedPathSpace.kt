@@ -155,6 +155,11 @@ open class GuidedPathSpace @JvmOverloads constructor(
         if (myPools.none { it === pool }) myPools.add(pool)
     }
 
+    /** Forgets a pool removed from the model. */
+    internal fun removePool(pool: GuidedTransporterPoolWithQ) {
+        myPools.removeIf { it === pool }
+    }
+
     /** The transporters on this guide path, in the order they were declared. */
     val transporters: List<GuidedTransporter>
         get() = myTransporters
@@ -894,6 +899,11 @@ open class GuidedPathSpace @JvmOverloads constructor(
             "A transporter cannot be added while the model is running."
         }
         myTransporters.add(transporter)
+    }
+
+    /** Takes out a transporter removed from the model, so that it is no longer placed, counted or reported. */
+    internal fun removeTransporter(transporter: GuidedTransporter) {
+        myTransporters.removeIf { it === transporter }
     }
 
     /**

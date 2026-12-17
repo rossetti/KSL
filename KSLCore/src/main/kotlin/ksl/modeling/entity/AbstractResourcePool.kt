@@ -26,7 +26,27 @@ abstract class AbstractResourcePool<T: Resource>(
     protected val myResources: MutableList<T> = mutableListOf()
 
     /** True when [resource] is a member of this pool. */
-    internal fun isMember(resource: Resource): Boolean = myResources.any { it === resource }
+    fun isMember(resource: Resource): Boolean = myResources.any { it === resource }
+
+    /**
+     *  Takes [resource] out of the pool: its list, its aggregates, and the kind's own bookkeeping
+     *  ([memberLeft]). Does nothing for a non-member. A resource removed from the model calls this for each of
+     *  its pools; a pool emptied that way refuses to initialize, as one built empty does.
+     */
+    internal fun leave(resource: T) {
+        if (!myResources.removeIf { it === resource }) return
+        myNumBusy.remove(resource.numBusyUnits)
+        myNumActiveUnits.remove(resource.numActiveUnits)
+        memberLeft(resource)
+    }
+
+    /** Called when [resource] has left this pool, for each kind of pool to drop its own references to it. */
+    protected open fun memberLeft(resource: T) {}
+
+    /** A pool removed from the model leaves its members, so that none still names it. */
+    override fun removedFromModel() {
+        for (r in myResources.toList()) leave(r)
+    }
 
     /**
      *  Registers [queue] on every member, so that units freed on a member are offered to the requests waiting
@@ -42,7 +62,20 @@ abstract class AbstractResourcePool<T: Resource>(
     protected val myNumBusy: AggregateTWResponse = AggregateTWResponse(this, "${this.name}:NumBusy")
     val numBusyUnits: TWResponseCIfc
         get() = myNumBusy
+    /** The members' active units, summed; hidden by default, as a resource's `NumActiveUnits` is. */
+    protected val myNumActiveUnits: AggregateTWResponse =
+        AggregateTWResponse(this, "${this.name}:NumActiveUnits").apply { defaultReportingOption = false }
+
+    /** The total active units of the members over time. Its time average is what [fractionBusyUnits] divides by. */
+    val numActiveUnits: TWResponseCIfc
+        get() = myNumActiveUnits
+
     protected val myFractionBusy: Response = Response(this, name = "${this.name}:FractionBusy")
+
+    /**
+     *  The time-averaged busy units over the time-averaged active units of the members, as a resource's
+     *  `ScheduledUtil` is; recorded for each replication in which the pool had active units.
+     */
     val fractionBusyUnits: ResponseCIfc
         get() = myFractionBusy
     val resources: List<ResourceCIfc>
@@ -126,6 +159,7 @@ abstract class AbstractResourcePool<T: Resource>(
         }
         myResources.add(resource)
         myNumBusy.observe(resource.numBusyUnits)
+        myNumActiveUnits.observe(resource.numActiveUnits)
         //TODO consider aggregate state collection
     }
 
@@ -145,10 +179,10 @@ abstract class AbstractResourcePool<T: Resource>(
     }
 
     override fun replicationEnded() {
-        val avgNR = myNumBusy.withinReplicationStatistic.weightedAverage
-        val avgMR = capacity
-        if (avgMR > 0.0) {
-            myFractionBusy.value = avgNR / avgMR
+        val avgBusy = myNumBusy.withinReplicationStatistic.weightedAverage
+        val avgActive = myNumActiveUnits.withinReplicationStatistic.weightedAverage
+        if (avgActive > 0.0) {
+            myFractionBusy.value = avgBusy / avgActive
         }
     }
 

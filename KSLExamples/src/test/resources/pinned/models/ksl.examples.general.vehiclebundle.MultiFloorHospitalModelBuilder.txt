@@ -56,6 +56,7 @@ R Agv:TimeAboard n=10.0 avg=20.0 sd=0.0 min=20.0 max=20.0
 R CycleTime n=10.0 avg=66.62595419847328 sd=0.0 min=66.62595419847328 max=66.62595419847328
 R FleetFracBlocked n=10.0 avg=0.0 sd=0.0 min=0.0 max=0.0
 R Porter1:Body:FracTimeBlocked n=10.0 avg=0.0 sd=0.0 min=0.0 max=0.0
+R Porter1:Body:FracTimeInStagingQueue n=10.0 avg=0.0 sd=0.0 min=0.0 max=0.0
 R Porter1:Body:FracTimeMoving n=10.0 avg=1.0 sd=0.0 min=1.0 max=1.0
 R Porter1:Body:FracTimeMovingEmpty n=10.0 avg=0.499485125241861 sd=3.492494086565623E-5 min=0.49943503312719056 max=0.4995416373591358
 R Porter1:Body:FracTimeTransporting n=10.0 avg=0.500514874758139 sd=3.4924940865691515E-5 min=0.5004583626408642 max=0.5005649668728094
@@ -70,6 +71,7 @@ R Porter1:BodyQ:NumInQ n=10.0 avg=0.0 sd=0.0 min=0.0 max=0.0
 R Porter1:BodyQ:TimeInQ n=10.0 avg=0.0 sd=0.0 min=0.0 max=0.0
 R Porter1:FracTimeOnTask n=10.0 avg=1.0 sd=0.0 min=1.0 max=1.0
 R Porter2:Body:FracTimeBlocked n=10.0 avg=0.0 sd=0.0 min=0.0 max=0.0
+R Porter2:Body:FracTimeInStagingQueue n=10.0 avg=0.0 sd=0.0 min=0.0 max=0.0
 R Porter2:Body:FracTimeMoving n=10.0 avg=1.0 sd=0.0 min=1.0 max=1.0
 R Porter2:Body:FracTimeMovingEmpty n=10.0 avg=0.5017708395275753 sd=3.4924940865687904E-5 min=0.5017207474129048 max=0.5018273516448502
 R Porter2:Body:FracTimeTransporting n=10.0 avg=0.4982291604724247 sd=3.492494086564208E-5 min=0.4981726483551499 max=0.49827925258709516
@@ -84,6 +86,7 @@ R Porter2:BodyQ:NumInQ n=10.0 avg=0.0 sd=0.0 min=0.0 max=0.0
 R Porter2:BodyQ:TimeInQ n=10.0 avg=0.0 sd=0.0 min=0.0 max=0.0
 R Porter2:FracTimeOnTask n=10.0 avg=1.0 sd=0.0 min=1.0 max=1.0
 R Porter3:Body:FracTimeBlocked n=10.0 avg=0.0 sd=0.0 min=0.0 max=0.0
+R Porter3:Body:FracTimeInStagingQueue n=10.0 avg=0.0 sd=0.0 min=0.0 max=0.0
 R Porter3:Body:FracTimeMoving n=10.0 avg=1.0 sd=0.0 min=1.0 max=1.0
 R Porter3:Body:FracTimeMovingEmpty n=10.0 avg=0.501657731900996 sd=3.492494086567127E-5 min=0.5016012197837213 max=0.5017078240156666
 R Porter3:Body:FracTimeTransporting n=10.0 avg=0.49834226809900384 sd=3.4924940865661266E-5 min=0.49829217598433334 max=0.49839878021627865
