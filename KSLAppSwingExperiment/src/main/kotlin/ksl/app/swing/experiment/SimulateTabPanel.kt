@@ -18,6 +18,7 @@
 
 package ksl.app.swing.experiment
 
+import ksl.utilities.random.rng.RNStreamControlIfc
 import kotlinx.coroutines.launch
 import ksl.controls.experiments.ExecutionMode
 import ksl.app.config.experiment.DesignSpec
@@ -342,9 +343,10 @@ class SimulateTabPanel(
     }
 
     private fun parseAdvancedOrCurrent(): StreamPolicy.Independent {
-        val starting = startingAdvanceField.text.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
+        val starting = startingAdvanceField.text.trim().toLongOrNull()
+            ?.coerceIn(0L, RNStreamControlIfc.SUB_STREAMS_PER_STREAM - 1) ?: 0L
         val spacing = spacingField.text.trim().takeIf { it.isNotEmpty() }
-            ?.toIntOrNull()?.coerceAtLeast(1)
+            ?.toLongOrNull()?.coerceAtLeast(1L)
         return StreamPolicy.Independent(
             startingStreamAdvance = starting,
             streamAdvanceSpacing = spacing

@@ -1,5 +1,6 @@
 package ksl.simulation
 
+import ksl.utilities.random.rng.RNStreamControlIfc
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -167,7 +168,7 @@ class ParallelDesignedExperimentTest {
 
         assertEquals(DesignPointRandomStreamPolicy.INDEPENDENT_RANDOM_STREAMS, parallel.streamPolicy)
         assertEquals(
-            listOf(0, 3, 6, 9),
+            listOf(0L, 3L, 6L, 9L),
             parallel.simulationRuns.map {
                 it.experimentRunParameters.numberOfStreamAdvancesPriorToRunning
             }
@@ -183,7 +184,7 @@ class ParallelDesignedExperimentTest {
 
         assertEquals(DesignPointRandomStreamPolicy.COMMON_RANDOM_NUMBERS, parallel.streamPolicy)
         assertEquals(
-            listOf(0, 0, 0, 0),
+            listOf(0L, 0L, 0L, 0L),
             parallel.simulationRuns.map {
                 it.experimentRunParameters.numberOfStreamAdvancesPriorToRunning
             }
@@ -198,7 +199,22 @@ class ParallelDesignedExperimentTest {
         parallel.simulateAll(numRepsPerDesignPoint = 3)
 
         assertEquals(
-            listOf(2, 12, 22, 32),
+            listOf(2L, 12L, 22L, 32L),
+            parallel.simulationRuns.map {
+                it.experimentRunParameters.numberOfStreamAdvancesPriorToRunning
+            }
+        )
+    }
+
+    @Test
+    fun independentStreamAdvancesCanPassTheIntRange() = runBlocking {
+        val parallel = buildParallelDesignedExperiment(length = 50.0, warmUp = 0.0)
+        parallel.useIndependentRandomStreams(startingStreamAdvance = 0, streamAdvanceSpacing = 1_000_000_000)
+
+        parallel.simulateAll(numRepsPerDesignPoint = 3)
+
+        assertEquals(
+            listOf(0L, 1_000_000_000L, 2_000_000_000L, 3_000_000_000L),
             parallel.simulationRuns.map {
                 it.experimentRunParameters.numberOfStreamAdvancesPriorToRunning
             }
@@ -646,5 +662,13 @@ class ParallelDesignedExperimentTest {
             parallel.cancelDesignPoint(1),
             "cancelDesignPoint on a completed point should return false"
         )
+    }
+
+    @Test
+    fun independentStreamsStartingPastTheLastSubStreamAreRefusedWhenSet() {
+        val parallel = buildParallelDesignedExperiment(length = 50.0, warmUp = 0.0)
+        assertFailsWith<IllegalArgumentException> {
+            parallel.useIndependentRandomStreams(startingStreamAdvance = RNStreamControlIfc.SUB_STREAMS_PER_STREAM)
+        }
     }
 }

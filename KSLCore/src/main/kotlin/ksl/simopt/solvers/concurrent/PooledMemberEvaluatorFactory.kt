@@ -8,6 +8,7 @@ import ksl.simopt.evaluator.Evaluator
 import ksl.simopt.evaluator.EvaluatorIfc
 import ksl.simopt.evaluator.SimulationProvider
 import ksl.simopt.evaluator.StreamTapePolicy
+import ksl.utilities.random.rng.RNStreamControlIfc
 import ksl.simopt.evaluator.silenceModelReporting
 import ksl.simopt.problem.ProblemDefinition
 import ksl.simulation.ExperimentRunParametersIfc
@@ -72,13 +73,10 @@ class PooledMemberEvaluatorFactory(
 
     override fun createEvaluator(memberIndex: Int): EvaluatorIfc {
         require(memberIndex >= 0) { "The member index must be non-negative" }
-        val blockOffset = try {
-            Math.multiplyExact(memberIndex, substreamBlockSize)
-        } catch (e: ArithmeticException) {
-            throw IllegalArgumentException(
-                "Member $memberIndex with substreamBlockSize $substreamBlockSize overflows " +
-                        "the sub-stream tape; reduce the block size or the member count.", e
-            )
+        val blockOffset = memberIndex.toLong() * substreamBlockSize
+        require(blockOffset < RNStreamControlIfc.SUB_STREAMS_PER_STREAM) {
+            "Member $memberIndex with substreamBlockSize $substreamBlockSize starts past the last " +
+                    "sub-stream of a stream; reduce the block size or the member count."
         }
         val model = myModelPool.poll() ?: buildFreshModel()
         myBorrowedModels[memberIndex] = model
@@ -92,7 +90,7 @@ class PooledMemberEvaluatorFactory(
         val tapePolicy = myTapePolicies.remove(memberIndex)
         if (tapePolicy != null) {
             val consumed = tapePolicy.position - tapePolicy.initialPosition
-            mySubstreamUsage[memberIndex] = SubstreamUsage(consumed.toLong(), substreamBlockSize)
+            mySubstreamUsage[memberIndex] = SubstreamUsage(consumed, substreamBlockSize)
             if (consumed > substreamBlockSize) {
                 logger.warn {
                     "Member $memberIndex consumed $consumed sub-streams, exceeding its block " +

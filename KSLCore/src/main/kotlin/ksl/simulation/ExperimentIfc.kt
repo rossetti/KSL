@@ -19,6 +19,7 @@
 package ksl.simulation
 
 import ksl.controls.experiments.ExperimentRunParameters
+import ksl.utilities.random.rng.RNStreamControlIfc
 import kotlin.time.Duration
 
 interface ExperimentRunParametersIfc {
@@ -136,11 +137,11 @@ interface ExperimentRunParametersIfc {
     val antitheticOption: Boolean
 
     /**
-     * Indicates the number of times the streams should be advanced prior to
-     * running the experiment
-     *
+     * The number of sub-streams every stream is advanced by before the experiment runs. It is at
+     * least 0 and less than [RNStreamControlIfc.SUB_STREAMS_PER_STREAM], the number of sub-streams
+     * a stream holds.
      */
-    var numberOfStreamAdvancesPriorToRunning: Int
+    var numberOfStreamAdvancesPriorToRunning: Long
 
     /**
      * Causes garbage collection System.gc() to be invoked after each

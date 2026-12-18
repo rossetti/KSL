@@ -216,10 +216,14 @@ interface RNStreamProviderIfc : IdentityIfc {
      * Causes all streams that have been provided (and that permit advancing) to advance by n
      * sub-streams. Equivalent to n calls of [advanceAllStreamsToNextSubStream], but performed via
      * each stream's O(log n) skip-ahead. Note: This call only affects previously provided streams.
-     * @param n the number of sub-streams to advance; must be >= 0
+     * @param n the number of sub-streams to advance; must be >= 0 and less than
+     * [RNStreamControlIfc.SUB_STREAMS_PER_STREAM]
      */
     fun advanceAllStreamsBySubStreams(n: Long) {
         require(n >= 0) { "The number of sub-streams to advance must be >= 0; was $n" }
+        require(n < RNStreamControlIfc.SUB_STREAMS_PER_STREAM) {
+            "A stream holds ${RNStreamControlIfc.SUB_STREAMS_PER_STREAM} sub-streams; advancing $n would run into the next stream"
+        }
         val itr = streams
         while (itr.hasNext()) {
             val stream = itr.next()

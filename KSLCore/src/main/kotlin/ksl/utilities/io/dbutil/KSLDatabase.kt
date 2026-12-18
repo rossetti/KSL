@@ -798,6 +798,7 @@ class KSLDatabase @JvmOverloads constructor(private val db: Database, clearDataO
             // this is a new experiment
             // create and insert the new experiment
             currentExp = createExperimentData(model)
+            checkStreamAdvanceFits(currentExp)
             val k = db.insertDbDataIntoTable(currentExp)
             if (k == 0) {
                 throw DataAccessException("The experiment was not inserted")
@@ -866,6 +867,7 @@ class KSLDatabase @JvmOverloads constructor(private val db: Database, clearDataO
             }
         } else {
             currentExp = createExperimentData(model)
+            checkStreamAdvanceFits(currentExp)
             val k = db.insertDbDataIntoTable(currentExp)
             if (k == 0) {
                 throw DataAccessException("The experiment was not inserted")
@@ -1422,7 +1424,37 @@ class KSLDatabase @JvmOverloads constructor(private val db: Database, clearDataO
 
     /** Inserts the experiment record; populates [data].exp_id with the generated key. */
     internal fun insertExperimentRecord(data: ExperimentTableData) {
+        checkStreamAdvanceFits(data)
         db.insertDbDataIntoTable(data)
+    }
+
+    /**
+     *  True when the experiment table stores the number of stream advances in a 32-bit column, as
+     *  databases made by earlier releases do on Derby and PostgreSQL. SQLite's INTEGER holds 64 bits.
+     */
+    private val myStreamAdvanceColumnIs32Bit: Boolean by lazy {
+        val product = db.getConnection().use { it.metaData.databaseProductName }
+        if (product.contains("SQLite", ignoreCase = true)) {
+            false
+        } else {
+            db.tableMetaData("experiment")
+                .firstOrNull { it.name.equals("num_stream_advances", ignoreCase = true) }
+                ?.type == java.sql.Types.INTEGER
+        }
+    }
+
+    /**
+     *  Refuses, with a message that says what to do, an experiment whose stream advance does not fit
+     *  the database's column, rather than letting the insert fail inside the database driver.
+     */
+    private fun checkStreamAdvanceFits(data: ExperimentTableData) {
+        if (data.num_stream_advances > Int.MAX_VALUE && myStreamAdvanceColumnIs32Bit) {
+            throw IllegalStateException(
+                "The database $label stores the number of stream advances as INTEGER, so it cannot record " +
+                        "${data.num_stream_advances}. It was made by an earlier KSL release; use a new database, " +
+                        "whose column is BIGINT."
+            )
+        }
     }
 
     /** Inserts the simulation run record; populates [data].run_id with the generated key. */
@@ -1797,7 +1829,7 @@ data class ExperimentTableData(
     var reset_start_stream_option: Boolean = false,
     var antithetic_option: Boolean = false,
     var adv_next_sub_stream_option: Boolean = true,
-    var num_stream_advances: Int = -1,
+    var num_stream_advances: Long = -1,
     var gc_after_rep_option: Boolean = false
 ) : DbTableData("experiment", keyFields = listOf("exp_id"), autoIncField = true)
 

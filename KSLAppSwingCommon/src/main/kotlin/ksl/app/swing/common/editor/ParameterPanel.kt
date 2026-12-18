@@ -22,9 +22,11 @@ import ksl.app.editor.ConfigurationEditorState
 
 import kotlinx.coroutines.launch
 import ksl.app.config.ExperimentRunOverrides
+import ksl.utilities.random.rng.RNStreamControlIfc
 import ksl.app.swing.common.overridefield.BooleanTriStateOverrideField
 import ksl.app.swing.common.overridefield.DoubleOverrideField
 import ksl.app.swing.common.overridefield.IntegerOverrideField
+import ksl.app.swing.common.overridefield.LongOverrideField
 import ksl.app.swing.common.overridefield.OverrideFieldSupport
 import ksl.app.swing.common.overridefield.SectionHeaderWithStatus
 import ksl.app.swing.common.validation.FieldErrorMarker
@@ -126,7 +128,8 @@ class ParameterPanel(
                 modelDefault = defaults.numberOfReplications,
                 path = "scenarios[0].runOverrides.numberOfReplications",
                 onChange = { v -> state.updateRunOverride { it.copy(numberOfReplications = v) } },
-                read = { it.numberOfReplications }
+                read = { it.numberOfReplications },
+                accepts = { it >= 1 }
             ),
             defaultDisplay = defaults.numberOfReplications.toString()
         ))
@@ -136,7 +139,8 @@ class ParameterPanel(
                 modelDefault = defaults.lengthOfReplication,
                 path = "scenarios[0].runOverrides.lengthOfReplication",
                 onChange = { v -> state.updateRunOverride { it.copy(lengthOfReplication = v) } },
-                read = { it.lengthOfReplication }
+                read = { it.lengthOfReplication },
+                accepts = { it > 0.0 }
             ),
             defaultDisplay = defaults.lengthOfReplication.toString()
         ))
@@ -146,7 +150,8 @@ class ParameterPanel(
                 modelDefault = defaults.lengthOfReplicationWarmUp,
                 path = "scenarios[0].runOverrides.lengthOfReplicationWarmUp",
                 onChange = { v -> state.updateRunOverride { it.copy(lengthOfReplicationWarmUp = v) } },
-                read = { it.lengthOfReplicationWarmUp }
+                read = { it.lengthOfReplicationWarmUp },
+                accepts = { it >= 0.0 }
             ),
             defaultDisplay = defaults.lengthOfReplicationWarmUp.toString()
         ))
@@ -198,11 +203,12 @@ class ParameterPanel(
         ))
         body.add(labeledRow(
             "Number of stream advances prior to running",
-            integerField(
+            longField(
                 modelDefault = defaults.numberOfStreamAdvancesPriorToRunning,
                 path = "scenarios[0].runOverrides.numberOfStreamAdvancesPriorToRunning",
                 onChange = { v -> state.updateRunOverride { it.copy(numberOfStreamAdvancesPriorToRunning = v) } },
-                read = { it.numberOfStreamAdvancesPriorToRunning }
+                read = { it.numberOfStreamAdvancesPriorToRunning },
+                accepts = { it in 0 until RNStreamControlIfc.SUB_STREAMS_PER_STREAM }
             ),
             defaultDisplay = defaults.numberOfStreamAdvancesPriorToRunning.toString()
         ))
@@ -254,9 +260,24 @@ class ParameterPanel(
         modelDefault: Int,
         path: String,
         onChange: (Int?) -> Unit,
-        read: (ExperimentRunOverrides) -> Int?
+        read: (ExperimentRunOverrides) -> Int?,
+        accepts: (Int) -> Boolean
     ): JComponent {
-        val raw = IntegerOverrideField(modelDefault = modelDefault, onValueChange = onChange)
+        val raw = IntegerOverrideField(modelDefault = modelDefault, onValueChange = onChange, accepts = accepts)
+        val wrapped = FieldErrorMarker.attach(raw, path, bus, scope, registry)
+        managedFields.add(wrapped)
+        fieldSyncers.add { overrides -> raw.value = read(overrides) }
+        return wrapped
+    }
+
+    private fun longField(
+        modelDefault: Long,
+        path: String,
+        onChange: (Long?) -> Unit,
+        read: (ExperimentRunOverrides) -> Long?,
+        accepts: (Long) -> Boolean
+    ): JComponent {
+        val raw = LongOverrideField(modelDefault = modelDefault, onValueChange = onChange, accepts = accepts)
         val wrapped = FieldErrorMarker.attach(raw, path, bus, scope, registry)
         managedFields.add(wrapped)
         fieldSyncers.add { overrides -> raw.value = read(overrides) }
@@ -267,9 +288,10 @@ class ParameterPanel(
         modelDefault: Double,
         path: String,
         onChange: (Double?) -> Unit,
-        read: (ExperimentRunOverrides) -> Double?
+        read: (ExperimentRunOverrides) -> Double?,
+        accepts: (Double) -> Boolean
     ): JComponent {
-        val raw = DoubleOverrideField(modelDefault = modelDefault, onValueChange = onChange)
+        val raw = DoubleOverrideField(modelDefault = modelDefault, onValueChange = onChange, accepts = accepts)
         val wrapped = FieldErrorMarker.attach(raw, path, bus, scope, registry)
         managedFields.add(wrapped)
         fieldSyncers.add { overrides -> raw.value = read(overrides) }

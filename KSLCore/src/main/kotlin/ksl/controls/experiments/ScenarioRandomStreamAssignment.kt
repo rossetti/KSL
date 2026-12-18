@@ -1,5 +1,7 @@
 package ksl.controls.experiments
 
+import ksl.utilities.random.rng.RNStreamControlIfc
+
 /**
  * Assigns non-overlapping pre-run sub-stream advances to the selected scenarios.
  *
@@ -26,10 +28,13 @@ package ksl.controls.experiments
 @JvmOverloads
 fun List<Scenario>.assignIndependentStreamAdvances(
     scenarios: IntProgression = indices,
-    startingStreamAdvance: Int = 0,
-    streamAdvanceSpacing: Int? = null
+    startingStreamAdvance: Long = 0,
+    streamAdvanceSpacing: Long? = null
 ): List<Scenario> {
     require(startingStreamAdvance >= 0) { "startingStreamAdvance must be >= 0" }
+    require(startingStreamAdvance < RNStreamControlIfc.SUB_STREAMS_PER_STREAM) {
+        "startingStreamAdvance must be less than ${RNStreamControlIfc.SUB_STREAMS_PER_STREAM}, the number of sub-streams in a stream"
+    }
     streamAdvanceSpacing?.let {
         require(it >= 1) { "streamAdvanceSpacing must be >= 1" }
     }
@@ -40,7 +45,14 @@ fun List<Scenario>.assignIndependentStreamAdvances(
 
         val scenario = this[index]
         scenario.useStreamAdvance(nextAdvance)
-        nextAdvance += streamAdvanceSpacing ?: scenario.scenarioRunParameters.numberOfReplications
+        // a sum past the last sub-stream is refused when it is assigned to the next scenario
+        nextAdvance = addSubStreamCounts(nextAdvance, streamAdvanceSpacing ?: scenario.scenarioRunParameters.numberOfReplications.toLong())
     }
     return this
 }
+
+/**
+ * Adds two non-negative sub-stream counts, giving Long.MAX_VALUE when the sum would not fit, so that a
+ * sum past the last sub-stream is refused, as such, where it is used rather than overflowing here.
+ */
+internal fun addSubStreamCounts(a: Long, b: Long): Long = if (b > Long.MAX_VALUE - a) Long.MAX_VALUE else a + b

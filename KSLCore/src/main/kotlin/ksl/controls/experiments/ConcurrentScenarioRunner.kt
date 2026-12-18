@@ -280,8 +280,8 @@ class ConcurrentScenarioRunner @JvmOverloads constructor(
     @JvmOverloads
     fun useIndependentRandomStreams(
         scenarios: IntProgression = myScenarios.indices,
-        startingStreamAdvance: Int = 0,
-        streamAdvanceSpacing: Int? = null
+        startingStreamAdvance: Long = 0,
+        streamAdvanceSpacing: Long? = null
     ) {
         myScenarios.assignIndependentStreamAdvances(
             scenarios = scenarios,

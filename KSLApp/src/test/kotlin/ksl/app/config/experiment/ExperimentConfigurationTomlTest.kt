@@ -18,6 +18,7 @@
 
 package ksl.app.config.experiment
 
+import ksl.utilities.random.rng.RNStreamControlIfc
 import ksl.app.config.DatabasePolicy
 import ksl.controls.experiments.ExecutionMode
 import ksl.app.config.ModelReference
@@ -409,4 +410,12 @@ class ExperimentConfigurationTomlTest {
             levels = levels,
             binding = ControlBinding.Control("$name.value")
         )
+
+    @Test
+    fun `an independent stream policy starting past the last sub-stream is refused`() {
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            StreamPolicy.Independent(startingStreamAdvance = RNStreamControlIfc.SUB_STREAMS_PER_STREAM)
+        }
+        StreamPolicy.Independent(startingStreamAdvance = RNStreamControlIfc.SUB_STREAMS_PER_STREAM - 1)
+    }
 }

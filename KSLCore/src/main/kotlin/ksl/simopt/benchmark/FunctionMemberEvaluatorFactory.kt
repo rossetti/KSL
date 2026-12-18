@@ -9,6 +9,7 @@ import ksl.simopt.evaluator.EvaluatorIfc
 import ksl.simopt.evaluator.ResponseFunctionBuilderIfc
 import ksl.simopt.evaluator.ResponseFunctionOracle
 import ksl.simopt.evaluator.StreamTapePolicy
+import ksl.utilities.random.rng.RNStreamControlIfc
 import ksl.simopt.problem.ProblemDefinition
 import ksl.simopt.solvers.concurrent.ConcurrentRunOptions
 import ksl.simopt.solvers.concurrent.MemberEvaluatorFactoryIfc
@@ -62,13 +63,10 @@ class FunctionMemberEvaluatorFactory(
 
     override fun createEvaluator(memberIndex: Int): EvaluatorIfc {
         require(memberIndex >= 0) { "The member index must be non-negative" }
-        val blockOffset = try {
-            Math.multiplyExact(memberIndex, substreamBlockSize)
-        } catch (e: ArithmeticException) {
-            throw IllegalArgumentException(
-                "Member $memberIndex with substreamBlockSize $substreamBlockSize overflows " +
-                        "the sub-stream tape; reduce the block size or the member count.", e
-            )
+        val blockOffset = memberIndex.toLong() * substreamBlockSize
+        require(blockOffset < RNStreamControlIfc.SUB_STREAMS_PER_STREAM) {
+            "Member $memberIndex with substreamBlockSize $substreamBlockSize starts past the last " +
+                    "sub-stream of a stream; reduce the block size or the member count."
         }
         val tapePolicy = StreamTapePolicy(initialPosition = blockOffset)
         myTapePolicies[memberIndex] = tapePolicy
@@ -85,7 +83,7 @@ class FunctionMemberEvaluatorFactory(
     override fun release(memberIndex: Int, evaluator: EvaluatorIfc, reusable: Boolean) {
         val tapePolicy = myTapePolicies.remove(memberIndex) ?: return
         val consumed = tapePolicy.position - tapePolicy.initialPosition
-        mySubstreamUsage[memberIndex] = SubstreamUsage(consumed.toLong(), substreamBlockSize)
+        mySubstreamUsage[memberIndex] = SubstreamUsage(consumed, substreamBlockSize)
         if (consumed > substreamBlockSize) {
             logger.warn {
                 "Member $memberIndex consumed $consumed sub-streams, exceeding its block " +

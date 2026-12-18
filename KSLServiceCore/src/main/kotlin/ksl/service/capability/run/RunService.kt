@@ -18,6 +18,7 @@
 
 package ksl.service.capability.run
 
+import ksl.utilities.random.rng.RNStreamControlIfc
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -117,7 +118,7 @@ class RunService(
         lengthOfReplication: Double? = null,
         controlOverrides: ModelControlsExport = ModelControlsExport(modelName = ""),
         rvOverrides: List<RVParameterOverride> = emptyList(),
-        streamAdvances: Int? = null,
+        streamAdvances: Long? = null,
         antithetic: Boolean? = null,
         enableKSLDatabase: Boolean = false,
     ): RunConfiguration {
@@ -434,9 +435,14 @@ class RunService(
          * advance of 1 would overlap `reps − 1` substreams and be correlated, not
          * independent, which is why callers pass an intent-level set index here.
          */
-        fun streamAdvancesFor(replicationSet: Int, effectiveReplications: Int): Int {
+        fun streamAdvancesFor(replicationSet: Int, effectiveReplications: Int): Long {
             require(replicationSet >= 0) { "replicationSet must be >= 0; got $replicationSet" }
-            return replicationSet * effectiveReplications.coerceAtLeast(1)
+            val advance = replicationSet.toLong() * effectiveReplications.coerceAtLeast(1)
+            require(advance < RNStreamControlIfc.SUB_STREAMS_PER_STREAM) {
+                "replicationSet $replicationSet with $effectiveReplications replications starts past the last " +
+                        "sub-stream of a stream; use a smaller replicationSet"
+            }
+            return advance
         }
 
         /**

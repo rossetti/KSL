@@ -18,6 +18,7 @@
 
 package ksl.controls.experiments
 
+import ksl.utilities.random.rng.RNStreamControlIfc
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.CancellationException
@@ -263,8 +264,8 @@ class ParallelDesignedExperiment @JvmOverloads constructor(
         }
     private val mySimulationRuns = linkedMapOf<DesignPoint, SimulationRun>()
 
-    private var myStartingStreamAdvance = 0
-    private var myStreamAdvanceSpacing: Int? = null
+    private var myStartingStreamAdvance = 0L
+    private var myStreamAdvanceSpacing: Long? = null
 
     /**
      * A default value for the number of replications per design point.
@@ -321,10 +322,13 @@ class ParallelDesignedExperiment @JvmOverloads constructor(
      */
     @JvmOverloads
     fun useIndependentRandomStreams(
-        startingStreamAdvance: Int = 0,
-        streamAdvanceSpacing: Int? = null
+        startingStreamAdvance: Long = 0,
+        streamAdvanceSpacing: Long? = null
     ): ParallelDesignedExperiment {
         require(startingStreamAdvance >= 0) { "startingStreamAdvance must be >= 0" }
+        require(startingStreamAdvance < RNStreamControlIfc.SUB_STREAMS_PER_STREAM) {
+            "startingStreamAdvance must be less than ${RNStreamControlIfc.SUB_STREAMS_PER_STREAM}, the number of sub-streams in a stream"
+        }
         streamAdvanceSpacing?.let {
             require(it >= 1) { "streamAdvanceSpacing must be >= 1" }
         }
@@ -982,7 +986,9 @@ class ParallelDesignedExperiment @JvmOverloads constructor(
             val runParameters = plan.runParameters.copy(
                 numberOfStreamAdvancesPriorToRunning = nextAdvance
             )
-            nextAdvance += myStreamAdvanceSpacing ?: runParameters.numberOfReplications
+            // an advance at or past the last sub-stream is refused when the next plan's run
+            // parameters are built
+            nextAdvance = addSubStreamCounts(nextAdvance, myStreamAdvanceSpacing ?: runParameters.numberOfReplications.toLong())
             plan.copy(runParameters = runParameters)
         }
     }

@@ -19,6 +19,7 @@
 package ksl.controls.experiments
 
 import kotlinx.serialization.Serializable
+import ksl.utilities.random.rng.RNStreamControlIfc
 import kotlin.time.Duration
 
 /**
@@ -54,8 +55,9 @@ import kotlin.time.Duration
  *  @property advanceNextSubStreamOption whether to advance sub-streams between
  *                                  replications (supports CRN)
  *  @property antitheticOption      whether antithetic replications are used
- *  @property numberOfStreamAdvancesPriorToRunning the number of stream advances
- *                                  applied before running the experiment
+ *  @property numberOfStreamAdvancesPriorToRunning the number of sub-streams every
+ *                                  stream is advanced by before running the experiment;
+ *                                  less than 2^51, the number of sub-streams in a stream
  *  @property garbageCollectAfterReplicationFlag whether `System.gc()` is invoked
  *                                  after each replication
  */
@@ -72,7 +74,7 @@ data class ExperimentRunDefaults(
     val resetStartStreamOption: Boolean,
     val advanceNextSubStreamOption: Boolean,
     val antitheticOption: Boolean,
-    val numberOfStreamAdvancesPriorToRunning: Int,
+    val numberOfStreamAdvancesPriorToRunning: Long,
     val garbageCollectAfterReplicationFlag: Boolean
 ) {
     init {
@@ -82,6 +84,10 @@ data class ExperimentRunDefaults(
         require(numberOfReplications >= 1) { "Number of replications must be >= 1" }
         require(numberOfStreamAdvancesPriorToRunning >= 0) {
             "Number of stream advances prior to running must be >= 0"
+        }
+        require(numberOfStreamAdvancesPriorToRunning < RNStreamControlIfc.SUB_STREAMS_PER_STREAM) {
+            "Number of stream advances prior to running must be less than " +
+                    "${RNStreamControlIfc.SUB_STREAMS_PER_STREAM}, the number of sub-streams in a stream"
         }
         require(numChunks >= 1) { "Number of chunks must be >= 1" }
     }

@@ -106,7 +106,7 @@ class ResponseFunctionOracle @JvmOverloads constructor(
             // draw fresh sub-streams, CRN points share a block, and a mid-point failure
             // cannot contaminate the next point's randomness.
             myStreamProvider.resetAllStreamsToStart()
-            myStreamProvider.advanceAllStreamsBySubStreams(advances[index].toLong())
+            myStreamProvider.advanceAllStreamsBySubStreams(advances[index])
             allResults[modelInputs] = evaluatePoint(modelInputs)
         }
         return allResults

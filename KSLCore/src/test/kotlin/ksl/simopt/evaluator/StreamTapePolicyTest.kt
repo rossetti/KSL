@@ -12,27 +12,27 @@ class StreamTapePolicyTest {
     @Test
     fun independentAdvancesCumulativelyWithinAndAcrossRequests() {
         val policy = StreamTapePolicy()
-        assertEquals(listOf(0, 3), policy.advancesFor(inputs(3, 3), crnOption = false))
+        assertEquals(listOf(0L, 3L), policy.advancesFor(inputs(3, 3), crnOption = false))
         assertEquals(6, policy.position)
         // A second request continues the tape rather than restarting at 0 (the cross-request fix).
-        assertEquals(listOf(6, 9), policy.advancesFor(inputs(3, 3), crnOption = false))
+        assertEquals(listOf(6L, 9L), policy.advancesFor(inputs(3, 3), crnOption = false))
         assertEquals(12, policy.position)
     }
 
     @Test
     fun crnSharesBlockThenAdvancesByMaxReps() {
         val policy = StreamTapePolicy()
-        assertEquals(listOf(0, 0, 0), policy.advancesFor(inputs(2, 5, 3), crnOption = true))
+        assertEquals(listOf(0L, 0L, 0L), policy.advancesFor(inputs(2, 5, 3), crnOption = true))
         assertEquals(5, policy.position)   // advanced by the request's max replications (5)
-        assertEquals(listOf(5, 5), policy.advancesFor(inputs(4, 1), crnOption = true))
+        assertEquals(listOf(5L, 5L), policy.advancesFor(inputs(4, 1), crnOption = true))
         assertEquals(9, policy.position)   // 5 + max(4, 1)
     }
 
     @Test
     fun mixedIndependentThenCrnSharesOneTape() {
         val policy = StreamTapePolicy()
-        assertEquals(listOf(0, 2), policy.advancesFor(inputs(2, 2), crnOption = false))   // tape -> 4
-        assertEquals(listOf(4, 4), policy.advancesFor(inputs(3, 3), crnOption = true))    // tape -> 7
+        assertEquals(listOf(0L, 2L), policy.advancesFor(inputs(2, 2), crnOption = false))   // tape -> 4
+        assertEquals(listOf(4L, 4L), policy.advancesFor(inputs(3, 3), crnOption = true))    // tape -> 7
         assertEquals(7, policy.position)
     }
 
@@ -57,7 +57,7 @@ class StreamTapePolicyTest {
         val policy = StreamTapePolicy(initialPosition = 100)
         assertEquals(100, policy.position)
         assertEquals(100, policy.initialPosition)
-        assertEquals(listOf(100, 103), policy.advancesFor(inputs(3, 3), crnOption = false))
+        assertEquals(listOf(100L, 103L), policy.advancesFor(inputs(3, 3), crnOption = false))
         assertEquals(106, policy.position)
         // reset returns to the configured initial position, not to zero
         policy.reset()
@@ -66,8 +66,8 @@ class StreamTapePolicyTest {
 
     @Test
     fun memberBlockOffsetsProduceNonOverlappingSubStreamRegions() {
-        val blockSize = 1000
-        val consumedPositions = mutableListOf<Int>()
+        val blockSize = 1000L
+        val consumedPositions = mutableListOf<Long>()
         for (member in 0 until 4) {
             val policy = StreamTapePolicy(initialPosition = member * blockSize)
             val advances = policy.advancesFor(inputs(5, 5, 5), crnOption = false)
@@ -116,9 +116,9 @@ class StreamTapePolicyTest {
     @Test
     fun theOverloadsShareOneTape() {
         val policy = StreamTapePolicy()
-        assertEquals(listOf(0, 2), policy.advancesFor(listOf(2, 2), crnOption = false))
-        assertEquals(listOf(4, 4), policy.advancesFor(inputs(3, 3), crnOption = true))
-        assertEquals(listOf(7), policy.advancesFor(listOf(5), crnOption = false))
+        assertEquals(listOf(0L, 2L), policy.advancesFor(listOf(2, 2), crnOption = false))
+        assertEquals(listOf(4L, 4L), policy.advancesFor(inputs(3, 3), crnOption = true))
+        assertEquals(listOf(7L), policy.advancesFor(listOf(5), crnOption = false))
         assertEquals(12, policy.position)
     }
 

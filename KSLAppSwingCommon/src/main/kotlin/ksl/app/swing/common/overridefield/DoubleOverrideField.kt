@@ -37,11 +37,15 @@ import javax.swing.event.DocumentListener
  * detail per scenario workflow §7 OQ 5 — this v1 parses with
  * [String.toDoubleOrNull], which uses `.` as the decimal separator
  * regardless of locale.
+ *
+ * @param accepts whether a parsed value is allowed; a value it refuses is treated as
+ *   text that does not parse.  Default: every value.
  */
 class DoubleOverrideField(
     var modelDefault: Double?,
     private val onValueChange: (Double?) -> Unit = {},
-    private val onParseError: () -> Unit = { Toolkit.getDefaultToolkit().beep() }
+    private val onParseError: () -> Unit = { Toolkit.getDefaultToolkit().beep() },
+    private val accepts: (Double) -> Boolean = { true }
 ) : JPanel(BorderLayout()) {
 
     private val textField = JTextField()
@@ -109,7 +113,7 @@ class DoubleOverrideField(
             return
         }
         val parsed = raw.trim().toDoubleOrNull()
-        if (parsed == null) {
+        if (parsed == null || !accepts(parsed)) {
             onParseError()
             refreshDisplay()
             return
