@@ -1,12 +1,15 @@
 package ksl.examples.general.utilities.queueing.doc
 
 import ksl.examples.general.utilities.queueing.runMM2
+import ksl.modeling.nhpp.PiecewiseConstantRateFunction
+import ksl.utilities.distributions.Lognormal
 import ksl.utilities.queueing.AnalyticComparison
 import ksl.utilities.queueing.AnalyticValue
 import ksl.utilities.queueing.ErlangFunctions
 import ksl.utilities.queueing.LoadScreen
 import ksl.utilities.queueing.MMcKQueue
 import ksl.utilities.queueing.MMcQueue
+import ksl.utilities.queueing.MtGInfinityQueue
 import ksl.utilities.queueing.QueueingMeasure
 import ksl.utilities.queueing.StationLoad
 import ksl.utilities.queueing.StationLoadLevel
@@ -91,6 +94,16 @@ class QueueingGuideSnippetsTest {
         assertEquals(0.91, 12.0 * limited.probabilityOfLoss, 5e-3)
         assertEquals(4, ErlangFunctions.minServers(1.6, 0.2))
         assertEquals(3, ErlangFunctions.squareRootStaffing(1.6, 0.2))
+    }
+
+    @Test
+    fun theTimeVaryingValuesTheGuideQuotes() {
+        val day = PiecewiseConstantRateFunction(doubleArrayOf(2.0, 3.0, 3.0), doubleArrayOf(5.0, 15.0, 8.0))
+        val clinic = MtGInfinityQueue(day, Lognormal(1.5, 2.0), lastRate = 0.0)
+        assertEquals(20.5, clinic.expectedNumberInSystem(5.0), 0.05)
+        assertEquals(14.0, clinic.timeAverageNumberInSystem(1.0, 8.0), 0.05)
+        val peak = (0..100).map { it * 0.1 }.maxBy { clinic.expectedNumberInSystem(it) }
+        assertEquals(5.0, peak, 1e-9, "the occupancy is highest as the busy period ends")
     }
 
     @Test

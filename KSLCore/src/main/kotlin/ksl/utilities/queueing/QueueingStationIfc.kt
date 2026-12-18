@@ -25,6 +25,9 @@ enum class ValueKind {
     /** Exact for the model's assumptions, in steady state. */
     EXACT_STEADY_STATE,
 
+    /** Exact for the model's assumptions, at a time or over a window of time from a known start. */
+    EXACT_TIME_DEPENDENT,
+
     /** An approximation, with an error that depends on the inputs. */
     APPROXIMATION,
 

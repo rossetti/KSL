@@ -21,7 +21,8 @@ an approximation for general times. This package gives three things for that che
 
 - **A calculator** of steady-state measures for single stations: seven exact models and three
   approximations. Each states the conditions it checked and the assumptions it makes, and each
-  measure says whether it is exact or approximate.
+  measure says whether it is exact or approximate. One more model, the infinite-server station
+  under an arrival rate that changes over the day, gives its measures as functions of time.
 - **A load screen** for a set of stations before simulating: which are heavily loaded (so need a
   long warm-up) and which are at or above capacity (so have no steady state to estimate).
 - **A comparison** of a simulation estimate with an analytic value that returns a verdict:
@@ -29,8 +30,8 @@ an approximation for general times. This package gives three things for that che
   can say the model agrees, not only that it failed to find a difference.
 
 **When not to use it.** The formulas are for single stations in steady state under their stated
-assumptions. A network's flows are not solved for you; time-varying arrivals, priorities,
-balking and the like are outside every model here. A formula that does not match the system is
+assumptions. A network's flows are not solved for you; time-varying arrivals (except at an
+infinite-server station), priorities, balking and the like are outside every model here. A formula that does not match the system is
 no oracle, and a verdict against it means nothing.
 
 ---
@@ -58,6 +59,11 @@ offered load, and where the model gives them P(wait) and P(loss).
 In an approximation only the waits and the measures that follow from them are approximate; the
 utilization, the number busy and the loads are exact, and `kindOf(measure)` says which is which.
 
+One model is outside this pattern. `MtGInfinityQueue` (Mt/G/∞) takes an arrival rate that is
+constant on each period of a `PiecewiseConstantRateFunction` and a service distribution, starts
+empty at time 0, and gives exact values that depend on time: the expected number present at a
+time, its distribution, and the average number over a window of time.
+
 A station that needs a condition (utilization below 1, capacity at least the servers) refuses
 inputs that break it, and its companion has the check, so you can test first:
 `MMcQueue.isStable(λ, E[S], c)`, `MMcKQueue.isValid(...)`, `GGApproximation.isStable(...)`,
@@ -74,6 +80,11 @@ by default). Then, in order:
 3. the confidence interval inside v ± D: **agrees**;
 4. the interval entirely outside v ± D: **disagrees**;
 5. otherwise **cannot judge**, with the replications that would decide.
+
+A time-dependent value (from `MtGInfinityQueue`) carries the window of time it averages over. The
+transient rule does not apply to it, since the start-up is what it describes; instead the run must
+measure that window, with its warm-up at the window's start and its length at the window's end,
+or the comparison refuses it. `AnalyticValue.isMeasuredBy(run)` is the check.
 
 ---
 
@@ -158,6 +169,27 @@ val pMoreThanFour = 1.0 - (0..4).sumOf { pharmacy.probabilityOfN(it) }
 
 The exact models other than M/G/1 implement `StateProbabilitiesIfc`.
 
+### ...get the expected occupancy over a day when the arrival rate changes?
+
+```kotlin
+val day = PiecewiseConstantRateFunction(doubleArrayOf(2.0, 3.0, 3.0), doubleArrayOf(5.0, 15.0, 8.0))
+val clinic = MtGInfinityQueue(day, Lognormal(1.5, 2.0), lastRate = 0.0)
+println(clinic.expectedNumberInSystem(5.0))
+println(clinic.timeAverageNumberInSystem(1.0, 8.0))
+val value = AnalyticValue.timeAverageOf(clinic, 1.0, 8.0)
+val outcome = AnalyticComparison.compare(SimulationEstimate.of(numberInSystem), value, RunContext(8.0, 1.0))
+```
+
+Patients arrive at 5, 15 and 8 an hour over three periods of an 8-hour day, each stays a lognormal
+time of mean 1.5 hours, and no one arrives after the day (`lastRate = 0.0`; the default, NaN,
+repeats the pattern, as the NHPP generators do). Every patient has a room, so the number present is
+Poisson at every time with mean m(t). The occupancy climbs through the busy period and is about
+20.5 when it ends at hour 5, short of the 22.5 that 15 an hour would settle at. Its average from
+hour 1 to hour 8 is about 14.0, the value a simulation's time-weighted number in the system
+estimates when it starts empty at time 0, warms up for 1 hour and runs for 8. Exponential and
+constant service are exact formulas; any other continuous distribution is integrated from its
+CDF.
+
 ### ...screen a network's stations before simulating?
 
 ```kotlin
@@ -211,11 +243,12 @@ v − D. An approximation can carry its own relative band, `AnalyticValue(..., b
 | `QueueingStationIfc` | A station's measures, notation, kind, conditions, assumptions, relaxation time and `summary()` |
 | `StateProbabilitiesIfc` | `probabilityOfN(n)` for the models that give the state distribution |
 | `QueueingMeasure` | The measures, each with a symbol and a description |
-| `ValueKind`, `BoundSide` | Exact steady-state value, approximation, or bound (and its side) |
+| `ValueKind`, `BoundSide` | Exact steady-state value, exact time-dependent value, approximation, or bound (and its side) |
+| `MtGInfinityQueue` | The infinite-server station under a piecewise-constant arrival rate: m(t), Pn at a time, arrivals and the average number over a window |
 | `ErlangFunctions` | `erlangB`, `erlangC`, `isErlangCDefined`, `minServers`, `squareRootStaffing` |
 | `GGApproximation` | The base of the three approximations, with their shared stability check |
 | `StationLoad`, `LoadScreen`, `LoadScreenResult` | The load screen's input, the screen, and its findings |
-| `SimulationEstimate`, `AnalyticValue`, `RunContext`, `ComparisonOptions` | The comparison's inputs |
+| `SimulationEstimate`, `AnalyticValue`, `TimeWindow`, `RunContext`, `ComparisonOptions` | The comparison's inputs |
 | `AnalyticComparison` | `compare` and `compareAll` |
 | `ComparisonResult`, `ComparisonReport`, `Verdict` | The comparison's outputs |
 
@@ -236,6 +269,10 @@ v − D. An approximation can carry its own relative band, `AnalyticValue(..., b
   settle; its relaxation time grows as 1/(1 − √ρ)². Without a warm-up a short run is judged
   transient, because its average is biased toward the empty start. Without a relaxation time
   (M/M/c/K, M/G/∞, the loss and finite-source models), give a warm-up you chose by other means.
+- **A time-dependent value needs the run that matches it.** `MtGInfinityQueue` starts empty at
+  time 0, where the rate function starts, so the simulation must too, with the same rate function
+  and the same choice after its range. The value is an average over its window: compare it with
+  the time-weighted number in the system, from a run whose warm-up and length are the window's ends.
 - **Measured inputs are not known inputs.** When λ, E[S] or an SCV are estimated from the same run,
   their error is not in the tolerance; set `RunContext(inputsMeasured = true)` and the result
   says so.

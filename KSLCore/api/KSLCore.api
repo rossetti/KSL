@@ -39375,15 +39375,17 @@ public final class ksl/utilities/queueing/AnalyticValue {
 	public fun <init> (DLksl/utilities/queueing/ValueKind;Lksl/utilities/queueing/BoundSide;Ljava/lang/Double;)V
 	public fun <init> (DLksl/utilities/queueing/ValueKind;Lksl/utilities/queueing/BoundSide;Ljava/lang/Double;Ljava/lang/Double;)V
 	public fun <init> (DLksl/utilities/queueing/ValueKind;Lksl/utilities/queueing/BoundSide;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;)V
-	public synthetic fun <init> (DLksl/utilities/queueing/ValueKind;Lksl/utilities/queueing/BoundSide;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (DLksl/utilities/queueing/ValueKind;Lksl/utilities/queueing/BoundSide;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Lksl/utilities/queueing/TimeWindow;)V
+	public synthetic fun <init> (DLksl/utilities/queueing/ValueKind;Lksl/utilities/queueing/BoundSide;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Lksl/utilities/queueing/TimeWindow;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()D
 	public final fun component2 ()Lksl/utilities/queueing/ValueKind;
 	public final fun component3 ()Lksl/utilities/queueing/BoundSide;
 	public final fun component4 ()Ljava/lang/Double;
 	public final fun component5 ()Ljava/lang/Double;
 	public final fun component6 ()Ljava/lang/String;
-	public final fun copy (DLksl/utilities/queueing/ValueKind;Lksl/utilities/queueing/BoundSide;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;)Lksl/utilities/queueing/AnalyticValue;
-	public static synthetic fun copy$default (Lksl/utilities/queueing/AnalyticValue;DLksl/utilities/queueing/ValueKind;Lksl/utilities/queueing/BoundSide;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;ILjava/lang/Object;)Lksl/utilities/queueing/AnalyticValue;
+	public final fun component7 ()Lksl/utilities/queueing/TimeWindow;
+	public final fun copy (DLksl/utilities/queueing/ValueKind;Lksl/utilities/queueing/BoundSide;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Lksl/utilities/queueing/TimeWindow;)Lksl/utilities/queueing/AnalyticValue;
+	public static synthetic fun copy$default (Lksl/utilities/queueing/AnalyticValue;DLksl/utilities/queueing/ValueKind;Lksl/utilities/queueing/BoundSide;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Lksl/utilities/queueing/TimeWindow;ILjava/lang/Object;)Lksl/utilities/queueing/AnalyticValue;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBand ()Ljava/lang/Double;
 	public final fun getBoundSide ()Lksl/utilities/queueing/BoundSide;
@@ -39391,13 +39393,17 @@ public final class ksl/utilities/queueing/AnalyticValue {
 	public final fun getRelaxationTime ()Ljava/lang/Double;
 	public final fun getSource ()Ljava/lang/String;
 	public final fun getValue ()D
+	public final fun getWindow ()Lksl/utilities/queueing/TimeWindow;
 	public fun hashCode ()I
+	public final fun isMeasuredBy (Lksl/utilities/queueing/RunContext;)Z
 	public static final fun of (Lksl/utilities/queueing/QueueingStationIfc;Lksl/utilities/queueing/QueueingMeasure;)Lksl/utilities/queueing/AnalyticValue;
+	public static final fun timeAverageOf (Lksl/utilities/queueing/MtGInfinityQueue;DD)Lksl/utilities/queueing/AnalyticValue;
 	public fun toString ()Ljava/lang/String;
 }
 
 public final class ksl/utilities/queueing/AnalyticValue$Companion {
 	public final fun of (Lksl/utilities/queueing/QueueingStationIfc;Lksl/utilities/queueing/QueueingMeasure;)Lksl/utilities/queueing/AnalyticValue;
+	public final fun timeAverageOf (Lksl/utilities/queueing/MtGInfinityQueue;DD)Lksl/utilities/queueing/AnalyticValue;
 }
 
 public final class ksl/utilities/queueing/BoundSide : java/lang/Enum {
@@ -39818,6 +39824,43 @@ public final class ksl/utilities/queueing/MMcQueue$Companion {
 	public final fun isStable (DDI)Z
 }
 
+public final class ksl/utilities/queueing/MtGInfinityQueue {
+	public static final field Companion Lksl/utilities/queueing/MtGInfinityQueue$Companion;
+	public fun <init> (Lksl/modeling/nhpp/PiecewiseConstantRateFunction;Lksl/utilities/distributions/DistributionFunctionIfc;)V
+	public fun <init> (Lksl/modeling/nhpp/PiecewiseConstantRateFunction;Lksl/utilities/distributions/DistributionFunctionIfc;D)V
+	public synthetic fun <init> (Lksl/modeling/nhpp/PiecewiseConstantRateFunction;Lksl/utilities/distributions/DistributionFunctionIfc;DILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun expectedArrivals (DD)D
+	public final fun expectedNumberInSystem (D)D
+	public final fun getAssumptions ()Ljava/util/List;
+	public final fun getConditions ()Ljava/util/List;
+	public final fun getKind ()Lksl/utilities/queueing/ValueKind;
+	public final fun getLastRate ()D
+	public final fun getMeanServiceTime ()D
+	public final fun getNotation ()Ljava/lang/String;
+	public final fun getRateFunction ()Lksl/modeling/nhpp/PiecewiseConstantRateFunction;
+	public final fun getServiceDistribution ()Lksl/utilities/distributions/DistributionFunctionIfc;
+	public static final fun isValid (Lksl/utilities/distributions/DistributionFunctionIfc;)Z
+	public static final fun isValid (Lksl/utilities/distributions/DistributionFunctionIfc;D)Z
+	public static final fun isValidLastRate (D)Z
+	public static final fun isValidService (Lksl/utilities/distributions/DistributionFunctionIfc;)Z
+	public static final fun isValidTime (D)Z
+	public static final fun isValidWindow (DD)Z
+	public final fun probabilityOfN (ID)D
+	public final fun summary (DD)Ljava/lang/String;
+	public final fun timeAverageNumberInSystem (DD)D
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/MtGInfinityQueue$Companion {
+	public final fun isValid (Lksl/utilities/distributions/DistributionFunctionIfc;)Z
+	public final fun isValid (Lksl/utilities/distributions/DistributionFunctionIfc;D)Z
+	public static synthetic fun isValid$default (Lksl/utilities/queueing/MtGInfinityQueue$Companion;Lksl/utilities/distributions/DistributionFunctionIfc;DILjava/lang/Object;)Z
+	public final fun isValidLastRate (D)Z
+	public final fun isValidService (Lksl/utilities/distributions/DistributionFunctionIfc;)Z
+	public final fun isValidTime (D)Z
+	public final fun isValidWindow (DD)Z
+}
+
 public final class ksl/utilities/queueing/QueueingMeasure : java/lang/Enum {
 	public static final field EFFECTIVE_ARRIVAL_RATE Lksl/utilities/queueing/QueueingMeasure;
 	public static final field NUMBER_BUSY Lksl/utilities/queueing/QueueingMeasure;
@@ -39959,10 +40002,24 @@ public final class ksl/utilities/queueing/StationLoadResult {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ksl/utilities/queueing/TimeWindow {
+	public fun <init> (DD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun copy (DD)Lksl/utilities/queueing/TimeWindow;
+	public static synthetic fun copy$default (Lksl/utilities/queueing/TimeWindow;DDILjava/lang/Object;)Lksl/utilities/queueing/TimeWindow;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEnd ()D
+	public final fun getStart ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class ksl/utilities/queueing/ValueKind : java/lang/Enum {
 	public static final field APPROXIMATION Lksl/utilities/queueing/ValueKind;
 	public static final field BOUND Lksl/utilities/queueing/ValueKind;
 	public static final field EXACT_STEADY_STATE Lksl/utilities/queueing/ValueKind;
+	public static final field EXACT_TIME_DEPENDENT Lksl/utilities/queueing/ValueKind;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lksl/utilities/queueing/ValueKind;
 	public static fun values ()[Lksl/utilities/queueing/ValueKind;

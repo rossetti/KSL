@@ -1,5 +1,7 @@
 package ksl.examples.general.utilities.queueing.doc
 
+import ksl.modeling.nhpp.PiecewiseConstantRateFunction
+import ksl.utilities.distributions.Lognormal
 import ksl.utilities.queueing.AnalyticComparison
 import ksl.utilities.queueing.AnalyticValue
 import ksl.utilities.queueing.BoundSide
@@ -9,6 +11,7 @@ import ksl.utilities.queueing.ErlangFunctions
 import ksl.utilities.queueing.LoadScreen
 import ksl.utilities.queueing.MMcKQueue
 import ksl.utilities.queueing.MMcQueue
+import ksl.utilities.queueing.MtGInfinityQueue
 import ksl.utilities.queueing.QueueingMeasure
 import ksl.utilities.queueing.RunContext
 import ksl.utilities.queueing.SimulationEstimate
@@ -20,7 +23,7 @@ import ksl.utilities.statistic.StatisticIfc
 /**
  * Compile-only host for every code snippet in `docs/guides/ksl-queueing.md`. Each function body
  * is a snippet from the guide, verbatim; `QueueingGuideSnippetsTest` checks that every Kotlin block
- * of the guide appears here. The snippets' free names (`systemTime`, `timeInQ`, `run`, `pharmacy`)
+ * of the guide appears here. The snippets' free names (`systemTime`, `timeInQ`, `numberInSystem`, `run`, `pharmacy`)
  * are the functions' parameters.
  *
  * This file is not run; the build only needs to compile it.
@@ -74,6 +77,15 @@ private object QueueingGuideSnippets {
         val pharmacy = MMcQueue(12.0, 8.0 / 60.0, 2)
         val pNone = pharmacy.probabilityOfN(0)
         val pMoreThanFour = 1.0 - (0..4).sumOf { pharmacy.probabilityOfN(it) }
+    }
+
+    fun timeVarying(numberInSystem: StatisticIfc) {
+        val day = PiecewiseConstantRateFunction(doubleArrayOf(2.0, 3.0, 3.0), doubleArrayOf(5.0, 15.0, 8.0))
+        val clinic = MtGInfinityQueue(day, Lognormal(1.5, 2.0), lastRate = 0.0)
+        println(clinic.expectedNumberInSystem(5.0))
+        println(clinic.timeAverageNumberInSystem(1.0, 8.0))
+        val value = AnalyticValue.timeAverageOf(clinic, 1.0, 8.0)
+        val outcome = AnalyticComparison.compare(SimulationEstimate.of(numberInSystem), value, RunContext(8.0, 1.0))
     }
 
     fun screen() {
