@@ -98,13 +98,32 @@ class NetworkBuilder internal constructor(
         marking: ((ModelElement.QObject) -> Unit)? = null
     ): NHPPSource = network.nhppSource(name, durations, rates, firstReceiver, streamNum, maxArrivals, marking)
 
-    /** Declares a single-queue station. See [StationNetwork.singleQStation]. */
+    /**
+     *  Declares a single-queue station. See [StationNetwork.singleQStation]; pass [resource]
+     *  for a resource whose capacity changes or that can fail (see [resourceWithSchedule] and
+     *  [resourceWithFailures]).
+     */
     fun station(
         name: String,
         activityTime: RVariableIfc = ConstantRV.ZERO,
-        capacity: Int = 1,
-        nextReceiver: QObjectReceiverIfc = NotImplementedReceiver
-    ): SingleQStation = network.singleQStation(name, activityTime, capacity, nextReceiver)
+        capacity: Int? = null,
+        nextReceiver: QObjectReceiverIfc = NotImplementedReceiver,
+        resource: SResource? = null
+    ): SingleQStation = network.singleQStation(name, activityTime, capacity, nextReceiver, resource)
+
+    /**
+     *  Makes a resource whose capacity can change during the run, for the station [stationName],
+     *  named as that station would name its own resource. Pass it to [station].
+     */
+    fun resourceWithSchedule(stationName: String, capacity: Int = 1): SResourceWithSchedule =
+        SResourceWithSchedule(network, capacity, "${network.name}:$stationName:R")
+
+    /**
+     *  Makes a resource that can fail, for the station [stationName], named as that station
+     *  would name its own resource. Pass it to [station].
+     */
+    fun resourceWithFailures(stationName: String, capacity: Int = 1): SResourceWithFailures =
+        SResourceWithFailures(network, capacity, "${network.name}:$stationName:R")
 
     /** Declares a pure-delay (infinite-server) station. See [StationNetwork.activityStation]. */
     fun delay(

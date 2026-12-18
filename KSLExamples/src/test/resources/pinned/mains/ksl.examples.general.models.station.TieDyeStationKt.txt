@@ -33,11 +33,6 @@ TieDye:Net:HoldingsAtRunEnd                                            	        
 TieDye:Net:ShirtMakers:NumBusy                                         	           30 	       1.0269 	       0.1341
 TieDye:Net:ShirtMakers:Util                                            	           30 	       0.5134 	       0.0670
 TieDye:Net:Packager:NumBusy                                            	           30 	       0.2887 	       0.0398
-TieDye:Net:Packager:Capacity                                           	           30 	       1.0000 	       0.0000
-TieDye:Net:Packager:FailedState                                        	           30 	       0.0000 	       0.0000
-TieDye:Net:Packager:IdleState                                          	           30 	       0.7113 	       0.0398
-TieDye:Net:Packager:BusyState                                          	           30 	       0.2887 	       0.0398
-TieDye:Net:Packager:InactiveState                                      	           30 	       0.0000 	       0.0000
 TieDye:Net:Packager:Util                                               	           30 	       0.2887 	       0.0398
 TieDye:Net:Packaging:NS                                                	           30 	       0.1416 	       0.0209
 TieDye:Net:Packaging:StationTime                                       	           30 	      10.0004 	       0.2668
@@ -54,7 +49,6 @@ TieDye:Net:SeizePackager1:Q:NumInQ                                     	        
 TieDye:Net:SeizePackager1:Q:TimeInQ                                    	           21 	       6.0436 	       1.5080
 TieDye:Net:NumCompleted                                                	           30 	       6.6667 	       0.9474
 TieDye:Net:Packager:SeizeCount                                         	           30 	      14.8333 	       1.9930
-TieDye:Net:Packager:NumFailures                                        	           30 	       0.0000 	       0.0000
 TieDye:Net:ReleasePackager2:NumReleased                                	           30 	       6.6667 	       0.9474
 TieDye:Net:Packaging:NumProcessed                                      	           30 	       6.6667 	       0.9474
 TieDye:Net:SeizePackager2:NumSeized                                    	           30 	       6.9000 	       0.9525

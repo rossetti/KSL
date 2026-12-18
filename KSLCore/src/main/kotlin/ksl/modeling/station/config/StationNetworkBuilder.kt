@@ -64,7 +64,8 @@ class StationNetworkBuilder(
             val s = net.singleQStation(
                 name = station.name,
                 activityTime = station.activityTime?.asRVariable() ?: ConstantRV.ZERO,
-                capacity = station.capacity
+                capacity = station.capacity,
+                resource = enrichedResource(net, station)
             )
             applyResourceEnrichment(net, s, station)
         }
@@ -276,7 +277,21 @@ class StationNetworkBuilder(
         }
     }
 
-    /** Applies optional Phase-2 resource enrichment (schedule, failures, setups) to a station. */
+    /**
+     *  The resource for a station whose spec has a failure (an [SResourceWithFailures]) or a
+     *  capacity schedule alone (an [SResourceWithSchedule]), named as the station would name its
+     *  own; null for neither, when the station makes its own simple resource.
+     */
+    private fun enrichedResource(net: StationNetwork, spec: StationSpec): SResource? {
+        val name = "${net.name}:${spec.name}:R"
+        return when {
+            spec.failure != null -> SResourceWithFailures(net, spec.capacity, name)
+            spec.capacitySchedule != null -> SResourceWithSchedule(net, spec.capacity, name)
+            else -> null
+        }
+    }
+
+    /** Applies optional resource enrichment (schedule, failures, setups) to a station. */
     private fun applyResourceEnrichment(net: StationNetwork, station: SingleQStation, spec: StationSpec) {
         spec.capacitySchedule?.let { sched ->
             require(sched.items.isNotEmpty()) { "capacity schedule for '${spec.name}' must have at least one item" }
@@ -287,20 +302,21 @@ class StationNetworkBuilder(
             for (item in sched.items) {
                 schedule.addItem(capacity = item.capacity, duration = item.duration)
             }
-            station.useCapacitySchedule(schedule)
+            (station.resource as SResourceWithSchedule).useSchedule(schedule)
         }
         spec.failure?.let { f ->
+            val resource = station.resource as SResourceWithFailures
             when (f) {
                 is FailureSpec.TimeBased ->
-                    station.useTimeBasedFailures(f.timeToFailure.asRVariable(), f.timeToRepair.asRVariable())
+                    resource.useTimeBasedFailures(f.timeToFailure.asRVariable(), f.timeToRepair.asRVariable())
                 is FailureSpec.CountBased ->
-                    station.useCountBasedFailures(f.countToFailure.asRVariable(), f.timeToRepair.asRVariable())
+                    resource.useCountBasedFailures(f.countToFailure.asRVariable(), f.timeToRepair.asRVariable())
                 is FailureSpec.OperatingTimeBased ->
-                    station.useOperatingTimeBasedFailures(f.operatingTimeToFailure.asRVariable(), f.timeToRepair.asRVariable())
+                    resource.useOperatingTimeBasedFailures(f.operatingTimeToFailure.asRVariable(), f.timeToRepair.asRVariable())
             }
-            when (f.effect) {
-                FailureEffectSpec.PREEMPT_RESUME -> station.usePreemptResumeEffect()
-                FailureEffectSpec.FINISH_THEN_FAIL -> station.useFinishThenFailEffect()
+            resource.failureEffect = when (f.effect) {
+                FailureEffectSpec.PREEMPT_RESUME -> FailureEffect.PREEMPT_RESUME
+                FailureEffectSpec.FINISH_THEN_FAIL -> FailureEffect.FINISH_THEN_FAIL
             }
         }
         spec.setup?.let { setup ->

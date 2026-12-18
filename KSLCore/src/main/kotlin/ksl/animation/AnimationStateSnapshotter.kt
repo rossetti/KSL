@@ -32,6 +32,7 @@ import ksl.modeling.entity.Conveyor
 import ksl.modeling.entity.ProcessModel
 import ksl.modeling.entity.Resource
 import ksl.modeling.queue.Queue
+import ksl.animation.emitters.station.SResourceAnimationEmitter
 import ksl.modeling.station.SResource
 import ksl.modeling.variable.Counter
 import ksl.modeling.variable.Response
@@ -171,12 +172,7 @@ class AnimationStateSnapshotter(
                 is SResource -> {
                     if (!captureSpec.captures(ElementKind.RESOURCE, element.name)) continue
                     val busyUnits = (element.capacity - element.numAvailableUnits).coerceAtLeast(0)
-                    val state = when {
-                        element.isFailed -> "Failed"
-                        element.isBusy -> "Busy"
-                        element.isIdle -> "Idle"
-                        else -> "Inactive"
-                    }
+                    val state = SResourceAnimationEmitter.stateOf(element)
                     sink.emit(AnimationEvent.ResourceStateChanged(now, element.name, state, busyUnits, element.capacity))
                 }
                 is Queue<*> -> {

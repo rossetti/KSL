@@ -197,14 +197,12 @@ class AnimationCapture(
                     unregisterActions.add { element.removeAllocationListener(emitter) }
                 }
                 is SResource -> {
-                    // Station resource: observe its busy-count response (seize/release) and failures.
+                    // Station resource: observe the responses whose changes are its state changes
+                    // (busy count; capacity and failed state when it has them).
                     val emitter = SResourceAnimationEmitter(element)
-                    val busyResponse = element.numBusyUnits as ModelElement
-                    busyResponse.attachModelElementObserver(emitter)
-                    element.attachResourceFailureListener(emitter)
-                    // SResource has no failure-listener removal; the observer detach below stops
-                    // events, and after detach the restored null sink makes any leftover a no-op.
-                    unregisterActions.add { busyResponse.detachModelElementObserver(emitter) }
+                    val observed = SResourceAnimationEmitter.observedResponses(element)
+                    observed.forEach { it.attachModelElementObserver(emitter) }
+                    unregisterActions.add { observed.forEach { it.detachModelElementObserver(emitter) } }
                 }
                 is StationNetwork -> {
                     val emitter = NetworkAnimationEmitter(element)

@@ -328,6 +328,8 @@ The 1:2 load ratio says the split should be about 2.7/5.3, and staff come in who
         budget(t, e, total = 8.0)
 ```
 
+The two staff pools are `SResourceWithSchedule` resources, the station resource whose capacity can change during a run (its `changeCapacity` is what each lever writes); a plain `SResource` keeps its capacity fixed and so cannot back a capacity lever.
+
 `lever(...)` **returns the lever's identity**, and `budget` names levers rather than targets — which matters because one model element can back several levers. `budget` is "must sum to exactly"; `atMost` is "may sum to at most".
 
 And here is the other kind of neutral. A capacity is a **setting**: a level the model holds. Doing nothing means writing nothing, so the neutral carries a *reader*. That reader is what lets the element answer "where does this lever stand now?" and skip a write that would change nothing — which is what makes the do-nothing arm identical, observation for observation, to the model with no decision element in it.

@@ -19,6 +19,7 @@
 package ksl.examples.general.models.station
 
 import ksl.modeling.entity.CapacitySchedule
+import ksl.modeling.station.SResourceWithSchedule
 import ksl.modeling.station.StationNetwork
 import ksl.modeling.station.StationNetworkCIfc
 import ksl.simulation.Model
@@ -43,12 +44,13 @@ class StationNetworkWithShift(
 
     init {
         val exit = net.sink("Exit")
-        val server = net.singleQStation("Server", ExponentialRV(0.7, 2), nextReceiver = exit)
+        val serverResource = SResourceWithSchedule(net, name = "${net.name}:Server:R")
+        val server = net.singleQStation("Server", ExponentialRV(0.7, 2), nextReceiver = exit, resource = serverResource)
 
         val schedule = CapacitySchedule(this, repeatable = true)
         schedule.addItem(capacity = 1, duration = 480.0)   // on shift
         schedule.addItem(capacity = 0, duration = 480.0)   // off shift
-        server.useCapacitySchedule(schedule)
+        serverResource.useSchedule(schedule)
 
         net.source("Arrivals", ExponentialRV(1.0, 1), firstReceiver = server)
     }

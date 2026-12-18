@@ -99,9 +99,9 @@ private object DecisionTutorialSnippets {
 
     class Clinic(parent: ModelElement, name: String? = null) : ModelElement(parent, name) {
 
-        private val triageStaff = ksl.modeling.station.SResource(
+        private val triageStaff = ksl.modeling.station.SResourceWithSchedule(
             this, capacity = 4, name = "${this.name}:TriageStaff")
-        private val examStaff = ksl.modeling.station.SResource(
+        private val examStaff = ksl.modeling.station.SResourceWithSchedule(
             this, capacity = 4, name = "${this.name}:ExamStaff")
         private val exam = SingleQStationStub(this, "${this.name}:Exam")
         private val triage = SingleQStationStub(this, "${this.name}:Triage")

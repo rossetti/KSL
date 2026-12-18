@@ -18,6 +18,8 @@
 
 package ksl.examples.general.models.station
 
+import ksl.modeling.station.SResourceWithFailuresCIfc
+import ksl.modeling.station.SResourceWithFailures
 import ksl.modeling.station.StationNetwork
 import ksl.modeling.station.StationNetworkCIfc
 import ksl.modeling.station.SingleQStation
@@ -28,8 +30,9 @@ import ksl.utilities.random.rvariable.ExponentialRV
 /**
  *  A single-station model whose server is subject to time-based (calendar-clock)
  *  breakdowns: it fails after an exponential time-to-failure and is down for an
- *  exponential time-to-repair. Failures are finish-then-fail (the in-service job
- *  completes before the server goes down).
+ *  exponential time-to-repair. The server's resource is an [SResourceWithFailures], passed
+ *  to the station. Failures are preempt-resume, the default (the in-service job is
+ *  interrupted and resumes for its remaining time after repair).
  */
 class StationNetworkWithFailures(
     parent: ModelElement,
@@ -41,7 +44,13 @@ class StationNetworkWithFailures(
     val network: StationNetworkCIfc
         get() = net
 
-    private val myServer: SingleQStation = net.singleQStation("Server", ExponentialRV(0.7, 2))
+    private val myServerResource = SResourceWithFailures(net, name = "${net.name}:Server:R")
+
+    private val myServer: SingleQStation = net.singleQStation("Server", ExponentialRV(0.7, 2), resource = myServerResource)
+
+    /** Exposes the server's resource so callers can read its failure and availability statistics. */
+    val serverResource: SResourceWithFailuresCIfc
+        get() = myServerResource
 
     /** Exposes the server so callers can read its failure/availability statistics. */
     val server: ksl.modeling.station.SingleQStationCIfc
@@ -50,7 +59,7 @@ class StationNetworkWithFailures(
     init {
         val exit = net.sink("Exit")
         myServer.nextReceiver(exit)
-        myServer.useTimeBasedFailures(
+        myServerResource.useTimeBasedFailures(
             timeToFailure = ExponentialRV(100.0, 3),
             timeToRepair = ExponentialRV(20.0, 4)
         )
@@ -67,7 +76,7 @@ fun main() {
     model.simulate()
     model.print()
     println()
-    println("Number of failures = ${m.server.resource.numTimesFailed.acrossReplicationStatistic.average}")
-    println("Failed fraction    = ${m.server.resource.failedStateProportion.acrossReplicationStatistic.average}")
-    println("Utilization        = ${m.server.resource.utilization.acrossReplicationStatistic.average}")
+    println("Number of failures = ${m.serverResource.numTimesFailed.acrossReplicationStatistic.average}")
+    println("Failed fraction    = ${m.serverResource.failedStateProportion.acrossReplicationStatistic.average}")
+    println("Utilization        = ${m.serverResource.utilization.acrossReplicationStatistic.average}")
 }

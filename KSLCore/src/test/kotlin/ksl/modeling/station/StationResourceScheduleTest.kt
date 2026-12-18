@@ -8,8 +8,7 @@ import org.junit.jupiter.api.TestInstance
 import ksl.utilities.random.rvariable.ConstantRV
 
 /**
- * Phase-2 (slice 1) tests for capacity schedules driving a station resource
- * through the [StationResourceIfc] seam. Deterministic constant service and
+ * Tests for capacity schedules driving a station's [SResourceWithSchedule]. Deterministic constant service and
  * spaced arrivals make the off-shift / on-shift behavior exactly checkable.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -20,11 +19,12 @@ class StationResourceScheduleTest {
         val m = Model("Shift1", autoCSVReports = false)
         val net = StationNetwork(m, "Net")
         val exit = net.sink("Exit")
-        val server = net.singleQStation("Server", ConstantRV(1.0), nextReceiver = exit)
+        val serverR = SResourceWithSchedule(net, name = "${net.name}:Server:R")
+        val server = net.singleQStation("Server", ConstantRV(1.0), nextReceiver = exit, resource = serverR)
         val schedule = CapacitySchedule(m)
         schedule.addItem(capacity = 0, duration = 5.0)     // [0,5): off
         schedule.addItem(capacity = 1, duration = 995.0)   // [5, ...): on, capacity 1
-        server.useCapacitySchedule(schedule)
+        serverR.useSchedule(schedule)
         // arrivals at t = 1, 2, 3 — all during the off period, so all wait
         net.source("Arrivals", ConstantRV(1.0), firstReceiver = server, maxArrivals = 3)
         m.numberOfReplications = 1
@@ -41,11 +41,12 @@ class StationResourceScheduleTest {
         val m = Model("Shift2", autoCSVReports = false)
         val net = StationNetwork(m, "Net")
         val exit = net.sink("Exit")
-        val server = net.singleQStation("Server", ConstantRV(1.0), capacity = 2, nextReceiver = exit)
+        val serverR = SResourceWithSchedule(net, capacity = 2, name = "${net.name}:Server:R")
+        val server = net.singleQStation("Server", ConstantRV(1.0), nextReceiver = exit, resource = serverR)
         val schedule = CapacitySchedule(m)
         schedule.addItem(capacity = 0, duration = 5.0)     // [0,5): off
         schedule.addItem(capacity = 2, duration = 995.0)   // [5, ...): on, capacity 2
-        server.useCapacitySchedule(schedule)
+        serverR.useSchedule(schedule)
         net.source("Arrivals", ConstantRV(1.0), firstReceiver = server, maxArrivals = 3)
         m.numberOfReplications = 1
         m.lengthOfReplication = 50.0

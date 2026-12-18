@@ -5310,8 +5310,14 @@ public final class ksl/animation/emitters/station/NetworkAnimationEmitter : ksl/
 }
 
 public final class ksl/animation/emitters/station/SResourceAnimationEmitter : ksl/observers/ModelElementObserver, ksl/modeling/station/ResourceFailureListenerIfc {
+	public static final field Companion Lksl/animation/emitters/station/SResourceAnimationEmitter$Companion;
 	public fun <init> (Lksl/modeling/station/SResource;)V
 	public fun resourceFailed (Lksl/modeling/station/StationResourceIfc;)V
+}
+
+public final class ksl/animation/emitters/station/SResourceAnimationEmitter$Companion {
+	public final fun observedResponses (Lksl/modeling/station/SResource;)Ljava/util/List;
+	public final fun stateOf (Lksl/modeling/station/SResource;)Ljava/lang/String;
 }
 
 public final class ksl/animation/emitters/station/StationAnimationEmitter : ksl/modeling/station/StationObserverIfc {
@@ -15879,6 +15885,10 @@ public final class ksl/modeling/station/NetworkBuilder {
 	public static synthetic fun release$default (Lksl/modeling/station/NetworkBuilder;Ljava/lang/String;Lksl/modeling/station/SResource;Lksl/modeling/station/QObjectReceiverIfc;ILjava/lang/Object;)Lksl/modeling/station/ReleaseStation;
 	public final fun resource (Ljava/lang/String;I)Lksl/modeling/station/SResource;
 	public static synthetic fun resource$default (Lksl/modeling/station/NetworkBuilder;Ljava/lang/String;IILjava/lang/Object;)Lksl/modeling/station/SResource;
+	public final fun resourceWithFailures (Ljava/lang/String;I)Lksl/modeling/station/SResourceWithFailures;
+	public static synthetic fun resourceWithFailures$default (Lksl/modeling/station/NetworkBuilder;Ljava/lang/String;IILjava/lang/Object;)Lksl/modeling/station/SResourceWithFailures;
+	public final fun resourceWithSchedule (Ljava/lang/String;I)Lksl/modeling/station/SResourceWithSchedule;
+	public static synthetic fun resourceWithSchedule$default (Lksl/modeling/station/NetworkBuilder;Ljava/lang/String;IILjava/lang/Object;)Lksl/modeling/station/SResourceWithSchedule;
 	public final fun route (Ljava/lang/String;[Lksl/modeling/station/QObjectReceiverIfc;)Lksl/modeling/station/Route;
 	public final fun routeByChance (Lksl/modeling/station/Station;[Lkotlin/Pair;I)V
 	public static synthetic fun routeByChance$default (Lksl/modeling/station/NetworkBuilder;Lksl/modeling/station/Station;[Lkotlin/Pair;IILjava/lang/Object;)V
@@ -15897,8 +15907,8 @@ public final class ksl/modeling/station/NetworkBuilder {
 	public final fun sink (Ljava/lang/String;)Lksl/modeling/station/SinkStation;
 	public final fun source (Ljava/lang/String;Lksl/utilities/random/rvariable/RVariableIfc;Lksl/modeling/station/QObjectReceiverIfc;Lksl/utilities/random/rvariable/RVariableIfc;JLksl/modeling/station/QObjectClass;Lkotlin/jvm/functions/Function1;)Lksl/modeling/station/SourceStation;
 	public static synthetic fun source$default (Lksl/modeling/station/NetworkBuilder;Ljava/lang/String;Lksl/utilities/random/rvariable/RVariableIfc;Lksl/modeling/station/QObjectReceiverIfc;Lksl/utilities/random/rvariable/RVariableIfc;JLksl/modeling/station/QObjectClass;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lksl/modeling/station/SourceStation;
-	public final fun station (Ljava/lang/String;Lksl/utilities/random/rvariable/RVariableIfc;ILksl/modeling/station/QObjectReceiverIfc;)Lksl/modeling/station/SingleQStation;
-	public static synthetic fun station$default (Lksl/modeling/station/NetworkBuilder;Ljava/lang/String;Lksl/utilities/random/rvariable/RVariableIfc;ILksl/modeling/station/QObjectReceiverIfc;ILjava/lang/Object;)Lksl/modeling/station/SingleQStation;
+	public final fun station (Ljava/lang/String;Lksl/utilities/random/rvariable/RVariableIfc;Ljava/lang/Integer;Lksl/modeling/station/QObjectReceiverIfc;Lksl/modeling/station/SResource;)Lksl/modeling/station/SingleQStation;
+	public static synthetic fun station$default (Lksl/modeling/station/NetworkBuilder;Ljava/lang/String;Lksl/utilities/random/rvariable/RVariableIfc;Ljava/lang/Integer;Lksl/modeling/station/QObjectReceiverIfc;Lksl/modeling/station/SResource;ILjava/lang/Object;)Lksl/modeling/station/SingleQStation;
 }
 
 public final class ksl/modeling/station/NetworkBuilder$ConditionBuilder {
@@ -16089,59 +16099,45 @@ public abstract interface class ksl/modeling/station/RoutingOutletsIfc {
 	public abstract fun outlets ()Ljava/util/List;
 }
 
-public final class ksl/modeling/station/SResource : ksl/simulation/ModelElement, ksl/modeling/station/StationResourceIfc {
+public class ksl/modeling/station/SResource : ksl/simulation/ModelElement, ksl/modeling/station/StationResourceIfc {
 	public fun <init> (Lksl/simulation/ModelElement;ILjava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;ILjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun attachResourceFailureListener (Lksl/modeling/station/ResourceFailureListenerIfc;)V
 	public fun attachUnitsAvailableListener (Lksl/modeling/station/UnitsAvailableListenerIfc;)V
-	public fun changeCapacity (I)V
-	public fun getBusyStateProportion ()Lksl/modeling/variable/TWResponseCIfc;
 	public fun getCapacity ()I
-	public fun getCapacityResponse ()Lksl/modeling/variable/TWResponseCIfc;
-	public fun getFailedStateProportion ()Lksl/modeling/variable/TWResponseCIfc;
-	public final fun getFailureEffect ()Lksl/modeling/station/FailureEffect;
 	public fun getHasAvailableUnits ()Z
-	public fun getIdleStateProportion ()Lksl/modeling/variable/TWResponseCIfc;
-	public fun getInactiveStateProportion ()Lksl/modeling/variable/TWResponseCIfc;
 	public fun getInitialCapacity ()I
+	protected final fun getMyCapacity ()I
+	protected final fun getMyNumBusy ()Lksl/modeling/variable/TWResponse;
 	public fun getNumAvailableUnits ()I
 	public fun getNumBusyUnits ()Lksl/modeling/variable/TWResponseCIfc;
-	public fun getNumTimesFailed ()Lksl/modeling/variable/CounterCIfc;
 	public fun getNumTimesReleased ()I
 	public fun getNumTimesSeized ()I
 	public final fun getSeizeCounter ()Lksl/modeling/variable/CounterCIfc;
 	public fun getUtilization ()Lksl/modeling/variable/TWResponseCIfc;
+	protected fun initialize ()V
 	public fun isBusy ()Z
-	public fun isFailed ()Z
 	public fun isIdle ()Z
+	protected final fun notifyUnitsAvailable ()V
+	protected final fun refreshUtilization ()V
 	public fun release (I)V
+	protected fun resourceStateChanged ()V
 	public fun seize (I)V
-	public final fun setFailureEffect (Lksl/modeling/station/FailureEffect;)V
+	protected fun serviceCompleted ()V
 	public fun setInitialCapacity (I)V
+	protected final fun setMyCapacity (I)V
 	public fun toString ()Ljava/lang/String;
-	public final fun useCountBasedFailures (Lksl/utilities/GetValueIfc;Lksl/utilities/random/rvariable/RVariableIfc;)V
-	public final fun useOperatingTimeBasedFailures (Lksl/utilities/random/rvariable/RVariableIfc;Lksl/utilities/random/rvariable/RVariableIfc;)V
-	public fun useSchedule (Lksl/modeling/entity/CapacitySchedule;)V
-	public final fun useTimeBasedFailures (Lksl/utilities/random/rvariable/RVariableIfc;Lksl/utilities/random/rvariable/RVariableIfc;)V
 }
 
 public abstract interface class ksl/modeling/station/SResourceCIfc {
-	public abstract fun getBusyStateProportion ()Lksl/modeling/variable/TWResponseCIfc;
 	public abstract fun getCapacity ()I
-	public abstract fun getCapacityResponse ()Lksl/modeling/variable/TWResponseCIfc;
-	public abstract fun getFailedStateProportion ()Lksl/modeling/variable/TWResponseCIfc;
 	public abstract fun getHasAvailableUnits ()Z
-	public abstract fun getIdleStateProportion ()Lksl/modeling/variable/TWResponseCIfc;
-	public abstract fun getInactiveStateProportion ()Lksl/modeling/variable/TWResponseCIfc;
 	public abstract fun getInitialCapacity ()I
 	public abstract fun getNumAvailableUnits ()I
 	public abstract fun getNumBusyUnits ()Lksl/modeling/variable/TWResponseCIfc;
-	public abstract fun getNumTimesFailed ()Lksl/modeling/variable/CounterCIfc;
 	public abstract fun getNumTimesReleased ()I
 	public abstract fun getNumTimesSeized ()I
 	public abstract fun getUtilization ()Lksl/modeling/variable/TWResponseCIfc;
 	public abstract fun isBusy ()Z
-	public abstract fun isFailed ()Z
 	public abstract fun isIdle ()Z
 	public abstract fun setInitialCapacity (I)V
 }
@@ -16171,6 +16167,53 @@ public abstract interface class ksl/modeling/station/SResourcePoolCIfc {
 	public abstract fun getNumBusyUnits ()Lksl/modeling/variable/TWResponseCIfc;
 	public abstract fun getNumTimesSeized ()I
 	public abstract fun getUtilization ()Lksl/modeling/variable/TWResponseCIfc;
+}
+
+public final class ksl/modeling/station/SResourceWithFailures : ksl/modeling/station/SResourceWithSchedule, ksl/modeling/station/SResourceWithFailuresCIfc {
+	public fun <init> (Lksl/simulation/ModelElement;ILjava/lang/String;)V
+	public synthetic fun <init> (Lksl/simulation/ModelElement;ILjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun attachResourceFailureListener (Lksl/modeling/station/ResourceFailureListenerIfc;)V
+	public fun getFailedStateProportion ()Lksl/modeling/variable/TWResponseCIfc;
+	public fun getFailureEffect ()Lksl/modeling/station/FailureEffect;
+	public final fun getHasFailureClock ()Z
+	public fun getNumAvailableUnits ()I
+	public fun getNumTimesFailed ()Lksl/modeling/variable/CounterCIfc;
+	public final fun getPreemptsWorkInService ()Z
+	public fun isFailed ()Z
+	public fun setFailureEffect (Lksl/modeling/station/FailureEffect;)V
+	public final fun useCountBasedFailures (Lksl/utilities/GetValueIfc;Lksl/utilities/random/rvariable/RVariableIfc;)V
+	public final fun useOperatingTimeBasedFailures (Lksl/utilities/random/rvariable/RVariableIfc;Lksl/utilities/random/rvariable/RVariableIfc;)V
+	public final fun useTimeBasedFailures (Lksl/utilities/random/rvariable/RVariableIfc;Lksl/utilities/random/rvariable/RVariableIfc;)V
+}
+
+public abstract interface class ksl/modeling/station/SResourceWithFailuresCIfc : ksl/modeling/station/SResourceWithScheduleCIfc {
+	public abstract fun getFailedStateProportion ()Lksl/modeling/variable/TWResponseCIfc;
+	public abstract fun getFailureEffect ()Lksl/modeling/station/FailureEffect;
+	public abstract fun getNumTimesFailed ()Lksl/modeling/variable/CounterCIfc;
+	public abstract fun isFailed ()Z
+}
+
+public class ksl/modeling/station/SResourceWithSchedule : ksl/modeling/station/SResource, ksl/modeling/station/SResourceWithScheduleCIfc {
+	public fun <init> (Lksl/simulation/ModelElement;ILjava/lang/String;)V
+	public synthetic fun <init> (Lksl/simulation/ModelElement;ILjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun changeCapacity (I)V
+	public fun getBusyStateProportion ()Lksl/modeling/variable/TWResponseCIfc;
+	public fun getCapacityResponse ()Lksl/modeling/variable/TWResponseCIfc;
+	public fun getIdleStateProportion ()Lksl/modeling/variable/TWResponseCIfc;
+	public fun getInactiveStateProportion ()Lksl/modeling/variable/TWResponseCIfc;
+	protected fun initialize ()V
+	protected fun isDown ()Z
+	public final fun isInactive ()Z
+	protected fun resourceStateChanged ()V
+	protected fun updateStateIndicators ()V
+	public final fun useSchedule (Lksl/modeling/entity/CapacitySchedule;)V
+}
+
+public abstract interface class ksl/modeling/station/SResourceWithScheduleCIfc : ksl/modeling/station/SResourceCIfc {
+	public abstract fun getBusyStateProportion ()Lksl/modeling/variable/TWResponseCIfc;
+	public abstract fun getCapacityResponse ()Lksl/modeling/variable/TWResponseCIfc;
+	public abstract fun getIdleStateProportion ()Lksl/modeling/variable/TWResponseCIfc;
+	public abstract fun getInactiveStateProportion ()Lksl/modeling/variable/TWResponseCIfc;
 }
 
 public final class ksl/modeling/station/SeizeStation : ksl/simulation/ModelElement, ksl/modeling/station/QObjectReceiverIfc, ksl/modeling/station/RoutingOutletsIfc, ksl/modeling/station/SeizeStationCIfc {
@@ -16259,12 +16302,6 @@ public class ksl/modeling/station/SingleQStation : ksl/modeling/station/Station,
 	public final fun setRenegeTime (Lksl/utilities/GetValueIfc;)V
 	public final fun setSetupTimeRule (Lksl/modeling/station/SetupTimeIfc;)V
 	public final fun setUseQObjectForActivityTime (Z)V
-	public final fun useCapacitySchedule (Lksl/modeling/entity/CapacitySchedule;)V
-	public final fun useCountBasedFailures (Lksl/utilities/random/rvariable/RVariableIfc;Lksl/utilities/random/rvariable/RVariableIfc;)V
-	public final fun useFinishThenFailEffect ()V
-	public final fun useOperatingTimeBasedFailures (Lksl/utilities/random/rvariable/RVariableIfc;Lksl/utilities/random/rvariable/RVariableIfc;)V
-	public final fun usePreemptResumeEffect ()V
-	public final fun useTimeBasedFailures (Lksl/utilities/random/rvariable/RVariableIfc;Lksl/utilities/random/rvariable/RVariableIfc;)V
 }
 
 public abstract interface class ksl/modeling/station/SingleQStationCIfc : ksl/modeling/station/ActivityStationCIfc {
@@ -16390,8 +16427,8 @@ public final class ksl/modeling/station/StationNetwork : ksl/simulation/ModelEle
 	public static synthetic fun seizeStation$default (Lksl/modeling/station/StationNetwork;Ljava/lang/String;Lksl/modeling/station/SResource;ILksl/modeling/station/QObjectReceiverIfc;ILjava/lang/Object;)Lksl/modeling/station/SeizeStation;
 	public final fun separateStation (Ljava/lang/String;Lksl/modeling/station/QObjectReceiverIfc;)Lksl/modeling/station/SeparateStation;
 	public static synthetic fun separateStation$default (Lksl/modeling/station/StationNetwork;Ljava/lang/String;Lksl/modeling/station/QObjectReceiverIfc;ILjava/lang/Object;)Lksl/modeling/station/SeparateStation;
-	public final fun singleQStation (Ljava/lang/String;Lksl/utilities/random/rvariable/RVariableIfc;ILksl/modeling/station/QObjectReceiverIfc;)Lksl/modeling/station/SingleQStation;
-	public static synthetic fun singleQStation$default (Lksl/modeling/station/StationNetwork;Ljava/lang/String;Lksl/utilities/random/rvariable/RVariableIfc;ILksl/modeling/station/QObjectReceiverIfc;ILjava/lang/Object;)Lksl/modeling/station/SingleQStation;
+	public final fun singleQStation (Ljava/lang/String;Lksl/utilities/random/rvariable/RVariableIfc;Ljava/lang/Integer;Lksl/modeling/station/QObjectReceiverIfc;Lksl/modeling/station/SResource;)Lksl/modeling/station/SingleQStation;
+	public static synthetic fun singleQStation$default (Lksl/modeling/station/StationNetwork;Ljava/lang/String;Lksl/utilities/random/rvariable/RVariableIfc;Ljava/lang/Integer;Lksl/modeling/station/QObjectReceiverIfc;Lksl/modeling/station/SResource;ILjava/lang/Object;)Lksl/modeling/station/SingleQStation;
 	public final fun sink (Ljava/lang/String;)Lksl/modeling/station/SinkStation;
 	public final fun source (Ljava/lang/String;Lksl/utilities/random/rvariable/RVariableIfc;Lksl/modeling/station/QObjectReceiverIfc;Lksl/utilities/random/rvariable/RVariableIfc;JLksl/modeling/station/QObjectClass;Lkotlin/jvm/functions/Function1;)Lksl/modeling/station/SourceStation;
 	public static synthetic fun source$default (Lksl/modeling/station/StationNetwork;Ljava/lang/String;Lksl/utilities/random/rvariable/RVariableIfc;Lksl/modeling/station/QObjectReceiverIfc;Lksl/utilities/random/rvariable/RVariableIfc;JLksl/modeling/station/QObjectClass;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lksl/modeling/station/SourceStation;
@@ -16431,12 +16468,10 @@ public final class ksl/modeling/station/StationObserverIfc$DefaultImpls {
 
 public abstract interface class ksl/modeling/station/StationResourceIfc : ksl/modeling/station/SResourceCIfc {
 	public abstract fun attachUnitsAvailableListener (Lksl/modeling/station/UnitsAvailableListenerIfc;)V
-	public abstract fun changeCapacity (I)V
 	public abstract fun release (I)V
 	public static synthetic fun release$default (Lksl/modeling/station/StationResourceIfc;IILjava/lang/Object;)V
 	public abstract fun seize (I)V
 	public static synthetic fun seize$default (Lksl/modeling/station/StationResourceIfc;IILjava/lang/Object;)V
-	public abstract fun useSchedule (Lksl/modeling/entity/CapacitySchedule;)V
 }
 
 public final class ksl/modeling/station/StationResourceIfc$DefaultImpls {

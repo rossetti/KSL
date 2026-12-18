@@ -343,19 +343,23 @@ the network releases them in FIFO order per resource.
 
 ### ...add a shift / capacity schedule
 
-A station with a built-in capacity (`SingleQStation`) can follow a
-repeating `CapacitySchedule`. The schedule lives under your model
-element and the station subscribes:
+A station's resource keeps its capacity for the whole run unless it is
+an `SResourceWithSchedule`, the resource whose capacity can change:
+set directly with `changeCapacity` (for example, by a decision lever),
+or driven by a repeating `CapacitySchedule`. Make one and pass it to
+the station; the schedule lives under your model element and the
+resource subscribes:
 
 ```kotlin
 val net = StationNetwork(parent, "Shift")
 val exit = net.sink("Exit")
-val server = net.singleQStation("Server", ExponentialRV(0.7, 2), nextReceiver = exit)
+val serverResource = SResourceWithSchedule(net, name = "${net.name}:Server:R")
+val server = net.singleQStation("Server", ExponentialRV(0.7, 2), nextReceiver = exit, resource = serverResource)
 
 val schedule = CapacitySchedule(parent, repeatable = true)
 schedule.addItem(capacity = 1, duration = 480.0)   // on shift
 schedule.addItem(capacity = 0, duration = 480.0)   // off shift
-server.useCapacitySchedule(schedule)
+serverResource.useSchedule(schedule)
 
 net.source("Arrivals", ExponentialRV(1.0, 1), firstReceiver = server)
 ```
@@ -376,32 +380,52 @@ CapacityScheduleSpec(
 Off-shift behaviour follows the IGNORE rule: in-service jobs finish
 before the resource drops to zero.
 
+Besides the number busy, utilization and seize count that every
+station resource reports, an `SResourceWithSchedule` reports its
+`Capacity` and the fraction of time it spends idle, busy and inactive
+(`IdleState`, `BusyState`, `InactiveState`; inactive is off shift with
+nothing in service). In the DSL, `resourceWithSchedule("Server")` makes
+one named for the station, to pass as `station(..., resource = ...)`.
+A TOML station with a capacity schedule gets one automatically.
+
 ### ...add resource failures
 
-Three failure clocks ship: calendar-time (always running),
-operating-time (advances only when busy), and finish-then-fail vs.
-preempt-resume effects. The DSL/programmatic call is on
-`SingleQStation`:
+A station's resource fails only if it is an `SResourceWithFailures`,
+which can also follow a capacity schedule. Three failure clocks ship:
+calendar time (`useTimeBasedFailures`, always running), a count of
+completed services (`useCountBasedFailures`), and operating time
+(`useOperatingTimeBasedFailures`, advancing only while busy and on
+shift). Its `failureEffect` says what a failure does to work in
+service: `PREEMPT_RESUME`, the default, interrupts it and resumes it
+for its remaining time after repair; `FINISH_THEN_FAIL` lets it finish
+first. Make one and pass it to the station:
 
 ```kotlin
-server.useTimeBasedFailures(
+val serverResource = SResourceWithFailures(net, name = "${net.name}:Server:R")
+serverResource.useTimeBasedFailures(
     timeToFailure = ExponentialRV(100.0, 3),
     timeToRepair = ExponentialRV(20.0, 4),
 )
+val server = net.singleQStation("Server", ExponentialRV(0.7, 2), resource = serverResource)
 ```
 
-After simulation, the server's resource exposes the usual responses:
+Besides the responses of a resource with a schedule, it reports
+`NumFailures` and `FailedState`, the fraction of time it is down:
 
 ```kotlin
-val failedFraction = server.resource.failedStateProportion.acrossReplicationStatistic.average
-val numFailures   = server.resource.numTimesFailed.acrossReplicationStatistic.average
-val utilization   = server.resource.utilization.acrossReplicationStatistic.average
+val failedFraction = serverResource.failedStateProportion.acrossReplicationStatistic.average
+val numFailures   = serverResource.numTimesFailed.acrossReplicationStatistic.average
+val utilization   = serverResource.utilization.acrossReplicationStatistic.average
 ```
+
+In the DSL, `resourceWithFailures("Server")` makes one named for the
+station.
 
 In TOML, the same shape is `StationSpec.failure = FailureSpec.*` (the
 sealed class has variants for calendar-time and usage-based failures,
 each with a `FailureEffectSpec` of `PREEMPT_RESUME` or
-`FINISH_THEN_FAIL`).
+`FINISH_THEN_FAIL`); the station then gets an `SResourceWithFailures`
+automatically.
 
 ### ...model non-homogeneous arrivals
 
@@ -523,7 +547,9 @@ for (className in net.classNames) {
 
 Each station exposes its own queue, resource (where applicable),
 `numInStation`, and `stationTime` responses. Resources expose
-`utilization`, `failedStateProportion`, `numTimesFailed`, and so on.
+`utilization` and `numBusyUnits`; one with a schedule adds its
+capacity and state fractions, and one that can fail adds
+`failedStateProportion` and `numTimesFailed`.
 The half-width summary
 (`model.simulationReporter.printHalfWidthSummaryReport()`) lists every
 response in the model — useful for sanity-checking; reach for the
@@ -594,7 +620,10 @@ Dokka pages.
 
 **Resources**
 
-- `SResource` — a homogeneous resource with `capacity`.
+- `SResource` — a homogeneous resource with a fixed `capacity`.
+- `SResourceWithSchedule` — an `SResource` whose capacity can change
+  during a run (`changeCapacity`, `useSchedule`).
+- `SResourceWithFailures` — an `SResourceWithSchedule` that can fail.
 - `SResourcePool` — a named pool of one or more `SResource`s.
 - `Allocation` — outstanding seize token (carried by `QObject`).
 - `CapacitySchedule` (from `ksl.modeling.entity`) and
@@ -635,6 +664,14 @@ Dokka pages.
 - **`useTimeBasedFailures` is calendar-clock** — it runs whether the
   server is busy or idle. For "usage-based" failures (clock runs only
   during service), use the usage-based failure spec / API.
+- **Only an `SResourceWithFailures` fails, and only an
+  `SResourceWithSchedule` changes capacity.** A station makes a plain
+  `SResource` for itself unless you pass it one of these.
+- **A resource held through `SeizeStation` must finish, then fail.**
+  Only a `SingleQStation` can interrupt its own work in service, so a
+  run with a seize station on an `SResourceWithFailures` whose
+  `failureEffect` is the default `PREEMPT_RESUME` stops with an error
+  at its start. Set `FINISH_THEN_FAIL` (check `preemptsWorkInService`).
 - **NHPP rate functions must be non-negative and have a finite
   supremum.** The framework uses thinning against `max(rates)`; an
   unbounded rate function will not work.

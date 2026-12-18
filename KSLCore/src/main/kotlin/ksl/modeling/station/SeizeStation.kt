@@ -49,6 +49,10 @@ interface SeizeStationCIfc {
  *  and reacts to the resource's availability event in registration order
  *  (first-come tie-break).
  *
+ *  A resource that can fail must use the finish-then-fail effect: a run that starts with a
+ *  seize station on a resource whose failures preempt its work in service throws an
+ *  [IllegalStateException] (check `SResourceWithFailures.preemptsWorkInService` first).
+ *
  *  Construct via [StationNetwork.seizeStation] or the builder DSL.
  */
 class SeizeStation internal constructor(
@@ -67,6 +71,14 @@ class SeizeStation internal constructor(
     }
 
     private var myNextReceiver: QObjectReceiverIfc = nextReceiver
+
+    override fun initialize() {
+        // work held through this station cannot be interrupted, so a failure must not try to
+        check(!(resource is SResourceWithFailures && resource.preemptsWorkInService)) {
+            "SeizeStation $name: resource ${resource.name} fails with the preempt-resume effect, which this " +
+                "station cannot apply to the entities holding it; set its failureEffect to FINISH_THEN_FAIL."
+        }
+    }
 
     /** Sets the receiver of entities that have just seized the resource. */
     fun nextReceiver(receiver: QObjectReceiverIfc) {

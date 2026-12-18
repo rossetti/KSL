@@ -20,7 +20,6 @@ package ksl.modeling.station
 
 import ksl.controls.ControlType
 import ksl.controls.KSLControl
-import ksl.modeling.entity.CapacitySchedule
 import ksl.modeling.queue.Queue
 import ksl.modeling.queue.QueueCIfc
 import ksl.modeling.variable.*
@@ -46,7 +45,10 @@ import ksl.utilities.random.rvariable.RVariableIfc
  *  @param parent the model element serving as this element's parent
  *  @param activityTime the processing time at the station. The default is a 0.0 delay.
  *  @param resource the resource to use at the station. The default of null will cause
- *  a resource of capacity 1 to be created and used at the station
+ *  a simple resource of capacity 1 to be created and used at the station. Pass an
+ *  [SResourceWithSchedule] for a capacity that changes during the run, or an
+ *  [SResourceWithFailures] for a resource that can fail; the station then preempts its
+ *  work in service when the resource fails under preempt-resume.
  *  @param nextReceiver the receiving location that will receive the processed qObjects
  *  once the processing has been completed. A default of NotImplementedReceiver, indicates that there is no
  *  receiver implemented. If no receiver is present, there will be a run-time error.
@@ -177,27 +179,19 @@ open class SingleQStation @JvmOverloads constructor(
         // When the resource gains units (e.g., a capacity increase from a schedule
         // or after a repair), resume any preempted jobs and serve the waiting queue.
         myResource.attachUnitsAvailableListener { serveWaitingCustomers() }
-        // When the resource fails under preempt-resume, interrupt in-service work.
-        myResource.attachResourceFailureListener { preemptInService() }
-    }
-
-    /** Sets the failure effect to preempt-resume (the default). */
-    fun usePreemptResumeEffect() {
-        myResource.failureEffect = FailureEffect.PREEMPT_RESUME
-    }
-
-    /** Sets the failure effect to finish-then-fail (in-service work completes first). */
-    fun useFinishThenFailEffect() {
-        myResource.failureEffect = FailureEffect.FINISH_THEN_FAIL
+        // When a resource that can fail fails under preempt-resume, interrupt in-service work.
+        (myResource as? SResourceWithFailures)?.attachResourceFailureListener { preemptInService() }
     }
 
     /**
      *  Preempts all in-service jobs: cancels each scheduled completion, banks the
      *  remaining service time, and frees the unit (without counting a completion).
-     *  Resumption occurs after repair via [serveWaitingCustomers].
+     *  Resumption occurs after repair via [serveWaitingCustomers]. Called only for a
+     *  resource that can fail.
      */
     private fun preemptInService() {
         if (myInService.isEmpty()) return
+        val failing = myResource as SResourceWithFailures
         val now = time
         for ((job, slot) in myInService.toList()) {
             if (slot.event.isScheduled) {
@@ -205,7 +199,7 @@ open class SingleQStation @JvmOverloads constructor(
             }
             val remaining = (slot.endTime - now).coerceAtLeast(0.0)
             myPreempted.addLast(PreemptedJob(job, remaining))
-            myResource.preemptRelease()
+            failing.preemptRelease()
         }
         myInService.clear()
     }
@@ -218,43 +212,6 @@ open class SingleQStation @JvmOverloads constructor(
             val event = schedule(this::endOfProcessing, pj.remaining, pj.qObject)
             myInService[pj.qObject] = ServiceSlot(event, time + pj.remaining)
         }
-    }
-
-    /**
-     *  Drives this station's resource capacity from a [CapacitySchedule], enabling
-     *  shift/availability modeling. Decreases use IGNORE-rule semantics (in-service
-     *  units are not interrupted); increases immediately serve the waiting queue.
-     */
-    fun useCapacitySchedule(schedule: CapacitySchedule) {
-        myResource.useSchedule(schedule)
-    }
-
-    /**
-     *  Configures time-based (calendar-clock) failures for this station's resource:
-     *  time-to-failure and time-to-repair are sampled from the supplied random
-     *  variables. Failures are finish-then-fail and take the whole resource down.
-     */
-    fun useTimeBasedFailures(timeToFailure: RVariableIfc, timeToRepair: RVariableIfc) {
-        myResource.useTimeBasedFailures(timeToFailure, timeToRepair)
-    }
-
-    /**
-     *  Configures usage (count) based failures for this station's resource: the
-     *  resource fails after a sampled number of completed services, then is down
-     *  for a sampled repair time. Failures are finish-then-fail and full-down.
-     */
-    fun useCountBasedFailures(countToFailure: RVariableIfc, timeToRepair: RVariableIfc) {
-        myResource.useCountBasedFailures(countToFailure, timeToRepair)
-    }
-
-    /**
-     *  Configures operating-time (usage) based failures for this station's resource:
-     *  the resource fails after a sampled amount of accumulated *busy* time and is
-     *  down for a sampled repair time. The operating clock pauses while the station
-     *  is idle, off-shift, or failed.
-     */
-    fun useOperatingTimeBasedFailures(operatingTimeToFailure: RVariableIfc, timeToRepair: RVariableIfc) {
-        myResource.useOperatingTimeBasedFailures(operatingTimeToFailure, timeToRepair)
     }
 
     /**

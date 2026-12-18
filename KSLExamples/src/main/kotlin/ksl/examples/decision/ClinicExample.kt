@@ -5,7 +5,7 @@ import ksl.modeling.decision.descriptor.DecisionSurfaceDescriptor
 import ksl.modeling.decision.descriptor.RewardSense
 import ksl.modeling.decision.descriptor.SumEquals
 import ksl.modeling.station.QObjectReceiverIfc
-import ksl.modeling.station.SResource
+import ksl.modeling.station.SResourceWithSchedule
 import ksl.modeling.station.SingleQStation
 import ksl.modeling.station.StationNetwork
 import ksl.simulation.Model
@@ -45,8 +45,8 @@ class ClinicSubsystem(
     name: String? = null
 ) : ModelElement(parent, name) {
 
-    private val triageStaff = SResource(this, capacity = 4, name = "${this.name}:TriageStaff")
-    private val examStaff   = SResource(this, capacity = 4, name = "${this.name}:ExamStaff")
+    private val triageStaff = SResourceWithSchedule(this, capacity = 4, name = "${this.name}:TriageStaff")
+    private val examStaff   = SResourceWithSchedule(this, capacity = 4, name = "${this.name}:ExamStaff")
 
     // exam is declared first: SingleQStation takes its successor as a constructor parameter.
     private val exam = SingleQStation(
