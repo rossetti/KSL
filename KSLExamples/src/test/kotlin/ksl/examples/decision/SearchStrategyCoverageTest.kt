@@ -100,8 +100,8 @@ class SearchStrategyCoverageTest {
         var observed = Double.NaN
 
         val clinic = object : ModelElement(model, "Clinic") {
-            private val a = ksl.modeling.station.SResource(this, capacity = 4, name = "A")
-            private val b = ksl.modeling.station.SResource(this, capacity = 4, name = "B")
+            private val a = ksl.modeling.station.SResourceWithSchedule(this, capacity = 4, name = "A")
+            private val b = ksl.modeling.station.SResourceWithSchedule(this, capacity = 4, name = "B")
             private val sB = ksl.modeling.station.SingleQStation(
                 this, ksl.utilities.random.rvariable.ExponentialRV(12.0, streamNum = 2),
                 resource = b, nextReceiver = exit, name = "SB")

@@ -19,6 +19,7 @@
 package ksl.examples.general.models.station
 
 import ksl.modeling.entity.CapacitySchedule
+import ksl.modeling.station.SResourceWithSchedule
 import ksl.modeling.station.ByTypeRouter
 import ksl.modeling.station.QObjectClass
 import ksl.modeling.station.ShortestQueueRouter
@@ -43,9 +44,9 @@ import ksl.utilities.random.rvariable.div
  *  walking delays between locations driven by a sampled walking speed.
  *
  *  The framework changes that unblocked this model:
- *  - [NHPPSource] (gap 6, Phase 0/4 extension)
+ *  - [NHPPSource]
  *  - [ActivityStationSpec] in the DTO for pure delays (gap 8)
- *  - Capacity schedules on `SingleQStation` (Phase 2)
+ *  - Capacity schedules on the recruiters' `SResourceWithSchedule` resources
  *
  *  ## Simplifications from the legacy chapter-7 model
  *  - **Door-closing dynamics omitted.** The legacy has an `isClosed` flag set
@@ -107,23 +108,25 @@ class StemFairEnhancedStation(
         )
 
         // recruiters -- SingleQStations with capacity schedules
+        val jhBuntStaff = SResourceWithSchedule(net, capacity = 3, name = "${net.name}:JHBuntRecruiters:R")
         val jhBunt = net.singleQStation(
-            "JHBuntRecruiters", ExponentialRV(6.0, 7), capacity = 3,
-            nextReceiver = walkFromRecruitingToExit
+            "JHBuntRecruiters", ExponentialRV(6.0, 7),
+            nextReceiver = walkFromRecruitingToExit, resource = jhBuntStaff
         )
+        val malWartStaff = SResourceWithSchedule(net, capacity = 2, name = "${net.name}:MalWartRecruiters:R")
         val malWart = net.singleQStation(
-            "MalWartRecruiters", ExponentialRV(3.0, 8), capacity = 2,
-            nextReceiver = walkFromRecruitingToExit
+            "MalWartRecruiters", ExponentialRV(3.0, 8),
+            nextReceiver = walkFromRecruitingToExit, resource = malWartStaff
         )
 
         // capacity schedules: 6 hour-long intervals each
         val jhBuntSchedule = CapacitySchedule(this, 0.0, name = "${this.name}:JHBuntSchedule")
         intArrayOf(1, 2, 4, 7, 7, 3).forEach { jhBuntSchedule.addItem(capacity = it, duration = 60.0) }
-        jhBunt.useCapacitySchedule(jhBuntSchedule)
+        jhBuntStaff.useSchedule(jhBuntSchedule)
 
         val malWartSchedule = CapacitySchedule(this, 0.0, name = "${this.name}:MalWartSchedule")
         intArrayOf(1, 2, 4, 6, 6, 3).forEach { malWartSchedule.addItem(capacity = it, duration = 60.0) }
-        malWart.useCapacitySchedule(malWartSchedule)
+        malWartStaff.useSchedule(malWartSchedule)
 
         // join-shortest-queue dispatcher between the two recruiters
         val pickRecruiter = ShortestQueueRouter(listOf(jhBunt, malWart))

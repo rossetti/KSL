@@ -2,7 +2,7 @@ package ksl.modeling.decision
 
 import ksl.examples.general.decision.reviewEvery
 import ksl.modeling.station.QObjectReceiverIfc
-import ksl.modeling.station.SResource
+import ksl.modeling.station.SResourceWithSchedule
 import ksl.modeling.station.SingleQStation
 import ksl.modeling.station.StationNetwork
 import ksl.simulation.Model
@@ -44,8 +44,8 @@ class Level1CompatibilityTest {
         name: String? = null
     ) : ModelElement(parent, name) {
 
-        private val triageStaff = SResource(this, capacity = 4, name = "${this.name}:TriageStaff")
-        private val examStaff = SResource(this, capacity = 4, name = "${this.name}:ExamStaff")
+        private val triageStaff = SResourceWithSchedule(this, capacity = 4, name = "${this.name}:TriageStaff")
+        private val examStaff = SResourceWithSchedule(this, capacity = 4, name = "${this.name}:ExamStaff")
 
         private val exam = SingleQStation(
             this, activityTime = ExponentialRV(12.0, streamNum = 2),
@@ -266,8 +266,8 @@ class Level1CompatibilityTest {
         arm: Arm,
         name: String? = null
     ) : ModelElement(parent, name) {
-        private val triageStaff = SResource(this, capacity = 4, name = "${this.name}:TriageStaff")
-        private val examStaff = SResource(this, capacity = 4, name = "${this.name}:ExamStaff")
+        private val triageStaff = SResourceWithSchedule(this, capacity = 4, name = "${this.name}:TriageStaff")
+        private val examStaff = SResourceWithSchedule(this, capacity = 4, name = "${this.name}:ExamStaff")
         private val exam = SingleQStation(
             this, activityTime = ExponentialRV(12.0), resource = examStaff,
             nextReceiver = exit, name = "${this.name}:Exam"

@@ -7,7 +7,7 @@ import ksl.modeling.decision.NeutralPolicy
 import ksl.modeling.decision.PolicyIfc
 import ksl.modeling.decision.decisionElement
 import ksl.modeling.station.QObjectReceiverIfc
-import ksl.modeling.station.SResource
+import ksl.modeling.station.SResourceWithSchedule
 import ksl.modeling.station.SingleQStation
 import ksl.modeling.station.StationNetwork
 import ksl.simulation.Model
@@ -45,8 +45,8 @@ class StaffingPolicyBenchmarkTest {
         name: String? = null
     ) : ModelElement(parent, name) {
 
-        private val triageStaff = SResource(this, capacity = 4, name = "${this.name}:TriageStaff")
-        private val examStaff = SResource(this, capacity = 4, name = "${this.name}:ExamStaff")
+        private val triageStaff = SResourceWithSchedule(this, capacity = 4, name = "${this.name}:TriageStaff")
+        private val examStaff = SResourceWithSchedule(this, capacity = 4, name = "${this.name}:ExamStaff")
 
         private val exam = SingleQStation(
             this, activityTime = ExponentialRV(12.0, streamNum = 2),

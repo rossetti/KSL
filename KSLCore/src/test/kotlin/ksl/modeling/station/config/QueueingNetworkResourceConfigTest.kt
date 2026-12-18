@@ -1,5 +1,6 @@
 package ksl.modeling.station.config
 
+import ksl.modeling.station.SResourceWithFailures
 import ksl.modeling.station.SingleQStation
 import ksl.modeling.station.StationNetwork
 import ksl.modeling.station.queueingNetwork
@@ -13,7 +14,7 @@ import ksl.utilities.random.rvariable.parameters.RVData
 import kotlin.test.assertTrue
 
 /**
- * Phase-4 DTO/TOML coverage for Phase-2 resource enrichment on single-queue
+ * DTO/TOML coverage for resource enrichment on single-queue
  * stations: capacity schedules, failures, and sequence-dependent setups. Values
  * mirror the verified non-DTO deterministic tests.
  */
@@ -23,6 +24,8 @@ class QueueingNetworkResourceConfigTest {
     private fun const(x: Double) = RVData(RVType.Constant, mapOf("value" to doubleArrayOf(x)))
 
     private fun server(net: StationNetwork) = net.node("Server") as SingleQStation
+
+    private fun failing(net: StationNetwork) = server(net).resource as SResourceWithFailures
 
     @Test
     fun tomlRoundTripStableForResourceEnrichment() {
@@ -95,8 +98,8 @@ class QueueingNetworkResourceConfigTest {
         m.lengthOfReplication = 50.0
         m.simulate()
         assertEquals(4.0, net.numCompleted.acrossReplicationStatistic.average, 1e-9)
-        assertEquals(2.0, server(net).resource.numTimesFailed.acrossReplicationStatistic.average, 1e-9)
-        assertEquals(6.0 / 50.0, server(net).resource.failedStateProportion.acrossReplicationStatistic.average, 1e-9)
+        assertEquals(2.0, failing(net).numTimesFailed.acrossReplicationStatistic.average, 1e-9)
+        assertEquals(6.0 / 50.0, failing(net).failedStateProportion.acrossReplicationStatistic.average, 1e-9)
     }
 
     @Test
@@ -124,18 +127,19 @@ class QueueingNetworkResourceConfigTest {
 
     @Test
     fun resourceEnrichmentViaDsl() {
-        // the DSL exposes enrichment via the returned station's public methods
+        // the DSL enriches a station by giving it a resource that can fail
         val m = Model("DslEnrich", autoCSVReports = false)
         val net = m.queueingNetwork("dsl") {
             val exit = sink("Exit")
-            val s = station("Server", ExponentialRV(0.7, 2), nextReceiver = exit)
-            s.useTimeBasedFailures(ExponentialRV(100.0, 3), ExponentialRV(20.0, 4))
+            val r = resourceWithFailures("Server")
+            r.useTimeBasedFailures(ExponentialRV(100.0, 3), ExponentialRV(20.0, 4))
+            val s = station("Server", ExponentialRV(0.7, 2), nextReceiver = exit, resource = r)
             source("Arrivals", ExponentialRV(1.0, 1)) routeTo s
         }
         m.numberOfReplications = 5
         m.lengthOfReplication = 20000.0
         m.lengthOfReplicationWarmUp = 2000.0
         m.simulate()
-        assertTrue(server(net).resource.numTimesFailed.acrossReplicationStatistic.average > 0.0)
+        assertTrue(failing(net).numTimesFailed.acrossReplicationStatistic.average > 0.0)
     }
 }

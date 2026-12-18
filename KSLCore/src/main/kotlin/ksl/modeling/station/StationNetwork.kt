@@ -419,21 +419,33 @@ class StationNetwork(
     }
 
     /**
-     *  Creates a [SingleQStation] (single queue, simple resource) parented to the
-     *  network and registered under [name].
+     *  Creates a [SingleQStation] (single queue) parented to the network and registered
+     *  under [name]. By default the station makes its own simple resource of [capacity]
+     *  units; pass [resource] to give it a resource whose capacity changes during the run
+     *  ([SResourceWithSchedule]) or that can fail ([SResourceWithFailures]).
      *
      *  @param name the node name, unique within the network
      *  @param activityTime the processing time at the station
-     *  @param capacity the capacity of the station's resource
+     *  @param capacity the capacity of the station's own resource; null (the default) for 1.
+     *  With [resource] given it must be null or that resource's initial capacity.
      *  @param nextReceiver the receiver of processed instances; may be wired later
+     *  @param resource the station's resource; null (the default) for one the station makes
      */
     fun singleQStation(
         name: String,
         activityTime: RVariableIfc = ConstantRV.ZERO,
-        capacity: Int = 1,
-        nextReceiver: QObjectReceiverIfc = NotImplementedReceiver
+        capacity: Int? = null,
+        nextReceiver: QObjectReceiverIfc = NotImplementedReceiver,
+        resource: SResource? = null
     ): SingleQStation {
-        val s = SingleQStation(this, activityTime, initialCapacity = capacity, nextReceiver = nextReceiver, name = nodeName(name))
+        require(resource == null || capacity == null || capacity == resource.initialCapacity) {
+            "The capacity ($capacity) given for station $name differs from its resource's initial capacity (${resource?.initialCapacity})."
+        }
+        val s = if (resource == null) {
+            SingleQStation(this, activityTime, initialCapacity = capacity ?: 1, nextReceiver = nextReceiver, name = nodeName(name))
+        } else {
+            SingleQStation(this, activityTime, resource, nextReceiver = nextReceiver, name = nodeName(name))
+        }
         register(name, s)
         return s
     }

@@ -51,9 +51,9 @@ interface SResourcePoolCIfc {
  *  released, the pool notifies its registered stations (in registration order) so
  *  they can serve their queues.
  *
- *  Phase-2 pools provide shared capacity only; per-pool schedules and failures are
- *  a later addition (a single station's own resource supports those via
- *  [SingleQStation]).
+ *  A pool provides shared capacity only: it has no schedule and no failures. A
+ *  station's own resource can have them (see [SResourceWithSchedule] and
+ *  [SResourceWithFailures]).
  *
  *  @param parent the model element serving as the pool's parent
  *  @param capacity the number of units in the pool (>= 1)
