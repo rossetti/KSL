@@ -174,8 +174,14 @@ why it is an argument rather than something the provider builds for itself.
 
 What unifies the two kinds of problems is the provisioning interface: each
 concurrently running cell gets *private* evaluation resources (its own
-oracle/model, cache, and a non-overlapping block of the random-number
-sub-stream tape).
+oracle/model, cache, and a chain of blocks of the random-number sub-stream
+tape that no other cell reaches). A cell that runs past one block continues on
+its next, so cells never share random numbers; a cell that runs out of
+sub-streams (a single run larger than a block, or a chain reaching the end of
+the stream) stops with the best solution it has found, completes, and is
+recorded with `substreamsExhausted` true. A confirmation or verification run
+larger than a block is skipped, with a warning, and the problem is recorded
+without it.
 
 ### 5.1 Synthetic / static Monte Carlo problems
 
@@ -367,8 +373,10 @@ The fields of `BenchmarkRunResult` worth knowing: `status`
 `bestPenalizedObjective` (the solver's internal minimization-oriented value),
 `isBestValid` (false for a failed cell's placeholder), feasibility fields,
 `numReplicationsRequested` (**actual** consumption — use it to normalize),
-`totalIterations`, `wallClockMillis`, `cpuTimeMillis`, `gap`/`gapType`, and
-`errorMessage`.
+`totalIterations`, `wallClockMillis`, `cpuTimeMillis`, `gap`/`gapType`,
+`errorMessage`, and the sub-stream record: `substreamsConsumed`,
+`substreamBlockSize`, `substreamOverrun` (ran past its first block) and
+`substreamsExhausted` (ran out, so its solver stopped early).
 
 Two of its fields exist to make a cell answerable after the fact rather than only
 comparable. `responseEstimates` carries the best point's average, variance and count for
@@ -620,6 +628,9 @@ intended; and reproduce a case exactly.
 | `gap` | Double? | Optimality gap versus the problem's basis; larger is worse, and for `BEST_FOUND` the best run is 0. Null when the problem has no basis. |
 | `gapType` | String? | Which basis this run's gap used (mirrors the problem's `gapType`). |
 | `errorMessage` | String? | Failure detail when `status` is not `COMPLETED`. |
+| `substreamsConsumed` | Long? | Sub-streams the cell took from its blocks (skipped block ends included). |
+| `substreamOverrun` | Boolean? | The cell ran past its first sub-stream block onto later blocks of its own; its streams still overlap no other cell's. |
+| `substreamsExhausted` | Boolean? | The cell ran out of sub-streams, so its solver stopped early with the best it had found. Such a cell is `COMPLETED` but cut short; null in rows written before the column existed. |
 
 *Use it to:* almost everything. Group by `solverLabel` within a problem to rank
 quality (`bestObjective`/`gap`); gate on `status`, `bestValid`, `inputFeasible`,

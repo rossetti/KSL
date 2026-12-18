@@ -202,6 +202,8 @@ object ConfirmationReplay {
             val case = casesByName[problemRow.problemName] ?: continue
             val problemDefinition = case.problemDefinitionFactory()
             val evaluatorFactory = case.evaluatorFactoryProvider(problemDefinition)
+            // one member, whose blocks then follow one another as one tape
+            evaluatorFactory.reserveBlocks(1)
             val evaluator = evaluatorFactory.createEvaluator(0)
             val result = try {
                 replayProblem(

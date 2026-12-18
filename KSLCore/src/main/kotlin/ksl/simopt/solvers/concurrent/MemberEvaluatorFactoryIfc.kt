@@ -1,6 +1,9 @@
 package ksl.simopt.solvers.concurrent
 
+import io.github.oshai.kotlinlogging.KLogger
 import ksl.simopt.evaluator.EvaluatorIfc
+import ksl.simopt.evaluator.StreamTapePolicy
+import ksl.utilities.random.rng.RNStreamControlIfc
 
 /**
  * Provisions the per-member evaluation resources for concurrent solver execution.
@@ -18,11 +21,23 @@ import ksl.simopt.evaluator.EvaluatorIfc
 interface MemberEvaluatorFactoryIfc {
 
     /**
+     * Tells the factory how many members its evaluators will serve, before any is created, so that it can lay
+     * out their sub-stream blocks: each member gets a chain of blocks that no other member's chain reaches, so a
+     * member that runs past its first block moves on to blocks of its own rather than into another member's
+     * streams. A factory that keeps member indices to that count may refuse an index at or above it. Called by
+     * the concurrent runner with its number of members; the default does nothing.
+     *
+     * @param memberCount the number of members; positive
+     */
+    fun reserveBlocks(memberCount: Int) {
+    }
+
+    /**
      * Creates the private evaluator for the member with the given index. Called once per
      * member, on the member's worker thread, before the member's solver is created.
      *
      * @param memberIndex the 0-based member index; implementations use it to assign the
-     * member's non-overlapping stream-tape block
+     * member's stream-tape blocks
      * @return an evaluator private to this member
      */
     fun createEvaluator(memberIndex: Int): EvaluatorIfc
@@ -45,9 +60,8 @@ interface MemberEvaluatorFactoryIfc {
      * How many sub-streams the member consumed against the block it was given, once it has been
      * released; null when the factory does not track it or the member has not been released.
      *
-     * A member that consumes more than its block runs on streams belonging to the next member's
-     * block, so the two are no longer independent and a concurrent study is no longer reproducible
-     * cell by cell. Recording it lets a finished study say which cells that happened to.
+     * It says how many of its blocks the member used, and whether it ran out of sub-streams, which
+     * stops its solver early. Recording it lets a finished study say which cells that happened to.
      *
      * @param memberIndex the member's index
      */
@@ -55,14 +69,64 @@ interface MemberEvaluatorFactoryIfc {
 }
 
 /**
- * A member's sub-stream consumption against its reserved block.
+ * A member's sub-stream consumption against its reserved blocks.
  *
- * @param consumed the number of sub-streams the member advanced its tape by
- * @param blockSize the size of the block reserved for it
+ * @param consumed the number of sub-streams the member took from its blocks: every block it moved
+ * past, in full, plus what it used of its last one
+ * @param blockSize the size of each block reserved for it
+ * @param blocksUsed the number of its blocks the member reached, counting the first
+ * @param exhausted true when the member ran out of sub-streams, which stopped its solver early
  */
-data class SubstreamUsage(val consumed: Long, val blockSize: Int) {
+data class SubstreamUsage @JvmOverloads constructor(
+    val consumed: Long,
+    val blockSize: Int,
+    val blocksUsed: Long = 1,
+    val exhausted: Boolean = false
+) {
 
-    /** True when the member ran past its block into the next member's streams. */
+    /**
+     * True when the member ran past its first block. It then continued on blocks of its own, so its
+     * streams still do not overlap another member's; a larger block keeps a member in one block.
+     */
     val isOverrun: Boolean
         get() = consumed > blockSize
+}
+
+/**
+ * The stream tape of member [memberIndex] whose blocks hold [blockSize] sub-streams each. With
+ * [memberCount] members laid out, member k's block j starts at (k + j * memberCount) * blockSize,
+ * so the members' chains interleave and never meet, and block 0 is the member's block at
+ * k * blockSize. With no count, the member has that one block only.
+ */
+internal fun memberTapePolicy(memberIndex: Int, blockSize: Int, memberCount: Int?): StreamTapePolicy {
+    require(memberIndex >= 0) { "The member index must be non-negative; was $memberIndex" }
+    require(memberCount == null || memberIndex < memberCount) {
+        "Member $memberIndex is outside the $memberCount members whose sub-stream blocks were reserved."
+    }
+    val blockOffset = memberIndex.toLong() * blockSize
+    require(blockOffset < RNStreamControlIfc.SUB_STREAMS_PER_STREAM) {
+        "Member $memberIndex with substreamBlockSize $blockSize starts past the last " +
+                "sub-stream of a stream; reduce the block size or the member count."
+    }
+    return if (memberCount == null) {
+        StreamTapePolicy(initialPosition = blockOffset, blockSize = blockSize.toLong(), blockLimit = 1)
+    } else {
+        StreamTapePolicy(initialPosition = blockOffset, blockSize = blockSize.toLong(), blockStride = memberCount.toLong())
+    }
+}
+
+/** What member [memberIndex]'s [tape] consumed, logged when the member left its first block or ran out. */
+internal fun recordSubstreamUsage(memberIndex: Int, tape: StreamTapePolicy, blockSize: Int, logger: KLogger): SubstreamUsage {
+    val usage = SubstreamUsage(tape.substreamsConsumed, blockSize, tape.blocksUsed, tape.isExhausted)
+    if (usage.exhausted) {
+        logger.warn {
+            "Member $memberIndex ran out of sub-streams after ${usage.blocksUsed} block(s) of $blockSize, " +
+                    "which stopped its solver early. Increase substreamBlockSize."
+        }
+    } else if (usage.isOverrun) {
+        logger.debug {
+            "Member $memberIndex used ${usage.blocksUsed} blocks of $blockSize sub-streams, all its own."
+        }
+    }
+    return usage
 }

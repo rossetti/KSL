@@ -354,6 +354,9 @@ abstract class Solver(
 
             /** The stopping criteria were found satisfied after an iteration. */
             var criteriaMet: Boolean = false
+
+            /** An evaluation found no sub-streams left to run on, which stopped the run. */
+            var subStreamsExhausted: Boolean = false
         }
 
         class Ended(val reason: String, val criteriaMet: Boolean) : RunState()
@@ -384,6 +387,59 @@ abstract class Solver(
         // ends the waits of the run's ending (for a concurrent solver's members)
         if (failure is InterruptedException) Thread.currentThread().interrupt()
         return true
+    }
+
+    /**
+     *  True when the last run ended because an evaluation found no sub-streams left to run on: its reason is
+     *  "No Sub-Streams Left". A composite solver that runs this one on its own evaluator stops too, since every
+     *  later evaluation would find the same.
+     */
+    val ranOutOfSubStreams: Boolean
+        get() = (myRunState as? RunState.Ended)?.reason == SolverResult.NO_SUB_STREAMS_LEFT
+
+    /**
+     *  Stops a composite solver whose inner solver [inner], run on the same evaluator, ran out of sub-streams, by
+     *  throwing on what it found: the composite's run then stops as the inner one did. Call it after taking what the
+     *  inner run found. Does nothing when the inner run ended otherwise.
+     */
+    protected fun stopIfOutOfSubStreams(inner: Solver) {
+        if (inner.ranOutOfSubStreams) {
+            throw SubStreamsExhaustedException("Solver ${inner.name}, run by solver $name, ran out of sub-streams.")
+        }
+    }
+
+    /**
+     *  Runs [block], a part of the run that evaluates; an evaluation that finds no sub-streams left stops the run
+     *  rather than failing it. The step in progress is cut short where the evaluation was asked for; the run keeps
+     *  what it has found, and ends with the reason "No Sub-Streams Left".
+     */
+    private inline fun stopsWhenSubStreamsRunOut(block: () -> Unit) {
+        try {
+            block()
+        } catch (e: SubStreamsExhaustedException) {
+            val running = myRunState as? RunState.Running ?: throw e
+            running.subStreamsExhausted = true
+            logger.warn { "Solver $name stopped: ${e.message}" }
+            stopIterations("no sub-streams left")
+        }
+    }
+
+    /**
+     *  Runs [block], an evaluation a solver makes as its run ends (such as a confirmation of its finalists), and
+     *  returns its result; null when the evaluation found no sub-streams left, which is then the reason the run
+     *  ends, and the run keeps the solution it had.
+     *
+     *  @param what what the evaluation is, for the log
+     */
+    protected fun <R> unlessSubStreamsRunOut(what: String, block: () -> R): R? {
+        return try {
+            block()
+        } catch (e: SubStreamsExhaustedException) {
+            val running = myRunState as? RunState.Running ?: throw e
+            running.subStreamsExhausted = true
+            logger.warn { "Solver $name skipped its $what: ${e.message}" }
+            null
+        }
     }
 
     /** True once a run has been ended by an error. */
@@ -1158,7 +1214,14 @@ abstract class Solver(
         numOracleCalls = numOracleCalls + modelInputs.size
         val evaluationRequest =
             EvaluationRequest(problemDefinition.modelIdentifier, modelInputs, crnOption, cachingAllowed)
-        return evaluator.evaluate(evaluationRequest)
+        try {
+            return evaluator.evaluate(evaluationRequest)
+        } catch (e: SubStreamsExhaustedException) {
+            // nothing of the request ran: it is not counted
+            numOracleCalls = numOracleCalls - modelInputs.size
+            numReplicationsRequested = numReplicationsRequested - modelInputs.sumOf { it.numReplications }
+            throw e
+        }
     }
 
     override fun toString(): String {
@@ -1298,7 +1361,8 @@ abstract class Solver(
 //            println("best solution: ${bestSolution.asString()}")
 //            println("best solutions size ${myBestSolutions.size}")
             logger.debug { "Initializing Iterations: Resetting solver evaluation counters for solver: $name" }
-            this@Solver.initializeIterations()
+            // running out here leaves the run with no iteration to take; its initialization still completes
+            stopsWhenSubStreamsRunOut { this@Solver.initializeIterations() }
             // a stop its runner asked for before the run began, cleared above, still applies
             if (stopRequestedByRunner?.invoke() == true) this@Solver.stopIterations("stop requested before the run began")
             if (::myInitialSolution.isInitialized) {
@@ -1314,6 +1378,8 @@ abstract class Solver(
         }
 
         override fun hasNextStep(): Boolean {
+            // a run that ran out of sub-streams takes no further iteration
+            if ((myRunState as? RunState.Running)?.subStreamsExhausted == true) return false
             return (iterationCounter < maximumNumberIterations)
         }
 
@@ -1337,7 +1403,7 @@ abstract class Solver(
             } else this
         }
 
-        override fun runStep() = failsTheRun { runIteration() }
+        override fun runStep() = failsTheRun { stopsWhenSubStreamsRunOut { runIteration() } }
 
         private fun runIteration() {
             myCurrentStep = nextStep()
@@ -1378,6 +1444,7 @@ abstract class Solver(
             val criteriaMet = running?.criteriaMet ?: false
             val reason = when {
                 running == null -> SolverResult.HALTED_BEFORE_COMPLETION
+                running.subStreamsExhausted -> SolverResult.NO_SUB_STREAMS_LEFT
                 criteriaMet -> SolverResult.STOPPING_CRITERIA_SATISFIED
                 running.haltRequested -> SolverResult.HALTED_BEFORE_COMPLETION
                 iterationCounter >= maximumNumberIterations -> SolverResult.MAXIMUM_ITERATIONS_REACHED

@@ -81,6 +81,10 @@ data class IterationTracePoint(
  *  @param gap the optimality gap of the best objective against the problem's gap basis
  *  @param gapType the basis the gap was computed against
  *  @param errorMessage the failure cause when the cell failed; null otherwise
+ *  @param substreamsConsumed the sub-streams the cell took from its blocks; null when not tracked
+ *  @param substreamBlockSize the size of each of the cell's sub-stream blocks; null when not tracked
+ *  @param substreamsExhausted true when the cell ran out of sub-streams, which stopped its solver
+ *  early and so cut the cell short; null when not tracked
  */
 data class BenchmarkRunResult(
     val experimentName: String,
@@ -107,11 +111,13 @@ data class BenchmarkRunResult(
     val gapType: GapType?,
     val errorMessage: String? = null,
     val substreamsConsumed: Long? = null,
-    val substreamBlockSize: Int? = null
+    val substreamBlockSize: Int? = null,
+    val substreamsExhausted: Boolean? = null
 ) {
     /**
-     *  True when the cell consumed more sub-streams than its reserved block, and so ran on streams
-     *  belonging to the next cell's block; null when consumption was not tracked.
+     *  True when the cell consumed more sub-streams than its first block, and so continued on
+     *  further blocks of its own; null when consumption was not tracked. Its streams still do not
+     *  overlap another cell's.
      */
     val substreamOverrun: Boolean?
         get() = if (substreamsConsumed == null || substreamBlockSize == null) null
@@ -134,12 +140,14 @@ data class BenchmarkRunResult(
  *  @param runs the cell results, in deterministic cell order (solver case major,
  *  macro-replication minor)
  *  @param confirmation the CRN confirmation outcome across the problem's finalists;
- *  null when confirmation was disabled or no cell produced a valid candidate
+ *  null when confirmation was disabled, no cell produced a valid candidate, or a run of it
+ *  was larger than the problem's sub-stream block
  *  @param winner the winning solution for the problem: the confirmation winner when
  *  confirmation ran, otherwise the best valid solution by point estimate; null when
  *  every cell failed
  *  @param verification the winner's point re-simulated at the experiment's verification
- *  replication count; null when verification was disabled or there was no winner
+ *  replication count; null when verification was disabled, there was no winner, or its
+ *  run was larger than the problem's sub-stream block
  *  @param gapBasisObjective the objective value runs were gapped against; null when no
  *  reference exists and no run produced a valid solution
  *  @param gapType the kind of basis the gaps were computed against

@@ -11,6 +11,7 @@ import ksl.simopt.benchmark.BenchmarkSummaryHeader
 import ksl.simopt.benchmark.IterationTracePoint
 import ksl.simopt.benchmark.ProblemBenchmarkResult
 import ksl.utilities.io.KSL
+import ksl.utilities.io.dbutil.ResultSetRowIterator
 import ksl.utilities.io.dbutil.SQLiteDb
 import ksl.utilities.statistic.MultipleComparisonAnalyzer
 import java.nio.file.Path
@@ -58,6 +59,18 @@ class BenchmarkResultsDb @JvmOverloads constructor(
         if (missing.isNotEmpty()) {
             createSimpleDbTables(missing)
         }
+        // a file written before the column existed gains it, empty for its earlier runs; one that cannot be
+        // changed (a read-only file) stays readable without it, and refuses writes
+        if (columnNotNull("tblRun", RUN_EXHAUSTION_COLUMN) == null &&
+            !executeCommand("ALTER TABLE tblRun ADD COLUMN $RUN_EXHAUSTION_COLUMN BOOLEAN")
+        ) {
+            logger.warn { "Benchmark database $label lacks tblRun.$RUN_EXHAUSTION_COLUMN and it could not be added; the file can be read but not written to." }
+        }
+    }
+
+    /** True when tblRun lacks the exhaustion column, which could not be added to this file. */
+    private val myRunLacksExhaustionColumn: Boolean by lazy {
+        columnNotNull("tblRun", RUN_EXHAUSTION_COLUMN) == null
     }
 
     private val myJson = Json { encodeDefaults = true }
@@ -284,7 +297,8 @@ class BenchmarkResultsDb @JvmOverloads constructor(
                     gapType = run.gapType?.name,
                     errorMessage = run.errorMessage,
                     substreamsConsumed = run.substreamsConsumed,
-                    substreamOverrun = run.substreamOverrun
+                    substreamOverrun = run.substreamOverrun,
+                    substreamsExhausted = run.substreamsExhausted
                 )
             )
             runId++
@@ -446,7 +460,18 @@ class BenchmarkResultsDb @JvmOverloads constructor(
 
     /** Run rows, optionally restricted to one experiment. */
     fun runs(expId: Int? = null): List<RunTableData> {
-        return selectTableDataIntoDbData(::RunTableData).filter { expId == null || it.expId == expId }
+        val rows = if (myRunLacksExhaustionColumn) runsWithoutExhaustionColumn() else selectTableDataIntoDbData(::RunTableData)
+        return rows.filter { expId == null || it.expId == expId }
+    }
+
+    /** The runs of a file whose tblRun lacks the exhaustion column, which reads as null for each. */
+    private fun runsWithoutExhaustionColumn(): List<RunTableData> {
+        val rowSet = fetchCachedRowSet("SELECT *, NULL AS $RUN_EXHAUSTION_COLUMN FROM tblRun") ?: return emptyList()
+        val list = mutableListOf<RunTableData>()
+        for (row in ResultSetRowIterator(rowSet)) {
+            list.add(RunTableData().also { it.setPropertyValues(row) })
+        }
+        return list
     }
 
     /**
@@ -790,6 +815,11 @@ class BenchmarkResultsDb @JvmOverloads constructor(
      *  refused, and at the first write rather than hours into a run.
      */
     private fun requireWritableSchema() {
+        check(!myRunLacksExhaustionColumn) {
+            "This benchmark database lacks the column tblRun.$RUN_EXHAUSTION_COLUMN, which could not be added " +
+                    "when it was opened (a read-only file?). Its results are readable; open it where it can " +
+                    "be written to, or start a new database file."
+        }
         check(myNotNullLegacyColumns.isEmpty() && myMissingColumns.isEmpty()) {
             "This benchmark database was created by KSL R1.7, whose schema cannot store what this " +
                     "version writes (NOT NULL: ${myNotNullLegacyColumns.joinToString().ifEmpty { "none" }}; " +
@@ -810,6 +840,9 @@ class BenchmarkResultsDb @JvmOverloads constructor(
 
         /** Fresh table-definition prototypes for the benchmark schema. */
         val logger: KLogger = KotlinLogging.logger {}
+
+        /** The tblRun column added in place to files written before it existed. */
+        private const val RUN_EXHAUSTION_COLUMN = "substreamsExhausted"
 
         /** Columns that hold null for a NaN value, and so must not be NOT NULL. */
         private val NULLABLE_COLUMNS: List<Pair<String, String>> = listOf(

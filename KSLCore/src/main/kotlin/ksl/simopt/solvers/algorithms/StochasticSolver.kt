@@ -276,6 +276,11 @@ abstract class StochasticSolver(
             val bestSolution = shc.bestSolution
             numOracleCalls = numOracleCalls + shc.numOracleCalls
             numReplicationsRequested = numReplicationsRequested + shc.numReplicationsRequested
+            if (shc.ranOutOfSubStreams) {
+                // the search found this before running out; the solver keeps it as it stops
+                currentSolution = bestSolution
+                stopIfOutOfSubStreams(shc)
+            }
             return bestSolution.inputMap
         }
 

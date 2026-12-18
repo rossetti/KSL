@@ -8,7 +8,6 @@ import ksl.simopt.evaluator.Evaluator
 import ksl.simopt.evaluator.EvaluatorIfc
 import ksl.simopt.evaluator.SimulationProvider
 import ksl.simopt.evaluator.StreamTapePolicy
-import ksl.utilities.random.rng.RNStreamControlIfc
 import ksl.simopt.evaluator.silenceModelReporting
 import ksl.simopt.problem.ProblemDefinition
 import ksl.simulation.ExperimentRunParametersIfc
@@ -32,10 +31,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  * than returned to the pool.
  *
  * Stream independence across members (and reproducibility regardless of scheduling)
- * comes from deterministic block partitioning of the sub-stream tape: member k's tape
- * starts at k times [substreamBlockSize]. On release the factory checks the tape's final
- * position and logs a warning if the member consumed more than its block — that would
- * mean overlap with the next member's block and calls for a larger block size.
+ * comes from deterministic block partitioning of the sub-stream tape: member k's first
+ * block starts at k times [substreamBlockSize], and once [reserveBlocks] has laid out M
+ * members, its block j starts at (k + j * M) times that size. A member that runs past a
+ * block continues on its next one, so members never share a sub-stream; a member that
+ * runs out of sub-streams stops early, and the factory logs a warning when it is released.
+ * Without [reserveBlocks] each member has its first block only.
  *
  * The supplied model builder MUST return an independent, freshly built model on each
  * call (the same contract as `ParallelSimulationProvider`).
@@ -69,18 +70,27 @@ class PooledMemberEvaluatorFactory(
     private val myBorrowedModels = ConcurrentHashMap<Int, Model>()
     private val myTapePolicies = ConcurrentHashMap<Int, StreamTapePolicy>()
     private val mySubstreamUsage = ConcurrentHashMap<Int, SubstreamUsage>()
+
+    /** The member count laid out by [reserveBlocks]; null until then. Set before members start, read on their threads. */
+    @Volatile
+    private var myMemberCount: Int? = null
+
+    /**
+     * Lays out each member's chain of sub-stream blocks for [memberCount] members, and refuses
+     * member indices at or above it from now on. Without it each member has one block, and a
+     * member that runs out of it stops early.
+     */
+    override fun reserveBlocks(memberCount: Int) {
+        require(memberCount > 0) { "The member count must be positive; was $memberCount" }
+        myMemberCount = memberCount
+    }
     private val myValidatedFirstModel = AtomicBoolean(false)
 
     override fun createEvaluator(memberIndex: Int): EvaluatorIfc {
-        require(memberIndex >= 0) { "The member index must be non-negative" }
-        val blockOffset = memberIndex.toLong() * substreamBlockSize
-        require(blockOffset < RNStreamControlIfc.SUB_STREAMS_PER_STREAM) {
-            "Member $memberIndex with substreamBlockSize $substreamBlockSize starts past the last " +
-                    "sub-stream of a stream; reduce the block size or the member count."
-        }
+        // laid out before a model is borrowed, so a refused index holds nothing
+        val tapePolicy = memberTapePolicy(memberIndex, substreamBlockSize, myMemberCount)
         val model = myModelPool.poll() ?: buildFreshModel()
         myBorrowedModels[memberIndex] = model
-        val tapePolicy = StreamTapePolicy(initialPosition = blockOffset)
         myTapePolicies[memberIndex] = tapePolicy
         val provider = SimulationProvider(model, null, tapePolicy)
         return Evaluator(problemDefinition, provider, solutionCacheFactory())
@@ -89,15 +99,7 @@ class PooledMemberEvaluatorFactory(
     override fun release(memberIndex: Int, evaluator: EvaluatorIfc, reusable: Boolean) {
         val tapePolicy = myTapePolicies.remove(memberIndex)
         if (tapePolicy != null) {
-            val consumed = tapePolicy.position - tapePolicy.initialPosition
-            mySubstreamUsage[memberIndex] = SubstreamUsage(consumed, substreamBlockSize)
-            if (consumed > substreamBlockSize) {
-                logger.warn {
-                    "Member $memberIndex consumed $consumed sub-streams, exceeding its block " +
-                            "of $substreamBlockSize: its streams overlap the next member's block. " +
-                            "Increase substreamBlockSize for stream independence."
-                }
-            }
+            mySubstreamUsage[memberIndex] = recordSubstreamUsage(memberIndex, tapePolicy, substreamBlockSize, logger)
         }
         val model = myBorrowedModels.remove(memberIndex)
         if (model != null && reusable) {

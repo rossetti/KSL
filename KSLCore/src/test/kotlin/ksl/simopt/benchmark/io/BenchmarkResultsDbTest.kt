@@ -6,6 +6,7 @@ import ksl.simopt.benchmark.BenchmarkSolverFactoryIfc
 import ksl.simopt.benchmark.BenchmarkSummaryHeader
 import ksl.simopt.benchmark.IterationTracePoint
 import ksl.simopt.benchmark.ProblemBenchmarkResult
+import ksl.simopt.solvers.concurrent.MemberStatus
 import ksl.simopt.benchmark.BenchmarkSummary
 import ksl.simopt.benchmark.FunctionMemberEvaluatorFactory
 import ksl.simopt.benchmark.ProblemCase
@@ -296,7 +297,7 @@ class BenchmarkResultsDbTest {
     }
 
     @Test
-    @DisplayName("A cell that runs past its sub-stream block is recorded as an overrun")
+    @DisplayName("A cell that runs past its first sub-stream block is recorded as an overrun, not exhausted")
     fun substreamOverrunIsRecorded() {
         val db = BenchmarkResultsDb("overrun.db", tempDir).also { openDatabases += it }
         fun run(name: String, blockSize: Int) = BenchmarkExperiment(
@@ -307,14 +308,88 @@ class BenchmarkResultsDbTest {
             replicationBudgetPerRun = BUDGET,
             numWorkers = 1
         ).run()
-        // A budget of 60 replications cannot fit a block of 10 sub-streams.
+        // A budget of 60 replications cannot fit a block of 10 sub-streams; each run of 5 fits a
+        // block, so the cell continues on blocks of its own.
         val small = db.saveSummary(run("smallBlock", 10))
         val smallRuns = db.runs(small)
-        assertTrue(smallRuns.all { it.substreamOverrun == true && (it.substreamsConsumed ?: 0L) > 10L }) {
-            smallRuns.map { it.substreamsConsumed to it.substreamOverrun }.toString()
+        assertTrue(smallRuns.all {
+            it.substreamOverrun == true && (it.substreamsConsumed ?: 0L) > 10L && it.substreamsExhausted == false
+        }) {
+            smallRuns.map { Triple(it.substreamsConsumed, it.substreamOverrun, it.substreamsExhausted) }.toString()
         }
+        assertTrue(smallRuns.all { it.status == MemberStatus.COMPLETED.name })
         val normal = db.saveSummary(run("defaultBlock", ksl.simopt.solvers.concurrent.ConcurrentRunOptions.DEFAULT_SUBSTREAM_BLOCK_SIZE))
         assertTrue(db.runs(normal).all { it.substreamOverrun == false && it.substreamsConsumed != null })
+    }
+
+    @Test
+    @DisplayName("A cell that runs out of sub-streams completes and is recorded as exhausted")
+    fun substreamExhaustionIsRecorded() {
+        val db = BenchmarkResultsDb("exhausted.db", tempDir).also { openDatabases += it }
+        // a run of 5 replications cannot be placed in a block of 3
+        val summary = BenchmarkExperiment(
+            name = "exhaustedExp",
+            problems = listOf(sphereProblem("sphereX", substreamBlockSize = 3)),
+            solverCases = listOf(shcCase("shcX", 5)),
+            macroReplications = 1,
+            replicationBudgetPerRun = BUDGET,
+            numWorkers = 1
+        ).run()
+        val run = summary.problemResults.single().runs.single()
+        assertEquals(MemberStatus.COMPLETED, run.status)
+        assertEquals(true, run.substreamsExhausted)
+        val saved = db.runs(db.saveSummary(summary)).single()
+        assertEquals(true, saved.substreamsExhausted)
+    }
+
+    @Test
+    @DisplayName("A verification run larger than a sub-stream block is skipped and the experiment completes")
+    fun aVerificationThatCannotBePlacedIsSkipped() {
+        val summary = BenchmarkExperiment(
+            name = "verifySkippedExp",
+            problems = listOf(sphereProblem("sphereVS", substreamBlockSize = 10)),
+            solverCases = listOf(shcCase("shcVS", 5)),
+            macroReplications = 1,
+            replicationBudgetPerRun = BUDGET,
+            numWorkers = 1,
+            verificationReplications = 20
+        ).run()
+        val problem = summary.problemResults.single()
+        assertEquals(MemberStatus.COMPLETED, problem.runs.single().status)
+        assertEquals(null, problem.verification)
+    }
+
+    @Test
+    @DisplayName("A read-only database without the exhaustion column is readable and refuses writes clearly")
+    fun aReadOnlyEarlierDatabaseIsReadable() {
+        val db = BenchmarkResultsDb("readOnly.db", tempDir)
+        val first = db.saveSummary(runExperiment(traces = false, name = "readOnlyExp"))
+        db.executeCommand("ALTER TABLE tblRun DROP COLUMN substreamsExhausted")
+        db.close()
+        val file = tempDir.resolve("readOnly.db").toFile()
+        assertTrue(file.setWritable(false))
+        try {
+            val reopened = BenchmarkResultsDb("readOnly.db", tempDir).also { openDatabases += it }
+            assertTrue(reopened.runs(first).isNotEmpty() && reopened.runs(first).all { it.substreamsExhausted == null })
+            val e = assertThrows(IllegalStateException::class.java) {
+                reopened.saveSummary(runExperiment(traces = false, name = "readOnlyExp2"))
+            }
+            assertTrue(e.message!!.contains("tblRun.substreamsExhausted")) { e.message }
+        } finally {
+            file.setWritable(true)
+        }
+    }
+
+    @Test
+    @DisplayName("A database written before the exhaustion column gains it and stays writable")
+    fun theExhaustionColumnIsAddedToAnEarlierDatabase() {
+        val db = BenchmarkResultsDb("beforeExhaustion.db", tempDir).also { openDatabases += it }
+        val first = db.saveSummary(runExperiment(traces = false, name = "beforeExhaustionExp"))
+        db.executeCommand("ALTER TABLE tblRun DROP COLUMN substreamsExhausted")
+        val reopened = BenchmarkResultsDb("beforeExhaustion.db", tempDir).also { openDatabases += it }
+        assertTrue(reopened.runs(first).all { it.substreamsExhausted == null })
+        val second = reopened.saveSummary(runExperiment(traces = false, name = "afterExhaustionExp"))
+        assertTrue(reopened.runs(second).all { it.substreamsExhausted == false })
     }
 
     @Test

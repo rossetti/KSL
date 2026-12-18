@@ -35,8 +35,8 @@ fun interface MCReplicationFunctionIfc {
  *  replication (observation); defaults to 1
  *  @param streamProvider the provider the oracle owns and positions; defaults to a fresh
  *  provider so identically configured oracles reproduce each other exactly
- *  @param streamTapePolicy the persistent sub-stream tape; supply one with a non-zero
- *  initial position to give a concurrent member its own block of randomness
+ *  @param streamTapePolicy the persistent sub-stream tape; a concurrent member is
+ *  given one on its own chain of sub-stream blocks
  */
 class MCReplicationOracle @JvmOverloads constructor(
     val modelIdentifier: String,

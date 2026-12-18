@@ -61,8 +61,8 @@ import ksl.utilities.random.rng.RNStreamProviderIfc
  *  evaluation. Must be at least 1.
  *  @param streamProvider the provider this oracle owns and positions; defaults to a
  *  fresh provider so that identically configured oracles reproduce each other exactly
- *  @param streamTapePolicy the persistent sub-stream tape; supply one with a non-zero
- *  initial position to give a concurrent member its own block of randomness
+ *  @param streamTapePolicy the persistent sub-stream tape; a concurrent member is
+ *  given one on its own chain of sub-stream blocks
  */
 class ResponseFunctionOracle @JvmOverloads constructor(
     val modelIdentifier: String,

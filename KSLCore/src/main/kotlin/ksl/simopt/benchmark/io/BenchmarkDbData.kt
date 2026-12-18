@@ -97,8 +97,10 @@ data class RunTableData(
     var errorMessage: String? = null,
     /** Sub-streams the cell consumed; null when not tracked. */
     var substreamsConsumed: Long? = null,
-    /** True when the cell ran past its sub-stream block into the next cell's streams. */
-    var substreamOverrun: Boolean? = null
+    /** True when the cell ran past its first sub-stream block onto further blocks of its own. */
+    var substreamOverrun: Boolean? = null,
+    /** True when the cell ran out of sub-streams, which stopped its solver early; null when not tracked. */
+    var substreamsExhausted: Boolean? = null
 ) : DbTableData("tblRun", listOf("runId"))
 
 /**

@@ -303,6 +303,8 @@ class RandomRestartSolver private constructor(
         logger.debug { "Best solution found from the solver run: ${bestSolution.asString()}" }
         currentSolution = bestSolution
         logger.debug { "Current best: ${currentSolution.asString()}" }
+        // a restart that ran out of sub-streams leaves none for the next one
+        stopIfOutOfSubStreams(restartingSolver)
     }
 
     private fun concurrentMainIteration() {
@@ -332,12 +334,16 @@ class RandomRestartSolver private constructor(
             if (confirmation != null && !runner.isStopRequested) {
                 val candidates = results.filter { it.isSuccess }.map { it.bestSolution }
                 if (candidates.isNotEmpty()) {
-                    val outcome = SolutionConfirmation.confirmBest(
-                        candidates = candidates,
-                        evaluator = evaluator,
-                        problemDefinition = problemDefinition,
-                        options = confirmation
-                    )
+                    val outcome = unlessSubStreamsRunOut("confirmation") {
+                        SolutionConfirmation.confirmBest(
+                            candidates = candidates,
+                            evaluator = evaluator,
+                            problemDefinition = problemDefinition,
+                            options = confirmation
+                        )
+                    }
+                    // without a confirmation the point-estimate winner stands
+                    if (outcome == null) return
                     confirmationOutcome = outcome
                     numOracleCalls = numOracleCalls + outcome.numOracleCalls
                     numReplicationsRequested = numReplicationsRequested + outcome.numReplicationsRequested

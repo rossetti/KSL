@@ -9,6 +9,7 @@ import ksl.simopt.evaluator.EvaluatorIfc
 import ksl.simopt.evaluator.ModelInputs
 import ksl.simopt.evaluator.FeasibilityFirstComparator
 import ksl.simopt.evaluator.Solution
+import ksl.simopt.evaluator.SubStreamsExhaustedException
 import ksl.simopt.problem.InputMap
 import ksl.simopt.problem.ProblemDefinition
 import ksl.simopt.solvers.ReplicationBudgetStoppingCriterion
@@ -267,7 +268,9 @@ class BenchmarkExperiment(
         // For the full range this mapping is the identity, so an unblocked run is unchanged.
         val evaluatorFactory = StudyIndexedEvaluatorFactory(
             problemCase.evaluatorFactoryProvider(problemDefinition),
-            ::studyMemberIndex
+            ::studyMemberIndex,
+            // every cell of the study, and the confirmation and verification evaluator after them
+            solverCases.size * macroReplications + 1
         )
         // One common starting point per macro-replication, pre-drawn on this thread and
         // addressed absolutely: this problem draws from its own stream, and macro-replication
@@ -318,9 +321,11 @@ class BenchmarkExperiment(
             val extraEvaluator = evaluatorFactory.createEvaluator(CONFIRMATION_MEMBER)
             try {
                 if (confirmation != null) {
-                    confirmationOutcome = SolutionConfirmation.confirmBest(
-                        candidates, extraEvaluator, problemDefinition, confirmation
-                    )
+                    confirmationOutcome = skippedIfSubStreamsRunOut("confirmation", problemCase.name) {
+                        SolutionConfirmation.confirmBest(
+                            candidates, extraEvaluator, problemDefinition, confirmation
+                        )
+                    }
                 }
                 if (verificationReplications != null) {
                     // With confirmation disabled the winner to verify is chosen here instead.
@@ -340,7 +345,9 @@ class BenchmarkExperiment(
                             modelInputs = listOf(modelInputs),
                             cachingAllowed = false
                         )
-                        verification = extraEvaluator.evaluate(request).values.firstOrNull()
+                        verification = skippedIfSubStreamsRunOut("verification", problemCase.name) {
+                            extraEvaluator.evaluate(request).values.firstOrNull()
+                        }
                     }
                 }
             } finally {
@@ -418,13 +425,30 @@ class BenchmarkExperiment(
     }
 
     /**
+     *  Runs [block], the confirmation or verification of a problem, and returns its result; null,
+     *  so that the problem is recorded without it, when it found no sub-streams left: a single run
+     *  larger than the problem's sub-stream block.
+     */
+    private fun <R> skippedIfSubStreamsRunOut(what: String, problemName: String, block: () -> R): R? {
+        return try {
+            block()
+        } catch (e: SubStreamsExhaustedException) {
+            logger.warn {
+                "Problem $problemName is recorded without its $what: ${e.message} Increase the problem's substreamBlockSize."
+            }
+            null
+        }
+    }
+
+    /**
      *  Presents a member-evaluator factory under study-wide member numbering. See
      *  [studyMemberIndex]; the sentinel [CONFIRMATION_MEMBER] addresses the confirmation and
      *  verification evaluator.
      */
     private class StudyIndexedEvaluatorFactory(
         private val inner: MemberEvaluatorFactoryIfc,
-        private val studyIndexOf: (Int) -> Int
+        private val studyIndexOf: (Int) -> Int,
+        private val studyMemberCount: Int
     ) : MemberEvaluatorFactoryIfc {
         override fun createEvaluator(memberIndex: Int): EvaluatorIfc =
             inner.createEvaluator(studyIndexOf(memberIndex))
@@ -434,6 +458,9 @@ class BenchmarkExperiment(
 
         override fun substreamUsage(memberIndex: Int): SubstreamUsage? =
             inner.substreamUsage(studyIndexOf(memberIndex))
+
+        /** Lays out blocks for the whole study, whatever part of it this runner runs. */
+        override fun reserveBlocks(memberCount: Int) = inner.reserveBlocks(studyMemberCount)
     }
 
     private fun recordProblem(
@@ -498,7 +525,8 @@ class BenchmarkExperiment(
                 gapType = if (gap != null) gapType else null,
                 errorMessage = member.error?.message,
                 substreamsConsumed = substreamUsage[cellIndex]?.consumed,
-                substreamBlockSize = substreamUsage[cellIndex]?.blockSize
+                substreamBlockSize = substreamUsage[cellIndex]?.blockSize,
+                substreamsExhausted = substreamUsage[cellIndex]?.exhausted
             )
         }
         // With confirmation disabled this is where the REPORTED winner is chosen. The members it
