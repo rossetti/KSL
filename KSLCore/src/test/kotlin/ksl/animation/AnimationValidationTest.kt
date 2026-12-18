@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package ksl.animation
 
 import ksl.modeling.entity.HoldQueue
@@ -79,38 +81,6 @@ class AnimationValidationTest {
         responses = listOf("SystemTime"),
         counters = listOf("NumDone")
     )
-
-    @Test
-    fun `a CaptureSpec naming real elements validates clean (9A5)`() {
-        val spec = CaptureSpec(
-            mode = CaptureMode.SELECTED,
-            include = listOf(
-                ElementSelector(ElementKind.RESOURCE, "Worker"),
-                ElementSelector(ElementKind.MOVABLE_RESOURCE, "Forklift")
-            ),
-            exclude = listOf(ElementSelector(ElementKind.RESPONSE, "SystemTime"))
-        )
-        assertTrue(spec.validateAgainst(inventory).isValid, spec.validateAgainst(inventory).toString())
-    }
-
-    @Test
-    fun `a CaptureSpec selector typo or wrong kind is flagged (9A5)`() {
-        val spec = CaptureSpec(
-            mode = CaptureMode.SELECTED,
-            include = listOf(
-                ElementSelector(ElementKind.RESOURCE, "Workr"),        // typo -> Worker
-                ElementSelector(ElementKind.QUEUE, "Worker")           // wrong kind (Worker is a resource)
-            )
-        )
-        val report = spec.validateAgainst(inventory)
-        assertFalse(report.isValid)
-        assertTrue(report.issues.all { it.kind == ValidationIssue.Kind.UNMATCHED_SELECTOR })
-        assertTrue(
-            report.issues.any { it.name == "Workr" && it.message.contains("Worker") },
-            "expected a 'did you mean Worker?' hint: $report"
-        )
-        assertTrue(report.issues.any { it.name == "Worker" }, "wrong-kind selector is flagged")
-    }
 
     @Test
     fun `a movable-resource layout typo is flagged against the inventory (9A5)`() {

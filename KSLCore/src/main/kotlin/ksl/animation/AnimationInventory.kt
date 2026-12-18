@@ -39,7 +39,6 @@ import ksl.modeling.entity.KSLProcess
 import ksl.modeling.entity.ProcessModel
 import ksl.modeling.entity.Resource
 import ksl.modeling.queue.Queue
-import ksl.modeling.spatial.DistancesModel
 import ksl.modeling.spatial.MovableResource
 import ksl.modeling.station.NetworkEgress
 import ksl.modeling.station.NetworkIngress
@@ -132,7 +131,7 @@ data class EntityTypeInfo(
 /**
  * A named spatial location (landmark / point of interest) an agent context declared via `Context.location(...)`
  * (G1): its [name] and, when the coordinates are known, its ([x], [y]) — so auto-layout can place it. A
- * coordinate-free location (e.g. a `DistancesModel` name) has null [x]/[y] and is positioned later (MDS).
+ * coordinate-free location (e.g. a `DistancesModel` name) has null [x]/[y]; the application places it.
  */
 @Serializable
 data class LocationInfo(val name: String, val x: Double? = null, val y: Double? = null)
@@ -333,7 +332,6 @@ fun Model.animationInventory(): AnimationInventory {
     val spaces = LinkedHashMap<String, SpaceInfo>()
     val locations = LinkedHashSet<String>()
     val locationInfos = LinkedHashMap<String, LocationInfo>()
-    val mdsCache = HashMap<DistancesModel, Map<String, LayoutPoint>>() // MDS proposed once per distance model (Phase 5)
     // Entity types are collected as KClasses (keyed by simpleName) so their @KSLAnimatedProcess members can be
     // reflected (10.1b); EntityType elements are handled here rather than in the when below.
     val entityClasses = LinkedHashMap<String, KClass<out ProcessModel.Entity>>()
@@ -422,18 +420,17 @@ fun Model.animationInventory(): AnimationInventory {
             }
             else -> {} // RESPONSE/COUNTER come from the curated lists below; SPACE handled per-projection
         }
-        // Any SpatialModel's named locations contribute (10.1g / Phase 5): the name always; a position where known
-        // — a Cartesian LocationIfc gives finite x/y, and a DistancesModel is placed by MDS (proposeCoordinates),
-        // so a coordinate-free distance model still gets distance-faithful positions. An agent Context's own
-        // position (added above) wins via putIfAbsent.
+        // Any SpatialModel's named locations contribute: the name always, and a position when the location has
+        // finite coordinates (a Cartesian LocationIfc). A coordinate-free location, such as a DistancesModel's, is
+        // reported by name only; placing it is the application's work. An agent Context's own position (added
+        // above) wins via putIfAbsent.
         e.spatialModel?.let { sm ->
-            // MDS is best-effort: never let a probe/extraction crash on a distance model (defensive — proposeCoordinates
-            // already handles sparse/disconnected matrices). On failure the locations fall back to name-only placement.
-            val mds = if (sm is DistancesModel) mdsCache.getOrPut(sm) { runCatching { sm.proposeCoordinates() }.getOrDefault(emptyMap()) } else emptyMap()
             for (loc in sm.namedLocations) {
                 locations += loc.name
-                val p = mds[loc.name] ?: if (loc.x.isFinite() && loc.y.isFinite()) LayoutPoint(loc.x, loc.y) else null
-                locationInfos.putIfAbsent(loc.name, if (p != null) LocationInfo(loc.name, p.x, p.y) else LocationInfo(loc.name))
+                locationInfos.putIfAbsent(
+                    loc.name,
+                    if (loc.x.isFinite() && loc.y.isFinite()) LocationInfo(loc.name, loc.x, loc.y) else LocationInfo(loc.name)
+                )
             }
         }
     }

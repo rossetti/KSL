@@ -725,7 +725,7 @@ class GuidedPathNetwork private constructor(
                 dist[j][i] = link.length
             }
         }
-        val (xs, ys) = ksl.animation.classicalMdsAxes(dist)
+        val (xs, ys) = classicalMdsAxes(dist)
         val xSign = if (xs[0] < 0.0) -1.0 else 1.0
         val ySign = if (ys[0] < 0.0) -1.0 else 1.0
         for ((k, intersection) in myIntersections.withIndex()) {
