@@ -66,6 +66,19 @@ class DoubleOverrideFieldTest {
         assertNull(field.value)
     }
 
+    @Test
+    fun `a value the field does not accept reverts and reports a parse error`() {
+        var errors = 0
+        val field = onEdt { DoubleOverrideField(modelDefault = 10.0, onParseError = { errors++ }, accepts = { it > 0.0 }) }
+        onEdt { field.value = 2.5 }
+        onEdt {
+            field.internalTextField.text = "-1.0"
+            fireAction(field.internalTextField)
+        }
+        onEdt { assertEquals(2.5, field.value) }
+        assertEquals(1, errors)
+    }
+
     private fun fireAction(textField: javax.swing.JTextField) {
         val ev = java.awt.event.ActionEvent(
             textField, java.awt.event.ActionEvent.ACTION_PERFORMED, textField.text

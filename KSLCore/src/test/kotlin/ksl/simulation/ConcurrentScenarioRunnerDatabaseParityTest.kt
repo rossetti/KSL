@@ -67,7 +67,7 @@ class ConcurrentScenarioRunnerDatabaseParityTest {
         val resetStartStreamOption: Boolean,
         val antitheticOption: Boolean,
         val advanceNextSubStreamOption: Boolean,
-        val numStreamAdvances: Int,
+        val numStreamAdvances: Long,
         val gcAfterRepOption: Boolean
     )
 

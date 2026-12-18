@@ -46,6 +46,10 @@ interface RNStreamControlIfc : StreamOptionIfc {
      * unchanged. The default implementation advances one sub-stream at a time; generators with
      * jump-ahead support should override with an O(log n) skip-ahead.
      *
+     * A stream holds [SUB_STREAMS_PER_STREAM] sub-streams. An implementation refuses an advance
+     * that would carry the stream past the position after its last sub-stream, since the stream
+     * would then run into the sequence of the next stream.
+     *
      * @param n the number of sub-streams to advance; must be >= 0
      */
     fun advanceSubStreams(n: Long) {
@@ -61,4 +65,13 @@ interface RNStreamControlIfc : StreamOptionIfc {
      * Tells the stream to start producing antithetic variates
      */
     var antithetic: Boolean
+
+    companion object {
+        /**
+         * The number of sub-streams in a stream, 2^51. Sub-streams are 2^76 steps apart and
+         * streams 2^127 steps apart, so a stream advanced by this many sub-streams or more would
+         * run into the sequence of the next stream.
+         */
+        const val SUB_STREAMS_PER_STREAM: Long = 1L shl 51
+    }
 }

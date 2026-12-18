@@ -21,6 +21,7 @@
  */
 package ksl.simulation
 
+import ksl.utilities.random.rng.RNStreamControlIfc
 import kotlin.time.Duration
 
 /**
@@ -224,9 +225,12 @@ open class Experiment @JvmOverloads constructor(
      * running the experiment
      *
      */
-    override var numberOfStreamAdvancesPriorToRunning: Int = 0
+    override var numberOfStreamAdvancesPriorToRunning: Long = 0
         set(value) {
             require(value >= 0) { "The number times to advance the stream must be >= 0" }
+            require(value < RNStreamControlIfc.SUB_STREAMS_PER_STREAM) {
+                "A stream holds ${RNStreamControlIfc.SUB_STREAMS_PER_STREAM} sub-streams; advancing $value would run into the next stream"
+            }
             field = value
         }
 

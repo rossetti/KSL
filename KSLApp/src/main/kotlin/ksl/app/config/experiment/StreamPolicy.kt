@@ -18,6 +18,7 @@
 
 package ksl.app.config.experiment
 
+import ksl.utilities.random.rng.RNStreamControlIfc
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import net.peanuuutz.tomlkt.TomlComment
@@ -55,7 +56,7 @@ sealed class StreamPolicy {
             "Use to align with a previous run's RNG state.  Default 0\n" +
             "= start from the stream's beginning."
         )
-        val startingStreamAdvance: Int = 0,
+        val startingStreamAdvance: Long = 0,
 
         @TomlComment(
             "Integer >= 1, or omitted.  Per-point substream-advance\n" +
@@ -66,11 +67,15 @@ sealed class StreamPolicy {
             "force a fixed advance per point regardless of replication\n" +
             "count."
         )
-        val streamAdvanceSpacing: Int? = null
+        val streamAdvanceSpacing: Long? = null
     ) : StreamPolicy() {
         init {
             require(startingStreamAdvance >= 0) {
                 "startingStreamAdvance must be >= 0; got $startingStreamAdvance"
+            }
+            require(startingStreamAdvance < RNStreamControlIfc.SUB_STREAMS_PER_STREAM) {
+                "startingStreamAdvance must be less than ${RNStreamControlIfc.SUB_STREAMS_PER_STREAM}, " +
+                        "the number of sub-streams in a stream; got $startingStreamAdvance"
             }
             require(streamAdvanceSpacing == null || streamAdvanceSpacing >= 1) {
                 "streamAdvanceSpacing must be >= 1 when non-null; got $streamAdvanceSpacing"

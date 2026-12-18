@@ -5907,9 +5907,9 @@ public final class ksl/controls/experiments/ConcurrentScenarioRunner : ksl/utili
 	public static synthetic fun simulate$default (Lksl/controls/experiments/ConcurrentScenarioRunner;Lkotlin/ranges/IntProgression;ZLkotlin/jvm/functions/Function2;Lksl/controls/experiments/ExecutionMode;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun useIndependentRandomStreams ()V
 	public final fun useIndependentRandomStreams (Lkotlin/ranges/IntProgression;)V
-	public final fun useIndependentRandomStreams (Lkotlin/ranges/IntProgression;I)V
-	public final fun useIndependentRandomStreams (Lkotlin/ranges/IntProgression;ILjava/lang/Integer;)V
-	public static synthetic fun useIndependentRandomStreams$default (Lksl/controls/experiments/ConcurrentScenarioRunner;Lkotlin/ranges/IntProgression;ILjava/lang/Integer;ILjava/lang/Object;)V
+	public final fun useIndependentRandomStreams (Lkotlin/ranges/IntProgression;J)V
+	public final fun useIndependentRandomStreams (Lkotlin/ranges/IntProgression;JLjava/lang/Long;)V
+	public static synthetic fun useIndependentRandomStreams$default (Lksl/controls/experiments/ConcurrentScenarioRunner;Lkotlin/ranges/IntProgression;JLjava/lang/Long;ILjava/lang/Object;)V
 	public final fun write ()V
 	public final fun write (Ljava/io/PrintWriter;)V
 	public static synthetic fun write$default (Lksl/controls/experiments/ConcurrentScenarioRunner;Ljava/io/PrintWriter;ILjava/lang/Object;)V
@@ -6069,10 +6069,10 @@ public final class ksl/controls/experiments/ExecutionMode$Companion {
 
 public final class ksl/controls/experiments/ExperimentRunDefaults {
 	public static final field Companion Lksl/controls/experiments/ExperimentRunDefaults$Companion;
-	public synthetic fun <init> (IIIDDZJZZZIZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (IIIDDZJZZZJZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
 	public final fun component10 ()Z
-	public final fun component11 ()I
+	public final fun component11 ()J
 	public final fun component12 ()Z
 	public final fun component2 ()I
 	public final fun component3 ()I
@@ -6082,8 +6082,8 @@ public final class ksl/controls/experiments/ExperimentRunDefaults {
 	public final fun component7-UwyO8pc ()J
 	public final fun component8 ()Z
 	public final fun component9 ()Z
-	public final fun copy-j-K6F28 (IIIDDZJZZZIZ)Lksl/controls/experiments/ExperimentRunDefaults;
-	public static synthetic fun copy-j-K6F28$default (Lksl/controls/experiments/ExperimentRunDefaults;IIIDDZJZZZIZILjava/lang/Object;)Lksl/controls/experiments/ExperimentRunDefaults;
+	public final fun copy-j-K6F28 (IIIDDZJZZZJZ)Lksl/controls/experiments/ExperimentRunDefaults;
+	public static synthetic fun copy-j-K6F28$default (Lksl/controls/experiments/ExperimentRunDefaults;IIIDDZJZZZJZILjava/lang/Object;)Lksl/controls/experiments/ExperimentRunDefaults;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAdvanceNextSubStreamOption ()Z
 	public final fun getAntitheticOption ()Z
@@ -6093,7 +6093,7 @@ public final class ksl/controls/experiments/ExperimentRunDefaults {
 	public final fun getMaximumAllowedExecutionTimePerReplication-UwyO8pc ()J
 	public final fun getNumChunks ()I
 	public final fun getNumberOfReplications ()I
-	public final fun getNumberOfStreamAdvancesPriorToRunning ()I
+	public final fun getNumberOfStreamAdvancesPriorToRunning ()J
 	public final fun getReplicationInitializationOption ()Z
 	public final fun getResetStartStreamOption ()Z
 	public final fun getStartingRepId ()I
@@ -6118,13 +6118,13 @@ public final class ksl/controls/experiments/ExperimentRunDefaults$Companion {
 
 public final class ksl/controls/experiments/ExperimentRunParameters : ksl/simulation/ExperimentRunParametersIfc {
 	public static final field Companion Lksl/controls/experiments/ExperimentRunParameters$Companion;
-	public synthetic fun <init> (Ljava/lang/String;IIILjava/lang/String;IDDZJZZZIZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;IIILjava/lang/String;IDDZJZZZJZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component10-UwyO8pc ()J
 	public final fun component11 ()Z
 	public final fun component12 ()Z
 	public final fun component13 ()Z
-	public final fun component14 ()I
+	public final fun component14 ()J
 	public final fun component15 ()Z
 	public final fun component2 ()I
 	public final fun component3 ()I
@@ -6134,8 +6134,8 @@ public final class ksl/controls/experiments/ExperimentRunParameters : ksl/simula
 	public final fun component7 ()D
 	public final fun component8 ()D
 	public final fun component9 ()Z
-	public final fun copy-8r91_B0 (Ljava/lang/String;IIILjava/lang/String;IDDZJZZZIZ)Lksl/controls/experiments/ExperimentRunParameters;
-	public static synthetic fun copy-8r91_B0$default (Lksl/controls/experiments/ExperimentRunParameters;Ljava/lang/String;IIILjava/lang/String;IDDZJZZZIZILjava/lang/Object;)Lksl/controls/experiments/ExperimentRunParameters;
+	public final fun copy-8r91_B0 (Ljava/lang/String;IIILjava/lang/String;IDDZJZZZJZ)Lksl/controls/experiments/ExperimentRunParameters;
+	public static synthetic fun copy-8r91_B0$default (Lksl/controls/experiments/ExperimentRunParameters;Ljava/lang/String;IIILjava/lang/String;IDDZJZZZJZILjava/lang/Object;)Lksl/controls/experiments/ExperimentRunParameters;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun getAdvanceNextSubStreamOption ()Z
 	public fun getAntitheticOption ()Z
@@ -6147,7 +6147,7 @@ public final class ksl/controls/experiments/ExperimentRunParameters : ksl/simula
 	public fun getMaximumAllowedExecutionTimePerReplication-UwyO8pc ()J
 	public fun getNumChunks ()I
 	public fun getNumberOfReplications ()I
-	public fun getNumberOfStreamAdvancesPriorToRunning ()I
+	public fun getNumberOfStreamAdvancesPriorToRunning ()J
 	public fun getReplicationInitializationOption ()Z
 	public fun getResetStartStreamOption ()Z
 	public fun getRunName ()Ljava/lang/String;
@@ -6162,7 +6162,7 @@ public final class ksl/controls/experiments/ExperimentRunParameters : ksl/simula
 	public fun setMaximumAllowedExecutionTimePerReplication-LRDsOJo (J)V
 	public fun setNumChunks (I)V
 	public fun setNumberOfReplications (I)V
-	public fun setNumberOfStreamAdvancesPriorToRunning (I)V
+	public fun setNumberOfStreamAdvancesPriorToRunning (J)V
 	public fun setReplicationInitializationOption (Z)V
 	public fun setResetStartStreamOption (Z)V
 	public fun setRunName (Ljava/lang/String;)V
@@ -6456,9 +6456,9 @@ public final class ksl/controls/experiments/ParallelDesignedExperiment : ksl/uti
 	public static synthetic fun simulateAll$default (Lksl/controls/experiments/ParallelDesignedExperiment;Ljava/lang/Integer;ZZZLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun useCommonRandomNumbers ()Lksl/controls/experiments/ParallelDesignedExperiment;
 	public final fun useIndependentRandomStreams ()Lksl/controls/experiments/ParallelDesignedExperiment;
-	public final fun useIndependentRandomStreams (I)Lksl/controls/experiments/ParallelDesignedExperiment;
-	public final fun useIndependentRandomStreams (ILjava/lang/Integer;)Lksl/controls/experiments/ParallelDesignedExperiment;
-	public static synthetic fun useIndependentRandomStreams$default (Lksl/controls/experiments/ParallelDesignedExperiment;ILjava/lang/Integer;ILjava/lang/Object;)Lksl/controls/experiments/ParallelDesignedExperiment;
+	public final fun useIndependentRandomStreams (J)Lksl/controls/experiments/ParallelDesignedExperiment;
+	public final fun useIndependentRandomStreams (JLjava/lang/Long;)Lksl/controls/experiments/ParallelDesignedExperiment;
+	public static synthetic fun useIndependentRandomStreams$default (Lksl/controls/experiments/ParallelDesignedExperiment;JLjava/lang/Long;ILjava/lang/Object;)Lksl/controls/experiments/ParallelDesignedExperiment;
 }
 
 public final class ksl/controls/experiments/Scenario : ksl/utilities/Identity {
@@ -6498,6 +6498,7 @@ public final class ksl/controls/experiments/Scenario : ksl/utilities/Identity {
 	public final fun simulate ()Lksl/controls/experiments/SimulationRun;
 	public final fun useCommonRandomNumbers ()Lksl/controls/experiments/Scenario;
 	public final fun useStreamAdvance (I)Lksl/controls/experiments/Scenario;
+	public final fun useStreamAdvance (J)Lksl/controls/experiments/Scenario;
 }
 
 public final class ksl/controls/experiments/ScenarioModelConstructionMode : java/lang/Enum {
@@ -6511,9 +6512,9 @@ public final class ksl/controls/experiments/ScenarioModelConstructionMode : java
 public final class ksl/controls/experiments/ScenarioRandomStreamAssignmentKt {
 	public static final fun assignIndependentStreamAdvances (Ljava/util/List;)Ljava/util/List;
 	public static final fun assignIndependentStreamAdvances (Ljava/util/List;Lkotlin/ranges/IntProgression;)Ljava/util/List;
-	public static final fun assignIndependentStreamAdvances (Ljava/util/List;Lkotlin/ranges/IntProgression;I)Ljava/util/List;
-	public static final fun assignIndependentStreamAdvances (Ljava/util/List;Lkotlin/ranges/IntProgression;ILjava/lang/Integer;)Ljava/util/List;
-	public static synthetic fun assignIndependentStreamAdvances$default (Ljava/util/List;Lkotlin/ranges/IntProgression;ILjava/lang/Integer;ILjava/lang/Object;)Ljava/util/List;
+	public static final fun assignIndependentStreamAdvances (Ljava/util/List;Lkotlin/ranges/IntProgression;J)Ljava/util/List;
+	public static final fun assignIndependentStreamAdvances (Ljava/util/List;Lkotlin/ranges/IntProgression;JLjava/lang/Long;)Ljava/util/List;
+	public static synthetic fun assignIndependentStreamAdvances$default (Ljava/util/List;Lkotlin/ranges/IntProgression;JLjava/lang/Long;ILjava/lang/Object;)Ljava/util/List;
 }
 
 public final class ksl/controls/experiments/ScenarioRunner : ksl/utilities/Identity {
@@ -6553,9 +6554,9 @@ public final class ksl/controls/experiments/ScenarioRunner : ksl/utilities/Ident
 	public static synthetic fun simulate$default (Lksl/controls/experiments/ScenarioRunner;Lkotlin/ranges/IntProgression;ZILjava/lang/Object;)V
 	public final fun useIndependentRandomStreams ()V
 	public final fun useIndependentRandomStreams (Lkotlin/ranges/IntProgression;)V
-	public final fun useIndependentRandomStreams (Lkotlin/ranges/IntProgression;I)V
-	public final fun useIndependentRandomStreams (Lkotlin/ranges/IntProgression;ILjava/lang/Integer;)V
-	public static synthetic fun useIndependentRandomStreams$default (Lksl/controls/experiments/ScenarioRunner;Lkotlin/ranges/IntProgression;ILjava/lang/Integer;ILjava/lang/Object;)V
+	public final fun useIndependentRandomStreams (Lkotlin/ranges/IntProgression;J)V
+	public final fun useIndependentRandomStreams (Lkotlin/ranges/IntProgression;JLjava/lang/Long;)V
+	public static synthetic fun useIndependentRandomStreams$default (Lksl/controls/experiments/ScenarioRunner;Lkotlin/ranges/IntProgression;JLjava/lang/Long;ILjava/lang/Object;)V
 	public final fun write ()V
 	public final fun write (Ljava/io/PrintWriter;)V
 	public static synthetic fun write$default (Lksl/controls/experiments/ScenarioRunner;Ljava/io/PrintWriter;ILjava/lang/Object;)V
@@ -23985,12 +23986,12 @@ public final class ksl/simopt/evaluator/SolutionsIfcKt {
 
 public final class ksl/simopt/evaluator/StreamTapePolicy {
 	public fun <init> ()V
-	public fun <init> (I)V
-	public synthetic fun <init> (IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (J)V
+	public synthetic fun <init> (JILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun advancesFor (Ljava/util/List;Z)Ljava/util/List;
 	public final fun advancesForReplicationCounts (Ljava/util/List;Z)Ljava/util/List;
-	public final fun getInitialPosition ()I
-	public final fun getPosition ()I
+	public final fun getInitialPosition ()J
+	public final fun getPosition ()J
 	public final fun reset ()V
 }
 
@@ -27851,7 +27852,7 @@ public class ksl/simulation/Experiment : ksl/simulation/ExperimentIfc {
 	public fun getMaximumAllowedExecutionTimePerReplication-UwyO8pc ()J
 	public fun getNumChunks ()I
 	public fun getNumberOfReplications ()I
-	public fun getNumberOfStreamAdvancesPriorToRunning ()I
+	public fun getNumberOfStreamAdvancesPriorToRunning ()J
 	public fun getRepIdRange ()Lkotlin/ranges/IntRange;
 	public fun getReplicationInitializationOption ()Z
 	public fun getResetStartStreamOption ()Z
@@ -27876,7 +27877,7 @@ public class ksl/simulation/Experiment : ksl/simulation/ExperimentIfc {
 	public fun setMaximumAllowedExecutionTimePerReplication-LRDsOJo (J)V
 	public fun setNumChunks (I)V
 	public fun setNumberOfReplications (I)V
-	public fun setNumberOfStreamAdvancesPriorToRunning (I)V
+	public fun setNumberOfStreamAdvancesPriorToRunning (J)V
 	public fun setReplicationInitializationOption (Z)V
 	public fun setResetStartStreamOption (Z)V
 	public fun setRunErrorMsg (Ljava/lang/String;)V
@@ -27926,7 +27927,7 @@ public abstract interface class ksl/simulation/ExperimentRunParametersIfc {
 	public abstract fun getMaximumAllowedExecutionTimePerReplication-UwyO8pc ()J
 	public abstract fun getNumChunks ()I
 	public abstract fun getNumberOfReplications ()I
-	public abstract fun getNumberOfStreamAdvancesPriorToRunning ()I
+	public abstract fun getNumberOfStreamAdvancesPriorToRunning ()J
 	public abstract fun getReplicationInitializationOption ()Z
 	public abstract fun getResetStartStreamOption ()Z
 	public abstract fun getRunName ()Ljava/lang/String;
@@ -27938,7 +27939,7 @@ public abstract interface class ksl/simulation/ExperimentRunParametersIfc {
 	public abstract fun setLengthOfReplicationWarmUp (D)V
 	public abstract fun setMaximumAllowedExecutionTimePerReplication-LRDsOJo (J)V
 	public abstract fun setNumberOfReplications (I)V
-	public abstract fun setNumberOfStreamAdvancesPriorToRunning (I)V
+	public abstract fun setNumberOfStreamAdvancesPriorToRunning (J)V
 	public abstract fun setReplicationInitializationOption (Z)V
 	public abstract fun setResetStartStreamOption (Z)V
 	public abstract fun setStartingRepId (I)V
@@ -28168,6 +28169,7 @@ public final class ksl/simulation/Model : ksl/simulation/ModelElement, ksl/simul
 	public fun <init> (Ljava/lang/String;Ljava/nio/file/Path;ZLksl/calendar/CalendarIfc;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/nio/file/Path;ZLksl/calendar/CalendarIfc;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun advanceSubStreams (I)V
+	public final fun advanceSubStreams (J)V
 	public final fun advanceToNextSubStream ()V
 	public final fun antitheticOption (Z)V
 	public final fun catalogIssues ()Ljava/util/List;
@@ -28229,7 +28231,7 @@ public final class ksl/simulation/Model : ksl/simulation/ModelElement, ksl/simul
 	public static final fun getNextEnumConstant ()I
 	public fun getNumChunks ()I
 	public fun getNumberOfReplications ()I
-	public fun getNumberOfStreamAdvancesPriorToRunning ()I
+	public fun getNumberOfStreamAdvancesPriorToRunning ()J
 	public final fun getNumberReplicationsCompleted ()I
 	public final fun getOutputDirectory ()Lksl/utilities/io/OutputDirectory;
 	public fun getRepIdRange ()Lkotlin/ranges/IntRange;
@@ -28306,7 +28308,7 @@ public final class ksl/simulation/Model : ksl/simulation/ModelElement, ksl/simul
 	public final fun setModelConfigurationManager (Lksl/simulation/ModelConfigurationManagerIfc;)V
 	public final fun setModelIdentifier (Ljava/lang/String;)V
 	public fun setNumberOfReplications (I)V
-	public fun setNumberOfStreamAdvancesPriorToRunning (I)V
+	public fun setNumberOfStreamAdvancesPriorToRunning (J)V
 	public final fun setOutputDirectory (Lksl/utilities/io/OutputDirectory;)V
 	public final fun setRepLengthWarningMessageOption (Z)V
 	public fun setReplicationInitializationOption (Z)V
@@ -35678,13 +35680,13 @@ public final class ksl/utilities/io/dbutil/ExpStatRepViewData : ksl/utilities/io
 
 public final class ksl/utilities/io/dbutil/ExperimentTableData : ksl/utilities/io/dbutil/DbTableData {
 	public fun <init> ()V
-	public fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Long;ZZZZIZ)V
-	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Long;ZZZZIZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Long;ZZZZJZ)V
+	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Long;ZZZZJZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
 	public final fun component10 ()Z
 	public final fun component11 ()Z
 	public final fun component12 ()Z
-	public final fun component13 ()I
+	public final fun component13 ()J
 	public final fun component14 ()Z
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
@@ -35694,8 +35696,8 @@ public final class ksl/utilities/io/dbutil/ExperimentTableData : ksl/utilities/i
 	public final fun component7 ()Ljava/lang/Double;
 	public final fun component8 ()Ljava/lang/Long;
 	public final fun component9 ()Z
-	public final fun copy (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Long;ZZZZIZ)Lksl/utilities/io/dbutil/ExperimentTableData;
-	public static synthetic fun copy$default (Lksl/utilities/io/dbutil/ExperimentTableData;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Long;ZZZZIZILjava/lang/Object;)Lksl/utilities/io/dbutil/ExperimentTableData;
+	public final fun copy (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Long;ZZZZJZ)Lksl/utilities/io/dbutil/ExperimentTableData;
+	public static synthetic fun copy$default (Lksl/utilities/io/dbutil/ExperimentTableData;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Long;ZZZZJZILjava/lang/Object;)Lksl/utilities/io/dbutil/ExperimentTableData;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAdv_next_sub_stream_option ()Z
 	public final fun getAntithetic_option ()Z
@@ -35706,7 +35708,7 @@ public final class ksl/utilities/io/dbutil/ExperimentTableData : ksl/utilities/i
 	public final fun getLength_of_warm_up ()Ljava/lang/Double;
 	public final fun getModel_name ()Ljava/lang/String;
 	public final fun getNum_chunks ()I
-	public final fun getNum_stream_advances ()I
+	public final fun getNum_stream_advances ()J
 	public final fun getRep_allowed_exec_time ()Ljava/lang/Long;
 	public final fun getRep_init_option ()Z
 	public final fun getReset_start_stream_option ()Z
@@ -35721,7 +35723,7 @@ public final class ksl/utilities/io/dbutil/ExperimentTableData : ksl/utilities/i
 	public final fun setLength_of_warm_up (Ljava/lang/Double;)V
 	public final fun setModel_name (Ljava/lang/String;)V
 	public final fun setNum_chunks (I)V
-	public final fun setNum_stream_advances (I)V
+	public final fun setNum_stream_advances (J)V
 	public final fun setRep_allowed_exec_time (Ljava/lang/Long;)V
 	public final fun setRep_init_option (Z)V
 	public final fun setReset_start_stream_option (Z)V
@@ -39679,12 +39681,18 @@ public final class ksl/utilities/random/rng/RNStreamChangeIfc$DefaultImpls {
 }
 
 public abstract interface class ksl/utilities/random/rng/RNStreamControlIfc : ksl/utilities/random/rng/StreamOptionIfc {
+	public static final field Companion Lksl/utilities/random/rng/RNStreamControlIfc$Companion;
+	public static final field SUB_STREAMS_PER_STREAM J
 	public fun advanceSubStreams (J)V
 	public abstract fun advanceToNextSubStream ()V
 	public abstract fun getAntithetic ()Z
 	public abstract fun resetStartStream ()V
 	public abstract fun resetStartSubStream ()V
 	public abstract fun setAntithetic (Z)V
+}
+
+public final class ksl/utilities/random/rng/RNStreamControlIfc$Companion {
+	public static final field SUB_STREAMS_PER_STREAM J
 }
 
 public final class ksl/utilities/random/rng/RNStreamControlIfc$DefaultImpls {
@@ -39727,6 +39735,7 @@ public final class ksl/utilities/random/rng/RNStreamFactory$RNStream : ksl/utili
 	public fun getResetStartStreamOption ()Z
 	public fun getStreamNumber ()Ljava/lang/Integer;
 	public fun getStreamProvider ()Lksl/utilities/random/rng/RNStreamProviderIfc;
+	public final fun getSubStreamIndex ()J
 	public fun permute (Ljava/util/List;)V
 	public fun permute ([D)V
 	public fun permute ([I)V

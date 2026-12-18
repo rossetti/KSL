@@ -35,6 +35,8 @@ import ksl.modeling.variable.*
 import ksl.utilities.io.KSL
 import ksl.utilities.io.LogPrintWriter
 import ksl.utilities.io.OutputDirectory
+import ksl.utilities.random.rng.RNStreamControlIfc
+import ksl.utilities.random.rng.RNStreamFactory
 import ksl.utilities.random.rng.RNStreamProvider
 import ksl.utilities.random.rvariable.parameters.RVParameterSetter
 import ksl.utilities.statistic.StatisticIfc
@@ -807,14 +809,26 @@ class Model @JvmOverloads constructor(
      * Advances the streams, held by the model, n times. If n &lt;= 0, no
      * advancing occurs
      *
-     * @param n the number of times to advance
+     * @param n the number of times to advance; must be less than
+     * [ksl.utilities.random.rng.RNStreamControlIfc.SUB_STREAMS_PER_STREAM], the number of
+     * sub-streams a stream holds
      */
-    fun advanceSubStreams(n: Int) {
+    fun advanceSubStreams(n: Long) {
         if (n <= 0) {
             return
         }
         // O(log n) skip-ahead per stream rather than n single-sub-stream advances.
-        myRNStreamProvider.advanceAllStreamsBySubStreams(n.toLong())
+        myRNStreamProvider.advanceAllStreamsBySubStreams(n)
+    }
+
+    /**
+     * Advances the streams, held by the model, n times. If n &lt;= 0, no
+     * advancing occurs
+     *
+     * @param n the number of times to advance
+     */
+    fun advanceSubStreams(n: Int) {
+        advanceSubStreams(n.toLong())
     }
 
     /**
@@ -1352,9 +1366,33 @@ class Model @JvmOverloads constructor(
             // tell the model to use the end-of-replication advance specification from the experiment
             setAllAdvanceToNextSubStreamOptions(advanceNextSubStreamOption)
         }
+        checkSubStreamsRemainForTheRun()
 
         // do all model element beforeExperiment() actions
         beforeExperimentActions()
+    }
+
+    /**
+     * Refuses a run whose replications would need sub-streams past the last one of a stream, which
+     * would draw from the sequence of the next stream. Each replication uses one sub-stream, an
+     * antithetic pair shares one, and a stream holds
+     * [ksl.utilities.random.rng.RNStreamControlIfc.SUB_STREAMS_PER_STREAM] of them.
+     */
+    private fun checkSubStreamsRemainForTheRun() {
+        val needed = when {
+            antitheticOption -> (numberOfReplications + 1L) / 2L
+            advanceNextSubStreamOption -> numberOfReplications.toLong()
+            else -> 1L
+        }
+        val itr = myRNStreamProvider.streams
+        while (itr.hasNext()) {
+            val stream = itr.next() as? RNStreamFactory.RNStream ?: continue
+            check(stream.subStreamIndex + needed <= RNStreamControlIfc.SUB_STREAMS_PER_STREAM) {
+                "The run needs $needed sub-streams of stream ${stream.name} from sub-stream ${stream.subStreamIndex}, " +
+                        "but a stream holds ${RNStreamControlIfc.SUB_STREAMS_PER_STREAM}; reduce the advance prior to " +
+                        "running or the number of replications."
+            }
+        }
     }
 
     internal fun runReplication() {
@@ -1551,7 +1589,7 @@ class Model @JvmOverloads constructor(
     override val antitheticOption: Boolean
         get() = myExperiment.antitheticOption
 
-    override var numberOfStreamAdvancesPriorToRunning: Int
+    override var numberOfStreamAdvancesPriorToRunning: Long
         get() = myExperiment.numberOfStreamAdvancesPriorToRunning
         set(value) {
             myExperiment.numberOfStreamAdvancesPriorToRunning = value

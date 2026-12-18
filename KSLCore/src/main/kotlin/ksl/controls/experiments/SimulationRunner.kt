@@ -291,7 +291,7 @@ class SimulationRunner(
                 val runParameters = model.extractRunParameters()
                 runParameters.startingRepId = s
                 runParameters.numberOfReplications = n
-                runParameters.numberOfStreamAdvancesPriorToRunning = s - 1
+                runParameters.numberOfStreamAdvancesPriorToRunning = (s - 1).toLong()
                 runParameters.resetStartStreamOption = true
                 runParameters.numChunks = chunks.size
                 runParameters.runName = IntRange(s, s + n - 1).toString()

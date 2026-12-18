@@ -27,6 +27,7 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import ksl.simulation.ExperimentRunParametersIfc
+import ksl.utilities.random.rng.RNStreamControlIfc
 import kotlin.time.Duration
 
 /**
@@ -48,7 +49,7 @@ data class ExperimentRunParameters(
     override var resetStartStreamOption: Boolean,
     override var advanceNextSubStreamOption: Boolean,
     override var antitheticOption: Boolean,
-    override var numberOfStreamAdvancesPriorToRunning: Int,
+    override var numberOfStreamAdvancesPriorToRunning: Long,
     override var garbageCollectAfterReplicationFlag: Boolean
 ) : ExperimentRunParametersIfc {
 
@@ -59,6 +60,10 @@ data class ExperimentRunParameters(
         require(numberOfReplications >= 1) { "Number of replications must be >= 1" }
         require(numberOfStreamAdvancesPriorToRunning >= 0) {
             "Number of stream advances prior to running must be >= 0"
+        }
+        require(numberOfStreamAdvancesPriorToRunning < RNStreamControlIfc.SUB_STREAMS_PER_STREAM) {
+            "Number of stream advances prior to running must be less than " +
+                    "${RNStreamControlIfc.SUB_STREAMS_PER_STREAM}, the number of sub-streams in a stream"
         }
     }
 

@@ -55,7 +55,7 @@ object IncrementalRunCache {
         if (overrides.numberOfReplications == null) return false
         if (overrides.antitheticOption == true) return false
         if (overrides.advanceNextSubStreamOption == false) return false
-        if ((overrides.numberOfStreamAdvancesPriorToRunning ?: 0) != 0) return false
+        if ((overrides.numberOfStreamAdvancesPriorToRunning ?: 0L) != 0L) return false
         return true
     }
 
@@ -78,7 +78,7 @@ object IncrementalRunCache {
             numberOfReplications = overrides.numberOfReplications!! - cachedReps,
             resetStartStreamOption = true,
             advanceNextSubStreamOption = true,
-            numberOfStreamAdvancesPriorToRunning = cachedReps,
+            numberOfStreamAdvancesPriorToRunning = cachedReps.toLong(),
         )
         return config.copy(scenarios = listOf(scenario.copy(runOverrides = topUp)))
     }

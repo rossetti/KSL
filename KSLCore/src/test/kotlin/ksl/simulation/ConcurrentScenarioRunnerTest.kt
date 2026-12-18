@@ -812,6 +812,39 @@ class ConcurrentScenarioRunnerTest {
     }
 
     @Test
+    fun scenarioListAssignsAdvancesBeyondTheIntRange() {
+        val scenarios = listOf(
+            buildQueueScenario("WideAdvanceA", "CSR_WideAdvanceA", 1, CRN_ARRIVE_STREAM, CRN_SERVICE_STREAM),
+            buildQueueScenario("WideAdvanceB", "CSR_WideAdvanceB", 1, CRN_ARRIVE_STREAM, CRN_SERVICE_STREAM),
+            buildQueueScenario("WideAdvanceC", "CSR_WideAdvanceC", 1, CRN_ARRIVE_STREAM, CRN_SERVICE_STREAM)
+        )
+
+        scenarios.assignIndependentStreamAdvances(streamAdvanceSpacing = 1_500_000_000)
+
+        assertEquals(
+            listOf(0L, 1_500_000_000L, 3_000_000_000L),
+            scenarios.map { it.scenarioRunParameters.numberOfStreamAdvancesPriorToRunning }
+        )
+    }
+
+    @Test
+    fun aSpacingTooLargeForAnotherScenarioIsNoErrorAfterTheLastOne() {
+        val scenarios = listOf(
+            buildQueueScenario("HugeSpacingA", "CSR_HugeSpacingA", 1, CRN_ARRIVE_STREAM, CRN_SERVICE_STREAM)
+        )
+        scenarios.assignIndependentStreamAdvances(startingStreamAdvance = 1, streamAdvanceSpacing = Long.MAX_VALUE)
+        assertEquals(1L, scenarios[0].scenarioRunParameters.numberOfStreamAdvancesPriorToRunning)
+
+        val two = listOf(
+            buildQueueScenario("HugeSpacingB", "CSR_HugeSpacingB", 1, CRN_ARRIVE_STREAM, CRN_SERVICE_STREAM),
+            buildQueueScenario("HugeSpacingC", "CSR_HugeSpacingC", 1, CRN_ARRIVE_STREAM, CRN_SERVICE_STREAM)
+        )
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            two.assignIndependentStreamAdvances(startingStreamAdvance = 1, streamAdvanceSpacing = Long.MAX_VALUE)
+        }
+    }
+
+    @Test
     fun concurrentRunnerAssignsIndependentStreamAdvances() {
         val runner = ConcurrentScenarioRunner(
             "ConcurrentScenarioRunnerIndependentAssignment_${System.nanoTime()}",

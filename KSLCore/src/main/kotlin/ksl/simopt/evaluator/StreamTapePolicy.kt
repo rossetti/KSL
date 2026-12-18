@@ -1,5 +1,7 @@
 package ksl.simopt.evaluator
 
+import ksl.utilities.random.rng.RNStreamControlIfc
+
 /**
  * Computes the sub-stream advance applied before each point of an [EvaluationRequest] is run, so
  * that consecutive requests draw fresh, non-overlapping random numbers — exactly the way a reused
@@ -26,23 +28,26 @@ package ksl.simopt.evaluator
  * non-overlapping regions of the sub-stream tape regardless of scheduling. Sub-stream positioning
  * is a constant-time jump, so large offsets cost nothing. Must be non-negative.
  */
-class StreamTapePolicy(initialPosition: Int = 0) {
+class StreamTapePolicy(initialPosition: Long = 0) {
 
     init {
         require(initialPosition >= 0) { "The initial tape position must be non-negative" }
+        require(initialPosition < RNStreamControlIfc.SUB_STREAMS_PER_STREAM) {
+            "The initial tape position must be less than ${RNStreamControlIfc.SUB_STREAMS_PER_STREAM}, the number of sub-streams in a stream"
+        }
     }
 
-    private val myInitialPosition: Int = initialPosition
+    private val myInitialPosition: Long = initialPosition
 
-    private var myPosition: Int = initialPosition
+    private var myPosition: Long = initialPosition
 
     /** The current tape position (the next free sub-stream index). */
-    val position: Int
+    val position: Long
         get() = myPosition
 
     /** The position at which this tape began (and to which reset() returns). */
     @Suppress("unused")
-    val initialPosition: Int
+    val initialPosition: Long
         get() = myInitialPosition
 
     /**
@@ -54,7 +59,7 @@ class StreamTapePolicy(initialPosition: Int = 0) {
      * independent, non-overlapping stream blocks
      * @return the advance to apply (as `numberOfStreamAdvancesPriorToRunning`) for each point
      */
-    fun advancesFor(inputs: List<ModelInputs>, crnOption: Boolean): List<Int> =
+    fun advancesFor(inputs: List<ModelInputs>, crnOption: Boolean): List<Long> =
         advancesFor(inputs.map { it.numReplications }, crnOption)
 
     /**
@@ -79,17 +84,17 @@ class StreamTapePolicy(initialPosition: Int = 0) {
      * @return the advance to apply (as `numberOfStreamAdvancesPriorToRunning`) for each run
      */
     @JvmName("advancesForReplicationCounts")
-    fun advancesFor(replicationCounts: List<Int>, crnOption: Boolean): List<Int> {
+    fun advancesFor(replicationCounts: List<Int>, crnOption: Boolean): List<Long> {
         if (replicationCounts.isEmpty()) return emptyList()
         require(replicationCounts.all { it >= 0 }) {
             "A replication count must be non-negative; got $replicationCounts"
         }
         if (crnOption) {
             val advances = List(replicationCounts.size) { myPosition }
-            myPosition += replicationCounts.max()
+            myPosition = Math.addExact(myPosition, replicationCounts.max().toLong())
             return advances
         }
-        return replicationCounts.map { count -> myPosition.also { myPosition += count } }
+        return replicationCounts.map { count -> myPosition.also { myPosition = Math.addExact(myPosition, count.toLong()) } }
     }
 
     /** Resets the tape to its initial position. Primarily useful for tests. */

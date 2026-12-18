@@ -55,7 +55,7 @@ class IncrementalEquivalenceTest {
                     runOverrides = ExperimentRunOverrides(
                         numberOfReplications = reps,
                         resetStartStreamOption = resetStart,
-                        numberOfStreamAdvancesPriorToRunning = advance,
+                        numberOfStreamAdvancesPriorToRunning = advance?.toLong(),
                     ),
                 ),
             ),

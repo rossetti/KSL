@@ -22,6 +22,7 @@ import ksl.simulation.ExperimentRunParametersIfc
 import ksl.simulation.Model
 import ksl.simulation.ModelBuilderIfc
 import ksl.utilities.Identity
+import ksl.utilities.random.rng.RNStreamControlIfc
 
 /**
  *  A scenario is a **specification** of a model to run with a fixed set of inputs and
@@ -308,13 +309,25 @@ class Scenario constructor(
      * metadata when database results are written.
      *
      * @param numberOfAdvances the number of sub-stream advances before running; must be >= 0
+     * and less than [RNStreamControlIfc.SUB_STREAMS_PER_STREAM], the number of sub-streams in a stream
      * @return this scenario for fluent configuration
      */
-    fun useStreamAdvance(numberOfAdvances: Int): Scenario {
+    fun useStreamAdvance(numberOfAdvances: Long): Scenario {
         require(numberOfAdvances >= 0) { "numberOfAdvances must be >= 0" }
+        require(numberOfAdvances < RNStreamControlIfc.SUB_STREAMS_PER_STREAM) {
+            "numberOfAdvances must be less than ${RNStreamControlIfc.SUB_STREAMS_PER_STREAM}, the number of sub-streams in a stream"
+        }
         scenarioRunParameters.numberOfStreamAdvancesPriorToRunning = numberOfAdvances
         return this
     }
+
+    /**
+     * Sets the number of sub-stream advances applied before this scenario runs.
+     *
+     * @param numberOfAdvances the number of sub-stream advances before running; must be >= 0
+     * @return this scenario for fluent configuration
+     */
+    fun useStreamAdvance(numberOfAdvances: Int): Scenario = useStreamAdvance(numberOfAdvances.toLong())
 
     /**
      * Restores default common-random-number behavior for this scenario by

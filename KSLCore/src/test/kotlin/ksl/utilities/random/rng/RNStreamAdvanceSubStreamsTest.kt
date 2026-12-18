@@ -50,4 +50,23 @@ class RNStreamAdvanceSubStreamsTest {
     fun negativeAdvanceThrows() {
         assertFailsWith<IllegalArgumentException> { freshStream().advanceSubStreams(-1) }
     }
+
+    @Test
+    fun aStreamRefusesToMovePastItsLastSubStream() {
+        val total = RNStreamControlIfc.SUB_STREAMS_PER_STREAM
+        // jumps that each stay below the bound but together pass the end of the stream
+        val split = freshStream()
+        split.advanceSubStreams(total - 2)
+        split.advanceSubStreams(1)      // on the last sub-stream
+        split.advanceSubStreams(1)      // the end position, after the last sub-stream
+        assertFailsWith<IllegalArgumentException> { split.advanceSubStreams(1) }
+        // stepping past the end, as the advance between replications does
+        val stepped = freshStream()
+        stepped.advanceSubStreams(total - 1)
+        stepped.advanceToNextSubStream()
+        assertFailsWith<IllegalStateException> { stepped.advanceToNextSubStream() }
+        // a reset returns to the first sub-stream, so the stream can be advanced again
+        stepped.resetStartStream()
+        stepped.advanceSubStreams(total - 1)
+    }
 }

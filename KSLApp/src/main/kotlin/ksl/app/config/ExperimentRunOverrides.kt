@@ -23,6 +23,7 @@ import ksl.controls.experiments.DurationSerializer
 import net.peanuuutz.tomlkt.TomlComment
 import ksl.controls.experiments.ExperimentRunDefaults
 import ksl.controls.experiments.ExperimentRunParameters
+import ksl.utilities.random.rng.RNStreamControlIfc
 import kotlin.time.Duration
 
 /**
@@ -60,7 +61,8 @@ import kotlin.time.Duration
  *  @property advanceNextSubStreamOption  if non-null, the override
  *  @property antitheticOption        if non-null, the override
  *  @property numberOfStreamAdvancesPriorToRunning  if non-null,
- *                                  the override; >= 0
+ *                                  the override; >= 0 and less than 2^51,
+ *                                  the number of sub-streams in a stream
  *  @property garbageCollectAfterReplicationFlag  if non-null,
  *                                  the override
  */
@@ -147,7 +149,7 @@ data class ExperimentRunOverrides(
         "with a previous run's RNG state.  Omit to use the model's\n" +
         "default (typically 0)."
     )
-    val numberOfStreamAdvancesPriorToRunning: Int? = null,
+    val numberOfStreamAdvancesPriorToRunning: Long? = null,
 
     @TomlComment(
         "Boolean or omitted. When true, the JVM is asked to GC between\n" +
@@ -174,6 +176,14 @@ data class ExperimentRunOverrides(
         }
         require(numberOfStreamAdvancesPriorToRunning == null || numberOfStreamAdvancesPriorToRunning >= 0) {
             "Number of stream advances prior to running must be >= 0 " +
+                    "(got $numberOfStreamAdvancesPriorToRunning)"
+        }
+        require(
+            numberOfStreamAdvancesPriorToRunning == null ||
+                    numberOfStreamAdvancesPriorToRunning < RNStreamControlIfc.SUB_STREAMS_PER_STREAM
+        ) {
+            "Number of stream advances prior to running must be less than " +
+                    "${RNStreamControlIfc.SUB_STREAMS_PER_STREAM}, the number of sub-streams in a stream " +
                     "(got $numberOfStreamAdvancesPriorToRunning)"
         }
     }

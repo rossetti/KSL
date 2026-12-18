@@ -341,6 +341,15 @@ every advance to `0`. `ScenarioRunner`/`ConcurrentScenarioRunner` expose the sam
 idea per scenario via `useIndependentRandomStreams(...)` /
 `Scenario.useStreamAdvance(n)`.
 
+An advance is a `Long` sub-stream count (`numberOfStreamAdvancesPriorToRunning`
+on the run parameters), so blocks may start beyond the `Int` range. A stream
+holds `RNStreamControlIfc.SUB_STREAMS_PER_STREAM` (2^51) sub-streams, and a
+stream that moved past its last one would draw from the next stream's sequence.
+So an advance of that many or more is refused with an `IllegalArgumentException`
+where it is set, and a run whose replications would need sub-streams past the
+last one (each replication uses one) is refused with an `IllegalStateException`
+before it starts.
+
 ### ...show live progress and cancel one point (parallel only)
 
 `cancelDesignPoint` only has anything to cancel if the run it's cancelling is

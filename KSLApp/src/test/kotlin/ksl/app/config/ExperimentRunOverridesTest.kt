@@ -2,6 +2,7 @@ package ksl.app.config
 
 import kotlinx.serialization.json.Json
 import ksl.controls.experiments.ExperimentRunDefaults
+import ksl.utilities.random.rng.RNStreamControlIfc
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -157,6 +158,14 @@ class ExperimentRunOverridesTest {
         }
         // Zero is allowed
         ExperimentRunOverrides(numberOfStreamAdvancesPriorToRunning = 0)
+    }
+
+    @Test
+    fun `a stream advance past the last sub-stream is rejected`() {
+        assertFailsWith<IllegalArgumentException> {
+            ExperimentRunOverrides(numberOfStreamAdvancesPriorToRunning = RNStreamControlIfc.SUB_STREAMS_PER_STREAM)
+        }
+        ExperimentRunOverrides(numberOfStreamAdvancesPriorToRunning = RNStreamControlIfc.SUB_STREAMS_PER_STREAM - 1)
     }
 
     @Test

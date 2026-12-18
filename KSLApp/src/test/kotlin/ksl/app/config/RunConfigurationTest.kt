@@ -60,6 +60,19 @@ class RunConfigurationTest {
     }
 
     @Test
+    fun `a stream advance beyond the Int range round-trips through both codecs`() {
+        val config = RunConfiguration(
+            scenarios = listOf(
+                mm1Scenario().copy(
+                    runOverrides = ExperimentRunOverrides(numberOfStreamAdvancesPriorToRunning = 3_000_000_000L)
+                )
+            )
+        )
+        assertEquals(config, RunConfigurationJson.decode(RunConfigurationJson.encode(config)))
+        assertEquals(config, RunConfigurationToml.decode(RunConfigurationToml.encode(config)))
+    }
+
+    @Test
     fun `RunConfiguration with multiple scenarios round-trips through JSON`() {
         val config = RunConfiguration(
             scenarios = listOf(

@@ -4,9 +4,12 @@ import ksl.controls.experiments.ExperimentRunParameters
 import ksl.controls.experiments.SimulationRunner
 import ksl.modeling.variable.RandomVariable
 import ksl.modeling.variable.Response
+import ksl.utilities.random.rng.RNStreamControlIfc
+import ksl.utilities.random.rng.RNStreamProvider
 import ksl.utilities.random.rvariable.ExponentialRV
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -27,6 +30,56 @@ class RandomStreamSetupOrderingTest {
             0.0,
             "Reset-to-start must occur before the explicit pre-run substream advance"
         )
+    }
+
+    @Test
+    fun preRunAdvanceBeyondTheIntRangeLandsOnThatSubStream() {
+        val advance = 3_000_000_000L
+        val provider = RNStreamProvider()
+        val expected = ExponentialRV(DEFAULT_MEAN, streamNum = 1, streamProvider = provider)
+        provider.rnStream(1).advanceSubStreams(advance)
+
+        val advanced = runOneDraw(
+            numberOfReplications = 1,
+            resetStartStreamOption = true,
+            numberOfStreamAdvancesPriorToRunning = advance
+        )
+
+        assertEquals(
+            expected.value,
+            advanced[0],
+            0.0,
+            "An advance beyond the Int range must start the run on that sub-stream"
+        )
+    }
+
+    @Test
+    fun anAdvancePastTheLastSubStreamIsRefused() {
+        val fixture = buildOneDrawFixture("TooFar")
+        val params = fixture.model.extractRunParameters()
+        assertThrows(IllegalArgumentException::class.java) {
+            params.copy(numberOfStreamAdvancesPriorToRunning = RNStreamControlIfc.SUB_STREAMS_PER_STREAM)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            fixture.model.numberOfStreamAdvancesPriorToRunning = RNStreamControlIfc.SUB_STREAMS_PER_STREAM
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            fixture.model.advanceSubStreams(RNStreamControlIfc.SUB_STREAMS_PER_STREAM)
+        }
+        // the last sub-stream itself is a valid position
+        fixture.model.numberOfStreamAdvancesPriorToRunning = RNStreamControlIfc.SUB_STREAMS_PER_STREAM - 1
+    }
+
+    @Test
+    fun aRunThatWouldReachPastTheLastSubStreamIsRefused() {
+        // starts on the last sub-stream; the second replication would need the one after it
+        assertThrows(IllegalStateException::class.java) {
+            runOneDraw(
+                numberOfReplications = 2,
+                resetStartStreamOption = true,
+                numberOfStreamAdvancesPriorToRunning = RNStreamControlIfc.SUB_STREAMS_PER_STREAM - 1
+            )
+        }
     }
 
     @Test
@@ -108,7 +161,7 @@ class RandomStreamSetupOrderingTest {
         mean: Double = DEFAULT_MEAN,
         resetStartStreamOption: Boolean = false,
         advanceNextSubStreamOption: Boolean = true,
-        numberOfStreamAdvancesPriorToRunning: Int = 0
+        numberOfStreamAdvancesPriorToRunning: Long = 0
     ): DoubleArray {
         val fixture = buildOneDrawFixture("Run", mean)
         val runner = SimulationRunner(fixture.model)
@@ -127,7 +180,7 @@ class RandomStreamSetupOrderingTest {
         changedMean: Double,
         numberOfReplications: Int,
         resetStartStreamOption: Boolean,
-        numberOfStreamAdvancesPriorToRunning: Int
+        numberOfStreamAdvancesPriorToRunning: Long
     ): DoubleArray {
         val fixture = buildOneDrawFixture("ParameterChange")
         val setter = fixture.model.rvParameterSetter

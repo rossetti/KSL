@@ -37,12 +37,16 @@ class RunServiceRandomizationTest {
     fun `streamAdvancesFor gives non-overlapping k times reps blocks`() {
         // Each set is a block of `reps` substreams: set 0 -> 0, set 1 -> reps, set k -> k*reps,
         // so the blocks [k*reps, k*reps+reps) never overlap across sets.
-        assertEquals(0, RunService.streamAdvancesFor(0, 30))
-        assertEquals(30, RunService.streamAdvancesFor(1, 30))
-        assertEquals(90, RunService.streamAdvancesFor(3, 30))
+        assertEquals(0L, RunService.streamAdvancesFor(0, 30))
+        assertEquals(30L, RunService.streamAdvancesFor(1, 30))
+        assertEquals(90L, RunService.streamAdvancesFor(3, 30))
         // Reps coerced to >= 1 so a degenerate 0 never collapses distinct sets to the same block.
-        assertEquals(2, RunService.streamAdvancesFor(2, 0))
+        assertEquals(2L, RunService.streamAdvancesFor(2, 0))
         assertFailsWith<IllegalArgumentException> { RunService.streamAdvancesFor(-1, 30) }
+        // a set whose block starts beyond the Int range is placed there, not wrapped
+        assertEquals(3_000_000_000L, RunService.streamAdvancesFor(3_000, 1_000_000))
+        // a set whose block would start past the last sub-stream of a stream is refused
+        assertFailsWith<IllegalArgumentException> { RunService.streamAdvancesFor(1 shl 30, 1 shl 21) }
     }
 
     @Test

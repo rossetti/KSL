@@ -60,11 +60,14 @@ import javax.swing.event.DocumentListener
  * @param onParseError invoked when the user's text fails to parse
  *   on commit; the field reverts to the previous value before
  *   firing.  Default: `Toolkit.getDefaultToolkit().beep`.
+ * @param accepts whether a parsed value is allowed; a value it refuses is treated as
+ *   text that does not parse.  Default: every value.
  */
 class IntegerOverrideField(
     var modelDefault: Int?,
     private val onValueChange: (Int?) -> Unit = {},
-    private val onParseError: () -> Unit = { Toolkit.getDefaultToolkit().beep() }
+    private val onParseError: () -> Unit = { Toolkit.getDefaultToolkit().beep() },
+    private val accepts: (Int) -> Boolean = { true }
 ) : JPanel(BorderLayout()) {
 
     private val textField = JTextField()
@@ -148,7 +151,7 @@ class IntegerOverrideField(
             return
         }
         val parsed = raw.trim().toIntOrNull()
-        if (parsed == null) {
+        if (parsed == null || !accepts(parsed)) {
             onParseError()
             refreshDisplay()
             return

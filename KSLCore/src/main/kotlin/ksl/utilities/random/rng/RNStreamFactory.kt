@@ -264,6 +264,16 @@ class RNStreamFactory {
         private val Bg = DoubleArray(6)
         private val Ig = DoubleArray(6)
 
+        private var mySubStreamIndex = 0L
+
+        /**
+         * The index of the current sub-stream within this stream, counted from 0 at the stream's
+         * start. It reaches [RNStreamControlIfc.SUB_STREAMS_PER_STREAM] only as an end position,
+         * after the last sub-stream: no sub-stream of this stream lies there.
+         */
+        val subStreamIndex: Long
+            get() = mySubStreamIndex
+
         init {
             //previousU = Double.NaN
             // copies the current factory seed value to the initial state vector
@@ -280,6 +290,7 @@ class RNStreamFactory {
 
         override fun resetStartStream() {
             for (i in 0..5) Bg[i] = Ig[i]
+            mySubStreamIndex = 0L
             resetStartSubStream()
             RNStreamProvider.logger.trace{"Resetting $this to its starting stream."}
         }
@@ -294,6 +305,10 @@ class RNStreamFactory {
         }
 
         override fun advanceToNextSubStream() {
+            check(mySubStreamIndex < RNStreamControlIfc.SUB_STREAMS_PER_STREAM) {
+                "The stream $name is past its last sub-stream; advancing it again would run into the next stream"
+            }
+            mySubStreamIndex++
             multMatVect(Bg, A1p76, m1, A2p76, m2)
             resetStartSubStream()
             RNStreamProvider.logger.trace{"Advancing $this to its next sub-stream."}
@@ -301,7 +316,12 @@ class RNStreamFactory {
 
         override fun advanceSubStreams(n: Long) {
             require(n >= 0) { "The number of sub-streams to advance must be >= 0; was $n" }
+            require(n <= RNStreamControlIfc.SUB_STREAMS_PER_STREAM - mySubStreamIndex) {
+                "The stream $name is on sub-stream $mySubStreamIndex of ${RNStreamControlIfc.SUB_STREAMS_PER_STREAM}; " +
+                        "advancing it $n sub-streams would run into the next stream"
+            }
             if (n == 0L) return
+            mySubStreamIndex += n
             // Apply the n-fold 2^76 sub-stream jump to Bg in O(log n): Bg = (A^n) * Bg (mod m),
             // for each half under its modulus. Equivalent to n calls of advanceToNextSubStream().
             val p1 = subStreamJumpPower(A1p76, m1, n)
@@ -378,6 +398,7 @@ class RNStreamFactory {
             s.resetStartStreamOption = resetStartStreamOption
             s.advanceToNextSubStreamOption = advanceToNextSubStreamOption
             s.previousU = previousU
+            s.mySubStreamIndex = mySubStreamIndex
             s.Cg0 = Cg0
             s.Cg1 = Cg1
             s.Cg2 = Cg2
