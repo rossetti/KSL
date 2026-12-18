@@ -41,10 +41,23 @@ enum class Verdict {
 }
 
 /**
+ *  The times from [start] to [end] (0 <= start < end, both finite) that a time-dependent value
+ *  averages over.
+ */
+data class TimeWindow(val start: Double, val end: Double) {
+    init {
+        require(start >= 0.0 && end.isFinite() && end > start) {
+            "A time window needs 0 <= start < end, both finite: ($start, $end)"
+        }
+    }
+}
+
+/**
  *  An analytic value to compare with: the [value], its [kind], the [boundSide] of a bound
  *  (required for a bound), the relative error [band] an approximation is allowed (overriding
- *  the comparison's default), the station's [relaxationTime] when known, and a [source] for the
- *  report.
+ *  the comparison's default), the station's [relaxationTime] when known, a [source] for the
+ *  report, and, for a time-dependent value and only for one, the [window] it averages over (such a
+ *  value has no band and no relaxation time).
  */
 data class AnalyticValue @JvmOverloads constructor(
     val value: Double,
@@ -52,7 +65,8 @@ data class AnalyticValue @JvmOverloads constructor(
     val boundSide: BoundSide? = null,
     val band: Double? = null,
     val relaxationTime: Double? = null,
-    val source: String = ""
+    val source: String = "",
+    val window: TimeWindow? = null
 ) {
     init {
         require(value.isFinite()) { "The analytic value must be finite" }
@@ -61,6 +75,26 @@ data class AnalyticValue @JvmOverloads constructor(
         require(relaxationTime == null || (relaxationTime >= 0.0 && relaxationTime.isFinite())) {
             "The relaxation time must be finite and >= 0"
         }
+        require((kind == ValueKind.EXACT_TIME_DEPENDENT) == (window != null)) {
+            "A time-dependent value needs its window, and only a time-dependent value has one"
+        }
+        require(kind != ValueKind.EXACT_TIME_DEPENDENT || (band == null && relaxationTime == null)) {
+            "A time-dependent value has no approximation band and no relaxation time"
+        }
+    }
+
+    /**
+     *  True when [run] measures this value: always for a steady-state value, an approximation or a
+     *  bound; for a time-dependent value, when the run's warm-up equals the window's start and its
+     *  length the window's end (to a relative 1e-9 of the window's end), or when either is unknown,
+     *  in which case the comparison notes that the window was not checked.
+     */
+    fun isMeasuredBy(run: RunContext): Boolean {
+        val w = window ?: return true
+        val length = run.lengthOfReplication ?: return true
+        val warmUp = run.warmUpLength ?: return true
+        val tol = 1.0e-9 * w.end
+        return abs(warmUp - w.start) <= tol && abs(length - w.end) <= tol
     }
 
     companion object {
@@ -71,6 +105,19 @@ data class AnalyticValue @JvmOverloads constructor(
             kind = station.kindOf(measure),
             relaxationTime = station.relaxationTime,
             source = "${station.notation} ${measure.symbol}"
+        )
+
+        /**
+         *  The average number in the system of [station] from [start] to [end], a time-dependent
+         *  value with that window. A run measures it when it starts empty at time 0 with the same
+         *  rate function, its warm-up is [start] and its length is [end].
+         */
+        @JvmStatic
+        fun timeAverageOf(station: MtGInfinityQueue, start: Double, end: Double): AnalyticValue = AnalyticValue(
+            value = station.timeAverageNumberInSystem(start, end),
+            kind = ValueKind.EXACT_TIME_DEPENDENT,
+            source = "${station.notation} L over ($start, $end)",
+            window = TimeWindow(start, end)
         )
     }
 }
@@ -251,12 +298,15 @@ object AnalyticComparison {
      *  Judges [estimate] against [value] for [run] with [options]. With h the half-width of the
      *  Student t interval at the chosen level and D the tolerance (delta |v| for an exact value or a
      *  bound, b |v| for an approximation, the absolute tolerance when v is 0), in this order:
+     *  - a time-dependent value that [run] does not measure: misuse, so this throws an
+     *    `IllegalArgumentException`; [AnalyticValue.isMeasuredBy] is the check;
      *  - fewer than two replications (or no standard deviation): cannot judge;
      *  - a steady-state value, when the run cannot represent steady state: transient. With the
      *    relaxation time tau known, the run after warm-up is shorter than tau, or the warm-up is
      *    shorter than the options' multiple of tau and the run after warm-up shorter than 4 tau/delta.
      *    With tau unknown, there is no warm-up. With the length or the warm-up unknown, the rule is
-     *    not applied, and a note says so;
+     *    not applied, and a note says so. A time-dependent value describes the run's transient, so
+     *    the rule does not apply to it;
      *  - the interval within the tolerance region: agrees;
      *  - the interval outside it: disagrees;
      *  - otherwise: cannot judge, with the replications that would decide.
@@ -269,7 +319,15 @@ object AnalyticComparison {
         run: RunContext = RunContext(),
         options: ComparisonOptions = ComparisonOptions()
     ): ComparisonResult {
+        require(value.isMeasuredBy(run)) {
+            "The run does not measure the value's window ${value.window}: its warm-up must be the window's start and " +
+                "its length the window's end (warm-up ${run.warmUpLength}, length ${run.lengthOfReplication}). " +
+                "Check with AnalyticValue.isMeasuredBy."
+        }
         val notes = mutableListOf<String>()
+        if (value.window != null && (run.lengthOfReplication == null || run.warmUpLength == null)) {
+            notes.add("the run's window was not checked: its length or warm-up is unknown")
+        }
         val v = value.value
         val tolerance = when {
             v == 0.0 -> options.absoluteTolerance
@@ -307,7 +365,9 @@ object AnalyticComparison {
             estimate, value, options.level, verdict, h, interval, tolerance, tLow, tHigh, relDiff, contains, needed, notes
         )
 
-        if (value.kind != ValueKind.BOUND && isTransient(value, run, options, notes)) {
+        if ((value.kind == ValueKind.EXACT_STEADY_STATE || value.kind == ValueKind.APPROXIMATION) &&
+            isTransient(value, run, options, notes)
+        ) {
             return result(Verdict.TRANSIENT)
         }
         return when {
@@ -358,7 +418,8 @@ object AnalyticComparison {
 
     /**
      *  Judges each of [checks] at the chosen level and again at the Bonferroni level
-     *  1 - (1 - level)/k for the family of k checks, reporting both.
+     *  1 - (1 - level)/k for the family of k checks, reporting both. Throws, as [compare] does, when
+     *  any check's run does not measure its time-dependent value.
      */
     @JvmStatic
     @JvmOverloads
