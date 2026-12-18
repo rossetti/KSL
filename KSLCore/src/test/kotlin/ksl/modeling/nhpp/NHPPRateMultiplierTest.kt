@@ -156,6 +156,39 @@ class NHPPRateMultiplierTest {
         assertEquals(200.0, a.counts.average, 7.0)
     }
 
+    /**
+     *  Rate 1 until 8, none from 8 to 10, then the last rate of 1000. The last arrival before 8 draws a
+     *  gap that crosses the end of the pattern, so the process is already on its last rate when the
+     *  generator is suspended at 9; resumed at 9.5, it must still follow the pattern, with no arrival
+     *  before 10.
+     */
+    @Test
+    fun aGeneratorResumedBeforeTheLastRateFollowsThePattern() {
+        val m = Model("ResumeBeforeLastRate", autoCSVReports = false)
+        val times = mutableListOf<Double>()
+        val early = mutableListOf<Double>()
+        val gen = NHPPEventGenerator(
+            m, { _ -> times.add(m.time) },
+            PiecewiseConstantRateFunction(doubleArrayOf(8.0, 2.0), doubleArrayOf(1.0, 0.0)),
+            STREAM, lastRate = 1000.0, name = "Gen"
+        )
+        object : ModelElement(m, "Switch") {
+            override fun initialize() {
+                times.clear()
+                schedule({ _: KSLEvent<Nothing> -> gen.suspend() }, 9.0)
+                schedule({ _: KSLEvent<Nothing> -> gen.resume() }, 9.5)
+            }
+
+            override fun replicationEnded() {
+                early.addAll(times.filter { it > 8.0 && it < 10.0 })
+            }
+        }
+        m.numberOfReplications = 20
+        m.lengthOfReplication = 11.0
+        m.simulate()
+        assertTrue(early.isEmpty(), "arrivals where the rate is 0: $early")
+    }
+
     @Test
     fun aGeneratorTurnedOnLateRunsFromItsFirstEvent() {
         val m = Model("TurnOn", autoCSVReports = false)

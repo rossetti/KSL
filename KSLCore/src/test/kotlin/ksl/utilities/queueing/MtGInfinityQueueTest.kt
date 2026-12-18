@@ -228,6 +228,23 @@ class MtGInfinityQueueTest {
     }
 
     @Test
+    fun aKnownPartOfTheRunIsCheckedWhenTheOtherIsUnknown() {
+        val lengthOnlyWrong = RunContext(lengthOfReplication = 24.0)
+        val warmUpOnlyWrong = RunContext(warmUpLength = 3.0)
+        val lengthOnlyRight = RunContext(lengthOfReplication = 8.0)
+        val warmUpOnlyRight = RunContext(warmUpLength = 1.0)
+        assertFalse(value.isMeasuredBy(lengthOnlyWrong), "a known length that is not the window's end")
+        assertFalse(value.isMeasuredBy(warmUpOnlyWrong), "a known warm-up that is not the window's start")
+        assertTrue(value.isMeasuredBy(lengthOnlyRight))
+        assertTrue(value.isMeasuredBy(warmUpOnlyRight))
+        assertFailsWith<IllegalArgumentException> { AnalyticComparison.compare(est(15.0, 1.0), value, lengthOnlyWrong) }
+        assertFailsWith<IllegalArgumentException> { AnalyticComparison.compare(est(15.0, 1.0), value, warmUpOnlyWrong) }
+        val partly = AnalyticComparison.compare(est(15.0, 1.0), value, lengthOnlyRight)
+        assertEquals(Verdict.AGREES, partly.verdict, partly.summary())
+        assertTrue(partly.notes.any { it.contains("window was not checked") }, partly.summary())
+    }
+
+    @Test
     fun anUnknownRunIsNotedAndNoWarmUpIsNotTransient() {
         val unknown = AnalyticComparison.compare(est(15.0, 1.0), value, RunContext())
         assertTrue(unknown.notes.any { it.contains("window was not checked") }, unknown.summary())

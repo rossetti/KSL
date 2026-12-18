@@ -86,15 +86,16 @@ data class AnalyticValue @JvmOverloads constructor(
     /**
      *  True when [run] measures this value: always for a steady-state value, an approximation or a
      *  bound; for a time-dependent value, when the run's warm-up equals the window's start and its
-     *  length the window's end (to a relative 1e-9 of the window's end), or when either is unknown,
-     *  in which case the comparison notes that the window was not checked.
+     *  length the window's end, each to a relative 1e-9 of the window's end. A part of the run that is
+     *  unknown is not checked, and the comparison notes that the window was not checked; a part that is
+     *  known is checked even when the other is unknown.
      */
     fun isMeasuredBy(run: RunContext): Boolean {
         val w = window ?: return true
-        val length = run.lengthOfReplication ?: return true
-        val warmUp = run.warmUpLength ?: return true
         val tol = 1.0e-9 * w.end
-        return abs(warmUp - w.start) <= tol && abs(length - w.end) <= tol
+        val lengthMatches = run.lengthOfReplication?.let { abs(it - w.end) <= tol } ?: true
+        val warmUpMatches = run.warmUpLength?.let { abs(it - w.start) <= tol } ?: true
+        return lengthMatches && warmUpMatches
     }
 
     companion object {
@@ -326,7 +327,15 @@ object AnalyticComparison {
         }
         val notes = mutableListOf<String>()
         if (value.window != null && (run.lengthOfReplication == null || run.warmUpLength == null)) {
-            notes.add("the run's window was not checked: its length or warm-up is unknown")
+            notes.add(
+                when {
+                    run.lengthOfReplication == null && run.warmUpLength == null ->
+                        "the run's window was not checked: its length and warm-up are unknown"
+                    run.lengthOfReplication == null ->
+                        "the run's window was not checked in full: its length is unknown"
+                    else -> "the run's window was not checked in full: its warm-up is unknown"
+                }
+            )
         }
         val v = value.value
         val tolerance = when {

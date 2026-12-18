@@ -252,7 +252,6 @@ open class NHPPTimeBtwEventRV(
     internal fun restartAtCurrentTime() {
         val t = time
         myLastDrawTime = Double.NaN
-        if (myUseLastRateFlag) return
         if (myRepeatFlag) {
             val k = floor(t / myCycleLength).toInt()
             myNumCycles = k
@@ -260,6 +259,9 @@ open class NHPPTimeBtwEventRV(
         } else if (t >= myRateFunction.timeRangeUpperLimit) {
             myUseLastRateFlag = true
         } else {
+            // judged by the time, not the flag: a gap drawn before the end of the pattern sets the
+            // flag when it crosses the end, and the process is restarted before that end
+            myUseLastRateFlag = false
             myNumCycles = 0
             myPPTime = myRateFunction.cumulativeRate(t)
         }
