@@ -73,6 +73,8 @@ class ConcurrentSolverRunner(
         require(numWorkers == null || numWorkers > 0) { "numWorkers must be > 0 when specified" }
         val labels = tasks.map { it.label }
         require(labels.toSet().size == labels.size) { "Member labels must be unique; got $labels" }
+        // every member's sub-stream blocks are laid out before any member starts
+        evaluatorFactory.reserveBlocks(tasks.size)
     }
 
     /** The number of members that may run at the same time. */

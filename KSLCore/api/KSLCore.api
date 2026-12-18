@@ -22184,8 +22184,8 @@ public final class ksl/simopt/benchmark/BenchmarkResultSink$DefaultImpls {
 }
 
 public final class ksl/simopt/benchmark/BenchmarkRunResult {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Lksl/simopt/solvers/concurrent/MemberStatus;Ljava/util/Map;Ljava/util/Map;DDZZDLjava/util/Map;Ljava/util/List;IILjava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Double;Lksl/simopt/benchmark/GapType;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Integer;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Lksl/simopt/solvers/concurrent/MemberStatus;Ljava/util/Map;Ljava/util/Map;DDZZDLjava/util/Map;Ljava/util/List;IILjava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Double;Lksl/simopt/benchmark/GapType;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Lksl/simopt/solvers/concurrent/MemberStatus;Ljava/util/Map;Ljava/util/Map;DDZZDLjava/util/Map;Ljava/util/List;IILjava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Double;Lksl/simopt/benchmark/GapType;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Integer;Ljava/lang/Boolean;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Lksl/simopt/solvers/concurrent/MemberStatus;Ljava/util/Map;Ljava/util/Map;DDZZDLjava/util/Map;Ljava/util/List;IILjava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Double;Lksl/simopt/benchmark/GapType;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Integer;Ljava/lang/Boolean;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component10 ()D
 	public final fun component11 ()Z
@@ -22204,6 +22204,7 @@ public final class ksl/simopt/benchmark/BenchmarkRunResult {
 	public final fun component23 ()Ljava/lang/String;
 	public final fun component24 ()Ljava/lang/Long;
 	public final fun component25 ()Ljava/lang/Integer;
+	public final fun component26 ()Ljava/lang/Boolean;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()I
 	public final fun component5 ()Ljava/lang/String;
@@ -22211,8 +22212,8 @@ public final class ksl/simopt/benchmark/BenchmarkRunResult {
 	public final fun component7 ()Ljava/util/Map;
 	public final fun component8 ()Ljava/util/Map;
 	public final fun component9 ()D
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Lksl/simopt/solvers/concurrent/MemberStatus;Ljava/util/Map;Ljava/util/Map;DDZZDLjava/util/Map;Ljava/util/List;IILjava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Double;Lksl/simopt/benchmark/GapType;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Integer;)Lksl/simopt/benchmark/BenchmarkRunResult;
-	public static synthetic fun copy$default (Lksl/simopt/benchmark/BenchmarkRunResult;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Lksl/simopt/solvers/concurrent/MemberStatus;Ljava/util/Map;Ljava/util/Map;DDZZDLjava/util/Map;Ljava/util/List;IILjava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Double;Lksl/simopt/benchmark/GapType;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Integer;ILjava/lang/Object;)Lksl/simopt/benchmark/BenchmarkRunResult;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Lksl/simopt/solvers/concurrent/MemberStatus;Ljava/util/Map;Ljava/util/Map;DDZZDLjava/util/Map;Ljava/util/List;IILjava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Double;Lksl/simopt/benchmark/GapType;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Integer;Ljava/lang/Boolean;)Lksl/simopt/benchmark/BenchmarkRunResult;
+	public static synthetic fun copy$default (Lksl/simopt/benchmark/BenchmarkRunResult;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Lksl/simopt/solvers/concurrent/MemberStatus;Ljava/util/Map;Ljava/util/Map;DDZZDLjava/util/Map;Ljava/util/List;IILjava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Double;Lksl/simopt/benchmark/GapType;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Integer;Ljava/lang/Boolean;ILjava/lang/Object;)Lksl/simopt/benchmark/BenchmarkRunResult;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBestInputs ()Ljava/util/Map;
 	public final fun getBestObjective ()D
@@ -22236,6 +22237,7 @@ public final class ksl/simopt/benchmark/BenchmarkRunResult {
 	public final fun getSubstreamBlockSize ()Ljava/lang/Integer;
 	public final fun getSubstreamOverrun ()Ljava/lang/Boolean;
 	public final fun getSubstreamsConsumed ()Ljava/lang/Long;
+	public final fun getSubstreamsExhausted ()Ljava/lang/Boolean;
 	public final fun getTotalIterations ()Ljava/lang/Integer;
 	public final fun getWallClockMillis ()Ljava/lang/Long;
 	public fun hashCode ()I
@@ -22320,6 +22322,7 @@ public final class ksl/simopt/benchmark/FunctionMemberEvaluatorFactory : ksl/sim
 	public synthetic fun <init> (Lksl/simopt/problem/ProblemDefinition;Lksl/simopt/evaluator/ResponseFunctionBuilderIfc;IILkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun createEvaluator (I)Lksl/simopt/evaluator/EvaluatorIfc;
 	public fun release (ILksl/simopt/evaluator/EvaluatorIfc;Z)V
+	public fun reserveBlocks (I)V
 	public fun substreamUsage (I)Lksl/simopt/solvers/concurrent/SubstreamUsage;
 }
 
@@ -22837,8 +22840,8 @@ public final class ksl/simopt/benchmark/io/RunResponseTableData : ksl/utilities/
 
 public final class ksl/simopt/benchmark/io/RunTableData : ksl/utilities/io/dbutil/DbTableData {
 	public fun <init> ()V
-	public fun <init> (IILjava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDZZDIILjava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Boolean;)V
-	public synthetic fun <init> (IILjava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDZZDIILjava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Boolean;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (IILjava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDZZDIILjava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Boolean;Ljava/lang/Boolean;)V
+	public synthetic fun <init> (IILjava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDZZDIILjava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Boolean;Ljava/lang/Boolean;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
 	public final fun component10 ()D
 	public final fun component11 ()D
@@ -22856,6 +22859,7 @@ public final class ksl/simopt/benchmark/io/RunTableData : ksl/utilities/io/dbuti
 	public final fun component22 ()Ljava/lang/String;
 	public final fun component23 ()Ljava/lang/Long;
 	public final fun component24 ()Ljava/lang/Boolean;
+	public final fun component25 ()Ljava/lang/Boolean;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
 	public final fun component5 ()I
@@ -22863,8 +22867,8 @@ public final class ksl/simopt/benchmark/io/RunTableData : ksl/utilities/io/dbuti
 	public final fun component7 ()Ljava/lang/String;
 	public final fun component8 ()Ljava/lang/String;
 	public final fun component9 ()Ljava/lang/String;
-	public final fun copy (IILjava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDZZDIILjava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Boolean;)Lksl/simopt/benchmark/io/RunTableData;
-	public static synthetic fun copy$default (Lksl/simopt/benchmark/io/RunTableData;IILjava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDZZDIILjava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Boolean;ILjava/lang/Object;)Lksl/simopt/benchmark/io/RunTableData;
+	public final fun copy (IILjava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDZZDIILjava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Boolean;Ljava/lang/Boolean;)Lksl/simopt/benchmark/io/RunTableData;
+	public static synthetic fun copy$default (Lksl/simopt/benchmark/io/RunTableData;IILjava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDZZDIILjava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Boolean;Ljava/lang/Boolean;ILjava/lang/Object;)Lksl/simopt/benchmark/io/RunTableData;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBestInputsJson ()Ljava/lang/String;
 	public final fun getBestObjective ()D
@@ -22888,6 +22892,7 @@ public final class ksl/simopt/benchmark/io/RunTableData : ksl/utilities/io/dbuti
 	public final fun getStatus ()Ljava/lang/String;
 	public final fun getSubstreamOverrun ()Ljava/lang/Boolean;
 	public final fun getSubstreamsConsumed ()Ljava/lang/Long;
+	public final fun getSubstreamsExhausted ()Ljava/lang/Boolean;
 	public final fun getTotalIterations ()Ljava/lang/Integer;
 	public final fun getWallClockMillis ()Ljava/lang/Long;
 	public fun hashCode ()I
@@ -22913,6 +22918,7 @@ public final class ksl/simopt/benchmark/io/RunTableData : ksl/utilities/io/dbuti
 	public final fun setStatus (Ljava/lang/String;)V
 	public final fun setSubstreamOverrun (Ljava/lang/Boolean;)V
 	public final fun setSubstreamsConsumed (Ljava/lang/Long;)V
+	public final fun setSubstreamsExhausted (Ljava/lang/Boolean;)V
 	public final fun setTotalIterations (Ljava/lang/Integer;)V
 	public final fun setWallClockMillis (Ljava/lang/Long;)V
 	public fun toString ()Ljava/lang/String;
@@ -23987,12 +23993,23 @@ public final class ksl/simopt/evaluator/SolutionsIfcKt {
 public final class ksl/simopt/evaluator/StreamTapePolicy {
 	public fun <init> ()V
 	public fun <init> (J)V
-	public synthetic fun <init> (JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (JLjava/lang/Long;)V
+	public fun <init> (JLjava/lang/Long;J)V
+	public fun <init> (JLjava/lang/Long;JJ)V
+	public synthetic fun <init> (JLjava/lang/Long;JJILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun advancesFor (Ljava/util/List;Z)Ljava/util/List;
 	public final fun advancesForReplicationCounts (Ljava/util/List;Z)Ljava/util/List;
+	public final fun getBlockSize ()J
+	public final fun getBlocksUsed ()J
 	public final fun getInitialPosition ()J
 	public final fun getPosition ()J
+	public final fun getSubstreamsConsumed ()J
+	public final fun isExhausted ()Z
 	public final fun reset ()V
+}
+
+public final class ksl/simopt/evaluator/SubStreamsExhaustedException : java/lang/IllegalStateException {
+	public fun <init> (Ljava/lang/String;)V
 }
 
 public final class ksl/simopt/problem/AppreciateDepreciateSequence : ksl/simopt/problem/PenaltySequence {
@@ -24914,6 +24931,7 @@ public abstract class ksl/simopt/solvers/Solver : java/util/Comparator, ksl/simo
 	public final fun getPreviousPoint ()Lksl/simopt/problem/InputMap;
 	public final fun getPreviousSolution ()Lksl/simopt/evaluator/Solution;
 	public final fun getProblemDefinition ()Lksl/simopt/problem/ProblemDefinition;
+	public final fun getRanOutOfSubStreams ()Z
 	public final fun getRecommendationCILevel ()D
 	public final fun getReplicationsPerEvaluation ()Lksl/simopt/solvers/ReplicationPerEvaluationIfc;
 	public final fun getScorerNow ()Lksl/simopt/evaluator/SolutionScorer;
@@ -24966,9 +24984,11 @@ public abstract class ksl/simopt/solvers/Solver : java/util/Comparator, ksl/simo
 	public final fun setSolutionQualityEvaluator (Lksl/simopt/solvers/SolutionQualityEvaluatorIfc;)V
 	public final fun setStartingPoint (Lksl/simopt/problem/InputMap;)V
 	protected abstract fun startingPoint ()Lksl/simopt/problem/InputMap;
+	protected final fun stopIfOutOfSubStreams (Lksl/simopt/solvers/Solver;)V
 	public final fun stopIterations (Ljava/lang/String;)V
 	public static synthetic fun stopIterations$default (Lksl/simopt/solvers/Solver;Ljava/lang/String;ILjava/lang/Object;)V
 	public fun toString ()Ljava/lang/String;
+	protected final fun unlessSubStreamsRunOut (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 }
 
 public final class ksl/simopt/solvers/Solver$Companion {
@@ -27296,11 +27316,13 @@ public final class ksl/simopt/solvers/concurrent/ConfirmationOutcome {
 public abstract interface class ksl/simopt/solvers/concurrent/MemberEvaluatorFactoryIfc {
 	public abstract fun createEvaluator (I)Lksl/simopt/evaluator/EvaluatorIfc;
 	public fun release (ILksl/simopt/evaluator/EvaluatorIfc;Z)V
+	public fun reserveBlocks (I)V
 	public fun substreamUsage (I)Lksl/simopt/solvers/concurrent/SubstreamUsage;
 }
 
 public final class ksl/simopt/solvers/concurrent/MemberEvaluatorFactoryIfc$DefaultImpls {
 	public static fun release (Lksl/simopt/solvers/concurrent/MemberEvaluatorFactoryIfc;ILksl/simopt/evaluator/EvaluatorIfc;Z)V
+	public static fun reserveBlocks (Lksl/simopt/solvers/concurrent/MemberEvaluatorFactoryIfc;I)V
 	public static fun substreamUsage (Lksl/simopt/solvers/concurrent/MemberEvaluatorFactoryIfc;I)Lksl/simopt/solvers/concurrent/SubstreamUsage;
 }
 
@@ -27319,6 +27341,7 @@ public final class ksl/simopt/solvers/concurrent/PooledMemberEvaluatorFactory : 
 	public synthetic fun <init> (Lksl/simopt/problem/ProblemDefinition;Lksl/simulation/ModelBuilderIfc;Ljava/util/Map;Lksl/simulation/ExperimentRunParametersIfc;ILkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun createEvaluator (I)Lksl/simopt/evaluator/EvaluatorIfc;
 	public fun release (ILksl/simopt/evaluator/EvaluatorIfc;Z)V
+	public fun reserveBlocks (I)V
 	public fun substreamUsage (I)Lksl/simopt/solvers/concurrent/SubstreamUsage;
 }
 
@@ -27431,13 +27454,20 @@ public final class ksl/simopt/solvers/concurrent/SolverPortfolio$Companion {
 
 public final class ksl/simopt/solvers/concurrent/SubstreamUsage {
 	public fun <init> (JI)V
+	public fun <init> (JIJ)V
+	public fun <init> (JIJZ)V
+	public synthetic fun <init> (JIJZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()J
 	public final fun component2 ()I
-	public final fun copy (JI)Lksl/simopt/solvers/concurrent/SubstreamUsage;
-	public static synthetic fun copy$default (Lksl/simopt/solvers/concurrent/SubstreamUsage;JIILjava/lang/Object;)Lksl/simopt/solvers/concurrent/SubstreamUsage;
+	public final fun component3 ()J
+	public final fun component4 ()Z
+	public final fun copy (JIJZ)Lksl/simopt/solvers/concurrent/SubstreamUsage;
+	public static synthetic fun copy$default (Lksl/simopt/solvers/concurrent/SubstreamUsage;JIJZILjava/lang/Object;)Lksl/simopt/solvers/concurrent/SubstreamUsage;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBlockSize ()I
+	public final fun getBlocksUsed ()J
 	public final fun getConsumed ()J
+	public final fun getExhausted ()Z
 	public fun hashCode ()I
 	public final fun isOverrun ()Z
 	public fun toString ()Ljava/lang/String;

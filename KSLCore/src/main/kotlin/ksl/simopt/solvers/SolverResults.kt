@@ -42,6 +42,7 @@ sealed class SolverResult {
         internal const val MAXIMUM_EXECUTION_TIME_REACHED = "Maximum Execution Time Reached"
         internal const val HALTED_BEFORE_COMPLETION = "Halted Before Completion"
         internal const val ENDED_WITH_AN_ERROR = "Ended With An Error"
+        internal const val NO_SUB_STREAMS_LEFT = "No Sub-Streams Left"
         internal const val NOT_FINISHED = "Not Finished"
     }
 
@@ -89,7 +90,8 @@ sealed class SolverResult {
 
         /**
          * Why the run ended: "Stopping Criteria Satisfied", "Maximum Iterations Reached", "Maximum Execution Time
-         * Reached", "Halted Before Completion", "Ended With An Error" when an exception ended the run, or "Not
+         * Reached", "Halted Before Completion", "No Sub-Streams Left" when an evaluation found no sub-streams left to run
+         * on, "Ended With An Error" when an exception ended the run, or "Not
          * Finished" for a run read before it ended. A run stepped with `runNextIteration` and then ended with
          * `endIterations` is halted only if it could have gone on; one that had used every iteration, or reached its
          * time limit, reports that limit. The solver records

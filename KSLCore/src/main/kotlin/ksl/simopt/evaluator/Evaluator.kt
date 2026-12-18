@@ -69,6 +69,25 @@ class Evaluator @JvmOverloads constructor(
     }
 
     override fun evaluate(evaluationRequest: EvaluationRequest): Map<ModelInputs, Solution> {
+        // a request the stream tape cannot place runs nothing, and so is not counted
+        val calls = totalEvaluatorCalls
+        val clock = myEvaluationClock
+        val designPoints = totalDesignPointsEvaluated
+        val oracleReplications = totalOracleReplications
+        val cachedReplications = totalCachedReplications
+        try {
+            return countedEvaluate(evaluationRequest)
+        } catch (e: SubStreamsExhaustedException) {
+            totalEvaluatorCalls = calls
+            myEvaluationClock = clock
+            totalDesignPointsEvaluated = designPoints
+            totalOracleReplications = oracleReplications
+            totalCachedReplications = cachedReplications
+            throw e
+        }
+    }
+
+    private fun countedEvaluate(evaluationRequest: EvaluationRequest): Map<ModelInputs, Solution> {
         EvaluatorIfc.logger.trace { "Evaluator: evaluate() : $evaluationRequest" }
         // 1. Increment the call counter (used as the batch/generation ID) and the clock
         totalEvaluatorCalls++

@@ -2,6 +2,8 @@ package ksl.simopt.evaluator
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import ksl.utilities.random.rng.RNStreamControlIfc
 import org.junit.jupiter.api.Test
 
 class StreamTapePolicyTest {
@@ -136,5 +138,90 @@ class StreamTapePolicyTest {
         assertThrows(IllegalArgumentException::class.java) {
             policy.advancesFor(listOf(3, -1), crnOption = false)
         }
+    }
+
+    // ── Chained blocks ────────────────────────────────────────────────────────
+
+    @Test
+    fun runsArePlacedWhollyInsideABlockAndChainToTheMembersNextBlock() {
+        // member 1 of 3, blocks of 10: its blocks start at 10, 40, 70, ...
+        val policy = StreamTapePolicy(initialPosition = 10, blockSize = 10, blockStride = 3)
+        assertEquals(listOf(10L, 14L, 40L), policy.advancesFor(listOf(4, 4, 4), crnOption = false))
+        assertEquals(44L, policy.position)
+        assertEquals(2L, policy.blocksUsed)
+        // the skipped end of the first block counts: more than one block was consumed
+        assertEquals(14L, policy.substreamsConsumed)
+    }
+
+    @Test
+    fun aCommonRandomNumbersRequestIsPlacedByItsLargestCount() {
+        val policy = StreamTapePolicy(initialPosition = 0, blockSize = 10, blockStride = 2)
+        assertEquals(listOf(0L, 0L), policy.advancesFor(listOf(3, 6), crnOption = true))
+        // 6 used; the next request needs 5, which does not fit in the 4 left, so it starts block 1 at 20
+        assertEquals(listOf(20L, 20L), policy.advancesFor(listOf(2, 5), crnOption = true))
+        assertEquals(25L, policy.position)
+    }
+
+    @Test
+    fun runsInsideTheFirstBlockMatchTheUnblockedTape() {
+        val plain = StreamTapePolicy(initialPosition = 1000)
+        val blocked = StreamTapePolicy(initialPosition = 1000, blockSize = 1000, blockStride = 5)
+        for (counts in listOf(listOf(3, 7), listOf(10), listOf(2, 2, 2))) {
+            for (crn in listOf(false, true)) {
+                assertEquals(plain.advancesFor(counts, crn), blocked.advancesFor(counts, crn))
+            }
+        }
+        assertEquals(1L, blocked.blocksUsed)
+    }
+
+    @Test
+    fun membersSharingAStrideNeverShareASubStream() {
+        val blockSize = 10L
+        val members = 3
+        val used = mutableListOf<Pair<Int, Long>>()
+        for (k in 0 until members) {
+            val policy = StreamTapePolicy(initialPosition = k * blockSize, blockSize = blockSize, blockStride = members.toLong())
+            // member 0 runs far past its first block; the others less so
+            repeat(if (k == 0) 12 else 4) {
+                val counts = listOf(3, 4)
+                for ((advance, count) in policy.advancesFor(counts, crnOption = false).zip(counts)) {
+                    for (s in advance until advance + count) used.add(k to s)
+                }
+            }
+        }
+        val owners = used.groupBy({ it.second }, { it.first })
+        assertTrue(owners.values.all { it.size == 1 }) { "a sub-stream was used twice: ${owners.filterValues { it.size > 1 }}" }
+    }
+
+    @Test
+    fun aRunLargerThanABlockIsRefusedAndLeavesTheTapeWhereItWas() {
+        val policy = StreamTapePolicy(initialPosition = 0, blockSize = 10)
+        policy.advancesFor(listOf(4), crnOption = false)
+        assertThrows(SubStreamsExhaustedException::class.java) { policy.advancesFor(listOf(3, 11), crnOption = false) }
+        assertThrows(SubStreamsExhaustedException::class.java) { policy.advancesFor(listOf(3, 11), crnOption = true) }
+        assertEquals(4L, policy.position)
+        assertEquals(listOf(4L), policy.advancesFor(listOf(3), crnOption = false))
+    }
+
+    @Test
+    fun aBlockThatWouldStartPastTheEndOfTheStreamIsRefused() {
+        val end = RNStreamControlIfc.SUB_STREAMS_PER_STREAM
+        val blocked = StreamTapePolicy(initialPosition = end - 10, blockSize = 10)
+        assertEquals(listOf(end - 10), blocked.advancesFor(listOf(6), crnOption = false))
+        assertThrows(SubStreamsExhaustedException::class.java) { blocked.advancesFor(listOf(6), crnOption = false) }
+        // the unblocked tape is one block running to the end of the stream
+        val plain = StreamTapePolicy(initialPosition = end - 5)
+        assertEquals(listOf(end - 5), plain.advancesFor(listOf(5), crnOption = false))
+        assertThrows(SubStreamsExhaustedException::class.java) { plain.advancesFor(listOf(1), crnOption = false) }
+    }
+
+    @Test
+    fun resetReturnsToTheFirstBlock() {
+        val policy = StreamTapePolicy(initialPosition = 10, blockSize = 10, blockStride = 2)
+        policy.advancesFor(listOf(8, 8), crnOption = false)
+        policy.reset()
+        assertEquals(10L, policy.position)
+        assertEquals(1L, policy.blocksUsed)
+        assertEquals(0L, policy.substreamsConsumed)
     }
 }

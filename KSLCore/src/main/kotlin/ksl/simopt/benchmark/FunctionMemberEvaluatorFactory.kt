@@ -9,7 +9,8 @@ import ksl.simopt.evaluator.EvaluatorIfc
 import ksl.simopt.evaluator.ResponseFunctionBuilderIfc
 import ksl.simopt.evaluator.ResponseFunctionOracle
 import ksl.simopt.evaluator.StreamTapePolicy
-import ksl.utilities.random.rng.RNStreamControlIfc
+import ksl.simopt.solvers.concurrent.memberTapePolicy
+import ksl.simopt.solvers.concurrent.recordSubstreamUsage
 import ksl.simopt.problem.ProblemDefinition
 import ksl.simopt.solvers.concurrent.ConcurrentRunOptions
 import ksl.simopt.solvers.concurrent.MemberEvaluatorFactoryIfc
@@ -20,16 +21,16 @@ import java.util.concurrent.ConcurrentHashMap
  *  Provisions per-member evaluators over a response function — the synthetic and static
  *  Monte Carlo counterpart of `ksl.simopt.solvers.concurrent.PooledMemberEvaluatorFactory`.
  *  Each member gets its own `ResponseFunctionOracle` with a private solution cache and a
- *  stream tape starting at the member's block offset, so concurrently running members
- *  draw from non-overlapping regions of the sub-stream tape regardless of scheduling.
+ *  stream tape on the member's own chain of sub-stream blocks, so concurrently running
+ *  members never share a sub-stream, regardless of scheduling.
  *
  *  There is nothing expensive to pool (no built models), so every member simply receives
  *  fresh resources: a fresh, identically seeded stream provider, a fresh response
  *  function built against it (the `ResponseFunctionBuilderIfc` contract — the same
- *  fresh-instance-per-member pattern as a model builder), and a tape at the member's
- *  block offset. On release the factory checks the member's tape consumption and logs
- *  a warning if the member exceeded its block — that would mean overlap with the next
- *  member's block and calls for a larger block size.
+ *  fresh-instance-per-member pattern as a model builder), and a tape on the member's
+ *  blocks, laid out as `PooledMemberEvaluatorFactory` lays them out. On release the factory
+ *  records the member's tape consumption and logs a warning if the member ran out of
+ *  sub-streams, which stopped its solver early and calls for a larger block size.
  *
  *  The builder is shared across members and invoked concurrently on worker threads, so
  *  it must be safe for concurrent calls; the instances it returns are member-private.
@@ -61,14 +62,23 @@ class FunctionMemberEvaluatorFactory(
     private val myTapePolicies = ConcurrentHashMap<Int, StreamTapePolicy>()
     private val mySubstreamUsage = ConcurrentHashMap<Int, SubstreamUsage>()
 
+    /** The member count laid out by [reserveBlocks]; null until then. Set before members start, read on their threads. */
+    @Volatile
+    private var myMemberCount: Int? = null
+
+    /**
+     * Lays out each member's chain of sub-stream blocks for [memberCount] members, and refuses
+     * member indices at or above it from now on. Without it each member has one block, and a
+     * member that runs out of it stops early.
+     */
+    override fun reserveBlocks(memberCount: Int) {
+        require(memberCount > 0) { "The member count must be positive; was $memberCount" }
+        myMemberCount = memberCount
+    }
+
     override fun createEvaluator(memberIndex: Int): EvaluatorIfc {
         require(memberIndex >= 0) { "The member index must be non-negative" }
-        val blockOffset = memberIndex.toLong() * substreamBlockSize
-        require(blockOffset < RNStreamControlIfc.SUB_STREAMS_PER_STREAM) {
-            "Member $memberIndex with substreamBlockSize $substreamBlockSize starts past the last " +
-                    "sub-stream of a stream; reduce the block size or the member count."
-        }
-        val tapePolicy = StreamTapePolicy(initialPosition = blockOffset)
+        val tapePolicy = memberTapePolicy(memberIndex, substreamBlockSize, myMemberCount)
         myTapePolicies[memberIndex] = tapePolicy
         val oracle = ResponseFunctionOracle(
             modelIdentifier = problemDefinition.modelIdentifier,
@@ -82,15 +92,7 @@ class FunctionMemberEvaluatorFactory(
 
     override fun release(memberIndex: Int, evaluator: EvaluatorIfc, reusable: Boolean) {
         val tapePolicy = myTapePolicies.remove(memberIndex) ?: return
-        val consumed = tapePolicy.position - tapePolicy.initialPosition
-        mySubstreamUsage[memberIndex] = SubstreamUsage(consumed, substreamBlockSize)
-        if (consumed > substreamBlockSize) {
-            logger.warn {
-                "Member $memberIndex consumed $consumed sub-streams, exceeding its block " +
-                        "of $substreamBlockSize: its streams overlap the next member's block. " +
-                        "Increase substreamBlockSize for stream independence."
-            }
-        }
+        mySubstreamUsage[memberIndex] = recordSubstreamUsage(memberIndex, tapePolicy, substreamBlockSize, logger)
     }
 
     override fun substreamUsage(memberIndex: Int): SubstreamUsage? = mySubstreamUsage[memberIndex]

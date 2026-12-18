@@ -22,24 +22,60 @@ import ksl.utilities.random.rng.RNStreamControlIfc
  * Not thread-safe: [advancesFor] mutates the tape position. It is intended to be called once per
  * request on the single solver thread, before the request fans out to workers.
  *
- * @param initialPosition the sub-stream index at which the tape begins; defaults to 0. Concurrent
- * solver execution (e.g. parallel random restarts) gives each member its own policy starting at a
- * distinct block offset (member index times a generous block size) so members draw from
- * non-overlapping regions of the sub-stream tape regardless of scheduling. Sub-stream positioning
- * is a constant-time jump, so large offsets cost nothing. Must be non-negative.
+ * **Blocks.** A tape can be confined to blocks. With [blockSize] given, each run is placed wholly
+ * inside one block: a run that would cross the end of the block it is in starts at the beginning of
+ * the tape's next block instead, and the sub-streams it skipped are left unused. Block j starts at
+ * initialPosition + j * blockSize * blockStride, so tapes that start at consecutive multiples of a
+ * block size and share a stride equal to their number interleave their blocks and never share a
+ * sub-stream, however far any of them runs. Concurrent solver members are given tapes of this kind.
+ * Without [blockSize] the tape is one block running from its initial position to the end of the
+ * stream.
+ *
+ * **Running out.** A request the tape cannot place throws [SubStreamsExhaustedException] and leaves
+ * the tape as it was: a run larger than a block, a next block that would reach past the end of the
+ * stream, or a tape that has used [blockLimit] blocks. A solver whose evaluation runs out this way
+ * stops, keeping what it has found.
+ *
+ * @param initialPosition the sub-stream index at which the tape begins; defaults to 0. Must be
+ * non-negative and less than the number of sub-streams in a stream.
+ * @param blockSize the number of sub-streams in a block; null (the default) for a single block that
+ * runs to the end of the stream. Must be positive when given.
+ * @param blockStride the distance between the tape's consecutive blocks, counted in blocks; 1 (the
+ * default) makes them adjacent. Must be positive.
+ * @param blockLimit the most blocks the tape may use; unlimited by default. Must be positive.
  */
-class StreamTapePolicy(initialPosition: Long = 0) {
+class StreamTapePolicy @JvmOverloads constructor(
+    initialPosition: Long = 0,
+    blockSize: Long? = null,
+    blockStride: Long = 1,
+    blockLimit: Long = Long.MAX_VALUE
+) {
 
     init {
         require(initialPosition >= 0) { "The initial tape position must be non-negative" }
         require(initialPosition < RNStreamControlIfc.SUB_STREAMS_PER_STREAM) {
             "The initial tape position must be less than ${RNStreamControlIfc.SUB_STREAMS_PER_STREAM}, the number of sub-streams in a stream"
         }
+        require(blockSize == null || blockSize > 0) { "The block size must be positive; was $blockSize" }
+        require(blockStride > 0) { "The block stride must be positive; was $blockStride" }
+        require(blockLimit > 0) { "The block limit must be positive; was $blockLimit" }
     }
 
     private val myInitialPosition: Long = initialPosition
 
+    /** The block size; a single block to the end of the stream when no size was given. */
+    private val myBlockSize: Long = blockSize ?: (RNStreamControlIfc.SUB_STREAMS_PER_STREAM - initialPosition)
+
+    private val myBlockStride: Long = blockStride
+
+    private val myBlockLimit: Long = blockLimit
+
     private var myPosition: Long = initialPosition
+
+    /** The 0-based index, within this tape, of the block the position is in. */
+    private var myBlock: Long = 0
+
+    private var myExhausted: Boolean = false
 
     /** The current tape position (the next free sub-stream index). */
     val position: Long
@@ -49,6 +85,26 @@ class StreamTapePolicy(initialPosition: Long = 0) {
     @Suppress("unused")
     val initialPosition: Long
         get() = myInitialPosition
+
+    /** The number of sub-streams in a block. */
+    val blockSize: Long
+        get() = myBlockSize
+
+    /** The number of blocks the tape has reached, counting the first; at least 1. */
+    val blocksUsed: Long
+        get() = myBlock + 1
+
+    /**
+     * The sub-streams the tape has taken from its own blocks: every block it left, in full (the
+     * sub-streams skipped at the end of a block included), plus what it used of the block it is in.
+     * More than [blockSize] exactly when the tape has moved past its first block.
+     */
+    val substreamsConsumed: Long
+        get() = myBlock * myBlockSize + (myPosition - blockStart(myBlock)!!)
+
+    /** True once a request has been refused because the tape could not place it. */
+    val isExhausted: Boolean
+        get() = myExhausted
 
     /**
      * Returns the pre-run sub-stream advance for each point of [inputs], in request order, and moves
@@ -89,16 +145,63 @@ class StreamTapePolicy(initialPosition: Long = 0) {
         require(replicationCounts.all { it >= 0 }) {
             "A replication count must be non-negative; got $replicationCounts"
         }
-        if (crnOption) {
-            val advances = List(replicationCounts.size) { myPosition }
-            myPosition = Math.addExact(myPosition, replicationCounts.max().toLong())
-            return advances
+        // placed on copies, so a request that cannot be placed leaves the tape as it was
+        var position = myPosition
+        var block = myBlock
+        fun place(count: Int): Long {
+            if (position + count > blockEnd(block)) {
+                val next = block + 1
+                val nextStart = if (count <= myBlockSize && next < myBlockLimit) blockStart(next) else null
+                if (nextStart == null || nextStart + count > blockEnd(next)) {
+                    myExhausted = true
+                    throw SubStreamsExhaustedException(
+                        "The sub-stream tape cannot place a run of $count replications: " +
+                                exhaustionReason(count, next) + " (tape at $myPosition, block size $myBlockSize)."
+                    )
+                }
+                block = next
+                position = nextStart
+            }
+            return position.also { position += count }
         }
-        return replicationCounts.map { count -> myPosition.also { myPosition = Math.addExact(myPosition, count.toLong()) } }
+        val advances = if (crnOption) {
+            val advance = place(replicationCounts.max())
+            List(replicationCounts.size) { advance }
+        } else {
+            replicationCounts.map { place(it) }
+        }
+        myPosition = position
+        myBlock = block
+        return advances
     }
 
-    /** Resets the tape to its initial position. Primarily useful for tests. */
+    /** Resets the tape to its initial position, in its first block. Primarily useful for tests. */
     fun reset() {
         myPosition = myInitialPosition
+        myBlock = 0
+        myExhausted = false
+    }
+
+    /** The first sub-stream of the tape's block [block], or null when it lies at or past the end of the stream. */
+    private fun blockStart(block: Long): Long? {
+        if (block == 0L) return myInitialPosition
+        return try {
+            val start = Math.addExact(myInitialPosition, Math.multiplyExact(Math.multiplyExact(block, myBlockSize), myBlockStride))
+            start.takeIf { it < RNStreamControlIfc.SUB_STREAMS_PER_STREAM }
+        } catch (_: ArithmeticException) {
+            null
+        }
+    }
+
+    /** One past the last sub-stream of block [block] that a run may use; never past the end of the stream. */
+    private fun blockEnd(block: Long): Long {
+        val start = blockStart(block) ?: return RNStreamControlIfc.SUB_STREAMS_PER_STREAM
+        return minOf(start + myBlockSize, RNStreamControlIfc.SUB_STREAMS_PER_STREAM)
+    }
+
+    private fun exhaustionReason(count: Int, next: Long): String = when {
+        count > myBlockSize -> "it is larger than a block"
+        next >= myBlockLimit -> "the tape has used all $myBlockLimit of its blocks"
+        else -> "the next block would reach past the last sub-stream of the stream"
     }
 }
