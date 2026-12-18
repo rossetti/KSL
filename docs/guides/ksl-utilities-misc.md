@@ -35,7 +35,7 @@ area:
 | **Monte Carlo integration** | `ksl.utilities.mcintegration` | Estimating integrals / expectations by simulation. |
 | **Root finding** | `ksl.utilities.rootfinding` | Solving `f(x) = 0`; stochastic approximation. |
 | **Observer pattern** | `ksl.utilities.observers` | Decoupled change notification (`Observable`, `Emitter`). |
-| **Applied models** | `ksl.utilities.misc` | `CashFlow`, `RQInventoryModel`, G/G/c approximation. |
+| **Applied models** | `ksl.utilities.misc` | `CashFlow`, `RQInventoryModel`. |
 | **Exceptions** | `ksl.utilities.exceptions` | KSL-specific exception types. |
 
 There is no single unifying abstraction here — treat each section independently.
@@ -289,9 +289,9 @@ A few self-contained analytical models:
 - **`CashFlow`** — net-present-value style cash-flow calculations at a given
   rate.
 - **`RQInventoryModel`** — an (r, Q) inventory model.
-- **`GGcWhittApproximation`** — Ward Whitt's approximation for steady-state G/G/c
-  queue performance (given mean/SCV of interarrival and service times and the
-  number of servers).
+- **`GGcWhittApproximation`** — deprecated: Whitt's G/G/c approximation is now
+  `WhittGGcQueue` in `ksl.utilities.queueing`, with the other queueing models; see
+  [`ksl-queueing`](ksl-queueing.md).
 
 These are standalone helpers rather than part of a framework; consult their
 KDoc/constructors for the exact parameters.

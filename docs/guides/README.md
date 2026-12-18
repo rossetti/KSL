@@ -143,6 +143,7 @@ web console.
 | [`ksl-mixture`](ksl-mixture.md) *(experimental)* | Fitting a mixture of distributions to multimodal data: the modeler, the five pieces behind it, and how much to trust the component count |
 | [`ksl-mixture-tutorial`](ksl-mixture-tutorial.md) *(experimental)* | **Start here for mixtures.** Eight runnable steps on one shipped dataset: why one distribution is not enough, fitting a mixture, choosing k, taking the facade apart, judging the result against a known truth, and asking whether the answer survives resampling |
 | [`ksl-utilities-statistic`](ksl-utilities-statistic.md) | `Statistic`, `WeightedStatistic`, `TimeWeighted`, batch-means |
+| [`ksl-queueing`](ksl-queueing.md) | Queueing results for verifying a simulation: exact and approximate single-station measures, a load screen before simulating, and a comparison of estimates with analytic values that returns a verdict |
 
 ## I/O, reporting, decision analysis
 

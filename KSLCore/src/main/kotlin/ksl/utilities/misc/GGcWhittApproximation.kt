@@ -1,24 +1,32 @@
 package ksl.utilities.misc
 
-import kotlin.math.exp
-import kotlin.math.min
-import kotlin.math.pow
-import kotlin.math.sqrt
-
-fun main() {
-    val g = GGcWhittApproximation(6.0, 3.0)
-    println(g)
-}
+import ksl.utilities.queueing.ErlangFunctions
+import ksl.utilities.queueing.MMcQueue
+import ksl.utilities.queueing.WhittGGcQueue
 
 /**
  *  Computes steady state queue performance for a G/G/c queue using
  *  Ward Whitt's G/G/c approximation.
+ *
+ *  Deprecated: moved to `ksl.utilities.queueing.WhittGGcQueue`, which takes an arrival rate
+ *  (1/mtba) where this class takes a mean time between arrivals, and names its measures
+ *  `expectedWaitInQueue` (was `waitInQ`), `expectedNumberInQueue` (`numInQ`),
+ *  `expectedTimeInSystem` (`systemTime`), `expectedNumberInSystem` (`numInSys`),
+ *  `expectedNumberBusy` (`numInService`) and `utilization` (`rho`). This class delegates to it.
+ *
  *  @param mtba mean time between arrivals
  *  @param meanST mean service time
  *  @param servers number of servers
  *  @param arrivalSqCv squared coefficient of variation for the arrivals
  *  @param stSqCv squared coefficient of variation for the service process
  */
+@Deprecated(
+    "Moved to ksl.utilities.queueing.WhittGGcQueue.",
+    ReplaceWith(
+        "WhittGGcQueue(1.0 / mtba, meanST, servers, arrivalSqCv, stSqCv)",
+        "ksl.utilities.queueing.WhittGGcQueue"
+    )
+)
 class GGcWhittApproximation(
     val mtba: Double,
     val meanST: Double,
@@ -27,102 +35,37 @@ class GGcWhittApproximation(
     val stSqCv: Double = 1.0,
 ) {
 
-    val rho: Double
-
     init {
         require(mtba > 0.0) { "The mean time between arrivals must be > 0" }
-        require(meanST > 0.0) { "The mean service time must be > 0" }
-        require(servers > 0) { "The number of servers must be > 0" }
-        require(arrivalSqCv >= 0.0) { "The squared coefficient of variation for the arrivals must be >= 0" }
-        require(stSqCv >= 0.0) { "The squared coefficient of variation for the service times must be >= 0" }
-        val r = meanST / (mtba * servers)
-        require((0.0 < r) && (r < 1.0)) { "Utilization must be (0,1)" }
-        rho = r
     }
 
+    private val myQueue = WhittGGcQueue(1.0 / mtba, meanST, servers, arrivalSqCv, stSqCv)
+
+    @Deprecated("Use WhittGGcQueue.utilization.")
+    val rho: Double
+        get() = myQueue.utilization
+
+    @Deprecated("Use WhittGGcQueue.expectedWaitInQueue.")
     val waitInQ: Double
-        get() {
-            val ewqMMm = wqMMC(rho, 1.0, servers)
-            val scv: Double = (arrivalSqCv + stSqCv) / 2.0
-            val phi: Double = phi(rho, arrivalSqCv, stSqCv, servers)
-            val wq = phi * scv * ewqMMm
-            return (meanST * wq)
-        }
+        get() = myQueue.expectedWaitInQueue
 
+    @Deprecated("Use WhittGGcQueue.expectedNumberInQueue.")
     val numInQ: Double
-        get() = waitInQ / mtba
+        get() = myQueue.expectedNumberInQueue
 
+    @Deprecated("Use WhittGGcQueue.expectedNumberInSystem.")
     val numInSys: Double
-        get() = systemTime / mtba
+        get() = myQueue.expectedNumberInSystem
 
+    @Deprecated("Use WhittGGcQueue.expectedTimeInSystem.")
     val systemTime: Double
-        get() = waitInQ + meanST
+        get() = myQueue.expectedTimeInSystem
 
+    @Deprecated("Use WhittGGcQueue.expectedNumberBusy.")
     val numInService: Double
-        get() = meanST / mtba
+        get() = myQueue.expectedNumberBusy
 
-
-    private fun phi(rho: Double, scva: Double, scvs: Double, m: Int): Double {
-        val phi: Double
-        val scv = (scva + scvs) / 2.0
-        if (scva == scvs) { // this case should reduce directly to psi
-            phi = psi(scva, m, rho)
-        } else if (scva > scvs) {
-            val d = 4.0 * scva - 3.0 * scvs
-            val a = (4.0 * (scva - scvs)) / d
-            val b = scvs / d
-            phi = a * phiOne(m, rho) + b * psi(scv, m, rho)
-        } else { // scva < scvs
-            if (scva == 0.0) // handle special case where equation 2.25 doesn't reduce
-                phi = phiThree(m, rho)
-            else {
-                val d = 2.0 * (scva + scvs)
-                val a = (scvs - scva) / d
-                val b = (scvs + 3.0 * scva) / d
-                phi = a * phiThree(m, rho) + b * psi(scv, m, rho)
-            }
-        }
-        return (phi)
-    }
-
-    private fun phiOne(m: Int, rho: Double): Double {
-        val phiOne: Double = 1.0 + gamma(m, rho)
-        return (phiOne)
-    }
-
-    private fun phiTwo(m: Int, rho: Double): Double {
-        val phiTwo: Double = 1.0 - 4.0 * gamma(m, rho)
-        return (phiTwo)
-    }
-
-    private fun phiThree(m: Int, rho: Double): Double {
-        val x = exp(-2.0 * (1.0 - rho) / (3.0 * rho))
-        val phiThree = phiTwo(m, rho) * x
-        return (phiThree)
-    }
-
-    private fun phiFour(m: Int, rho: Double): Double {
-        val x = (phiOne(m, rho) + phiThree(m, rho)) / 2.0
-        val phiFour = min(1.0, x)
-        return (phiFour)
-    }
-
-    private fun psi(scv: Double, m: Int, rho: Double): Double {
-        val psi: Double
-        if (scv >= 1.0) psi = 1.0
-        else {
-            val x = 2.0 * (1.0 - scv)
-            psi = phiFour(m, rho).pow(x)
-        }
-        return (psi)
-    }
-
-    private fun gamma(m: Int, rho: Double): Double {
-        val x = (1.0 - rho) * (m - 1.0) * (sqrt((4.0 + 5.0 * m).toDouble()) - 2.0) / (16.0 * m * rho)
-        val gamma = min(0.24, x)
-        return (gamma)
-    }
-
+    @Suppress("DEPRECATION")
     override fun toString(): String {
         return StringBuilder().apply {
             appendLine("GGcWhittApproximation")
@@ -148,14 +91,15 @@ class GGcWhittApproximation(
          *  @param mu the service rate
          *  @param c the number of servers
          */
+        @Deprecated(
+            "Use MMcQueue(rho * c * mu, 1.0 / mu, c).expectedWaitInQueue.",
+            ReplaceWith("MMcQueue(rho * c * mu, 1.0 / mu, c).expectedWaitInQueue", "ksl.utilities.queueing.MMcQueue")
+        )
         fun wqMMC(rho: Double, mu: Double, c: Int): Double {
             require((0.0 < rho) && (rho < 1.0)) { "Utilization must be (0,1)" }
             require(mu > 0.0) { "Service rate must be > 0.0" }
             require(c > 0) { "Number of servers must be > 0" }
-            val a = c * rho
-            val csa = erlangC(c, a)
-            val cmwq = 1.0 / ((1.0 - rho) * c * mu) // conditional mean wait in queue
-            return (csa * cmwq)
+            return MMcQueue(rho * c * mu, 1.0 / mu, c).expectedWaitInQueue
         }
 
         /**
@@ -164,46 +108,37 @@ class GGcWhittApproximation(
          *  @param mu the service rate
          *  @param c the number of servers
          */
+        @Deprecated(
+            "Use MMcQueue(rho * c * mu, 1.0 / mu, c).expectedNumberInQueue.",
+            ReplaceWith("MMcQueue(rho * c * mu, 1.0 / mu, c).expectedNumberInQueue", "ksl.utilities.queueing.MMcQueue")
+        )
         fun lqMMC(rho: Double, mu: Double, c: Int): Double {
             require((0.0 < rho) && (rho < 1.0)) { "Utilization must be (0,1)" }
             require(mu > 0.0) { "Service rate must be > 0.0" }
             require(c > 0) { "Number of servers must be > 0" }
-            val wq = wqMMC(rho, mu, c)
-            val lambda = rho * c * mu
-            return (lambda * wq)
+            return MMcQueue(rho * c * mu, 1.0 / mu, c).expectedNumberInQueue
         }
 
         /**
          *  Computes the steady state probability of blocking for the M/M/c/c model. Customers
-         *  arriving when all c = [numServers] are busy will be blocked (lost).
-         *  The offered load [offeredLoad] is the arrival rate divided by the service rate.
+         *  arriving when all c = numServers are busy will be blocked (lost).
+         *  The offered load is the arrival rate divided by the service rate.
          */
-        fun erlangB(numServers: Int, offeredLoad: Double): Double {
-            require(offeredLoad > 0.0) { "The offered load must be > 0.0" }
-            require(numServers > 0) { "The number of servers must be > 0" }
-            var b = 1.0
-            var d: Double
-            var t: Double
-            for (i in 1..numServers) {
-                t = offeredLoad * b
-                d = i + t
-                b = t / d
-            }
-            return (b)
-        }
+        @Deprecated(
+            "Use ErlangFunctions.erlangB.",
+            ReplaceWith("ErlangFunctions.erlangB(numServers, offeredLoad)", "ksl.utilities.queueing.ErlangFunctions")
+        )
+        fun erlangB(numServers: Int, offeredLoad: Double): Double = ErlangFunctions.erlangB(numServers, offeredLoad)
 
         /**
          *  Computes the steady state probability of delay for an arriving customer for
-         *  an M/M/c queue, where c = [numServers] the number of servers given the offered load [offeredLoad].
-         *  The offered load [offeredLoad] is the arrival rate divided by the service rate.
+         *  an M/M/c queue with numServers servers and the given offered load, which must be below
+         *  the number of servers (the queue has no steady state otherwise).
          */
-        fun erlangC(numServers: Int, offeredLoad: Double): Double {
-            require(offeredLoad > 0.0) { "The offered load must be > 0.0" }
-            require(numServers > 0) { "The number servers must be > 0" }
-            val b = erlangB(numServers, offeredLoad)
-            val t = numServers * b
-            val d = numServers - offeredLoad * (1.0 - b)
-            return (t / d)
-        }
+        @Deprecated(
+            "Use ErlangFunctions.erlangC.",
+            ReplaceWith("ErlangFunctions.erlangC(numServers, offeredLoad)", "ksl.utilities.queueing.ErlangFunctions")
+        )
+        fun erlangC(numServers: Int, offeredLoad: Double): Double = ErlangFunctions.erlangC(numServers, offeredLoad)
     }
 }
