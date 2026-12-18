@@ -38449,11 +38449,6 @@ public final class ksl/utilities/misc/GGcWhittApproximation$Companion {
 	public final fun wqMMC (DDI)D
 }
 
-public final class ksl/utilities/misc/GGcWhittApproximationKt {
-	public static final fun main ()V
-	public static synthetic fun main ([Ljava/lang/String;)V
-}
-
 public final class ksl/utilities/misc/RQInventoryModel {
 	public fun <init> (DDLksl/utilities/distributions/LossFunctionDistributionIfc;)V
 	public final fun approxEOQ ()D
@@ -39350,6 +39345,647 @@ public final class ksl/utilities/observers/ObservableValue : ksl/utilities/obser
 
 public abstract interface class ksl/utilities/observers/ObserverIfc {
 	public abstract fun onChange (Ljava/lang/Object;)V
+}
+
+public final class ksl/utilities/queueing/AllenCunneenGGcQueue : ksl/utilities/queueing/GGApproximation {
+	public fun <init> (DD)V
+	public fun <init> (DDI)V
+	public fun <init> (DDID)V
+	public fun <init> (DDIDD)V
+	public synthetic fun <init> (DDIDDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getAssumptions ()Ljava/util/List;
+	public fun getNotation ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/AnalyticComparison {
+	public static final field INSTANCE Lksl/utilities/queueing/AnalyticComparison;
+	public static final fun compare (Lksl/utilities/queueing/SimulationEstimate;Lksl/utilities/queueing/AnalyticValue;)Lksl/utilities/queueing/ComparisonResult;
+	public static final fun compare (Lksl/utilities/queueing/SimulationEstimate;Lksl/utilities/queueing/AnalyticValue;Lksl/utilities/queueing/RunContext;)Lksl/utilities/queueing/ComparisonResult;
+	public static final fun compare (Lksl/utilities/queueing/SimulationEstimate;Lksl/utilities/queueing/AnalyticValue;Lksl/utilities/queueing/RunContext;Lksl/utilities/queueing/ComparisonOptions;)Lksl/utilities/queueing/ComparisonResult;
+	public static synthetic fun compare$default (Lksl/utilities/queueing/SimulationEstimate;Lksl/utilities/queueing/AnalyticValue;Lksl/utilities/queueing/RunContext;Lksl/utilities/queueing/ComparisonOptions;ILjava/lang/Object;)Lksl/utilities/queueing/ComparisonResult;
+	public static final fun compareAll (Ljava/util/List;)Lksl/utilities/queueing/ComparisonReport;
+	public static final fun compareAll (Ljava/util/List;Lksl/utilities/queueing/ComparisonOptions;)Lksl/utilities/queueing/ComparisonReport;
+	public static synthetic fun compareAll$default (Ljava/util/List;Lksl/utilities/queueing/ComparisonOptions;ILjava/lang/Object;)Lksl/utilities/queueing/ComparisonReport;
+}
+
+public final class ksl/utilities/queueing/AnalyticValue {
+	public static final field Companion Lksl/utilities/queueing/AnalyticValue$Companion;
+	public fun <init> (DLksl/utilities/queueing/ValueKind;)V
+	public fun <init> (DLksl/utilities/queueing/ValueKind;Lksl/utilities/queueing/BoundSide;)V
+	public fun <init> (DLksl/utilities/queueing/ValueKind;Lksl/utilities/queueing/BoundSide;Ljava/lang/Double;)V
+	public fun <init> (DLksl/utilities/queueing/ValueKind;Lksl/utilities/queueing/BoundSide;Ljava/lang/Double;Ljava/lang/Double;)V
+	public fun <init> (DLksl/utilities/queueing/ValueKind;Lksl/utilities/queueing/BoundSide;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;)V
+	public synthetic fun <init> (DLksl/utilities/queueing/ValueKind;Lksl/utilities/queueing/BoundSide;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()D
+	public final fun component2 ()Lksl/utilities/queueing/ValueKind;
+	public final fun component3 ()Lksl/utilities/queueing/BoundSide;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun copy (DLksl/utilities/queueing/ValueKind;Lksl/utilities/queueing/BoundSide;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;)Lksl/utilities/queueing/AnalyticValue;
+	public static synthetic fun copy$default (Lksl/utilities/queueing/AnalyticValue;DLksl/utilities/queueing/ValueKind;Lksl/utilities/queueing/BoundSide;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;ILjava/lang/Object;)Lksl/utilities/queueing/AnalyticValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBand ()Ljava/lang/Double;
+	public final fun getBoundSide ()Lksl/utilities/queueing/BoundSide;
+	public final fun getKind ()Lksl/utilities/queueing/ValueKind;
+	public final fun getRelaxationTime ()Ljava/lang/Double;
+	public final fun getSource ()Ljava/lang/String;
+	public final fun getValue ()D
+	public fun hashCode ()I
+	public static final fun of (Lksl/utilities/queueing/QueueingStationIfc;Lksl/utilities/queueing/QueueingMeasure;)Lksl/utilities/queueing/AnalyticValue;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/AnalyticValue$Companion {
+	public final fun of (Lksl/utilities/queueing/QueueingStationIfc;Lksl/utilities/queueing/QueueingMeasure;)Lksl/utilities/queueing/AnalyticValue;
+}
+
+public final class ksl/utilities/queueing/BoundSide : java/lang/Enum {
+	public static final field LOWER Lksl/utilities/queueing/BoundSide;
+	public static final field UPPER Lksl/utilities/queueing/BoundSide;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lksl/utilities/queueing/BoundSide;
+	public static fun values ()[Lksl/utilities/queueing/BoundSide;
+}
+
+public final class ksl/utilities/queueing/ComparisonCheck {
+	public fun <init> (Lksl/utilities/queueing/SimulationEstimate;Lksl/utilities/queueing/AnalyticValue;)V
+	public fun <init> (Lksl/utilities/queueing/SimulationEstimate;Lksl/utilities/queueing/AnalyticValue;Lksl/utilities/queueing/RunContext;)V
+	public synthetic fun <init> (Lksl/utilities/queueing/SimulationEstimate;Lksl/utilities/queueing/AnalyticValue;Lksl/utilities/queueing/RunContext;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lksl/utilities/queueing/SimulationEstimate;
+	public final fun component2 ()Lksl/utilities/queueing/AnalyticValue;
+	public final fun component3 ()Lksl/utilities/queueing/RunContext;
+	public final fun copy (Lksl/utilities/queueing/SimulationEstimate;Lksl/utilities/queueing/AnalyticValue;Lksl/utilities/queueing/RunContext;)Lksl/utilities/queueing/ComparisonCheck;
+	public static synthetic fun copy$default (Lksl/utilities/queueing/ComparisonCheck;Lksl/utilities/queueing/SimulationEstimate;Lksl/utilities/queueing/AnalyticValue;Lksl/utilities/queueing/RunContext;ILjava/lang/Object;)Lksl/utilities/queueing/ComparisonCheck;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEstimate ()Lksl/utilities/queueing/SimulationEstimate;
+	public final fun getRun ()Lksl/utilities/queueing/RunContext;
+	public final fun getValue ()Lksl/utilities/queueing/AnalyticValue;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/ComparisonOptions {
+	public fun <init> ()V
+	public fun <init> (D)V
+	public fun <init> (DD)V
+	public fun <init> (DDD)V
+	public fun <init> (DDDD)V
+	public fun <init> (DDDDD)V
+	public synthetic fun <init> (DDDDDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()D
+	public final fun component5 ()D
+	public final fun copy (DDDDD)Lksl/utilities/queueing/ComparisonOptions;
+	public static synthetic fun copy$default (Lksl/utilities/queueing/ComparisonOptions;DDDDDILjava/lang/Object;)Lksl/utilities/queueing/ComparisonOptions;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAbsoluteTolerance ()D
+	public final fun getApproximationBand ()D
+	public final fun getDetectableDifference ()D
+	public final fun getLevel ()D
+	public final fun getWarmUpRelaxationTimes ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/ComparisonReport {
+	public fun <init> (DLjava/util/List;DLjava/util/List;)V
+	public final fun component1 ()D
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()D
+	public final fun component4 ()Ljava/util/List;
+	public final fun copy (DLjava/util/List;DLjava/util/List;)Lksl/utilities/queueing/ComparisonReport;
+	public static synthetic fun copy$default (Lksl/utilities/queueing/ComparisonReport;DLjava/util/List;DLjava/util/List;ILjava/lang/Object;)Lksl/utilities/queueing/ComparisonReport;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAdjustedCounts ()Ljava/util/Map;
+	public final fun getAdjustedLevel ()D
+	public final fun getAdjustedResults ()Ljava/util/List;
+	public final fun getCounts ()Ljava/util/Map;
+	public final fun getExpectedChanceDisagreements ()D
+	public final fun getFamilySize ()I
+	public final fun getLevel ()D
+	public final fun getResults ()Ljava/util/List;
+	public fun hashCode ()I
+	public final fun summary ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/ComparisonResult {
+	public fun <init> (Lksl/utilities/queueing/SimulationEstimate;Lksl/utilities/queueing/AnalyticValue;DLksl/utilities/queueing/Verdict;DLksl/utilities/Interval;DDDLjava/lang/Double;Ljava/lang/Boolean;Ljava/lang/Long;Ljava/util/List;)V
+	public final fun component1 ()Lksl/utilities/queueing/SimulationEstimate;
+	public final fun component10 ()Ljava/lang/Double;
+	public final fun component11 ()Ljava/lang/Boolean;
+	public final fun component12 ()Ljava/lang/Long;
+	public final fun component13 ()Ljava/util/List;
+	public final fun component2 ()Lksl/utilities/queueing/AnalyticValue;
+	public final fun component3 ()D
+	public final fun component4 ()Lksl/utilities/queueing/Verdict;
+	public final fun component5 ()D
+	public final fun component6 ()Lksl/utilities/Interval;
+	public final fun component7 ()D
+	public final fun component8 ()D
+	public final fun component9 ()D
+	public final fun copy (Lksl/utilities/queueing/SimulationEstimate;Lksl/utilities/queueing/AnalyticValue;DLksl/utilities/queueing/Verdict;DLksl/utilities/Interval;DDDLjava/lang/Double;Ljava/lang/Boolean;Ljava/lang/Long;Ljava/util/List;)Lksl/utilities/queueing/ComparisonResult;
+	public static synthetic fun copy$default (Lksl/utilities/queueing/ComparisonResult;Lksl/utilities/queueing/SimulationEstimate;Lksl/utilities/queueing/AnalyticValue;DLksl/utilities/queueing/Verdict;DLksl/utilities/Interval;DDDLjava/lang/Double;Ljava/lang/Boolean;Ljava/lang/Long;Ljava/util/List;ILjava/lang/Object;)Lksl/utilities/queueing/ComparisonResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getContainsValue ()Ljava/lang/Boolean;
+	public final fun getEstimate ()Lksl/utilities/queueing/SimulationEstimate;
+	public final fun getHalfWidth ()D
+	public final fun getInterval ()Lksl/utilities/Interval;
+	public final fun getLevel ()D
+	public final fun getNotes ()Ljava/util/List;
+	public final fun getRelativeDifference ()Ljava/lang/Double;
+	public final fun getReplicationsToDecide ()Ljava/lang/Long;
+	public final fun getTolerance ()D
+	public final fun getToleranceLower ()D
+	public final fun getToleranceUpper ()D
+	public final fun getValue ()Lksl/utilities/queueing/AnalyticValue;
+	public final fun getVerdict ()Lksl/utilities/queueing/Verdict;
+	public fun hashCode ()I
+	public final fun summary ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/ErlangFunctions {
+	public static final field INSTANCE Lksl/utilities/queueing/ErlangFunctions;
+	public static final fun erlangB (ID)D
+	public static final fun erlangC (ID)D
+	public static final fun isErlangCDefined (ID)Z
+	public static final fun minServers (DD)I
+	public static final fun squareRootStaffing (DD)I
+}
+
+public final class ksl/utilities/queueing/ErlangLossQueue : ksl/utilities/queueing/QueueingStationIfc, ksl/utilities/queueing/StateProbabilitiesIfc {
+	public fun <init> (DDI)V
+	public fun getArrivalRate ()D
+	public fun getAssumptions ()Ljava/util/List;
+	public fun getConditions ()Ljava/util/List;
+	public fun getEffectiveArrivalRate ()D
+	public fun getExpectedNumberBusy ()D
+	public fun getExpectedNumberInQueue ()D
+	public fun getExpectedNumberInSystem ()D
+	public fun getExpectedTimeInSystem ()D
+	public fun getExpectedWaitInQueue ()D
+	public fun getKind ()Lksl/utilities/queueing/ValueKind;
+	public fun getMeanServiceTime ()D
+	public fun getNotation ()Ljava/lang/String;
+	public fun getNumServers ()Ljava/lang/Integer;
+	public fun getOfferedLoad ()D
+	public fun getProbabilityOfLoss ()D
+	public fun getProbabilityOfWaiting ()Ljava/lang/Double;
+	public fun getRelaxationTime ()Ljava/lang/Double;
+	public fun getUtilization ()Ljava/lang/Double;
+	public fun hasMeasure (Lksl/utilities/queueing/QueueingMeasure;)Z
+	public fun kindOf (Lksl/utilities/queueing/QueueingMeasure;)Lksl/utilities/queueing/ValueKind;
+	public fun measure (Lksl/utilities/queueing/QueueingMeasure;)D
+	public fun measures ()Ljava/util/Map;
+	public fun probabilityOfN (I)D
+	public fun summary ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/FiniteSourceQueue : ksl/utilities/queueing/QueueingStationIfc, ksl/utilities/queueing/StateProbabilitiesIfc {
+	public fun <init> (DDII)V
+	public fun getArrivalRate ()D
+	public fun getAssumptions ()Ljava/util/List;
+	public fun getConditions ()Ljava/util/List;
+	public fun getEffectiveArrivalRate ()D
+	public fun getExpectedNumberBusy ()D
+	public fun getExpectedNumberInQueue ()D
+	public fun getExpectedNumberInSystem ()D
+	public fun getExpectedTimeInSystem ()D
+	public fun getExpectedWaitInQueue ()D
+	public fun getKind ()Lksl/utilities/queueing/ValueKind;
+	public fun getMeanServiceTime ()D
+	public fun getNotation ()Ljava/lang/String;
+	public fun getNumServers ()Ljava/lang/Integer;
+	public fun getOfferedLoad ()D
+	public final fun getPopulation ()I
+	public fun getProbabilityOfLoss ()D
+	public fun getProbabilityOfWaiting ()Ljava/lang/Double;
+	public fun getRelaxationTime ()Ljava/lang/Double;
+	public fun getUtilization ()Ljava/lang/Double;
+	public fun hasMeasure (Lksl/utilities/queueing/QueueingMeasure;)Z
+	public fun kindOf (Lksl/utilities/queueing/QueueingMeasure;)Lksl/utilities/queueing/ValueKind;
+	public fun measure (Lksl/utilities/queueing/QueueingMeasure;)D
+	public fun measures ()Ljava/util/Map;
+	public fun probabilityOfN (I)D
+	public fun summary ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract class ksl/utilities/queueing/GGApproximation : ksl/utilities/queueing/QueueingStationIfc {
+	public static final field Companion Lksl/utilities/queueing/GGApproximation$Companion;
+	public synthetic fun <init> (DDIDDLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getArrivalRate ()D
+	public final fun getArrivalSCV ()D
+	public final fun getConditions ()Ljava/util/List;
+	public final fun getEffectiveArrivalRate ()D
+	public final fun getExpectedNumberBusy ()D
+	public final fun getExpectedNumberInQueue ()D
+	public final fun getExpectedNumberInSystem ()D
+	public final fun getExpectedTimeInSystem ()D
+	public final fun getExpectedWaitInQueue ()D
+	public final fun getKind ()Lksl/utilities/queueing/ValueKind;
+	public final fun getMeanServiceTime ()D
+	public final fun getNumServers ()Ljava/lang/Integer;
+	public final fun getOfferedLoad ()D
+	public final fun getProbabilityOfLoss ()D
+	public final fun getProbabilityOfWaiting ()Ljava/lang/Double;
+	public final fun getRelaxationTime ()Ljava/lang/Double;
+	public final fun getServiceSCV ()D
+	public final fun getUtilization ()Ljava/lang/Double;
+	public fun hasMeasure (Lksl/utilities/queueing/QueueingMeasure;)Z
+	public static final fun isStable (DDIDD)Z
+	public final fun kindOf (Lksl/utilities/queueing/QueueingMeasure;)Lksl/utilities/queueing/ValueKind;
+	public fun measure (Lksl/utilities/queueing/QueueingMeasure;)D
+	public fun measures ()Ljava/util/Map;
+	public fun summary ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/GGApproximation$Companion {
+	public final fun isStable (DDIDD)Z
+}
+
+public final class ksl/utilities/queueing/KingmanGG1Queue : ksl/utilities/queueing/GGApproximation {
+	public fun <init> (DD)V
+	public fun <init> (DDD)V
+	public fun <init> (DDDD)V
+	public synthetic fun <init> (DDDDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getAssumptions ()Ljava/util/List;
+	public fun getNotation ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/LoadScreen {
+	public fun <init> ()V
+	public fun <init> (D)V
+	public synthetic fun <init> (DILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getHeavyThreshold ()D
+	public final fun screen (Ljava/util/List;)Lksl/utilities/queueing/LoadScreenResult;
+}
+
+public final class ksl/utilities/queueing/LoadScreenResult {
+	public fun <init> (Ljava/util/List;Lksl/utilities/queueing/StationLoadResult;Ljava/util/List;D)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Lksl/utilities/queueing/StationLoadResult;
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()D
+	public final fun copy (Ljava/util/List;Lksl/utilities/queueing/StationLoadResult;Ljava/util/List;D)Lksl/utilities/queueing/LoadScreenResult;
+	public static synthetic fun copy$default (Lksl/utilities/queueing/LoadScreenResult;Ljava/util/List;Lksl/utilities/queueing/StationLoadResult;Ljava/util/List;DILjava/lang/Object;)Lksl/utilities/queueing/LoadScreenResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAtOrAboveCapacity ()Ljava/util/List;
+	public final fun getHeavy ()Ljava/util/List;
+	public final fun getHeavyThreshold ()D
+	public final fun getHighestUtilization ()Lksl/utilities/queueing/StationLoadResult;
+	public final fun getStations ()Ljava/util/List;
+	public fun hashCode ()I
+	public final fun summary ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/MG1Queue : ksl/utilities/queueing/QueueingStationIfc {
+	public static final field Companion Lksl/utilities/queueing/MG1Queue$Companion;
+	public fun <init> (DDD)V
+	public fun getArrivalRate ()D
+	public fun getAssumptions ()Ljava/util/List;
+	public fun getConditions ()Ljava/util/List;
+	public fun getEffectiveArrivalRate ()D
+	public fun getExpectedNumberBusy ()D
+	public fun getExpectedNumberInQueue ()D
+	public fun getExpectedNumberInSystem ()D
+	public fun getExpectedTimeInSystem ()D
+	public fun getExpectedWaitInQueue ()D
+	public fun getKind ()Lksl/utilities/queueing/ValueKind;
+	public fun getMeanServiceTime ()D
+	public fun getNotation ()Ljava/lang/String;
+	public fun getNumServers ()Ljava/lang/Integer;
+	public fun getOfferedLoad ()D
+	public fun getProbabilityOfLoss ()D
+	public fun getProbabilityOfWaiting ()Ljava/lang/Double;
+	public fun getRelaxationTime ()Ljava/lang/Double;
+	public final fun getServiceSCV ()D
+	public fun getUtilization ()Ljava/lang/Double;
+	public fun hasMeasure (Lksl/utilities/queueing/QueueingMeasure;)Z
+	public static final fun isStable (DDD)Z
+	public fun kindOf (Lksl/utilities/queueing/QueueingMeasure;)Lksl/utilities/queueing/ValueKind;
+	public fun measure (Lksl/utilities/queueing/QueueingMeasure;)D
+	public fun measures ()Ljava/util/Map;
+	public fun summary ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/MG1Queue$Companion {
+	public final fun isStable (DDD)Z
+}
+
+public final class ksl/utilities/queueing/MGInfinityQueue : ksl/utilities/queueing/QueueingStationIfc, ksl/utilities/queueing/StateProbabilitiesIfc {
+	public fun <init> (DD)V
+	public fun getArrivalRate ()D
+	public fun getAssumptions ()Ljava/util/List;
+	public fun getConditions ()Ljava/util/List;
+	public fun getEffectiveArrivalRate ()D
+	public fun getExpectedNumberBusy ()D
+	public fun getExpectedNumberInQueue ()D
+	public fun getExpectedNumberInSystem ()D
+	public fun getExpectedTimeInSystem ()D
+	public fun getExpectedWaitInQueue ()D
+	public fun getKind ()Lksl/utilities/queueing/ValueKind;
+	public fun getMeanServiceTime ()D
+	public fun getNotation ()Ljava/lang/String;
+	public fun getNumServers ()Ljava/lang/Integer;
+	public fun getOfferedLoad ()D
+	public fun getProbabilityOfLoss ()D
+	public fun getProbabilityOfWaiting ()Ljava/lang/Double;
+	public fun getRelaxationTime ()Ljava/lang/Double;
+	public fun getUtilization ()Ljava/lang/Double;
+	public fun hasMeasure (Lksl/utilities/queueing/QueueingMeasure;)Z
+	public fun kindOf (Lksl/utilities/queueing/QueueingMeasure;)Lksl/utilities/queueing/ValueKind;
+	public fun measure (Lksl/utilities/queueing/QueueingMeasure;)D
+	public fun measures ()Ljava/util/Map;
+	public fun probabilityOfN (I)D
+	public fun summary ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/MM1Queue : ksl/utilities/queueing/QueueingStationIfc, ksl/utilities/queueing/StateProbabilitiesIfc {
+	public static final field Companion Lksl/utilities/queueing/MM1Queue$Companion;
+	public fun <init> (DD)V
+	public fun getArrivalRate ()D
+	public fun getAssumptions ()Ljava/util/List;
+	public fun getConditions ()Ljava/util/List;
+	public fun getEffectiveArrivalRate ()D
+	public fun getExpectedNumberBusy ()D
+	public fun getExpectedNumberInQueue ()D
+	public fun getExpectedNumberInSystem ()D
+	public fun getExpectedTimeInSystem ()D
+	public fun getExpectedWaitInQueue ()D
+	public fun getKind ()Lksl/utilities/queueing/ValueKind;
+	public fun getMeanServiceTime ()D
+	public fun getNotation ()Ljava/lang/String;
+	public fun getNumServers ()Ljava/lang/Integer;
+	public fun getOfferedLoad ()D
+	public fun getProbabilityOfLoss ()D
+	public fun getProbabilityOfWaiting ()Ljava/lang/Double;
+	public fun getRelaxationTime ()Ljava/lang/Double;
+	public fun getUtilization ()Ljava/lang/Double;
+	public fun hasMeasure (Lksl/utilities/queueing/QueueingMeasure;)Z
+	public static final fun isStable (DD)Z
+	public fun kindOf (Lksl/utilities/queueing/QueueingMeasure;)Lksl/utilities/queueing/ValueKind;
+	public fun measure (Lksl/utilities/queueing/QueueingMeasure;)D
+	public fun measures ()Ljava/util/Map;
+	public fun probabilityOfN (I)D
+	public fun summary ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/MM1Queue$Companion {
+	public final fun isStable (DD)Z
+}
+
+public final class ksl/utilities/queueing/MMcKQueue : ksl/utilities/queueing/QueueingStationIfc, ksl/utilities/queueing/StateProbabilitiesIfc {
+	public static final field Companion Lksl/utilities/queueing/MMcKQueue$Companion;
+	public fun <init> (DDII)V
+	public fun getArrivalRate ()D
+	public fun getAssumptions ()Ljava/util/List;
+	public final fun getCapacity ()I
+	public fun getConditions ()Ljava/util/List;
+	public fun getEffectiveArrivalRate ()D
+	public fun getExpectedNumberBusy ()D
+	public fun getExpectedNumberInQueue ()D
+	public fun getExpectedNumberInSystem ()D
+	public fun getExpectedTimeInSystem ()D
+	public fun getExpectedWaitInQueue ()D
+	public fun getKind ()Lksl/utilities/queueing/ValueKind;
+	public fun getMeanServiceTime ()D
+	public fun getNotation ()Ljava/lang/String;
+	public fun getNumServers ()Ljava/lang/Integer;
+	public fun getOfferedLoad ()D
+	public fun getProbabilityOfLoss ()D
+	public fun getProbabilityOfWaiting ()Ljava/lang/Double;
+	public fun getRelaxationTime ()Ljava/lang/Double;
+	public fun getUtilization ()Ljava/lang/Double;
+	public fun hasMeasure (Lksl/utilities/queueing/QueueingMeasure;)Z
+	public static final fun isValid (DDII)Z
+	public fun kindOf (Lksl/utilities/queueing/QueueingMeasure;)Lksl/utilities/queueing/ValueKind;
+	public fun measure (Lksl/utilities/queueing/QueueingMeasure;)D
+	public fun measures ()Ljava/util/Map;
+	public fun probabilityOfN (I)D
+	public fun summary ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/MMcKQueue$Companion {
+	public final fun isValid (DDII)Z
+}
+
+public final class ksl/utilities/queueing/MMcQueue : ksl/utilities/queueing/QueueingStationIfc, ksl/utilities/queueing/StateProbabilitiesIfc {
+	public static final field Companion Lksl/utilities/queueing/MMcQueue$Companion;
+	public fun <init> (DD)V
+	public fun <init> (DDI)V
+	public synthetic fun <init> (DDIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getArrivalRate ()D
+	public fun getAssumptions ()Ljava/util/List;
+	public fun getConditions ()Ljava/util/List;
+	public fun getEffectiveArrivalRate ()D
+	public fun getExpectedNumberBusy ()D
+	public fun getExpectedNumberInQueue ()D
+	public fun getExpectedNumberInSystem ()D
+	public fun getExpectedTimeInSystem ()D
+	public fun getExpectedWaitInQueue ()D
+	public fun getKind ()Lksl/utilities/queueing/ValueKind;
+	public fun getMeanServiceTime ()D
+	public fun getNotation ()Ljava/lang/String;
+	public fun getNumServers ()Ljava/lang/Integer;
+	public fun getOfferedLoad ()D
+	public fun getProbabilityOfLoss ()D
+	public fun getProbabilityOfWaiting ()Ljava/lang/Double;
+	public fun getRelaxationTime ()Ljava/lang/Double;
+	public fun getUtilization ()Ljava/lang/Double;
+	public fun hasMeasure (Lksl/utilities/queueing/QueueingMeasure;)Z
+	public static final fun isStable (DDI)Z
+	public fun kindOf (Lksl/utilities/queueing/QueueingMeasure;)Lksl/utilities/queueing/ValueKind;
+	public fun measure (Lksl/utilities/queueing/QueueingMeasure;)D
+	public fun measures ()Ljava/util/Map;
+	public fun probabilityOfN (I)D
+	public fun summary ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/MMcQueue$Companion {
+	public final fun isStable (DDI)Z
+}
+
+public final class ksl/utilities/queueing/QueueingMeasure : java/lang/Enum {
+	public static final field EFFECTIVE_ARRIVAL_RATE Lksl/utilities/queueing/QueueingMeasure;
+	public static final field NUMBER_BUSY Lksl/utilities/queueing/QueueingMeasure;
+	public static final field NUMBER_IN_QUEUE Lksl/utilities/queueing/QueueingMeasure;
+	public static final field NUMBER_IN_SYSTEM Lksl/utilities/queueing/QueueingMeasure;
+	public static final field OFFERED_LOAD Lksl/utilities/queueing/QueueingMeasure;
+	public static final field PROBABILITY_OF_LOSS Lksl/utilities/queueing/QueueingMeasure;
+	public static final field PROBABILITY_OF_WAITING Lksl/utilities/queueing/QueueingMeasure;
+	public static final field TIME_IN_SYSTEM Lksl/utilities/queueing/QueueingMeasure;
+	public static final field UTILIZATION Lksl/utilities/queueing/QueueingMeasure;
+	public static final field WAIT_IN_QUEUE Lksl/utilities/queueing/QueueingMeasure;
+	public final fun getDescription ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getSymbol ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lksl/utilities/queueing/QueueingMeasure;
+	public static fun values ()[Lksl/utilities/queueing/QueueingMeasure;
+}
+
+public abstract interface class ksl/utilities/queueing/QueueingStationIfc {
+	public abstract fun getArrivalRate ()D
+	public abstract fun getAssumptions ()Ljava/util/List;
+	public abstract fun getConditions ()Ljava/util/List;
+	public abstract fun getEffectiveArrivalRate ()D
+	public abstract fun getExpectedNumberBusy ()D
+	public abstract fun getExpectedNumberInQueue ()D
+	public abstract fun getExpectedNumberInSystem ()D
+	public abstract fun getExpectedTimeInSystem ()D
+	public abstract fun getExpectedWaitInQueue ()D
+	public abstract fun getKind ()Lksl/utilities/queueing/ValueKind;
+	public abstract fun getMeanServiceTime ()D
+	public abstract fun getNotation ()Ljava/lang/String;
+	public abstract fun getNumServers ()Ljava/lang/Integer;
+	public abstract fun getOfferedLoad ()D
+	public abstract fun getProbabilityOfLoss ()D
+	public abstract fun getProbabilityOfWaiting ()Ljava/lang/Double;
+	public abstract fun getRelaxationTime ()Ljava/lang/Double;
+	public abstract fun getUtilization ()Ljava/lang/Double;
+	public fun hasMeasure (Lksl/utilities/queueing/QueueingMeasure;)Z
+	public fun kindOf (Lksl/utilities/queueing/QueueingMeasure;)Lksl/utilities/queueing/ValueKind;
+	public fun measure (Lksl/utilities/queueing/QueueingMeasure;)D
+	public fun measures ()Ljava/util/Map;
+	public fun summary ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/QueueingStationIfc$DefaultImpls {
+	public static fun hasMeasure (Lksl/utilities/queueing/QueueingStationIfc;Lksl/utilities/queueing/QueueingMeasure;)Z
+	public static fun kindOf (Lksl/utilities/queueing/QueueingStationIfc;Lksl/utilities/queueing/QueueingMeasure;)Lksl/utilities/queueing/ValueKind;
+	public static fun measure (Lksl/utilities/queueing/QueueingStationIfc;Lksl/utilities/queueing/QueueingMeasure;)D
+	public static fun measures (Lksl/utilities/queueing/QueueingStationIfc;)Ljava/util/Map;
+	public static fun summary (Lksl/utilities/queueing/QueueingStationIfc;)Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/RunContext {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/Double;)V
+	public fun <init> (Ljava/lang/Double;Ljava/lang/Double;)V
+	public fun <init> (Ljava/lang/Double;Ljava/lang/Double;Z)V
+	public synthetic fun <init> (Ljava/lang/Double;Ljava/lang/Double;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/Double;
+	public final fun component2 ()Ljava/lang/Double;
+	public final fun component3 ()Z
+	public final fun copy (Ljava/lang/Double;Ljava/lang/Double;Z)Lksl/utilities/queueing/RunContext;
+	public static synthetic fun copy$default (Lksl/utilities/queueing/RunContext;Ljava/lang/Double;Ljava/lang/Double;ZILjava/lang/Object;)Lksl/utilities/queueing/RunContext;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getInputsMeasured ()Z
+	public final fun getLengthOfReplication ()Ljava/lang/Double;
+	public final fun getWarmUpLength ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/SimulationEstimate {
+	public static final field Companion Lksl/utilities/queueing/SimulationEstimate$Companion;
+	public fun <init> (Ljava/lang/String;DDI)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()I
+	public final fun copy (Ljava/lang/String;DDI)Lksl/utilities/queueing/SimulationEstimate;
+	public static synthetic fun copy$default (Lksl/utilities/queueing/SimulationEstimate;Ljava/lang/String;DDIILjava/lang/Object;)Lksl/utilities/queueing/SimulationEstimate;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAverage ()D
+	public final fun getCount ()I
+	public final fun getName ()Ljava/lang/String;
+	public final fun getStandardDeviation ()D
+	public fun hashCode ()I
+	public static final fun of (Lksl/utilities/statistic/StatisticIfc;)Lksl/utilities/queueing/SimulationEstimate;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/SimulationEstimate$Companion {
+	public final fun of (Lksl/utilities/statistic/StatisticIfc;)Lksl/utilities/queueing/SimulationEstimate;
+}
+
+public abstract interface class ksl/utilities/queueing/StateProbabilitiesIfc {
+	public abstract fun probabilityOfN (I)D
+}
+
+public final class ksl/utilities/queueing/StationLoad {
+	public fun <init> (Ljava/lang/String;DDD)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()D
+	public final fun copy (Ljava/lang/String;DDD)Lksl/utilities/queueing/StationLoad;
+	public static synthetic fun copy$default (Lksl/utilities/queueing/StationLoad;Ljava/lang/String;DDDILjava/lang/Object;)Lksl/utilities/queueing/StationLoad;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArrivalRate ()D
+	public final fun getCapacity ()D
+	public final fun getMeanServiceTime ()D
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/StationLoadLevel : java/lang/Enum {
+	public static final field AT_OR_ABOVE_CAPACITY Lksl/utilities/queueing/StationLoadLevel;
+	public static final field HEAVY Lksl/utilities/queueing/StationLoadLevel;
+	public static final field LIGHT Lksl/utilities/queueing/StationLoadLevel;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lksl/utilities/queueing/StationLoadLevel;
+	public static fun values ()[Lksl/utilities/queueing/StationLoadLevel;
+}
+
+public final class ksl/utilities/queueing/StationLoadResult {
+	public fun <init> (Lksl/utilities/queueing/StationLoad;DDLksl/utilities/queueing/StationLoadLevel;)V
+	public final fun component1 ()Lksl/utilities/queueing/StationLoad;
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()Lksl/utilities/queueing/StationLoadLevel;
+	public final fun copy (Lksl/utilities/queueing/StationLoad;DDLksl/utilities/queueing/StationLoadLevel;)Lksl/utilities/queueing/StationLoadResult;
+	public static synthetic fun copy$default (Lksl/utilities/queueing/StationLoadResult;Lksl/utilities/queueing/StationLoad;DDLksl/utilities/queueing/StationLoadLevel;ILjava/lang/Object;)Lksl/utilities/queueing/StationLoadResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLevel ()Lksl/utilities/queueing/StationLoadLevel;
+	public final fun getOfferedLoad ()D
+	public final fun getStation ()Lksl/utilities/queueing/StationLoad;
+	public final fun getUtilization ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ksl/utilities/queueing/ValueKind : java/lang/Enum {
+	public static final field APPROXIMATION Lksl/utilities/queueing/ValueKind;
+	public static final field BOUND Lksl/utilities/queueing/ValueKind;
+	public static final field EXACT_STEADY_STATE Lksl/utilities/queueing/ValueKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lksl/utilities/queueing/ValueKind;
+	public static fun values ()[Lksl/utilities/queueing/ValueKind;
+}
+
+public final class ksl/utilities/queueing/Verdict : java/lang/Enum {
+	public static final field AGREES Lksl/utilities/queueing/Verdict;
+	public static final field CANNOT_JUDGE Lksl/utilities/queueing/Verdict;
+	public static final field DISAGREES Lksl/utilities/queueing/Verdict;
+	public static final field TRANSIENT Lksl/utilities/queueing/Verdict;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lksl/utilities/queueing/Verdict;
+	public static fun values ()[Lksl/utilities/queueing/Verdict;
+}
+
+public final class ksl/utilities/queueing/WhittGGcQueue : ksl/utilities/queueing/GGApproximation {
+	public fun <init> (DD)V
+	public fun <init> (DDI)V
+	public fun <init> (DDID)V
+	public fun <init> (DDIDD)V
+	public synthetic fun <init> (DDIDDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getAssumptions ()Ljava/util/List;
+	public fun getNotation ()Ljava/lang/String;
 }
 
 public abstract interface class ksl/utilities/random/ParametersIfc {

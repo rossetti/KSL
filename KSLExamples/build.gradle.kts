@@ -448,6 +448,21 @@ listOf(
     }
 }
 
+// The examples of the queueing guide (docs/guides/ksl-queueing.md), one task per example.
+listOf(
+    "queueingCalculator" to "QueueingCalculatorExampleKt",
+    "loadScreen" to "LoadScreenExampleKt",
+    "verifyMMc" to "VerifyMMcExampleKt",
+    "ggcApproximationDemo" to "GGcApproximationDemoKt",
+).forEach { (taskName, mainName) ->
+    tasks.register<JavaExec>(taskName) {
+        group = "examples"
+        description = "Runs the queueing guide's $taskName example."
+        mainClass.set("ksl.examples.general.utilities.queueing.$mainName")
+        classpath = sourceSets["main"].runtimeClasspath
+    }
+}
+
 tasks.register<JavaExec>("freePathFleetExample") {
     group = "examples"
     description = "Runs the free-path fleet example"
