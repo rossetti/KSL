@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package ksl.animation
 
 import kotlin.test.Test

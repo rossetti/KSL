@@ -18,6 +18,7 @@
 
 package ksl.app.swing.animation.app
 
+import ksl.app.animation.layout.withDistanceModelPositions
 import ksl.app.animation.layout.MemberKind
 import ksl.app.animation.layout.afterIndexRemoved
 import ksl.app.animation.layout.prunedTo
@@ -204,7 +205,8 @@ class AnimationAppController(
             modelName = model.name,
             // Read the manifest from the descriptor (10.1c) — the single source a bundle also caches —
             // instead of re-extracting, so the editor and a cached bundle agree on one inventory.
-            inventory = descriptor.animationInventory,
+            // A distance model's locations come without positions; they are placed here, as auto layout does.
+            inventory = descriptor.animationInventory.withDistanceModelPositions(model),
             failure = null
         )
     } catch (t: Throwable) {
@@ -524,8 +526,8 @@ class AnimationAppController(
 
     /**
      * Stamps a `LocationLayoutElement` for each model-declared named location with known coordinates (an agent
-     * `Context.location(...)`, finite `LocationIfc` coords, or MDS placement), overriding a same-named layout
-     * location's position and adding any absent. Delegates to the shared KSLCore overlay.
+     * `Context.location(...)`, finite `LocationIfc` coords, or a distance model's scaled placement), overriding a
+     * same-named layout location's position and adding any absent. Delegates to the shared auto-layout overlay.
      */
     fun withModelLocations(layout: AnimationLayout): AnimationLayout = layout.withModelLocations(inventory)
 

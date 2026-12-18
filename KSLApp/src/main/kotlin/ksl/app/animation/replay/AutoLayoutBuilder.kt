@@ -31,6 +31,7 @@ import ksl.app.animation.layout.SpatialSpaceDescriptor
 import ksl.animation.animationInventory
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.layout.scaffoldLayout
+import ksl.app.animation.layout.withDistanceModelPositions
 import ksl.app.animation.layout.PathDefinition
 import ksl.simulation.Model
 
@@ -63,7 +64,8 @@ fun Model.buildAutoLayout(
     trace: AnimationSource? = null,
     source: AutoLayoutSource = AutoLayoutSource.AUTO,
 ): AnimationLayout {
-    val inventory = animationInventory()
+    // The inventory names a distance model's locations without positions; placing them is this module's work.
+    val inventory = animationInventory().withDistanceModelPositions(this)
     val fromTrace = if (source == AutoLayoutSource.AUTO && trace != null) traceAutoLayout(trace, inventory) else null
     // The scaffold path gets the trace too. It is chosen for a coordinate-free spatial-mover model, whose
     // MDS placement is faithful about distances but arbitrary about which way round it faces -- and which way
@@ -159,9 +161,10 @@ internal fun AnimationLayout.withModelObjectClasses(inventory: AnimationInventor
     )
 
 /** Stamps a `LocationLayoutElement` for each model-declared named location with known coordinates (an agent
- *  `Context.location(...)`, finite `LocationIfc` coords, or a `DistancesModel`'s MDS placement). Inventory
- *  positions are authoritative: override a same-named layout location's position and add any that are absent.
- *  Coordinate-free names (null position) are left for MDS placement. */
+ *  `Context.location(...)`, finite `LocationIfc` coords, or a `DistancesModel`'s scaled placement, which
+ *  `withDistanceModelPositions` adds to the inventory). Inventory positions are authoritative: override a
+ *  same-named layout location's position and add any that are absent. Names with no position are left as the
+ *  layout has them. */
 fun AnimationLayout.withModelLocations(inventory: AnimationInventory): AnimationLayout {
     // A place on a guide path is drawn where the placed path puts it (its offset, scale and floor separation),
     // not at the model's raw coordinate, which on a path that climbs sits on top of the floor below.

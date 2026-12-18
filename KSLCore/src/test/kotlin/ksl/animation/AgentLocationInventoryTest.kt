@@ -50,7 +50,7 @@ class AgentLocationInventoryTest {
         assertFalse(inv.entityTypes.first { it.typeName == "Widget" }.isAgent, "Widget is a plain process entity")
     }
 
-    /** Phase 5: a coordinate-free DistancesModel's locations get MDS-proposed positions in the inventory. */
+    /** A coordinate-free DistancesModel's locations are reported by name; placing them is the application's work. */
     private class DistModel(parent: ModelElement) : ProcessModel(parent, "dist") {
         init {
             val dm = DistancesModel()
@@ -63,12 +63,13 @@ class AgentLocationInventoryTest {
     }
 
     @Test
-    fun `a DistancesModel's locations get MDS positions in the inventory`() {
+    fun `a DistancesModel's locations are reported without positions`() {
         val m = Model("t")
         DistModel(m)
         val inv = m.animationInventory()
         assertTrue(inv.locations.containsAll(listOf("A", "B", "C")), "names surface: ${inv.locations}")
-        val a = inv.locationInfos.first { it.name == "A" }
-        assertTrue(a.x?.isFinite() == true && a.y?.isFinite() == true, "A has a finite MDS position: $a")
+        for (name in listOf("A", "B", "C")) {
+            assertEquals(LocationInfo(name), inv.locationInfos.first { it.name == name }, "$name has no position")
+        }
     }
 }

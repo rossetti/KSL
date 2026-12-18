@@ -16,6 +16,12 @@
  *     along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+@file:Suppress("DEPRECATION")
+// The capture checks and the deprecated layout checks compile into one class, so that code compiled
+// before they were split into two files still finds them where it did.
+@file:JvmName("AnimationValidationKt")
+@file:JvmMultifileClass
+
 package ksl.animation
 
 import ksl.modeling.fleet.FleetSystem
@@ -31,46 +37,14 @@ import ksl.modeling.spatial.DistancesModel
 import ksl.modeling.spatial.MovableResource
 import ksl.modeling.station.Station
 import ksl.simulation.Model
-
-/**
- * One problem found by [validateAgainst]: a layout binding whose name is not present in the model
- * (8K.2). Because the layout keys to the trace **by name string**, an unmatched binding renders
- * nothing with no runtime error — this surfaces those silent mismatches at author time.
- */
-data class ValidationIssue(val kind: Kind, val name: String, val message: String) {
-    enum class Kind {
-        UNMATCHED_QUEUE,
-        UNMATCHED_RESOURCE,
-        UNMATCHED_MOVABLE_RESOURCE,
-        UNMATCHED_RESPONSE,
-        UNMATCHED_SELECTOR,
-        UNMATCHED_GUIDED_PATH,
-        UNMATCHED_GUIDED_TRANSPORTER,
-        /** A type/process observed in a produced trace but absent from the manifest (10.1f nudge). */
-        UNDECLARED_ENTITY_TYPE,
-        UNDECLARED_PROCESS
-    }
-}
-
-/** The result of validating an [AnimationLayout] against a [Model] (8K.2). */
-data class ValidationReport(val issues: List<ValidationIssue>) {
-    /** True when no unmatched binding was found. */
-    val isValid: Boolean get() = issues.isEmpty()
-
-    override fun toString(): String {
-        if (issues.isEmpty()) return "Animation layout validation: OK (no unmatched bindings)."
-        return buildString {
-            appendLine("Animation layout validation: ${issues.size} unmatched binding(s):")
-            for (i in issues) appendLine("  - [${i.kind}] ${i.message}")
-        }
-    }
-}
+import ksl.simulation.ModelElement
 
 /**
  * Validates this layout against [model] by delegating to the [AnimationInventory] path
  * ([validateAgainst]`(inventory)`) — the inventory is the single identifier space (9A.3/9A.5) that both
  * capture selection and layout binding key off, so validation can't drift from what the emitters expose.
  */
+@Deprecated(LAYOUT_LEAVES_CORE)
 fun AnimationLayout.validateAgainst(model: Model): ValidationReport =
     validateAgainst(model.animationInventory())
 
@@ -88,6 +62,7 @@ fun AnimationLayout.validateAgainst(model: Model): ValidationReport =
  * names are validated against a produced **trace** instead (8K.2b, deferred), since the trace records
  * the names that actually emitted.
  */
+@Deprecated(LAYOUT_LEAVES_CORE)
 fun AnimationLayout.validateAgainst(inventory: AnimationInventory): ValidationReport {
     val queueNames = inventory.queues.toSet()
     val resourceNames = inventory.resources.toSet()
@@ -124,71 +99,6 @@ fun AnimationLayout.validateAgainst(inventory: AnimationInventory): ValidationRe
 }
 
 /**
- * Validates this capture spec against [inventory] (9A.5): every `include`/`exclude` [ElementSelector]
- * must name an element the inventory actually exposes for its [ElementKind]. A selector that names a
- * non-existent element (or names one of the wrong kind) silently captures nothing, so this surfaces the
- * typo at author time with a nearest-name hint drawn from that kind's names.
- */
-fun CaptureSpec.validateAgainst(inventory: AnimationInventory): ValidationReport {
-    val issues = mutableListOf<ValidationIssue>()
-
-    fun check(selector: ElementSelector, where: String) {
-        val known = inventory.namesOf(selector.kind)
-        if (selector.name !in known) {
-            issues += ValidationIssue(
-                ValidationIssue.Kind.UNMATCHED_SELECTOR,
-                selector.name,
-                "$where ${selector.kind} '${selector.name}' has no match in the model.${didYouMean(selector.name, known)}"
-            )
-        }
-    }
-
-    include.forEach { check(it, "included") }
-    exclude.forEach { check(it, "excluded") }
-
-    return ValidationReport(issues)
-}
-
-/**
- * Cross-checks a **produced trace** against this manifest (10.1f) — the trace-side validation the inventory
- * doc defers (8K.2b). Walks [events], collecting every entity **type** (`EntityCreated.entityType`) and every
- * **process** (`ProcessActivated`, keyed by the composite `"Type.process"` via the `entityId → type` join),
- * and reports each that the manifest does not declare. These are **nudges**, not errors: capture defaults to
- * all, so an undeclared type/process still animates — the warning simply tells the author to declare it
- * (`entityType<T>()` / `@KSLAnimatedEntity`, `@KSLAnimatedProcess`) so it appears in the editor *before* a run.
- *
- * Processes whose entity has no `EntityCreated` (e.g. station-network QObjects) are skipped, since they carry
- * no type to qualify the composite name.
- */
-fun AnimationInventory.validateTrace(events: Iterable<AnimationEvent>): ValidationReport {
-    val knownTypes = entityTypes.mapTo(HashSet()) { it.typeName }
-    val knownProcesses = entityTypes.flatMapTo(HashSet()) { t -> t.processes.map { "${t.typeName}.${it.name}" } }
-    val typeOf = HashMap<Long, String>()
-    val observedTypes = LinkedHashSet<String>()
-    val observedProcesses = LinkedHashSet<String>()
-    for (e in events) when (e) {
-        is AnimationEvent.EntityCreated -> { typeOf[e.entityId] = e.entityType; observedTypes += e.entityType }
-        is AnimationEvent.ProcessActivated -> typeOf[e.entityId]?.let { observedProcesses += "$it.${e.processName}" }
-        else -> {}
-    }
-    val issues = mutableListOf<ValidationIssue>()
-    for (t in observedTypes) if (t !in knownTypes) {
-        issues += ValidationIssue(
-            ValidationIssue.Kind.UNDECLARED_ENTITY_TYPE, t,
-            "entity type '$t' appeared in the trace but is not declared; add entityType<$t>() or @KSLAnimatedEntity to surface it in the editor before a run."
-        )
-    }
-    for (p in observedProcesses) if (p !in knownProcesses) {
-        val procName = p.substringAfter('.', p)
-        issues += ValidationIssue(
-            ValidationIssue.Kind.UNDECLARED_PROCESS, p,
-            "process '$p' appeared in the trace but is not declared; annotate its property with @KSLAnimatedProcess(name=\"$procName\") to surface it in the editor before a run."
-        )
-    }
-    return ValidationReport(issues)
-}
-
-/**
  * Builds a starter [AnimationLayout] for this model with the resources, queues and stations auto-placed on
  * a simple grid (8K.2c), so authoring begins from a populated, self-consistent file instead of a blank one.
  * Responses and counters are deliberately *not* placed — a model can expose dozens, which overwhelm the
@@ -200,6 +110,7 @@ fun AnimationInventory.validateTrace(events: Iterable<AnimationEvent>): Validati
  * `objectClass` styling is emitted (entity/agent types are runtime; the renderer falls back to
  * defaults). By construction `scaffoldLayout().validateAgainst(model).isValid`.
  */
+@Deprecated(LAYOUT_LEAVES_CORE)
 fun Model.scaffoldLayout(
     title: String = name,
     width: Double = 1000.0,
@@ -209,7 +120,8 @@ fun Model.scaffoldLayout(
     columnGap: Double = 240.0,
     rowGap: Double = 70.0
 ): AnimationLayout {
-    val elements = getModelElements()
+    val elements = animatableModelElements()
+    fun parentOf(element: ModelElement): ModelElement? = element.parentName?.let { getModelElement(it) }
     // Movable/transport resources and agent-resources (AgentResource/MovableAgentResource) are Resources, but they
     // animate as moving glyphs (movers) or agents — not static boxes — so keep them out of the auto-placed resource
     // column (movers are placed as movableResource(...) below; agent-resources animate from the trace). A modeler
@@ -232,13 +144,13 @@ fun Model.scaffoldLayout(
     val agentQueues = elements.filterIsInstance<ResourceWithQCIfc>().filter { it is AgentLike }.map { it.waitingQ.name }.toSet()
     // Conveyor internal hold/access queues (children of a Conveyor) animate as part of the belt; not auto-placed
     // (their reporting AccessQ would otherwise leak into the starter layout), but still editor-placeable.
-    val conveyorQueues = allQueues.filter { it.parent is Conveyor }.map { it.name }.toSet()
+    val conveyorQueues = allQueues.filter { parentOf(it) is Conveyor }.map { it.name }.toSet()
     // Honor each queue's reporting intent (P5): non-reporting queues (e.g. a movable resource's internal
     // :HomeBaseQ) are still captured, but not auto-placed — they otherwise clutter the starter layout.
     // Guide path and fleet hold queues (riding, driving, awaiting pickup, in transit) are the machinery of
     // transport: an entity in one is on or waiting for a vehicle, which the guide path drawing shows.
     val transportQueues = allQueues.filter {
-        it.parent is GuidedPathSpace || (it is HoldQueue && it.parent is FleetSystem)
+        parentOf(it) is GuidedPathSpace || (it is HoldQueue && parentOf(it) is FleetSystem)
     }.map { it.name }.toSet()
     val standaloneQueues = allQueues.filter {
         it.name !in consumed && it.name !in agentQueues && it.name !in conveyorQueues &&
@@ -329,6 +241,7 @@ fun Model.scaffoldLayout(
  * Stations keep their positions (they anchor agent/transporter rendering); colliding resources and queues are
  * nudged out along a golden-angle spiral until clear.
  */
+@Deprecated(LAYOUT_LEAVES_CORE)
 fun AnimationLayout.withScaffoldOverlapsNudged(minDist: Double = 48.0): AnimationLayout {
     val placed = ArrayList<LayoutPoint>()
     fun adjust(p: LayoutPoint): LayoutPoint {
@@ -347,31 +260,4 @@ fun AnimationLayout.withScaffoldOverlapsNudged(minDist: Double = 48.0): Animatio
     val res = resources.map { it.copy(position = adjust(it.position)) }
     val qs = queues.map { it.copy(position = adjust(it.position)) }
     return copy(stations = sts, resources = res, queues = qs)
-}
-
-/** A "Did you mean 'X'?" suffix for [target] using nearest [candidates] (mirrors ModelCatalogBuilder). */
-private fun didYouMean(target: String, candidates: Collection<String>): String {
-    if (candidates.isEmpty()) return ""
-    val threshold = maxOf(2, target.length / 3)
-    val ranked = candidates
-        .map { it to levenshtein(target, it) }
-        .filter { it.second <= threshold }
-        .sortedBy { it.second }
-        .take(3)
-        .map { it.first }
-    return if (ranked.isEmpty()) "" else " Did you mean ${ranked.joinToString(", ") { "'$it'" }}?"
-}
-
-private fun levenshtein(a: String, b: String): Int {
-    val prev = IntArray(b.length + 1) { it }
-    val curr = IntArray(b.length + 1)
-    for (i in 1..a.length) {
-        curr[0] = i
-        for (j in 1..b.length) {
-            val cost = if (a[i - 1] == b[j - 1]) 0 else 1
-            curr[j] = minOf(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost)
-        }
-        System.arraycopy(curr, 0, prev, 0, curr.size)
-    }
-    return prev[b.length]
 }

@@ -16,6 +16,8 @@
  *     along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+@file:Suppress("DEPRECATION")
+
 package ksl.animation
 
 import ksl.modeling.entity.BlockingQueue
@@ -35,6 +37,7 @@ import ksl.simulation.Model
 
 /** Restricts implicit receivers so nested animation-DSL blocks don't capture the wrong scope. */
 @DslMarker
+@Deprecated(LAYOUT_LEAVES_CORE)
 annotation class AnimationDsl
 
 /**
@@ -58,6 +61,7 @@ annotation class AnimationDsl
  * by the same names/types that appear in events. The model's base time unit is recorded for the
  * renderer.
  */
+@Deprecated(LAYOUT_LEAVES_CORE)
 fun Model.animation(block: AnimationBuilder.() -> Unit): AnimationLayout {
     val builder = AnimationBuilder().apply { baseTimeUnit = this@animation.baseTimeUnit.name }
     builder.block()
@@ -66,6 +70,7 @@ fun Model.animation(block: AnimationBuilder.() -> Unit): AnimationLayout {
 
 /** The top-level animation-layout DSL builder. See [animation]. */
 @AnimationDsl
+@Deprecated(LAYOUT_LEAVES_CORE)
 class AnimationBuilder {
     var title: String? = null
     var baseTimeUnit: String? = null
@@ -538,6 +543,7 @@ class AnimationBuilder {
 
 /** Sub-builder for a [MovableResourceLayoutElement] (8K.5). */
 @AnimationDsl
+@Deprecated(LAYOUT_LEAVES_CORE)
 class MovableResourceBuilder(private val name: String) {
     var shape: LayoutShape = LayoutShape.SQUARE
     var color: String = "#8c564b"
@@ -549,6 +555,7 @@ class MovableResourceBuilder(private val name: String) {
 
 /** Sub-builder for a [StorageLayoutElement] (8K.4). */
 @AnimationDsl
+@Deprecated(LAYOUT_LEAVES_CORE)
 class StorageBuilder(private val suspensionName: String, private val position: LayoutPoint) {
     var style: StorageStyle = StorageStyle.PROGRESS_BELT
     var width: Double = 160.0
@@ -566,6 +573,7 @@ class StorageBuilder(private val suspensionName: String, private val position: L
 
 /** Sub-builder for an [ObjectClassDefinition]. */
 @AnimationDsl
+@Deprecated(LAYOUT_LEAVES_CORE)
 class ObjectClassBuilder(private val typeName: String) {
     var shape: LayoutShape = LayoutShape.CIRCLE
     var color: String = "#1f77b4"
@@ -577,6 +585,7 @@ class ObjectClassBuilder(private val typeName: String) {
 
 /** Sub-builder for a [QueueLayoutElement]. */
 @AnimationDsl
+@Deprecated(LAYOUT_LEAVES_CORE)
 class QueueBuilder(private val name: String, private val position: LayoutPoint) {
     /** Direction the line grows from its head: 0° = right, clockwise (90° = down, 180° = left, 270° = up). */
     var growthDegrees: Double = 0.0
@@ -587,6 +596,7 @@ class QueueBuilder(private val name: String, private val position: LayoutPoint) 
 
 /** Sub-builder for a [ResourceLayoutElement]. */
 @AnimationDsl
+@Deprecated(LAYOUT_LEAVES_CORE)
 class ResourceBuilder(private val name: String, private val position: LayoutPoint) {
     var size: Double = 20.0
     var idleColor: String = "#2ca02c"
@@ -598,6 +608,7 @@ class ResourceBuilder(private val name: String, private val position: LayoutPoin
 
 /** Sub-builder for a [BarDisplayElement]. */
 @AnimationDsl
+@Deprecated(LAYOUT_LEAVES_CORE)
 class BarBuilder(private val responseName: String, private val position: LayoutPoint) {
     var width: Double = 120.0
     var height: Double = 20.0
@@ -609,6 +620,7 @@ class BarBuilder(private val responseName: String, private val position: LayoutP
 
 /** Sub-builder for a [PlotDisplayElement]. */
 @AnimationDsl
+@Deprecated(LAYOUT_LEAVES_CORE)
 class PlotBuilder(private val responseName: String, private val position: LayoutPoint) {
     var width: Double = 220.0
     var height: Double = 110.0
@@ -620,6 +632,7 @@ class PlotBuilder(private val responseName: String, private val position: Layout
 
 /** Sub-builder for a [HistogramDisplayElement]. */
 @AnimationDsl
+@Deprecated(LAYOUT_LEAVES_CORE)
 class HistogramBuilder(
     private val responseName: String,
     private val position: LayoutPoint,
@@ -636,6 +649,7 @@ class HistogramBuilder(
 
 /** Sub-builder for a [SpatialSpaceDescriptor.Network]. */
 @AnimationDsl
+@Deprecated(LAYOUT_LEAVES_CORE)
 class NetworkSpaceBuilder(private val name: String) {
     private val nodes = mutableListOf<NetworkNode>()
     private val edges = mutableListOf<NetworkEdge>()

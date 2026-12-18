@@ -16,6 +16,8 @@
  *     along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+@file:Suppress("DEPRECATION")
+
 package ksl.animation
 
 import kotlinx.serialization.SerialName
@@ -25,11 +27,18 @@ import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
 
+
+/** The deprecation message of the layout types, the layout DSL, the layout checks and the coordinate proposal. */
+internal const val LAYOUT_LEAVES_CORE: String =
+    "Animation layouts are made in the animation app and saved as layout files. Removed in R1.11."
+
 /** A 2D/3D point used by layout elements (z defaults to 0 for 2D layouts). */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class LayoutPoint(val x: Double, val y: Double, val z: Double = 0.0)
 
 /** A drawing primitive for an entity/agent class. */
+@Deprecated(LAYOUT_LEAVES_CORE)
 enum class LayoutShape { CIRCLE, SQUARE, TRIANGLE, DIAMOND, IMAGE }
 
 /**
@@ -39,9 +48,11 @@ enum class LayoutShape { CIRCLE, SQUARE, TRIANGLE, DIAMOND, IMAGE }
  * grid-packs into a box; `LINE` is queue-like along the growth angle; `PILE` is a jittered cluster;
  * `COUNT` is an aggregate badge.
  */
+@Deprecated(LAYOUT_LEAVES_CORE)
 enum class StorageStyle { PROGRESS_BELT, PACKED_REGION, LINE, PILE, COUNT }
 
 /** Kinds of static background geometry. */
+@Deprecated(LAYOUT_LEAVES_CORE)
 enum class BackgroundKind { LINE, POLYLINE, RECT, TEXT, IMAGE }
 
 /**
@@ -49,6 +60,7 @@ enum class BackgroundKind { LINE, POLYLINE, RECT, TEXT, IMAGE }
  * `EntityCreated.entityType` / `AgentRegistered.agentType` in the trace).
  */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class ObjectClassDefinition(
     val typeName: String,
     val shape: LayoutShape = LayoutShape.CIRCLE,
@@ -65,6 +77,7 @@ data class ObjectClassDefinition(
  * at `head + i·spacing·(cos θ, sin θ)` (8I.6).
  */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class QueueLayoutElement(
     val queueName: String,
     val position: LayoutPoint,
@@ -83,6 +96,7 @@ data class QueueLayoutElement(
  * degrades to a count badge + capacity gauge (driven by [capacity]; 0 = unbounded).
  */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class StorageLayoutElement(
     val suspensionName: String,
     val position: LayoutPoint,
@@ -103,6 +117,7 @@ data class StorageLayoutElement(
  * renderer draws the image for that state and the matching color is the fallback (10.7).
  */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class ResourceLayoutElement(
     val resourceName: String,
     val position: LayoutPoint,
@@ -128,6 +143,7 @@ data class ResourceLayoutElement(
  * offset + scale × (x, y) + z × floorOffsetPerZ.
  */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class GuidedPathLayoutElement(
     val spaceName: String,
     val offset: LayoutPoint = LayoutPoint(0.0, 0.0),
@@ -147,6 +163,7 @@ data class GuidedPathLayoutElement(
  * falls back to [color] when null.
  */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class GuidedTransporterLayoutElement(
     val name: String,
     val shape: LayoutShape = LayoutShape.SQUARE,
@@ -167,6 +184,7 @@ data class GuidedTransporterLayoutElement(
  * while transporting, [idleImage] when at rest/empty (10.8/C4). Keyed by [name].
  */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class MovableResourceLayoutElement(
     val name: String,
     val shape: LayoutShape = LayoutShape.SQUARE,
@@ -187,6 +205,7 @@ data class MovableResourceLayoutElement(
  * [waypoints] list ⇒ a straight entry→exit belt (today's behavior).
  */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class SegmentRoute(
     val entryLocation: String,
     val exitLocation: String,
@@ -199,6 +218,7 @@ data class SegmentRoute(
  * absent the renderer falls back to straight anchor-to-anchor interpolation.
  */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class ConveyorLayoutElement(
     val conveyorName: String,
     val segments: List<SegmentRoute> = emptyList(),
@@ -215,6 +235,7 @@ data class ConveyorLayoutElement(
  * [valueDx]/[valueDy]/[valueVisible]. Either can be moved, retitled (the name), or hidden independently.
  */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class ElementLabel(
     val kind: ElementKind,
     val name: String,
@@ -232,6 +253,7 @@ data class ElementLabel(
  * distinct from a spatial [LocationLayoutElement]. Keyed by [stationName].
  */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class NetworkStationLayoutElement(
     val stationName: String,
     val position: LayoutPoint,
@@ -240,7 +262,7 @@ data class NetworkStationLayoutElement(
 
 /** Renamed to [NetworkStationLayoutElement] (Phase 7); kept one cycle. Wire-compatible: the layout field stays
  *  `stations` and the element's properties are unchanged, so serialized layouts are unaffected. */
-@Deprecated("Renamed to NetworkStationLayoutElement.", ReplaceWith("NetworkStationLayoutElement"))
+@Deprecated(LAYOUT_LEAVES_CORE)
 typealias StationLayoutElement = NetworkStationLayoutElement
 
 /**
@@ -250,6 +272,7 @@ typealias StationLayoutElement = NetworkStationLayoutElement
  * own glyph. Keyed by [locationName].
  */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class LocationLayoutElement(
     val locationName: String,
     val position: LayoutPoint? = null,
@@ -258,6 +281,7 @@ data class LocationLayoutElement(
 
 /** A static background element (lines, rectangles, text, images). */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class BackgroundElement(
     val kind: BackgroundKind,
     val points: List<LayoutPoint> = emptyList(),
@@ -273,10 +297,12 @@ data class BackgroundElement(
 )
 
 /** The two kinds of anchor a [PathDefinition] can connect (deliberately a smaller set than `ElementKind`). */
+@Deprecated(LAYOUT_LEAVES_CORE)
 enum class AnchorKind { NETWORK_STATION, LOCATION }
 
 /** A typed reference to a placement anchor — a network station or a location — used as a [PathDefinition] endpoint. */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class AnchorRef(val kind: AnchorKind, val name: String) {
     companion object {
         /** An anchor at the location with the given name. */
@@ -295,6 +321,7 @@ data class AnchorRef(val kind: AnchorKind, val name: String) {
  * (to → from) follow the same waypoints reversed. The anchor fields are appended + defaulted, so old layouts load.
  */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class PathDefinition(
     val name: String,
     val points: List<LayoutPoint>,
@@ -305,6 +332,7 @@ data class PathDefinition(
 
 /** A live bar bound to a response/counter (by [responseName]). */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class BarDisplayElement(
     val responseName: String,
     val position: LayoutPoint,
@@ -317,6 +345,7 @@ data class BarDisplayElement(
 
 /** A live time-series plot bound to a response/counter (by [responseName]). */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class PlotDisplayElement(
     val responseName: String,
     val position: LayoutPoint,
@@ -329,6 +358,7 @@ data class PlotDisplayElement(
 
 /** A clock display showing the current simulated time. */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class ClockDisplayElement(
     val position: LayoutPoint,
     val format: String = "0.0",
@@ -343,6 +373,7 @@ data class ClockDisplayElement(
  * Bound to a response by [responseName]; rendered as "[label]: value".
  */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class ValueDisplayElement(
     val responseName: String,
     val position: LayoutPoint,
@@ -355,6 +386,7 @@ data class ValueDisplayElement(
  * the statistics (D11), this just shows them. Bound by [responseName] (8A.4).
  */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class SummaryDisplayElement(
     val responseName: String,
     val position: LayoutPoint,
@@ -369,6 +401,7 @@ data class SummaryDisplayElement(
  * into [bins] equal-width bins. Bound by [responseName] (8D.1).
  */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class HistogramDisplayElement(
     val responseName: String,
     val position: LayoutPoint,
@@ -382,10 +415,12 @@ data class HistogramDisplayElement(
 
 /** A node of a network spatial space (e.g. an agent NetworkProjection). */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class NetworkNode(val id: String, val position: LayoutPoint)
 
 /** A weighted edge between two [NetworkNode]s. */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class NetworkEdge(val from: String, val to: String, val weight: Double = 1.0)
 
 /**
@@ -394,6 +429,7 @@ data class NetworkEdge(val from: String, val to: String, val weight: Double = 1.
  * (decision D8); voxel/flow-field spaces can be added without breaking the format.
  */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 sealed class SpatialSpaceDescriptor {
     abstract val name: String
 
@@ -434,6 +470,7 @@ sealed class SpatialSpaceDescriptor {
  * (NF6): a renderer can produce a basic animation from only the layout and the trace.
  */
 @Serializable
+@Deprecated(LAYOUT_LEAVES_CORE)
 data class AnimationLayout(
     val title: String? = null,
     val baseTimeUnit: String? = null,

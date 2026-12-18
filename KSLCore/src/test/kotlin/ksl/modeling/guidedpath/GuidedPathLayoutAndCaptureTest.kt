@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package ksl.modeling.guidedpath
 
 import ksl.animation.AnimationCapture

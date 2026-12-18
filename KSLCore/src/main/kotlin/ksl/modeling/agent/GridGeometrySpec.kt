@@ -25,11 +25,11 @@ import kotlinx.serialization.Serializable
  * obstacles/costs a [GridGraph] holds — keyed to the animated space it overlays by [spaceName] (P5a/G2).
  *
  * This is the round-trip currency between the model and the layout: a [GridGraph] exports one via
- * [GridGraph.toSpec], the animation layer carries it in `AnimationLayout.spaceGeometry`, and (P5b) a modeler
+ * [GridGraph.toSpec], the animation app's layout carries it as the space's geometry, and (P5b) a modeler
  * can rebuild a graph from one. It carries only *structural* fields — never display styling.
  *
  * [originX]/[originY]/[cellSize] are the grid's *physical* placement in the space's world coordinates. They
- * are distinct from a `SpatialSpaceDescriptor.Grid`'s *display* cell size (chosen for drawing). When null, the
+ * are distinct from the display cell size the animation app's layout chooses for drawing the grid. When null, the
  * renderer derives placement from the named space's bounds (`cellSize = span/cols`, `origin = bounds min`).
  */
 @Serializable
@@ -53,8 +53,8 @@ data class CellCost(val col: Int, val row: Int, val cost: Double)
 
 /**
  * Rebuilds a [GridGraph] from this structural spec — the consume side of the round-trip (P5b/G2). A modeler
- * who wants the layout to be authoritative for geometry loads the layout, looks up the spec
- * (`AnimationLayout.gridGeometry(name)`), and builds the graph from it. Reproduces dims, topology, obstacles,
+ * who wants the layout to be authoritative for geometry takes the spec from the animation app's layout and
+ * builds the graph from it. Reproduces dims, topology, obstacles,
  * and costs exactly; the physical placement fields (`originX`/`originY`/`cellSize`) are layout/render concerns
  * and are not part of the graph.
  */
