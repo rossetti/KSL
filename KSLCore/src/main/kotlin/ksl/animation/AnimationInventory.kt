@@ -295,6 +295,8 @@ fun elementKindOf(e: ModelElement): ElementKind? = when (e) {
     // Before Resource: a transporter is a Resource, but it is drawn on its guide path, not in a box.
     is GuidedTransporter -> ElementKind.GUIDED_TRANSPORTER
     is GuidedPathSpace -> ElementKind.GUIDED_PATH
+    // Agent-resources (AgentResource, MovableAgentResource) map to RESOURCE, and their request queues to QUEUE, on
+    // purpose: auto-layout leaves them out because they animate as agents, but the editor can still add either.
     is Resource -> ElementKind.RESOURCE
     is SResource -> ElementKind.RESOURCE
     is Conveyor -> ElementKind.CONVEYOR
