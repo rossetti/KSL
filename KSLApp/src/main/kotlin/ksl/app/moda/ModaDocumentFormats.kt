@@ -46,9 +46,10 @@ object ModaDocumentFormats {
     }
 
     /**
-     *  Defaults are written out here, unlike in TOML, because a document travelling between
+     *  Defaults are written out here, as they are in TOML, because a document travelling between
      *  programs should say what it means rather than rely on the reader's defaults matching the
-     *  writer's.
+     *  writer's. Only a document that leaves a field out, such as an older one written by hand, takes
+     *  the reader's default for it.
      */
     private val json = Json {
         encodeDefaults = true

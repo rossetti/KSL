@@ -96,8 +96,13 @@ object FitResultExtractor {
             EvaluationMethod.SCORING -> results.resultsSortedByScoring
             EvaluationMethod.RANKING -> results.resultsSortedByAvgRanking
         }
-        val scoredFits = ranked.mapIndexed { idx, sr ->
-            scoringSummary(sr, idx + 1, resultToId, catalog, modeler, bootstrap)
+        // tied fits share the best rank among them (competition ranks), listed in the engine's tie-broken order
+        val ranks = when (evaluationMethod) {
+            EvaluationMethod.SCORING -> results.resultsAndRanksByScore()
+            EvaluationMethod.RANKING -> results.resultsAndRanksByAvgRanking()
+        }
+        val scoredFits = ranked.map { sr ->
+            scoringSummary(sr, ranks.getValue(sr), resultToId, catalog, modeler, bootstrap)
         }
 
         val scoredEstimations = ranked.map { it.estimationResult }.toSet()

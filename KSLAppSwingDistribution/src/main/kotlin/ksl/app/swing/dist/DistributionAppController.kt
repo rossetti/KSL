@@ -119,7 +119,7 @@ data class DatasetFitSettings(
     val automaticShift: Boolean = true,
     val estimatorIds: Set<String> = FittingCatalog.defaultEstimatorIds(DistributionKind.CONTINUOUS),
     val scoringModelIds: Set<String> = FittingCatalog.defaultScoringModelIds(),
-    val rankingMethod: RankingMethod = RankingMethod.ORDINAL,
+    val rankingMethod: RankingMethod = RankingMethod.COMPETITION,
     val evaluationMethod: EvaluationMethod = EvaluationMethod.SCORING,
     /** Opt-in per-fit parameter-estimate bootstrap (Kind 1); null = not computed. */
     val bootstrap: BootstrapConfig? = null
@@ -343,7 +343,7 @@ class DistributionAppController(val appName: String) {
     fun resetScoringForAll() = updateAllSettings {
         it.copy(
             scoringModelIds = FittingCatalog.defaultScoringModelIds(),
-            rankingMethod = RankingMethod.ORDINAL,
+            rankingMethod = RankingMethod.COMPETITION,
             evaluationMethod = EvaluationMethod.SCORING
         )
     }

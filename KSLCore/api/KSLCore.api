@@ -32096,9 +32096,13 @@ public final class ksl/utilities/distributions/fitting/PDFModeler$Companion {
 	public final fun binProbabilities (Ljava/util/List;Lksl/utilities/distributions/ContinuousDistributionIfc;)[D
 	public final fun binProbability (Lksl/utilities/statistic/HistogramBin;Lksl/utilities/distributions/ContinuousDistributionIfc;)D
 	public final fun bootstrapFamilyFrequency ([DLksl/utilities/distributions/fitting/EvaluationMethod;Ljava/util/Set;Ljava/util/Set;IZILksl/utilities/random/rng/RNStreamProviderIfc;)Lksl/utilities/statistic/IntegerFrequency;
+	public final fun bootstrapFamilyFrequency ([DLksl/utilities/distributions/fitting/EvaluationMethod;Ljava/util/Set;Ljava/util/Set;IZILksl/utilities/random/rng/RNStreamProviderIfc;Lksl/utilities/statistic/Statistic$Companion$Ranking;)Lksl/utilities/statistic/IntegerFrequency;
 	public static synthetic fun bootstrapFamilyFrequency$default (Lksl/utilities/distributions/fitting/PDFModeler$Companion;[DLksl/utilities/distributions/fitting/EvaluationMethod;Ljava/util/Set;Ljava/util/Set;IZILksl/utilities/random/rng/RNStreamProviderIfc;ILjava/lang/Object;)Lksl/utilities/statistic/IntegerFrequency;
+	public static synthetic fun bootstrapFamilyFrequency$default (Lksl/utilities/distributions/fitting/PDFModeler$Companion;[DLksl/utilities/distributions/fitting/EvaluationMethod;Ljava/util/Set;Ljava/util/Set;IZILksl/utilities/random/rng/RNStreamProviderIfc;Lksl/utilities/statistic/Statistic$Companion$Ranking;ILjava/lang/Object;)Lksl/utilities/statistic/IntegerFrequency;
 	public final fun bootstrapFamilyFrequencyAsDataFrame ([DLksl/utilities/distributions/fitting/EvaluationMethod;Ljava/util/Set;Ljava/util/Set;IZILksl/utilities/random/rng/RNStreamProviderIfc;)Lorg/jetbrains/kotlinx/dataframe/DataFrame;
+	public final fun bootstrapFamilyFrequencyAsDataFrame ([DLksl/utilities/distributions/fitting/EvaluationMethod;Ljava/util/Set;Ljava/util/Set;IZILksl/utilities/random/rng/RNStreamProviderIfc;Lksl/utilities/statistic/Statistic$Companion$Ranking;)Lorg/jetbrains/kotlinx/dataframe/DataFrame;
 	public static synthetic fun bootstrapFamilyFrequencyAsDataFrame$default (Lksl/utilities/distributions/fitting/PDFModeler$Companion;[DLksl/utilities/distributions/fitting/EvaluationMethod;Ljava/util/Set;Ljava/util/Set;IZILksl/utilities/random/rng/RNStreamProviderIfc;ILjava/lang/Object;)Lorg/jetbrains/kotlinx/dataframe/DataFrame;
+	public static synthetic fun bootstrapFamilyFrequencyAsDataFrame$default (Lksl/utilities/distributions/fitting/PDFModeler$Companion;[DLksl/utilities/distributions/fitting/EvaluationMethod;Ljava/util/Set;Ljava/util/Set;IZILksl/utilities/random/rng/RNStreamProviderIfc;Lksl/utilities/statistic/Statistic$Companion$Ranking;ILjava/lang/Object;)Lorg/jetbrains/kotlinx/dataframe/DataFrame;
 	public final fun confidenceIntervalForMaximum ([DIDILksl/utilities/random/rng/RNStreamProviderIfc;)Lksl/utilities/Interval;
 	public static synthetic fun confidenceIntervalForMaximum$default (Lksl/utilities/distributions/fitting/PDFModeler$Companion;[DIDILksl/utilities/random/rng/RNStreamProviderIfc;ILjava/lang/Object;)Lksl/utilities/Interval;
 	public final fun confidenceIntervalForMinimum ([DIDILksl/utilities/random/rng/RNStreamProviderIfc;)Lksl/utilities/Interval;
@@ -38912,6 +38916,7 @@ public final class ksl/utilities/moda/AdditiveMODAModel : ksl/utilities/moda/MOD
 	public synthetic fun <init> (Ljava/util/Map;Ljava/util/Map;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (Ljava/util/Set;)V
 	public final fun assignWeights (Ljava/util/Map;)V
+	public final fun defineMetrics (Ljava/util/Map;Ljava/util/Map;)V
 	public final fun getWeights ()Ljava/util/Map;
 	public final fun metricData ()Ljava/util/List;
 	public fun multiObjectiveValue (Ljava/lang/String;)D
@@ -38922,8 +38927,11 @@ public final class ksl/utilities/moda/AdditiveMODAModel : ksl/utilities/moda/MOD
 }
 
 public final class ksl/utilities/moda/AdditiveMODAModel$Companion {
+	public final fun areValidWeights (Ljava/util/Collection;)Z
 	public final fun normalizeWeights ([D)V
 	public final fun sumWeights (Ljava/util/Map;)D
+	public final fun weightProblem (D)Ljava/lang/String;
+	public final fun weightsProblem (Ljava/util/Collection;)Ljava/lang/String;
 }
 
 public final class ksl/utilities/moda/AggregationMethod : java/lang/Enum {
@@ -39051,6 +39059,7 @@ public final class ksl/utilities/moda/ElicitationRecord {
 	public final fun invalidationReason (Lksl/utilities/moda/ModaSnapshot;)Ljava/lang/String;
 	public final fun isStillValidFor (Lksl/utilities/moda/ModaSnapshot;)Z
 	public final fun rangesThatMoved (Lksl/utilities/moda/ModaSnapshot;)Ljava/util/List;
+	public final fun ratingsProblem ()Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
 	public final fun weights ()Ljava/util/Map;
 }
@@ -39143,6 +39152,10 @@ public final class ksl/utilities/moda/MODAAnalyzer {
 }
 
 public final class ksl/utilities/moda/MODAAnalyzer$Companion {
+	public final fun canRecommendDomainInterval (Ljava/util/Collection;)Z
+	public final fun canRecommendDomainInterval ([D)Z
+	public final fun domainProblem (Lksl/utilities/Interval;Ljava/util/Collection;)Ljava/lang/String;
+	public final fun domainProblems (Ljava/util/Set;Ljava/util/Set;Ljava/util/List;)Ljava/util/Map;
 	public final fun recommendDomainInterval (Ljava/util/Collection;)Lksl/utilities/Interval;
 	public final fun recommendDomainInterval ([D)Lksl/utilities/Interval;
 	public final fun recommendMetricDomainIntervals (Ljava/util/Set;Ljava/util/List;)Ljava/util/Map;
@@ -39180,6 +39193,7 @@ public abstract class ksl/utilities/moda/MODAModel : ksl/utilities/IdentityIfc {
 	public static final field Companion Lksl/utilities/moda/MODAModel$Companion;
 	public fun <init> (Ljava/util/Map;Ljava/lang/String;)V
 	public synthetic fun <init> (Ljava/util/Map;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun allAlternativesTiedOn (Lksl/utilities/moda/MetricIfc;)Z
 	public final fun alternativeAverageRanking (ZLksl/utilities/statistic/Statistic$Companion$Ranking;)Ljava/util/List;
 	public static synthetic fun alternativeAverageRanking$default (Lksl/utilities/moda/MODAModel;ZLksl/utilities/statistic/Statistic$Companion$Ranking;ILjava/lang/Object;)Ljava/util/List;
 	public final fun alternativeFirstRankCounts (ZLksl/utilities/statistic/Statistic$Companion$Ranking;)Ljava/util/List;
@@ -39230,6 +39244,7 @@ public abstract class ksl/utilities/moda/MODAModel : ksl/utilities/IdentityIfc {
 	public static synthetic fun metricRanks$default (Lksl/utilities/moda/MODAModel;Lksl/utilities/moda/MetricIfc;Lksl/utilities/statistic/Statistic$Companion$Ranking;ILjava/lang/Object;)Ljava/util/List;
 	public final fun metricScores (Lksl/utilities/moda/MetricIfc;)Ljava/util/List;
 	public final fun metricValues (Lksl/utilities/moda/MetricIfc;)Ljava/util/List;
+	protected fun metricsRedefined ()V
 	public abstract fun multiObjectiveValue (Ljava/lang/String;)D
 	public final fun multiObjectiveValuesByAlternative ()Ljava/util/Map;
 	public final fun print ()V
@@ -39424,6 +39439,7 @@ public final class ksl/utilities/moda/MetricRecord {
 
 public final class ksl/utilities/moda/ModaSensitivity {
 	public fun <init> (Lksl/utilities/moda/ModaSnapshot;)V
+	public final fun canFindFlipPoints ()Z
 	public final fun criticalWeight (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Double;
 	public final fun flipPointsForWinner (Ljava/lang/String;)Ljava/util/List;
 	public final fun getMetricNames ()Ljava/util/List;
@@ -39457,6 +39473,7 @@ public final class ksl/utilities/moda/ModaSnapshot {
 	public final fun getAggregationMethod ()Lksl/utilities/moda/AggregationMethod;
 	public final fun getAlternatives ()Ljava/util/List;
 	public final fun getAverageRankings ()Ljava/util/Map;
+	public final fun getBestAlternatives ()Ljava/util/Set;
 	public final fun getFirstRankCounts ()Ljava/util/Map;
 	public final fun getHasTiedMetric ()Z
 	public final fun getMetrics ()Ljava/util/List;
@@ -39473,6 +39490,7 @@ public final class ksl/utilities/moda/ModaSnapshot {
 	public final fun metric (Ljava/lang/String;)Lksl/utilities/moda/MetricRecord;
 	public final fun metricData (Ljava/lang/String;)Ljava/util/List;
 	public static synthetic fun metricData$default (Lksl/utilities/moda/ModaSnapshot;Ljava/lang/String;ILjava/lang/Object;)Ljava/util/List;
+	public final fun overallRanks ()Ljava/util/Map;
 	public final fun overallValueData (Ljava/lang/String;)Ljava/util/List;
 	public static synthetic fun overallValueData$default (Lksl/utilities/moda/ModaSnapshot;Ljava/lang/String;ILjava/lang/Object;)Ljava/util/List;
 	public final fun rankFrequencyData (Ljava/lang/String;)Ljava/util/List;
@@ -45800,10 +45818,13 @@ public final class ksl/utilities/statistic/Statistic : ksl/utilities/statistic/A
 	public static final fun autoCorrelations ([DI)[D
 	public static final fun bayesianInfoCriterion (IID)D
 	public static final fun boxPlotSummaries (Ljava/util/Map;)Ljava/util/Map;
+	public static final fun canRank ([D)Z
 	public final fun checkMean (D)Z
 	public static final fun chiSqTestStatistic ([D[D)D
 	public static final fun chiSqTestStatistic ([D[DLksl/utilities/distributions/ContinuousDistributionIfc;)D
 	public fun collect (D)V
+	public static final fun competitionRanks ([D)[D
+	public static final fun competitionRanks ([DZ)[D
 	public static final fun confidenceIntervals (Ljava/util/Map;)Ljava/util/Map;
 	public static final fun confidenceIntervals (Ljava/util/Map;D)Ljava/util/Map;
 	public fun copyOfAsStatistic ()Lksl/utilities/statistic/Statistic;
@@ -45855,6 +45876,7 @@ public final class ksl/utilities/statistic/Statistic : ksl/utilities/statistic/A
 	public fun getZeroCount ()D
 	public static final fun hannanQuinnInfoCriterion (IID)D
 	public final fun instance ()Lksl/utilities/statistic/Statistic;
+	public static final fun isValidProbability (D)Z
 	public static final fun median ([D)D
 	public static final fun negativeBiasTestStatistic (Lksl/utilities/statistic/BatchStatistic;)D
 	public static final fun negativeBiasTestStatistic ([D)D
@@ -45894,8 +45916,12 @@ public final class ksl/utilities/statistic/Statistic$Companion {
 	public final fun autoCorrelations ([DI)[D
 	public final fun bayesianInfoCriterion (IID)D
 	public final fun boxPlotSummaries (Ljava/util/Map;)Ljava/util/Map;
+	public final fun canRank ([D)Z
 	public final fun chiSqTestStatistic ([D[D)D
 	public final fun chiSqTestStatistic ([D[DLksl/utilities/distributions/ContinuousDistributionIfc;)D
+	public final fun competitionRanks ([D)[D
+	public final fun competitionRanks ([DZ)[D
+	public static synthetic fun competitionRanks$default (Lksl/utilities/statistic/Statistic$Companion;[DZILjava/lang/Object;)[D
 	public final fun confidenceIntervals (Ljava/util/Map;)Ljava/util/Map;
 	public final fun confidenceIntervals (Ljava/util/Map;D)Ljava/util/Map;
 	public static synthetic fun confidenceIntervals$default (Lksl/utilities/statistic/Statistic$Companion;Ljava/util/Map;DILjava/lang/Object;)Ljava/util/Map;
@@ -45928,6 +45954,7 @@ public final class ksl/utilities/statistic/Statistic$Companion {
 	public static synthetic fun fractionalRanks$default (Lksl/utilities/statistic/Statistic$Companion;[DZILjava/lang/Object;)[D
 	public final fun gTestStatistic ([D[D)D
 	public final fun hannanQuinnInfoCriterion (IID)D
+	public final fun isValidProbability (D)Z
 	public final fun ksTestStatistic ([DLksl/utilities/distributions/CDFIfc;)D
 	public final fun median ([D)D
 	public final fun negativeBiasTestStatistic (Lksl/utilities/statistic/BatchStatistic;)D
@@ -45963,6 +45990,7 @@ public final class ksl/utilities/statistic/Statistic$Companion {
 }
 
 public final class ksl/utilities/statistic/Statistic$Companion$Ranking : java/lang/Enum {
+	public static final field Competition Lksl/utilities/statistic/Statistic$Companion$Ranking;
 	public static final field Dense Lksl/utilities/statistic/Statistic$Companion$Ranking;
 	public static final field Fractional Lksl/utilities/statistic/Statistic$Companion$Ranking;
 	public static final field Ordinal Lksl/utilities/statistic/Statistic$Companion$Ranking;

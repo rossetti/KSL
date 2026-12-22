@@ -17,9 +17,6 @@ import org.jetbrains.kotlinx.dataframe.DataColumn
 import org.jetbrains.kotlinx.dataframe.api.*
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.math.abs
-import kotlin.math.ceil
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -64,7 +61,7 @@ abstract class MODAModel(
         get() = myWarnings.toList()
 
     init {
-        defineMetrics(metricDefinitions)
+        setMetrics(metricDefinitions)
     }
 
     /**
@@ -132,9 +129,15 @@ abstract class MODAModel(
 
     /**
      *  For rank based evaluation, this specifies the default parameter value
-     *  for those methods the perform rank based evaluation calculations.
+     *  for those methods the perform rank based evaluation calculations. The default is Competition,
+     *  under which tied alternatives share the best rank among them and every rank table agrees in
+     *  whole numbers. Ordinal breaks a tie by the order in which the alternatives were declared.
+     *
+     *  Ties are judged by one test for every method: on each metric, alternatives whose scores lie
+     *  within [tiedScoreRelativeTolerance] of the metric's scale of the best such alternative's, or
+     *  whose values are equal, tie; an alternative whose score or value is not finite ranks last.
      */
-    var defaultRankingMethod: Statistic.Companion.Ranking = Statistic.Companion.Ranking.Ordinal
+    var defaultRankingMethod: Statistic.Companion.Ranking = Statistic.Companion.Ranking.Competition
 
     /**
      *  The list of metrics defined for the model. The order of the metrics
@@ -158,9 +161,22 @@ abstract class MODAModel(
      *   it is not added to the model.  If there are previously defined metrics, they will be
      *   cleared and replaced by the supplied definitions.  If there were previously
      *   defined alternatives they will be cleared because they might not have
-     *   the defined metrics.
+     *   the defined metrics. A subclass that holds something per metric renews it in
+     *   [metricsRedefined], which this calls last.
      */
     fun defineMetrics(definitions: Map<MetricIfc, ValueFunctionIfc>) {
+        setMetrics(definitions)
+        metricsRedefined()
+    }
+
+    /**
+     *  Called by [defineMetrics] after the metrics are replaced, so a subclass can renew what it holds per
+     *  metric. It is not called while the model is constructed, so it never runs before a subclass is
+     *  initialized. The base implementation does nothing.
+     */
+    protected open fun metricsRedefined() {}
+
+    private fun setMetrics(definitions: Map<MetricIfc, ValueFunctionIfc>) {
         // Metrics are held by identity, so two distinct metrics sharing a name are two separate
         // metrics in the model while being indistinguishable in every report, data frame and
         // database row it produces. Refusing them here turns a set of results that cannot be read
@@ -295,7 +311,9 @@ abstract class MODAModel(
      *  capped by [maximumDomainMarginFraction] so that a study with a handful of alternatives is not
      *  spread on the evidence of a handful of observations. Being a fraction of each metric's own
      *  range, it stretches every metric by the same factor, so neither the room nor the cap on it
-     *  can by itself reorder anything.
+     *  reorders anything when both limits of every metric may move and no declared limit clips the
+     *  fitted one. Where a metric may move only one limit, or a declared limit holds the fitting in,
+     *  metrics are stretched by different factors and the order can change.
      *
      *  It does compress the values towards the middle by a known amount, and a reader should expect
      *  that: with the default cap the values occupy at worst `[0.167, 0.833]`, so a value short of
@@ -315,9 +333,8 @@ abstract class MODAModel(
      *  stands and the reason is recorded in [warnings].
      */
     private fun rescaleMetricDomains() {
-        val statisticsByMetric = scoreStatisticsByMetric()
-        for ((metric, stat) in statisticsByMetric) {
-            val proposed = proposeInterval(metric, stat) ?: continue
+        for (metric in metrics) {
+            val proposed = proposeInterval(metric) ?: continue
             val combined = combineWithDeclared(metric, proposed)
             if (combined.width <= 0.0) {
                 myWarnings.add(ModaWarning.DegenerateDomain(metric.name, combined.toString()))
@@ -342,9 +359,7 @@ abstract class MODAModel(
      *  The realized scores can all be the same, which is ordinary rather than exceptional: every
      *  alternative may score zero on a metric, or a simulated response may not vary across the
      *  scenarios being compared. That case cannot be fitted the usual way, which needs a minimum
-     *  strictly below the maximum, and it cannot be rounded outward either, because a whole-numbered
-     *  common score rounds to a domain of zero width and a value function then divides by that
-     *  width.
+     *  strictly below the maximum.
      *
      *  Tied scores are therefore given a small interval centred on the common value. Every
      *  alternative then takes the midpoint of the value range, which is the meaningful answer: a
@@ -353,53 +368,22 @@ abstract class MODAModel(
      *  width chosen does not affect any value, since the scores sit at the centre whatever the
      *  width; it only affects what the domain is reported as.
      *
-     *  Scores count as tied when their spread is within a small fraction of their own magnitude, so
-     *  values differing only by floating point noise are treated as the ties they are.
+     *  Scores count as tied when their spread is within [tiedScoreRelativeTolerance] of their largest
+     *  magnitude, so values differing only by floating point noise are treated as the ties they are,
+     *  at whatever scale the metric lives. Scores that differ are fitted with a margin of
+     *  `1/(n-1)` of their range at each end, capped by [maximumDomainMarginFraction], for `n` scores
+     *  including two; nothing is rounded. The rule is the one [MODAAnalyzer.recommendDomainInterval]
+     *  uses.
      */
-    private fun proposeInterval(metric: MetricIfc, stat: Statistic): ProposedDomain? {
+    private fun proposeInterval(metric: MetricIfc): ProposedDomain? {
         if (!metric.allowLowerLimitAdjustment && !metric.allowUpperLimitAdjustment) return null
-        if (stat.count < 1.0) return null
-        val spread = stat.max - stat.min
-        val scale = max(1.0, abs(stat.average))
-        if (spread <= tiedScoreRelativeTolerance * scale) {
-            val score = stat.min
-            val halfWidth = max(tiedScoreHalfWidth, abs(score) * tiedScoreRelativeTolerance)
-            myWarnings.add(ModaWarning.TiedScores(metric.name, score))
-            return ProposedDomain(Interval(score - halfWidth, score + halfWidth), fromTiedScores = true)
+        val recommendation = recommendDomain(metricScores(metric).toDoubleArray()) ?: return null
+        if (recommendation.tied) {
+            myWarnings.add(ModaWarning.TiedScores(metric.name, recommendation.tiedValue))
+            return ProposedDomain(recommendation.interval, fromTiedScores = true)
         }
-        if (stat.count > 2.0) {
-            val margin = marginFractionFor(stat.count) * spread
-            return ProposedDomain(Interval(stat.min - margin, stat.max + margin))
-        }
-        // Two observations that differ. Rounding outward normally widens the interval, but it
-        // leaves it unchanged when both values already sit on whole numbers, so guard the width
-        // rather than assume it.
-        val lower = floor(stat.min)
-        val upper = ceil(stat.max)
-        return if (upper > lower) {
-            ProposedDomain(Interval(lower, upper))
-        } else {
-            ProposedDomain(Interval(lower - tiedScoreHalfWidth, upper + tiedScoreHalfWidth))
-        }
+        return ProposedDomain(recommendation.interval)
     }
-
-    /**
-     *  How much of the realized range to leave beyond each end when fitting a metric's domain, as a
-     *  fraction of that range, for a metric with the given number of scores.
-     *
-     *  The underlying estimate leaves `1/(n-1)`, which follows from treating the realized extremes
-     *  as a sample and asking where the extremes achievable probably lie. It is well judged for a
-     *  study with a reasonable number of alternatives and very heavy for one with a handful: at
-     *  three alternatives it leaves half the realized range at each end, tripling the width, on the
-     *  evidence of three observations.
-     *
-     *  It is therefore capped. The cap is on the fraction rather than on the amount, so the margin
-     *  stays proportional to each metric's own range, every metric is stretched by the same factor,
-     *  and capping cannot reorder anything any more than the margin itself can. Where the cap does
-     *  not bind this reproduces the estimate exactly.
-     */
-    private fun marginFractionFor(count: Double): Double =
-        min(1.0 / (count - 1.0), maximumDomainMarginFraction)
 
     /**
      *  A domain suggested by the realized scores, and whether it came from every alternative scoring
@@ -527,7 +511,8 @@ abstract class MODAModel(
      *  Returns the ranks of the transformed metric scores as values from the assigned
      *  value function for each metric with each element
      *  of the returned list for a different alternative in the order
-     *  that the alternatives are listed. The default ranking method is Ordinal.
+     *  that the alternatives are listed, by [rankingMethod], with ties judged as
+     *  [defaultRankingMethod] describes.
      */
     fun ranksByMetric(
         rankingMethod: Statistic.Companion.Ranking = defaultRankingMethod
@@ -582,14 +567,24 @@ abstract class MODAModel(
      *  [metric].  The number of elements is the number of alternatives.
      *  Thus, element 0 has the rank of the alternative 0 based on the metric.
      *  Thus, each alternative may have a different ranking based on the different
-     *  metrics.
+     *  metrics. Ties are judged as [defaultRankingMethod] describes.
      */
     fun metricRanks(
         metric: MetricIfc,
         rankingMethod: Statistic.Companion.Ranking = defaultRankingMethod
-    ): List<Double> {
-        val mv = metricValues(metric).toDoubleArray()
-        return Statistic.ranks(mv, rankingMethod, true).toList()
+    ): List<Double> = tieGroupsOf(metric).ranks(myAlternatives.size, rankingMethod).toList()
+
+    /** The tie groups of the alternatives on [metric], from its scores and values. */
+    internal fun tieGroupsOf(metric: MetricIfc): TieGroups =
+        TieGroups.of(metricValues(metric), metricScores(metric))
+
+    /**
+     *  Whether every alternative ties for best on [metric], so that the metric separates nothing. False when no
+     *  alternative has a finite value on it.
+     */
+    fun allAlternativesTiedOn(metric: MetricIfc): Boolean {
+        require(metrics.contains(metric)) { "The metric (${metric.name} is not part of the model" }
+        return tieGroupsOf(metric).allTied(myAlternatives.size)
     }
 
     /**
@@ -658,7 +653,7 @@ abstract class MODAModel(
      *  The parameter [firstColumnName] can be used to name the first column of the
      *  returned data frame. By default, the first column name is "Alternatives".
      *  The metric ranking columns are labeled as "${metric.name}_Rank"
-     *  @param rankingMethod provides the type of ranking. By default, it is ordinal.
+     *  @param rankingMethod provides the type of ranking. By default, it is [defaultRankingMethod].
      */
     fun alternativeRanksAsDataFrame(
         firstColumnName: String = "Alternatives",
@@ -680,7 +675,7 @@ abstract class MODAModel(
         val rankAvgCol = rankAvgs.values.toColumn("Avg Rank")
         columns.add(countsCol)
         columns.add(rankAvgCol)
-        return dataFrameOf(columns).sortBy(rankAvgCol.name())
+        return dataFrameOf(columns).sortBy(rankAvgCol.name(), firstColumnName)
     }
 
     /**
@@ -690,7 +685,7 @@ abstract class MODAModel(
      *  The parameter [firstColumnName] can be used to name the first column of the
      *  returned data frame. By default, the first column name is "Alternatives".
      *  The resulting data frame will be sorted by the overall value column with
-     *  higher value being preferred.
+     *  higher value being preferred, in the order of [sortedMultiObjectiveValuesByAlternative].
      */
     fun alternativeValuesAsDataFrame(firstColumnName: String = "Alternatives"): AnyFrame {
         // make the alternative column
@@ -707,7 +702,8 @@ abstract class MODAModel(
         val valuesByAlternative = multiObjectiveValuesByAlternative()
         val overallValue = valuesByAlternative.values.toColumn("Overall Value")
         columns.add(overallValue)
-        return dataFrameOf(columns).sortByDesc(overallValue.name())
+        val order = sortedMultiObjectiveValuesByAlternative().map { alternatives.indexOf(it.first) }
+        return dataFrameOf(columns).getRows(order)
     }
 
     override fun toString(): String {
@@ -748,7 +744,7 @@ abstract class MODAModel(
      *  The parameter [firstColumnName] can be used to name the first column of the
      *  returned data frame. By default, the first column name is "Alternatives".
      *  The resulting data frame will be sorted by average rank column with
-     *  lower value being preferred.
+     *  lower value being preferred, and equal averages by name.
      */
     fun alternativeRankingsAsDataFrame(
         firstColumnName: String = "Alternatives",
@@ -764,7 +760,7 @@ abstract class MODAModel(
         columns.add(altCol)
         columns.add(countsCol)
         columns.add(rankAvgCol)
-        return dataFrameOf(columns).sortBy(rankAvgCol.name())
+        return dataFrameOf(columns).sortBy(rankAvgCol.name(), firstColumnName)
     }
 
     /**
@@ -777,7 +773,9 @@ abstract class MODAModel(
      *
      *  This function essentially combines alternativeScoresAsDataFrame() and
      *  alternativeValuesAsDataFrame() into one data frame. The score column names
-     *  have _Score appended and the value column names have _Value appended.
+     *  have _Score appended and the value column names have _Value appended. The
+     *  "Overall Rank" column holds the competition ranks of the overall values, as
+     *  [alternativeRankedByMultiObjectiveValue] gives them.
      */
     fun alternativeResultsAsDataFrame(firstColumnName: String = "Alternatives"): AnyFrame {
         val alternativeColumn = alternatives.toColumn(firstColumnName)
@@ -798,7 +796,8 @@ abstract class MODAModel(
         val valuesByAlternative = multiObjectiveValuesByAlternative()
         val overallValue = valuesByAlternative.values.toColumn("Overall Value")
         columns.add(overallValue)
-        val ranks = rankLargestToSmallest(overallValue.toDoubleArray()).toList()
+        val overallRanks = alternativeRankedByMultiObjectiveValue()
+        val ranks = alternatives.map { overallRanks.getValue(it).toDouble() }
         val rankColumn = ranks.toColumn("Overall Rank")
         columns.add(rankColumn)
         return dataFrameOf(columns)
@@ -841,43 +840,43 @@ abstract class MODAModel(
         return map
     }
 
-    /**
-     *  The list of alternatives sorted by their multi-objective value
-     *  The returned list has pairs (alternative name, multi-objective value)
-     */
-    fun sortedMultiObjectiveValuesByAlternative(): List<Pair<String, Double>> {
-        val map = multiObjectiveValuesByAlternative()
-        val result = map.toList().sortedByDescending { it.second }
-        return result
+    /** The tie groups of the alternatives' overall values, in the order of [alternatives]. */
+    private fun overallTieGroups(): Pair<List<String>, TieGroups> {
+        val names = alternatives
+        val values = multiObjectiveValuesByAlternative()
+        return names to TieGroups.ofOverall(names.map { values.getValue(it) })
     }
 
     /**
-     *  The alternatives and their rank based on largest to smallest multi-objective value
+     *  The list of alternatives sorted by their multi-objective value, largest first.
+     *  The returned list has pairs (alternative name, multi-objective value). Overall values that
+     *  tie, by the test [defaultRankingMethod] describes applied to the overall values, are listed by
+     *  name, and a value that is not a finite number comes last.
+     */
+    fun sortedMultiObjectiveValuesByAlternative(): List<Pair<String, Double>> {
+        val map = multiObjectiveValuesByAlternative()
+        val (names, groups) = overallTieGroups()
+        return groups.groups.flatMap { group -> group.map { names[it] }.sorted() }.map { it to map.getValue(it) }
+    }
+
+    /**
+     *  The alternatives and their competition rank based on largest to smallest multi-objective
+     *  value: alternatives whose overall values tie share the best rank among them.
      */
     fun alternativeRankedByMultiObjectiveValue(): Map<String, Int> {
-        val map = mutableMapOf<String, Int>()
-        val list = sortedMultiObjectiveValuesByAlternative()
-        for ((i, element) in list.withIndex()) {
-            map[element.first] = i + 1
-        }
-        return map
+        val (names, groups) = overallTieGroups()
+        val ranks = groups.ranks(names.size, Statistic.Companion.Ranking.Competition)
+        return names.withIndex().associate { (i, name) -> name to ranks[i].toInt() }
     }
 
     /**
      *  The names of the alternatives that are considered first based on the multi-objective values.
      *  The set may have more than one alternative if the alternatives tie based on
-     *  multi-objective values.
+     *  multi-objective values. It is empty only when no overall value is a finite number.
      */
     fun topAlternativesByMultiObjectiveValue(): Set<String> {
-        val set = mutableSetOf<String>()
-        val altList = sortedMultiObjectiveValuesByAlternative()
-        val first = altList.first()
-        for ((alternative, value) in altList) {
-            if (value == first.second) {
-                set.add(alternative)
-            }
-        }
-        return set
+        val (names, groups) = overallTieGroups()
+        return groups.best?.map { names[it] }?.toSet() ?: emptySet()
     }
 
     /**
@@ -932,8 +931,12 @@ abstract class MODAModel(
     /**
      *  Collects the ranking frequencies across all metrics for each alternative.
      *
-     *  @param sortByAvgRanking If true, the resulting map is sorted by the average frequency
-     *  across the observed ranks. The default is true.
+     *  The frequencies are of competition ranks under every ranking method, since frequencies of
+     *  fractional ranks would not be whole numbers; under the default method they are the method's
+     *  own ranks.
+     *
+     *  @param sortByAvgRanking If true, the resulting map is sorted by the average rank under
+     *  [rankingMethod] (see [alternativeAverageRanking]), and equal averages by name. The default is true.
      */
     fun alternativeMetricRankFrequencies(
         sortByAvgRanking: Boolean = true,
@@ -944,15 +947,18 @@ abstract class MODAModel(
         for (alternative in alternatives) {
             altFreqMap[alternative] = IntegerFrequency(name = "$alternative Metric Rank Frequencies")
         }
-        val vdList = alternativeValueData(rankingMethod)
-        for (vd in vdList) {
-            altFreqMap[vd.alternative]!!.collect(vd.rank)
+        val names = alternatives
+        for (metric in metrics) {
+            val ranks = tieGroupsOf(metric).ranks(names.size, Statistic.Companion.Ranking.Competition)
+            for ((i, name) in names.withIndex()) {
+                altFreqMap[name]!!.collect(ranks[i].toInt())
+            }
         }
         if (!sortByAvgRanking) {
             return altFreqMap
         }
-        val sortedMap = altFreqMap.toList().sortedBy { (_, freq) -> freq.average }.toMap()
-        return sortedMap
+        val order = alternativeAverageRanking(true, rankingMethod).map { it.first }
+        return order.associateWith { altFreqMap.getValue(it) }
     }
 
     /**
@@ -1004,51 +1010,64 @@ abstract class MODAModel(
     }
 
     /**
-     *  Returns the alternatives with the count of the number of times some metric
-     *  ranked the alternative first based on the value scores.
+     *  Returns the alternatives with the count of the number of metrics on which the alternative
+     *  is in the best tie group, so that alternatives tied for best on a metric each count it. The
+     *  count is the same under every ranking method; [rankingMethod] is kept for compatibility and
+     *  does not change the result.
      *
-     *  @param sortByCounts If true, the resulting list is sorted by based on the counts in descending order.
-     *  The default is true.
+     *  @param sortByCounts If true, the resulting list is sorted by the counts in descending order,
+     *  and equal counts by name. Otherwise it is in the order of [alternatives]. The default is true.
      */
+    @Suppress("UNUSED_PARAMETER")
     fun alternativeFirstRankCounts(
         sortByCounts: Boolean = true,
         rankingMethod: Statistic.Companion.Ranking = defaultRankingMethod
     ): List<Pair<String, Int>> {
-        val map = mutableMapOf<String, Int>()
-        val altFreqMap = alternativeMetricRankFrequencies(false, rankingMethod)
-        for ((alternative, freq) in altFreqMap) {
-            map[alternative] = freq.frequency(1).toInt()
+        val names = alternatives
+        val counts = IntArray(names.size)
+        for (metric in metrics) {
+            tieGroupsOf(metric).best?.forEach { counts[it]++ }
         }
+        val list = names.withIndex().map { (i, name) -> name to counts[i] }
         if (!sortByCounts) {
-            return map.toList()
+            return list
         }
-        return map.toList().sortedByDescending { it.second }
+        return list.sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
     }
 
     /**
-     *  Returns the alternatives with the average across the observed ranks. The returned list
-     *  of pairs (alternative, average rank) is ordered based on the averages smallest to largest.
+     *  Returns the alternatives with the mean of their ranks across the metrics under
+     *  [rankingMethod], as doubles. The returned list of pairs (alternative, average rank) is ordered
+     *  based on the averages smallest to largest, and equal averages by name.
      *
-     *  @param sortByAvgRanking If true, the resulting list is sorted by the average frequency
-     *  across the observed ranks. The default is true.
+     *  @param sortByAvgRanking If true, the resulting list is sorted by the average rank. Otherwise
+     *  it is in the order of [alternatives]. The default is true.
      */
     fun alternativeAverageRanking(
         sortByAvgRanking: Boolean = true,
         rankingMethod: Statistic.Companion.Ranking = defaultRankingMethod
     ): List<Pair<String, Double>> {
-        val list = mutableListOf<Pair<String, Double>>()
-        val altFreqMap = alternativeMetricRankFrequencies(sortByAvgRanking, rankingMethod)
-        for ((alternative, freq) in altFreqMap) {
-            list.add(Pair(alternative, freq.average))
+        val names = alternatives
+        val sums = DoubleArray(names.size)
+        val metricList = metrics
+        for (metric in metricList) {
+            val ranks = tieGroupsOf(metric).ranks(names.size, rankingMethod)
+            for (i in names.indices) sums[i] += ranks[i]
         }
-        return list
+        val list = names.withIndex().map { (i, name) ->
+            name to if (metricList.isEmpty()) Double.NaN else sums[i] / metricList.size
+        }
+        if (!sortByAvgRanking) {
+            return list
+        }
+        return list.sortedWith(compareBy<Pair<String, Double>> { it.second }.thenBy { it.first })
     }
 
     /**
      *  The names of the alternatives that are considered first based on the number
      *  of times the metrics ranked the alternative first.
      *  The set may have more than one alternative if the alternatives tie based on
-     *  the count rankings.
+     *  the count rankings. [rankingMethod] does not change the result; see [alternativeFirstRankCounts].
      */
     fun topAlternativesByFirstRankCounts(
         rankingMethod: Statistic.Companion.Ranking = defaultRankingMethod
@@ -1073,8 +1092,8 @@ abstract class MODAModel(
     ): List<OverallValueData> {
         val list = mutableListOf<OverallValueData>()
         val valuesByAlternative = multiObjectiveValuesByAlternative()
-        val counts = alternativeFirstRankCounts().toMap()
-        val averages = alternativeAverageRanking(true, rankingMethod).toMap()
+        val counts = alternativeFirstRankCounts(false).toMap()
+        val averages = alternativeAverageRanking(false, rankingMethod).toMap()
         var id = 1
         for ((alternative, v) in valuesByAlternative) {
             val cnt = counts[alternative]!!
@@ -1096,13 +1115,15 @@ abstract class MODAModel(
     companion object {
 
         /**
-         *  How close together the realized scores for a metric have to be, as a fraction of their
-         *  own magnitude, before they are treated as all being the same.
+         *  How close together the realized scores for a metric have to be, as a fraction of the
+         *  largest magnitude among them, before they are treated as all being the same.
          *
          *  Expressed relative to magnitude rather than as an absolute amount so that it means the
          *  same thing for a metric measured in fractions of a second as for one measured in
          *  millions. The default is small enough that only differences at the level of floating
-         *  point noise are absorbed.
+         *  point noise are absorbed. The same tolerance decides when a domain is recommended for tied
+         *  data, here and in [MODAAnalyzer.recommendDomainInterval], and when alternatives tie in a
+         *  metric's ranks.
          */
         var tiedScoreRelativeTolerance: Double = 1.0e-12
             set(value) {
@@ -1114,9 +1135,12 @@ abstract class MODAModel(
          *  Half the width of the domain given to a metric on which every alternative scored the
          *  same.
          *
-         *  This does not affect any computed value: the tied scores sit at the centre of whatever
-         *  domain is chosen, so every alternative takes the midpoint of the value range regardless.
-         *  It only determines what such a metric's domain is reported as.
+         *  Where a model fits the domain, this does not affect any computed value: the tied scores
+         *  sit at the centre of whatever domain is chosen, so every alternative takes the midpoint of
+         *  the value range regardless, and it only determines what such a metric's domain is reported
+         *  as. Where [MODAAnalyzer] fills one open limit of a declared domain from tied data, the
+         *  filled limit, and so the common value every alternative gets on that response, depends on
+         *  it.
          */
         var tiedScoreHalfWidth: Double = 0.5
             set(value) {
@@ -1146,9 +1170,11 @@ abstract class MODAModel(
 
         /**
          *  Ranks the array elements from the largest as 1 and smallest as the size of the data array.
-         *  using ordinal ranking.
+         *  using ordinal ranking on exact values. The models rank their overall values with
+         *  [alternativeRankedByMultiObjectiveValue] instead, which judges ties.
          */
         fun rankLargestToSmallest(data: DoubleArray): DoubleArray {
+            require(Statistic.canRank(data)) { "The data to rank must not contain NaN" }
             // create the ranks array
             val ranks = DoubleArray(data.size) { 0.0 }
             // Create an auxiliary array of pairs, each pair stores the data as well as its index

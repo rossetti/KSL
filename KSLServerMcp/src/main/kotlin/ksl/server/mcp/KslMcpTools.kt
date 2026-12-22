@@ -3820,7 +3820,7 @@ class KslMcpTools(
                         appendLine("Ranked best first: ${snapshot.recommendationOrder.joinToString(" > ")}")
                         snapshot.metrics.forEach { metric ->
                             append("  - ${metric.name}: weight ${metric.weight}")
-                            if (metric.hadTiedScores) append(" (every alternative scored the same, so it separates nothing)")
+                            if (metric.hadTiedScores) append(" (every alternative tied on it, so it separates nothing)")
                             appendLine()
                         }
                         if (run.missing.isNotEmpty()) {

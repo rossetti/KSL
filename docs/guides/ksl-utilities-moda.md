@@ -184,7 +184,10 @@ val custom = ValueFunctionIfc { score: Score -> /* return value in [0,1] */ scor
 ### ...set weights instead of using equal weights?
 
 Pass a `metric -> weight` map to the constructor, or call `assignWeights`. The
-model normalizes them.
+model normalizes them. Every weight must be a finite number that is not
+negative, and the weights must have a positive total; anything else is refused.
+`AdditiveMODAModel.weightsProblem(weights)` says why a set of weights would be
+refused (null when it would not), and `areValidWeights` answers yes or no.
 
 ```kotlin
 import ksl.utilities.moda.AdditiveMODAModel
@@ -196,6 +199,10 @@ val model = AdditiveMODAModel(
 // or change them later:
 model.assignWeights(mapOf(cost to 0.5, throughput to 0.5))
 ```
+
+To replace the metrics and their weights together, use
+`defineMetrics(definitions, weights)`. The inherited `defineMetrics(definitions)`
+gives the new metrics equal weights.
 
 ### ...add the alternatives to score?
 
@@ -223,6 +230,38 @@ val winners: Set<String> = model.topAlternativesByMultiObjectiveValue()
 val v = model.multiObjectiveValue("Three Workers")
 ```
 
+Overall values that agree to within `tiedScoreRelativeTolerance` of the largest
+of them tie: they share a rank (1, 1, 3), `topAlternativesByMultiObjectiveValue`
+returns every one of them, and the sorted list gives them in name order. An
+overall value that is not a number sorts last.
+
+### ...choose how tied alternatives are ranked?
+
+Ties are judged once, the same way for every ranking method. On each metric,
+alternatives whose scores lie within `tiedScoreRelativeTolerance` of the
+metric's scale of the best of them, or whose values are equal, tie; an
+alternative whose score or value is not a number ranks last. The ranking method
+only says what rank tied alternatives get:
+
+| Method | Two alternatives tied for first, then one more |
+|---|---|
+| `Competition` (the default) | 1, 1, 3 |
+| `Fractional` | 1.5, 1.5, 3 |
+| `Dense` | 1, 1, 2 |
+| `Ordinal` | 1, 2, 3, in the order the alternatives were declared |
+
+Set `defaultRankingMethod` on the model, or pass a method to the functions that
+take one. First-rank counts and rank frequency tables are always counted from
+competition ranks, so they stay whole numbers under every method; average ranks
+are the means of the chosen method's ranks.
+
+```kotlin
+import ksl.utilities.statistic.Statistic
+
+model.defaultRankingMethod = Statistic.Companion.Ranking.Fractional
+val averages = model.alternativeAverageRanking()
+```
+
 ### ...inspect the intermediate scores, values, and ranks as data frames?
 
 `MODAModel` exposes the whole computation as Kotlin DataFrames.
@@ -238,7 +277,9 @@ println(scoresDf)
 ### ...rank by first-place finishes instead of overall value?
 
 Besides the weighted-value ranking, the model can rank by how often an
-alternative comes first across metrics.
+alternative comes first across metrics. An alternative tied for first on a
+metric counts it, so the counts can add up to more than the number of metrics,
+and the ranking method does not change them.
 
 ```kotlin
 val firstRankCounts = model.alternativeFirstRankCounts()
@@ -277,6 +318,22 @@ val analyzer = MODAAnalyzer(alternativeNames, responseDefinitions, db.withinRepV
 analyzer.analyze()
 analyzer.resultsAsDatabase("MODA_Analyzer_Results.db")   // persist results
 ```
+
+A response's domain may leave a limit open (infinite, or plus or minus
+`Double.MAX_VALUE`; the default domain is zero to `Double.MAX_VALUE`). The
+analyzer fills an open limit from the data it scores, by the same rule a model
+uses to fit domains, and keeps every limit that was declared. Data that lies
+beyond a declared limit is refused when the analyzer is built, since a declared
+limit is a statement about the response: a response that can be negative needs a
+declared lower limit below its data. Check before building:
+
+```kotlin
+val problems = MODAAnalyzer.domainProblems(alternativeNames, responseDefinitions, db.withinRepViewData())
+problems.forEach { (response, reason) -> println("$response: $reason") }
+```
+
+A value that is not a finite number is left out of the domain and scored as the
+metric's worst score.
 
 ### ...keep a result after the model has moved on?
 
@@ -351,6 +408,13 @@ sensitivity.weightSweep("Cost")          // SweepPoint: weight, overallValues, w
 
 A small margin means the recommendation rests on a weight the decision maker may
 not have felt strongly about, which is worth reporting alongside the answer.
+
+Flip points describe changes of the weighted-value recommendation. A snapshot
+taken with `AggregationMethod.FIRST_RANK_COUNT` recommends by counts, which the
+weights do not decide, so `flipPointsForWinner` and `mostCriticalMetric` refuse
+it; `canFindFlipPoints()` says which case applies. The sweep and the crossings
+between alternatives still work. Overall values that tie are resolved by name,
+as the snapshot resolves them.
 
 ### ...report MODA results?
 
@@ -446,25 +510,32 @@ For full member lists, see the Dokka API reference. This is the orientation map.
 
   A fitted domain is held within the limits the metric declared — a utilization
   declared over zero to one is never fitted past one — and the room left around
-  the realized scores is capped by `MODAModel.maximumDomainMarginFraction`.
+  the realized scores is a share of their spread, 1/(n − 1) for n scores, capped
+  by `MODAModel.maximumDomainMarginFraction`. Fitted limits are not rounded, so a
+  response measured in fractions keeps its scale.
 
 - **A metric everything ties on cannot separate anything.** Where every
-  alternative scores the same on a metric, they all take the midpoint of the value
-  range and the metric contributes equally to each, changing no ranking. The model
-  says so rather than leaving you to notice: a `ModaWarning.TiedScores` names the
-  metric, and `MetricRecord.hadTiedScores` records it on a snapshot.
+  alternative scores the same on a metric, it adds the same amount to every
+  overall value and counts as a first rank for every alternative. Under the
+  Competition, Fractional and Dense methods it gives every alternative the same
+  rank, which shifts average ranks without reordering them; under Ordinal it ranks
+  them in the order they were declared. When the model fits that metric's domain,
+  a `ModaWarning.TiedScores` names the metric; `MetricRecord.hadTiedScores`
+  records the tie on a snapshot whether or not the domain was fitted.
 
 - **Metric names must be unique.** Two metrics sharing a name are two metrics in
   the model but one name in every report, data frame and database row, so
   `defineMetrics` refuses them rather than producing results that cannot be read.
 
 - **Weights are normalized.** You can pass un-normalized weights; the additive
-  model normalizes them. Equal weights are the default.
+  model normalizes them. Equal weights are the default. A weight that is not a
+  finite number, or is negative, is refused, as are weights whose total is zero.
 
 - **Two ranking notions exist.** Overall weighted value
   (`topAlternativesByMultiObjectiveValue`) and first-rank frequency
   (`topAlternativesByFirstRankCounts`) can disagree — choose the one that matches
-  your decision rule, or report both.
+  your decision rule, or report both. A snapshot's `bestAlternatives` gives the
+  best group under the aggregation it was taken with.
 
 - **`MODAAnalyzer` needs simulation data.** It consumes
   `KSLDatabase.withinRepViewData()`, so capture results with a

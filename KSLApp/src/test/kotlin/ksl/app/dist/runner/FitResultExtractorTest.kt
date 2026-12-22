@@ -95,7 +95,7 @@ class FitResultExtractorTest {
         // every MODA score's alternative matches some fit's displayName (join-key integrity)
         val displayNames = report.fits.map { it.displayName }.toSet()
         assertTrue(moda.scores.all { it.alternative in displayNames })
-        assertEquals("Ordinal", moda.rankingMethod)
+        assertEquals("Competition", moda.rankingMethod)
     }
 
     @Test

@@ -18,6 +18,7 @@
 
 package ksl.app.moda
 
+import ksl.utilities.moda.AdditiveMODAModel
 import ksl.utilities.moda.AggregationMethod
 import ksl.utilities.statistic.Statistic
 import java.nio.file.Paths
@@ -74,8 +75,42 @@ class ModaDocumentValidator(
         checkWeights(document, issues)
         checkMethods(document, issues)
         checkSource(document, issues)
+        checkInlineScores(document, issues)
         checkElicitation(document, issues)
         return issues
+    }
+
+    /**
+     *  Each score the document holds must be a finite number within its metric's declared limits. A score is
+     *  built against the declared limits under every rescale policy (fitting only narrows a domain), so a score
+     *  outside them would be refused when the study runs; it is reported here, under its metric, instead. Scores
+     *  from a file or a provider are known only when the study runs, and are checked then.
+     */
+    private fun checkInlineScores(document: ModaDocument, issues: MutableList<ValidationIssue>) {
+        val inline = document.source as? ModaSourceReference.InlineScores ?: return
+        for (metric in document.metrics) {
+            if (!metric.hasUsableLimits) continue
+            for ((alternative, byMetric) in inline.table.toSortedMap()) {
+                val value = byMetric[metric.name] ?: continue
+                val element = "metrics.${metric.name}"
+                when {
+                    !value.isFinite() -> issues.error(
+                        element,
+                        "The score of alternative '$alternative' is $value, which is not a finite number."
+                    )
+                    value < metric.lowerLimit -> issues.error(
+                        element,
+                        "The score of alternative '$alternative' is $value, below the metric's lower limit " +
+                                "${metric.lowerLimit}. Declare limits that hold every score."
+                    )
+                    value > metric.upperLimit -> issues.error(
+                        element,
+                        "The score of alternative '$alternative' is $value, above the metric's upper limit " +
+                                "${metric.upperLimit}. Declare limits that hold every score."
+                    )
+                }
+            }
+        }
     }
 
     /** Whether the document can be run as written. */
@@ -190,16 +225,15 @@ class ModaDocumentValidator(
 
     private fun checkWeights(document: ModaDocument, issues: MutableList<ValidationIssue>) {
         if (document.metrics.isEmpty()) return
+        var eachValid = true
         for (metric in document.metrics) {
-            if (metric.weight < 0.0) {
-                issues.error(
-                    "metrics.${metric.name}",
-                    "A weight cannot be negative. It was ${metric.weight}."
-                )
+            AdditiveMODAModel.weightProblem(metric.weight)?.let { problem ->
+                eachValid = false
+                issues.error("metrics.${metric.name}", problem)
             }
         }
-        val total = document.metrics.sumOf { it.weight }
-        if (total <= 0.0) {
+        // the total is judged only when every weight is usable, so one bad weight is reported once
+        if (eachValid && !AdditiveMODAModel.areValidWeights(document.metrics.map { it.weight })) {
             issues.error(
                 "metrics",
                 "The weights must add up to something above zero, otherwise no metric counts " +
@@ -305,7 +339,14 @@ class ModaDocumentValidator(
                         "Every metric must be rated for the weights to be comparable."
             )
         }
-        if (elicitation.ratings.values.sum() <= 0.0) {
+        var ratingsValid = true
+        for ((metric, rating) in elicitation.ratings.toSortedMap()) {
+            AdditiveMODAModel.weightProblem(rating)?.let { problem ->
+                ratingsValid = false
+                issues.error("elicitation", "The rating of metric '$metric' is not usable. $problem")
+            }
+        }
+        if (ratingsValid && !AdditiveMODAModel.areValidWeights(elicitation.ratings.values)) {
             issues.error("elicitation", "At least one swing must have been rated above zero.")
         }
         // The ranges someone was shown, against what the document now declares. A document edited

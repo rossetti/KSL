@@ -62,8 +62,11 @@ data class FitConfiguration(
     val scoringModelIds: Set<String> = emptySet(),
     @TomlComment("Boolean. Continuous only: when true, automatically shift the data before fitting.")
     val automaticShifting: Boolean = true,
-    @TomlComment("String. Continuous only: rank-tie handling for MODA evaluation, e.g. \"ORDINAL\".")
-    val rankingMethod: RankingMethod = RankingMethod.ORDINAL,
+    @TomlComment(
+        "String. Continuous only: rank-tie handling for MODA evaluation: \"COMPETITION\" (the default),\n" +
+        "\"FRACTIONAL\", \"DENSE\" or \"ORDINAL\"."
+    )
+    val rankingMethod: RankingMethod = RankingMethod.COMPETITION,
     @TomlComment("String. Continuous only: recommendation criterion for MODA evaluation, e.g. \"SCORING\".")
     val evaluationMethod: EvaluationMethod = EvaluationMethod.SCORING,
     @TomlComment(

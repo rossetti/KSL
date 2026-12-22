@@ -179,18 +179,51 @@ class SimulationModaSource(
     companion object {
 
         /**
-         *  Ranges for the named responses, wide enough to hold what the runs produced.
+         *  Ranges for the named responses, wide enough to hold what the runs of [alternatives] produced (every
+         *  experiment in [responseData] when null).
          *
-         *  Worked out the same way [MODAAnalyzer] works them out, by handing the job to it, so that
-         *  a study built here and one built there cannot disagree about the range a response was
-         *  scored over. Ranges matter because a value function is defined against one, so two
-         *  studies over the same runs with different ranges give different values.
+         *  Worked out by the rule [MODAAnalyzer] uses, by handing the job to it. A value function is defined
+         *  against a range, so two studies over the same runs with different ranges give different values. A
+         *  study built here scores every replication of each alternative, so its ranges come from all of them;
+         *  an analyzer scores the replications its alternatives share, so the two agree when every alternative
+         *  was run for the same number of replications.
          */
         fun recommendedDomains(
             responseNames: Set<String>,
-            responseData: List<WithinRepViewData>
+            responseData: List<WithinRepViewData>,
+            alternatives: Collection<String>? = null
         ): Map<String, Interval> =
-            MODAAnalyzer.recommendMetricDomainIntervals(responseNames, responseData)
+            MODAAnalyzer.recommendMetricDomainIntervals(responseNames, studyData(responseData, alternatives))
+
+        /** The records of [alternatives], or every record when null. */
+        private fun studyData(
+            responseData: List<WithinRepViewData>,
+            alternatives: Collection<String>?
+        ): List<WithinRepViewData> {
+            if (alternatives == null) return responseData
+            val names = alternatives.toSet()
+            return responseData.filter { it.exp_name in names }
+        }
+
+        /**
+         *  The responses a study built by [metricSpecsFor] or [documentFor] from these arguments would refuse,
+         *  each with the reason in words: the runs gave the response no finite value to fill an open limit from,
+         *  or a value lies beyond a limit in [declaredDomains] (which default, as there, to
+         *  [DEFAULT_RESPONSE_DOMAIN], so a negative value is refused unless a lower limit below it is declared).
+         *  Judged on the records of [alternatives], or every record when null, as the builders judge them.
+         *  Empty when every response can be scored. The judgment is [MODAAnalyzer.domainProblem]'s.
+         */
+        fun domainProblems(
+            responseNames: Set<String>,
+            responseData: List<WithinRepViewData>,
+            declaredDomains: Map<String, Interval> = emptyMap(),
+            alternatives: Collection<String>? = null
+        ): Map<String, String> = responseNames.mapNotNull { response ->
+            val values = studyData(responseData, alternatives)
+                .filter { it.stat_name == response }.map { it.rep_value ?: Double.NaN }
+            val declared = declaredDomains[response] ?: DEFAULT_RESPONSE_DOMAIN
+            MODAAnalyzer.domainProblem(declared, values)?.let { response to it }
+        }.toMap()
 
         /**
          *  Builds the metric specifications for a study over simulated responses, with ranges fitted
@@ -204,15 +237,25 @@ class SimulationModaSource(
          *  @param responseWeights the weight for each response, which also names the responses used
          *  @param responseData the records the ranges are taken from
          *  @param directions how each response is read, defaulting to smaller being better
+         *  @param alternatives the experiments the study compares, whose records the ranges come from; every
+         *  experiment in [responseData] when null
+         *  @throws IllegalArgumentException for a response that [domainProblems] names, with its reason, or one
+         *  for which no data was found
          */
         fun metricSpecsFor(
             responseWeights: Map<String, Double>,
             responseData: List<WithinRepViewData>,
             directions: Map<String, String> = emptyMap(),
-            declaredDomains: Map<String, Interval> = emptyMap()
+            declaredDomains: Map<String, Interval> = emptyMap(),
+            alternatives: Collection<String>? = null
         ): List<MetricSpec> {
             require(responseWeights.isNotEmpty()) { "At least one response must be given a weight." }
-            val recommended = recommendedDomains(responseWeights.keys, responseData)
+            val problems = domainProblems(responseWeights.keys, responseData, declaredDomains, alternatives)
+            require(problems.isEmpty()) {
+                "These responses cannot be scored over their domains: " +
+                        problems.toSortedMap().entries.joinToString("; ") { (response, reason) -> "$response: $reason" }
+            }
+            val recommended = recommendedDomains(responseWeights.keys, responseData, alternatives)
             return responseWeights.map { (response, weight) ->
                 val suggested = recommended[response]
                     ?: throw IllegalArgumentException("No data was found for response '$response'.")
@@ -264,14 +307,16 @@ class SimulationModaSource(
         /**
          *  Builds a study over simulated responses, ready to run.
          *
-         *  The ranges come from the runs and are then held as declared, which is what makes a study
-         *  built this way agree with one built through [MODAAnalyzer] over the same records.
+         *  The ranges come from the runs of [alternatives] and are then held as declared, so a study built this
+         *  way agrees with one built through [MODAAnalyzer] over the same records when every alternative was run
+         *  for the same number of replications (see [recommendedDomains]).
          *
          *  @param name what to call the study
          *  @param alternatives the experiments being compared
          *  @param responseWeights the weight for each response
          *  @param responseData the records to read
          *  @param directions how each response is read, defaulting to smaller being better
+         *  @throws IllegalArgumentException as [metricSpecsFor] does
          */
         fun documentFor(
             name: String,
@@ -282,7 +327,7 @@ class SimulationModaSource(
             declaredDomains: Map<String, Interval> = emptyMap()
         ): ModaDocument = ModaDocument(
             name = name,
-            metrics = metricSpecsFor(responseWeights, responseData, directions, declaredDomains),
+            metrics = metricSpecsFor(responseWeights, responseData, directions, declaredDomains, alternatives),
             alternatives = alternatives,
             // The scores come from the source handed to the runner, not from the document. A study
             // over simulated runs is not self-contained: re-running it means re-reading the runs.

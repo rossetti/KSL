@@ -1111,7 +1111,7 @@ object KslMcpServer {
                 "report which one the study points to, the order behind that, and each metric's contribution. " +
                 "Answered in one call because a study over data held in the document finishes in " +
                 "milliseconds. Metrics that turned out to separate nothing are flagged, since a metric every " +
-                "alternative ties on carries no information and changes no ranking.",
+                "alternative ties on carries no information and changes no order.",
             inputSchema = configDocSchema("ModaDocument"),
             outputSchema = McpResultSchemas.modaResult,
             toolAnnotations = McpToolBehaviour.of("run_moda_study"),

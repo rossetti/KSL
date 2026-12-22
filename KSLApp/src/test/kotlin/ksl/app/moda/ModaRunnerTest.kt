@@ -433,4 +433,38 @@ class ModaRunnerTest {
         val completed = assertIs<ModaRunResult.Completed>(runner.run(document))
         assertEquals(6.0, completed.snapshot.scores["North"]!!["Cost"])
     }
+
+    @Test
+    @DisplayName("a score outside its metric's declared domain is reported as a refused study")
+    fun aScoreOutsideItsDomainIsARefusedStudy() {
+        val document = inlineDocument().copy(
+            source = ModaSourceReference.InlineScores(
+                mapOf(
+                    "North" to mapOf("Cost" to 20.0, "Delay" to 50.0),
+                    "South" to mapOf("Cost" to 120.0, "Delay" to 30.0),
+                    "East" to mapOf("Cost" to 80.0, "Delay" to 10.0)
+                )
+            )
+        )
+        val invalid = assertIs<ModaRunResult.Invalid>(ModaRunner().run(document))
+        val issue = invalid.errors.single { it.element == "metrics.Cost" }
+        assertTrue(issue.message.contains("South") && issue.message.contains("120.0"), issue.message)
+    }
+
+    @Test
+    @DisplayName("a score that is not a number is reported as such, not as one to hold with wider limits")
+    fun aScoreThatIsNotANumberIsReportedAsSuch() {
+        val document = inlineDocument().copy(
+            source = ModaSourceReference.InlineScores(
+                mapOf(
+                    "North" to mapOf("Cost" to 20.0, "Delay" to 50.0),
+                    "South" to mapOf("Cost" to Double.NaN, "Delay" to 30.0),
+                    "East" to mapOf("Cost" to 80.0, "Delay" to 10.0)
+                )
+            )
+        )
+        val invalid = assertIs<ModaRunResult.Invalid>(ModaRunner().run(document))
+        val issue = invalid.errors.single { it.element == "metrics.Cost" }
+        assertTrue(issue.message.contains("not a finite number") && !issue.message.contains("Declare limits"), issue.message)
+    }
 }

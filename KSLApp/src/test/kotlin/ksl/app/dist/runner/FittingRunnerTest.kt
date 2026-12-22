@@ -18,6 +18,8 @@
 
 package ksl.app.dist.runner
 
+import org.junit.jupiter.api.DisplayName
+import ksl.app.dist.config.RankingMethod
 import ksl.app.dist.config.DataSourceReference
 import ksl.app.dist.config.DistributionKind
 import ksl.app.dist.config.FamilyBootstrapConfig
@@ -178,5 +180,21 @@ class FittingRunnerTest {
         assertEquals(400, report.dataSummary.statistics.count.toInt())
         assertTrue(report.fits.any { it.success })
         assertNotNull(report.recommendedFamilyId)
+    }
+
+    @Test
+    @DisplayName("a fit and its family bootstrap rank with the chosen method")
+    fun aFitAndItsBootstrapRankWithTheChosenMethod() {
+        val data = exponentialSample(mean = 2.5, n = 200, streamNumber = 13)
+        for (method in RankingMethod.entries) {
+            val report = FittingRunner.fit(inlineConfig("expo", data).copy(rankingMethod = method))
+            assertEquals(method.name, report.scoring!!.rankingMethod.uppercase(), "the fit did not record $method")
+            val result = FittingRunner.familyFrequencyBootstrap(
+                NamedDataset("expo", data),
+                FamilyBootstrapConfig(numSamples = 5, streamNumber = 1),
+                rankingMethod = method
+            )
+            assertEquals(5, result.frequency.cells.sumOf { it.count }.toInt())
+        }
     }
 }

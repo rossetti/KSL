@@ -154,7 +154,13 @@ fun ReportBuilder.moda(
                 val idx = myAlts.indexOf(alt)
                 listOf(alt) +
                 myNames.map { n ->
-                    (data.ranksByMetric[n]?.getOrNull(idx)?.toInt() ?: 0).toString()
+                    // a whole rank prints as a whole number; a fractional rank (a Fractional tie) as it is
+                    val rank = data.ranksByMetric[n]?.getOrNull(idx)
+                    when {
+                        rank == null -> "0"
+                        rank.isFinite() && rank == kotlin.math.floor(rank) -> rank.toInt().toString()
+                        else -> rank.toString()
+                    }
                 } +
                 listOf(
                     (data.firstRankCounts[alt] ?: 0).toString(),

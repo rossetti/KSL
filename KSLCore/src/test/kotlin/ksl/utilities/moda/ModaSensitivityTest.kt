@@ -396,4 +396,31 @@ class ModaSensitivityTest {
             )
         }
     }
+
+    // ------------------------------------------------------------------------------------------
+    // Studies recommended by first-rank count, and ties
+    // ------------------------------------------------------------------------------------------
+
+    @Test
+    @DisplayName("flip points of a study recommended by first-rank count are refused, and the sweep still works")
+    fun flipPointsOfAFirstRankCountStudyAreRefused() {
+        val snapshot = threeByTwo().copy(aggregationMethod = AggregationMethod.FIRST_RANK_COUNT)
+        val sensitivity = ModaSensitivity(snapshot)
+        assertTrue(!sensitivity.canFindFlipPoints())
+        assertTrue(ModaSensitivity(threeByTwo()).canFindFlipPoints())
+        assertFailsWith<IllegalArgumentException> { sensitivity.flipPointsForWinner("Cost") }
+        assertFailsWith<IllegalArgumentException> { sensitivity.mostCriticalMetric() }
+        assertEquals(11, sensitivity.weightSweep("Cost", 10).size)
+        assertNotNull(sensitivity.criticalWeight("Cost", "Alpha", "Gamma"))
+    }
+
+    @Test
+    @DisplayName("overall values a rounding step apart are resolved by name, as the snapshot resolves them")
+    fun roundingApartWinnersAreResolvedByName() {
+        val base = studyOf(mapOf("Zed" to mapOf("Cost" to 30.0), "Abe" to mapOf("Cost" to 30.0)))
+        val snapshot = base.copy(values = mapOf("Zed" to mapOf("Cost" to 0.1 + 0.2), "Abe" to mapOf("Cost" to 0.3)))
+        val sensitivity = ModaSensitivity(snapshot)
+        assertEquals("Abe", sensitivity.winnerAt("Cost", 1.0))
+        assertEquals("Abe", sensitivity.weightSweep("Cost", 1).last().winner)
+    }
 }

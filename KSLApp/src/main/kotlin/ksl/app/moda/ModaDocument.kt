@@ -160,7 +160,7 @@ data class ModaDocument(
     val alternatives: List<String>,
     val source: ModaSourceReference,
     val rescalePolicy: RescalePolicy = RescalePolicy.FROM_SCORES,
-    val rankingMethod: String = Statistic.Companion.Ranking.Ordinal.name,
+    val rankingMethod: String = Statistic.Companion.Ranking.Competition.name,
     val aggregationMethod: String = AggregationMethod.WEIGHTED_VALUE.name,
     val elicitation: ElicitationSpec? = null
 ) {

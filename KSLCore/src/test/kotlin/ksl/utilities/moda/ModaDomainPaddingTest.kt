@@ -345,29 +345,27 @@ class ModaDomainPaddingTest {
     }
 
     /**
-     *  With only two alternatives the domain is rounded outward to whole numbers instead, which is
-     *  an absolute adjustment rather than one proportional to the range. Two metrics measured on
-     *  very different scales are then stretched by very different factors.
+     *  With only two alternatives the margin is proportional to the range, as it is with more: the
+     *  capped fraction of a quarter at each end. Two metrics measured on very different scales are
+     *  then stretched by the same factor, so neither gains weight over the other from its scale.
      */
     @Test
-    @DisplayName("with two alternatives the rounding is absolute rather than proportional")
-    fun withTwoAlternativesTheRoundingIsAbsoluteRatherThanProportional() {
+    @DisplayName("with two alternatives the margin is proportional to the range, as with more")
+    fun withTwoAlternativesTheMarginIsProportionalToTheRange() {
         val scores = mapOf(
             "A" to mapOf("Small" to 1.2, "Large" to 500.4),
             "B" to mapOf("Small" to 1.8, "Large" to 900.6)
         )
-        val model = studyOf(scores, mapOf("Small" to 1.0, "Large" to 1.0))
+        val model = studyOf(scores, mapOf("Small" to 1.0, "Large" to 1.0), declared = unconstrained)
         val small = model.metrics.first { it.name == "Small" }
         val large = model.metrics.first { it.name == "Large" }
-        // Small is stretched from a range of 0.6 to a width of 1; Large from 400.2 to 401.
-        assertEquals(Interval(1.0, 2.0), model.effectiveDomainOf(small))
-        assertEquals(Interval(500.0, 901.0), model.effectiveDomainOf(large))
-        val smallStretch = model.effectiveDomainOf(small).width / 0.6
-        val largeStretch = model.effectiveDomainOf(large).width / 400.2
-        assertTrue(
-            smallStretch > largeStretch * 1.5,
-            "the two metrics should be stretched by very different factors: $smallStretch vs $largeStretch"
-        )
+        val smallDomain = model.effectiveDomainOf(small)
+        val largeDomain = model.effectiveDomainOf(large)
+        assertEquals(1.05, smallDomain.lowerLimit, 1e-12)
+        assertEquals(1.95, smallDomain.upperLimit, 1e-12)
+        assertEquals(400.35, largeDomain.lowerLimit, 1e-9)
+        assertEquals(1000.65, largeDomain.upperLimit, 1e-9)
+        assertEquals(smallDomain.width / 0.6, largeDomain.width / 400.2, 1e-9, "both metrics are stretched by 1.5")
     }
 
     /**

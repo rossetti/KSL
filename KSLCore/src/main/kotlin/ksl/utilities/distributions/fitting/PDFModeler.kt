@@ -742,9 +742,11 @@ class PDFModeler(
 
         /**
          *  For rank based evaluation, this specifies the default parameter value
-         *  for those methods the perform rank based evaluation calculations.
+         *  for those methods the perform rank based evaluation calculations. The default is Competition,
+         *  under which tied estimators share the best rank among them; Ordinal breaks a tie by the order in
+         *  which the estimators were evaluated.
          */
-        var defaultRankingMethod: Statistic.Companion.Ranking = Statistic.Companion.Ranking.Ordinal
+        var defaultRankingMethod: Statistic.Companion.Ranking = Statistic.Companion.Ranking.Competition
 
         /**
          *  This set contains all the known estimators for estimating continuous
@@ -1394,6 +1396,9 @@ class PDFModeler(
          *  @param numBootstrapSamples the number of bootstrap samples of the original data
          *  @param automaticShifting if true automatic shifting occurs, true is the default
          *  @param streamNum the random number stream to use for the bootstrapping process
+         *
+         *  Each bootstrap sample's estimators are ranked by [defaultRankingMethod]; to choose the method, pass
+         *  a `rankingMethod` argument, which selects the overload that takes one.
          */
         fun bootstrapFamilyFrequency(
             data: DoubleArray,
@@ -1404,6 +1409,38 @@ class PDFModeler(
             automaticShifting: Boolean = true,
             streamNum: Int = 0,
             streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider
+        ): IntegerFrequency = bootstrapFamilyFrequency(
+            data, evaluationMethod, estimators, scoringModels, numBootstrapSamples, automaticShifting,
+            streamNum, streamProvider, rankingMethod = defaultRankingMethod
+        )
+
+        /**
+         *  Constructs a frequency tabulation of the top distributions for each
+         *  bootstrap sample of the original data, ranking each sample's estimators by [rankingMethod], so that a
+         *  bootstrap ranks as the fit it explores does.
+         *
+         *  @param data the original data
+         *  @param evaluationMethod the evaluation method used to recommend a best-fitting family
+         *  {Scoring, Ranking} Scoring is the default and uses the MODA highest overall value
+         *  to make the recommendation. Ranking uses the average ranking across metrics to
+         *  make the recommendation.  Lower (first) place ranks are preferred.
+         *  @param estimators the set of estimators to use during the estimation process
+         *  @param scoringModels the scoring models used during the estimation process
+         *  @param numBootstrapSamples the number of bootstrap samples of the original data
+         *  @param automaticShifting if true automatic shifting occurs, true is the default
+         *  @param streamNum the random number stream to use for the bootstrapping process
+         *  @param rankingMethod how each bootstrap sample's estimators are ranked
+         */
+        fun bootstrapFamilyFrequency(
+            data: DoubleArray,
+            evaluationMethod: EvaluationMethod = EvaluationMethod.Scoring,
+            estimators: Set<ParameterEstimatorIfc> = allEstimators,
+            scoringModels: Set<PDFScoringModel> = defaultScoringModels,
+            numBootstrapSamples: Int = 400,
+            automaticShifting: Boolean = true,
+            streamNum: Int = 0,
+            streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider,
+            rankingMethod: Statistic.Companion.Ranking
         ): IntegerFrequency {
             val cdfFreq = IntegerFrequency(name = "Distribution Frequency")
             val estMap: MutableBiMap<RVParametersTypeIfc, Int> = HashBiMap()
@@ -1421,7 +1458,10 @@ class PDFModeler(
             for (i in 1..numBootstrapSamples) {
                 val d = bsPop.sample(data.size)
                 val pdfModeler = PDFModeler(d, scoringModels)
-                val results = pdfModeler.estimateAndEvaluateScores(estimators, automaticShifting)
+                val estimationResults = pdfModeler.estimateParameters(estimators, automaticShifting)
+                val scoringResults = pdfModeler.scoringResults(estimationResults)
+                val model = pdfModeler.evaluateScoringResults(scoringResults, rankingMethod)
+                val results = PDFModelingResults(estimationResults, scoringResults, model)
                 val topRVType = if (evaluationMethod == EvaluationMethod.Scoring) {
                     results.topRVTypeByScore
                 } else {
@@ -1459,10 +1499,32 @@ class PDFModeler(
             automaticShifting: Boolean = true,
             streamNum: Int = 0,
             streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider
+        ): AnyFrame = bootstrapFamilyFrequencyAsDataFrame(
+            data, evaluationMethod, estimators, scoringModels, numBootstrapSamples, automaticShifting,
+            streamNum, streamProvider, rankingMethod = defaultRankingMethod
+        )
+
+        /**
+         *  As [bootstrapFamilyFrequency] with a ranking method, as a data frame of the distributions and how many
+         *  bootstrap samples ranked each first.
+         *
+         *  @param rankingMethod how each bootstrap sample's estimators are ranked
+         */
+        fun bootstrapFamilyFrequencyAsDataFrame(
+            data: DoubleArray,
+            evaluationMethod: EvaluationMethod = EvaluationMethod.Scoring,
+            estimators: Set<ParameterEstimatorIfc> = allEstimators,
+            scoringModels: Set<PDFScoringModel> = defaultScoringModels,
+            numBootstrapSamples: Int = 400,
+            automaticShifting: Boolean = true,
+            streamNum: Int = 0,
+            streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider,
+            rankingMethod: Statistic.Companion.Ranking
         ): AnyFrame {
             val freq = bootstrapFamilyFrequency(
                 data, evaluationMethod,
-                estimators, scoringModels, numBootstrapSamples, automaticShifting, streamNum, streamProvider
+                estimators, scoringModels, numBootstrapSamples, automaticShifting, streamNum, streamProvider,
+                rankingMethod = rankingMethod
             )
             var df = freq.toDataFrame()
             df = df.remove("id", "name", "value")

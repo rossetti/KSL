@@ -253,4 +253,34 @@ class ReplicatedModaRunnerTest {
         val refused = assertIs<PerReplicationResult.Refused>(result)
         assertTrue(refused.reasons.any { it.contains("too few") }, "${refused.reasons}")
     }
+
+    @Test
+    @DisplayName("a replication whose best alternatives tie credits each of them, also when they differ only by rounding")
+    fun tiedWinnersAreEachCredited() {
+        val costs = mapOf(
+            "Alpha" to listOf(10.0, 0.1 + 0.2, 40.0),
+            "Beta" to listOf(10.0, 0.3, 20.0)
+        )
+        val data = alternatives.flatMap { alternative ->
+            costs[alternative]!!.mapIndexed { index, cost -> record(alternative, "Cost", index + 1, cost, replications = 3) }
+        }
+        val completed = assertIs<PerReplicationResult.Completed>(
+            ReplicatedModaRunner().runPerReplication(documentFor(data), SimulationModaSource(data))
+        )
+        assertEquals(2, completed.winCounts["Alpha"])
+        assertEquals(3, completed.winCounts["Beta"])
+        assertEquals("Beta", completed.mostFrequentWinner)
+        assertEquals(5.0 / 3.0, completed.winProportions.values.sum(), 1.0e-12)
+    }
+
+    @Test
+    @DisplayName("with no best alternative in any replication there is no winner to name")
+    fun noBestAlternativeMeansNoWinner() {
+        val none = PerReplicationResult.Completed(emptyMap(), emptyMap(), listOf(1, 2), mapOf("Alpha" to 0, "Beta" to 0))
+        assertTrue(!none.hasWinner)
+        kotlin.test.assertFailsWith<IllegalStateException> { none.mostFrequentWinner }
+        val some = PerReplicationResult.Completed(emptyMap(), emptyMap(), listOf(1, 2), mapOf("Alpha" to 0, "Beta" to 2))
+        assertTrue(some.hasWinner)
+        assertEquals("Beta", some.mostFrequentWinner)
+    }
 }

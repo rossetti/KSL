@@ -149,11 +149,11 @@ class BoxPlotSummary(
     /**
      * Uses definition 7, as per R definitions
      *
-     * @param p the percentile, must be within (0, 1)
+     * @param p the probability, from 0 to 1 inclusive; 0 gives the minimum and 1 the maximum
      * @return the quantile
      */
     fun quantile(p: Double): Double {
-        require((p <= 0.0) || (p < 1.0)) { "Percentile value must be (0,1)" }
+        require(Statistic.isValidProbability(p)) { "The probability must be from 0 to 1 inclusive, but was $p" }
         val n = orderStatistics.size
         if (n == 1) {
             return orderStatistics[0]
@@ -179,11 +179,11 @@ class BoxPlotSummary(
     /**
      * As per Apache Math commons
      *
-     * @param p the percentile, must be within (0, 1)
+     * @param p the probability, from 0 to 1 inclusive; 0 gives the minimum and 1 the maximum
      * @return the percentile
      */
     fun percentile(p: Double): Double {
-        require((p <= 0.0) || (p < 1.0)) { "Percentile value must be (0,1)" }
+        require(Statistic.isValidProbability(p)) { "The probability must be from 0 to 1 inclusive, but was $p" }
         val n = orderStatistics.size
         if (n == 1) {
             return orderStatistics[0]

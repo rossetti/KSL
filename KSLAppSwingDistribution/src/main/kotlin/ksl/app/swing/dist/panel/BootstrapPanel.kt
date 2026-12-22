@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 import ksl.app.dist.config.DistributionKind
 import ksl.app.dist.config.EvaluationMethod
 import ksl.app.dist.config.FamilyBootstrapConfig
+import ksl.app.dist.config.RankingMethod
 import ksl.app.dist.data.NamedDataset
 import ksl.app.dist.reporting.toDocument
 import ksl.app.dist.result.FamilyFrequencyResult
@@ -155,7 +156,8 @@ class BootstrapPanel(private val controller: DistributionAppController) : JPanel
                         estimatorIds = s?.estimatorIds ?: emptySet(),
                         scoringModelIds = s?.scoringModelIds ?: emptySet(),
                         evaluationMethod = s?.evaluationMethod ?: EvaluationMethod.SCORING,
-                        automaticShifting = s?.automaticShift ?: true
+                        automaticShifting = s?.automaticShift ?: true,
+                        rankingMethod = s?.rankingMethod ?: RankingMethod.COMPETITION
                     )
                 }
             }
