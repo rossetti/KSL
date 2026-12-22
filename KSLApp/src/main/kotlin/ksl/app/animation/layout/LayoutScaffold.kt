@@ -18,7 +18,9 @@
 
 package ksl.app.animation.layout
 
+import ksl.animation.AnimationInventory
 import ksl.animation.animatableModelElements
+import ksl.animation.animationInventory
 import ksl.modeling.agent.AgentLike
 import ksl.modeling.entity.Conveyor
 import ksl.modeling.entity.HoldQueue
@@ -53,6 +55,9 @@ import kotlin.math.sin
  *
  * The layout records the model's base time unit for the renderer. The placement is rough: the author then moves
  * elements to their final positions. By construction the result validates against the model.
+ *
+ * @param inventory the model's animation inventory, when the caller has built it already; its guide paths, those of
+ *   guide-path spaces and networks used without one, are the guide paths placed
  */
 fun Model.scaffoldLayout(
     title: String = name,
@@ -61,7 +66,8 @@ fun Model.scaffoldLayout(
     originX: Double = 80.0,
     originY: Double = 80.0,
     columnGap: Double = 240.0,
-    rowGap: Double = 70.0
+    rowGap: Double = 70.0,
+    inventory: AnimationInventory = animationInventory()
 ): AnimationLayout {
     val elements = animatableModelElements()
     fun parentOf(element: ModelElement): ModelElement? = element.parentName?.let { getModelElement(it) }
@@ -70,7 +76,8 @@ fun Model.scaffoldLayout(
     val movableList = elements.filterIsInstance<MovableResource>()
     val resourceList = elements.filterIsInstance<Resource>()
         .filterNot { it is MovableResource || it is AgentLike || it is GuidedTransporter }
-    val guidedSpaces = elements.filterIsInstance<GuidedPathSpace>()
+    // Guide paths as the inventory keys them: each guide-path space, and each network used without one.
+    val guidedPathInfos = inventory.guidedPaths
     val allQueues = elements.filterIsInstance<Queue<*>>()
     val stationList = elements.filterIsInstance<Station>()
     // The distance model whose named locations the movers travel between, placed so the moves have positions.
@@ -147,8 +154,9 @@ fun Model.scaffoldLayout(
     // overlap. Transporters get default styling; their positions come from the trace.
     val guidedPaths = mutableListOf<GuidedPathLayoutElement>()
     val guidedTransporters = mutableListOf<GuidedTransporterLayoutElement>()
-    for (space in guidedSpaces) {
-        val ints = space.network.intersections
+    for (info in guidedPathInfos) {
+        val ints = info.intersections
+        if (ints.isEmpty()) continue
         val xMin = ints.minOf { it.x }; val xMax = ints.maxOf { it.x }
         val yMin = ints.minOf { it.y }; val yMax = ints.maxOf { it.y }
         val zMax = ints.maxOf { it.z }
@@ -158,8 +166,8 @@ fun Model.scaffoldLayout(
         val scale = minOf((width - 2 * originX) / spanX, (height * 0.5 - originY) / spanY)
         val offset = LayoutPoint(originX - xMin * scale, height * 0.45 - yMin * scale)
         val floorShift = if (zMax > 0.0) LayoutPoint((xMax - xMin) * scale * 1.1 / zMax, 0.0) else null
-        guidedPaths += GuidedPathLayoutElement(space.name, offset, scale, floorShift, label = space.name)
-        for (t in space.transporters) guidedTransporters += GuidedTransporterLayoutElement(t.name)
+        guidedPaths += GuidedPathLayoutElement(info.spaceName, offset, scale, floorShift, label = info.spaceName)
+        for (t in info.transporters) guidedTransporters += GuidedTransporterLayoutElement(t.name)
     }
 
     // Conveyor anchors: each conveyor's chained entry and exit locations along a horizontal lane, spaced by

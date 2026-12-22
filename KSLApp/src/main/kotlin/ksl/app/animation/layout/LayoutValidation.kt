@@ -26,10 +26,16 @@ import ksl.simulation.Model
 
 /**
  * Validates this layout against [model] through the model's [AnimationInventory], the one list of names
- * that both capture selection and layout binding key off.
+ * that both capture selection and layout binding key off. A guide-path network whose key clashes with
+ * another guide path's (see `AnimationInventory.guidedPathKeyConflicts`) is reported too, as a guide path
+ * the layout cannot bind.
  */
-fun AnimationLayout.validateAgainst(model: Model): ValidationReport =
-    validateAgainst(model.animationInventory())
+fun AnimationLayout.validateAgainst(model: Model): ValidationReport {
+    val report = validateAgainst(model.animationInventory())
+    val clashes = AnimationInventory.guidedPathKeyConflicts(model)
+        .map { ValidationIssue(ValidationIssue.Kind.UNMATCHED_GUIDED_PATH, model.name, it) }
+    return if (clashes.isEmpty()) report else report.copy(issues = report.issues + clashes)
+}
 
 /**
  * Validates this layout against [inventory]: every queue, resource, movable resource, guide path, guided

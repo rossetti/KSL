@@ -89,6 +89,9 @@ class LocationCentroids : TraceAccumulator<LocationSummary> {
                 add(event.fromLocationName, event.fromX, event.fromY)
                 add(event.toLocationName, event.toX, event.toY)
             }
+            // a completed move names where it ended (a trace that starts inside a window may show no move to it)
+            is AnimationEvent.MoveCompleted -> add(event.toLocationName, event.toX, event.toY)
+            is AnimationEvent.SpatialElementMoveCompleted -> add(event.toLocationName, event.toX, event.toY)
             is AnimationEvent.ConveyorDefined -> names.addAll(event.anchorLocations)
             else -> {}
         }
