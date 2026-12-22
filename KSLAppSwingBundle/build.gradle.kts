@@ -1,5 +1,5 @@
 plugins {
-    kotlin("jvm") version "2.4.20"
+    kotlin("jvm") version "2.4.21"
     application
 }
 
@@ -35,6 +35,9 @@ application {
     // Launches the Bundle Workbench: ./gradlew :KSLAppSwingBundle:run
     // or the green gutter arrow next to main() in Main.kt.
     mainClass.set("ksl.app.swing.bundle.MainKt")
+    // kotlin-logging 8 prints a startup message on standard output unless this is false; the suite's
+    // launcher passes these arguments on (the root build's verifyStartupMessageOff checks it).
+    applicationDefaultJvmArgs = listOf("-Dkotlin-logging.logStartupMessage=false")
 }
 
 kotlin {

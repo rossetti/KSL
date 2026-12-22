@@ -547,7 +547,18 @@ the `toReport` / `buildReport` and per-domain builder extensions
 
 - **Plotting is uniform via `PlotIfc`.** Whatever the plot type, you display with
   `showInBrowser(plotTitle = ...)` and persist with
-  `saveToFile(fileName, plotTitle = ...)`. Plots render through lets-plot to HTML.
+  `saveToFile(fileName, plotTitle = ...)`. Plots render through lets-plot, and
+  `saveToFile` writes PNG, JPEG, TIF, SVG or HTML (`PlotIfc.ExtType`). Saving
+  needs no display, so it works on a headless server; only `showInBrowser`
+  needs a desktop.
+
+- **A program that logs prints a kotlin-logging startup line unless told not to.**
+  The first logger a program makes prints a line beginning
+  `kotlin-logging: initializing` on standard output. KSL's apps, tools, test
+  tasks and the Gradle run tasks of the examples and the project template turn
+  it off. A `main` run another way (an IDE's own run, for example) turns it off
+  with the JVM option `-Dkotlin-logging.logStartupMessage=false` or the
+  environment variable `KOTLIN_LOGGING_STARTUP_MESSAGE=false`.
 
 - **HTML report plots need the web unless you ask for static ones.** The default
   interactive plots load lets-plot from the web and are empty boxes offline;

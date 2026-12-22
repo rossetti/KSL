@@ -2,7 +2,6 @@ package ksl.utilities.io.plotting
 
 import ksl.utilities.Interval
 import ksl.utilities.statistic.Statistic
-import org.jetbrains.kotlinx.dataframe.impl.asList
 import org.jetbrains.letsPlot.geom.geomFunction
 import org.jetbrains.letsPlot.geom.geomHLine
 import org.jetbrains.letsPlot.geom.geomLine

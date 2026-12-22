@@ -35,7 +35,6 @@ import ksl.utilities.io.plotting.ACFPlot
 import ksl.utilities.io.plotting.BoxPlot
 import ksl.utilities.io.plotting.ObservationsPlot
 import ksl.utilities.io.toDataFrame
-import ksl.utilities.io.toStatDataFrame
 import ksl.utilities.moda.*
 import ksl.utilities.random.rng.RNStreamProviderIfc
 import ksl.utilities.random.robj.DPopulation
@@ -362,22 +361,8 @@ class PDFModeler(
      */
     fun htmlStatisticalSummary(): String {
         // produce html results
-        // basic statistics and box plot summary data
-        val statDf = histogram.toStatDataFrame()
-        val statConfig = DisplayConfiguration.DEFAULT
-        statConfig.rowsLimit = statDf.rowsCount()
         // box plot summary
         val bp = BoxPlotSummary(myData)
-        val boxPlotDf = bp.toDataFrame()
-        val boxConfig = DisplayConfiguration.DEFAULT
-        boxConfig.rowsLimit = boxPlotDf.rowsCount()
-        // histogram statistics
-//        var histDf = histogram.toDataFrame()
-//        histDf = histDf.remove("id")
-//        histDf = histDf.remove("name")
-//        histDf = histDf.remove("binLabel")
-        val config = DisplayConfiguration.DEFAULT
-        config.rowsLimit = histogram.numberBins + 1
         // estimate left shift parameter
         val leftShift = estimateLeftShiftParameter(myData)
         val minCI = confidenceIntervalForMinimum(
@@ -388,7 +373,6 @@ class PDFModeler(
             appendLine("Statistical Summary")
             appendLine("</h1>")
             appendLine("<div>")
-//            appendLine(statDf.toStandaloneHTML(configuration = statConfig))
             appendLine("<pre>")
             val s = histogram.statisticsAsMap
             for ((key, value) in s) {
@@ -401,7 +385,6 @@ class PDFModeler(
             appendLine("Box Plot Summary")
             appendLine("</h1>")
             appendLine("<div>")
-//            appendLine(boxPlotDf.toStandaloneHTML(configuration = boxConfig))
             appendLine("<pre>")
             val bs = bp.asMap()
             for ((key, value) in bs) {
@@ -418,7 +401,6 @@ class PDFModeler(
             appendLine("<pre>")
             appendLine(histogram.asString())
             appendLine("</pre>")
-//            appendLine(histDf.toStandaloneHTML(configuration = config))
             appendLine("</div>")
             appendLine("<div>")
             appendLine("<h1>")
@@ -563,7 +545,8 @@ class PDFModeler(
         // values data frame
         val values = pdfModelingResults.metricsAsDataFrame()
         val ranks = pdfModelingResults.ranksAsDataFrame(rankingMethod)
-        val configuration: DisplayConfiguration = DisplayConfiguration.DEFAULT
+        // a configuration of its own: DisplayConfiguration.DEFAULT is shared by every HTML table in the JVM
+        val configuration = DisplayConfiguration()
         configuration.cellContentLimit = 120
         configuration.rowsLimit = scores.rowsCount()
         val sb = StringBuilder().apply {

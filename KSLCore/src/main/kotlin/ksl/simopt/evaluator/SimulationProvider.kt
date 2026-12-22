@@ -1,6 +1,6 @@
 package ksl.simopt.evaluator
 
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import ksl.controls.experiments.SimulationRun
 import ksl.controls.experiments.SimulationRunner
 import ksl.simopt.cache.SimulationRunCacheIfc

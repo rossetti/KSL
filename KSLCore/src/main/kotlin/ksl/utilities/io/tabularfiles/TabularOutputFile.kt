@@ -25,7 +25,7 @@ import ksl.utilities.io.dbutil.DatabaseIfc
 import ksl.utilities.io.dbutil.SQLiteDb
 import ksl.utilities.io.dbutil.TabularData
 import org.jetbrains.kotlinx.dataframe.AnyFrame
-import org.jetbrains.kotlinx.dataframe.api.emptyDataFrame
+import org.jetbrains.kotlinx.dataframe.DataFrame
 import java.io.IOException
 import java.nio.file.Path
 import java.sql.BatchUpdateException
@@ -231,7 +231,7 @@ class TabularOutputFile(
         val df = if (resultSet != null) {
             DatabaseIfc.toDataFrame(resultSet)
         } else {
-            emptyDataFrame<Nothing>()
+            DataFrame.empty()
         }
         resultSet?.close()
         return df

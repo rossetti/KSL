@@ -18,8 +18,7 @@
 
 package ksl.simulation
 
-import kotlinx.datetime.Clock
-import kotlinx.datetime.toJavaInstant
+import kotlin.time.Clock
 import ksl.controls.ControlIfc
 import ksl.modeling.variable.CounterCIfc
 import ksl.modeling.variable.FrequencyResponseCIfc
@@ -44,7 +43,6 @@ import ksl.utilities.io.dbutil.WithinRepStatTableData
 import ksl.utilities.random.rvariable.parameters.RVParameterData
 import ksl.utilities.statistic.BatchStatisticIfc
 import ksl.utilities.statistic.StatisticIfc
-import java.sql.Timestamp
 
 /**
  * Observes the simulation lifecycle and emits immutable [SimulationSnapshot] instances
@@ -141,7 +139,7 @@ internal class SimulationLifeCycleBridge(
 
         val finalizedRun = runRecord.copy(
             last_rep_id = model.startingRepId + model.numberReplicationsCompleted - 1,
-            run_end_time_stamp = Timestamp.from(Clock.System.now().toJavaInstant()).time,
+            run_end_time_stamp = Clock.System.now().toEpochMilliseconds(),
             run_error_msg = model.runErrorMsg
         )
 
@@ -199,7 +197,7 @@ internal class SimulationLifeCycleBridge(
         record.num_reps = model.numberOfReplications
         record.run_name = model.runName
         record.start_rep_id = model.startingRepId
-        record.run_start_time_stamp = Timestamp.from(Clock.System.now().toJavaInstant()).time
+        record.run_start_time_stamp = Clock.System.now().toEpochMilliseconds()
         return record
     }
 

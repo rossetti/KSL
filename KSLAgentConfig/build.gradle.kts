@@ -8,8 +8,8 @@
 // codecs + JDK I/O. Consumed by the suite's setup CLI, the suite's loopback configure endpoint, and
 // KSLServerManager.
 plugins {
-    kotlin("jvm") version "2.4.20"
-    kotlin("plugin.serialization") version "2.4.20"
+    kotlin("jvm") version "2.4.21"
+    kotlin("plugin.serialization") version "2.4.21"
 }
 
 group = "io.github.rossetti"
@@ -20,7 +20,7 @@ repositories { mavenCentral() }
 kotlin { jvmToolchain(21) }
 
 dependencies {
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0") // Claude Desktop config JSON
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0") // Claude Desktop config JSON
 
     testImplementation(kotlin("test"))
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")

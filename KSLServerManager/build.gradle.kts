@@ -8,7 +8,7 @@
 // coroutine scope (so a web/CLI/desktop front-end is a genuine peer), and a launcher CLI. NO Swing/AWT
 // widgets — the dispatcher is the front-end's to provide.
 plugins {
-    kotlin("jvm") version "2.4.20"
+    kotlin("jvm") version "2.4.21"
     application
 }
 
@@ -22,9 +22,9 @@ kotlin { jvmToolchain(21) }
 dependencies {
     implementation(project(":KSLServiceCore")) // ServerAdminOperations + admin DTOs + usage types + ServerConfig
     implementation(project(":KSLAgentConfig"))  // AgentConfigurator + LaunchSpec (local client config)
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")   // parse the admin DTOs from /admin
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")   // parse the admin DTOs from /admin
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")      // controller StateFlows + injected scope
-    implementation("io.github.oshai:kotlin-logging-jvm:7.0.14")
+    implementation("io.github.oshai:kotlin-logging-jvm:8.0.7")
     runtimeOnly("ch.qos.logback:logback-classic:1.6.5")
 
     testImplementation(kotlin("test"))
@@ -36,6 +36,8 @@ dependencies {
 application {
     // The local launcher: detect-or-start the suite, open the console, and own its lifecycle.
     mainClass.set("ksl.server.manage.LauncherKt")
+    // kotlin-logging 8 prints a startup message on standard output unless this is false.
+    applicationDefaultJvmArgs = listOf("-Dkotlin-logging.logStartupMessage=false")
 }
 
 tasks.test { useJUnitPlatform() }

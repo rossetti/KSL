@@ -27,7 +27,6 @@ import ksl.simulation.ModelElement
 import ksl.utilities.io.dbutil.WithinRepViewData
 import ksl.utilities.statistic.MultipleComparisonAnalyzer
 import ksl.utilities.toPrimitives
-import org.jetbrains.kotlinx.dataframe.impl.asList
 
 /**
  * The purpose of this class is to store  replication data across a set of experiments
@@ -60,7 +59,7 @@ class ExperimentDataCollector @JvmOverloads constructor(
     private val modelObserver: ModelObserver = ModelObserver()
 
     val experimentNames: List<String>
-        get() = myExpData.keys.asList()
+        get() = myExpData.keys.toList()
 
     init {
         if (autoAttach){

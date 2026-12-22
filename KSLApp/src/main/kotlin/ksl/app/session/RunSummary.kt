@@ -18,7 +18,7 @@
 
 package ksl.app.session
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import ksl.simulation.IterativeProcessIfc
 import kotlin.time.Duration
 

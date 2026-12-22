@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.swing.Swing
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import ksl.controls.experiments.ExecutionMode
 import ksl.app.session.RunEvent
 import ksl.app.session.RunWarningType

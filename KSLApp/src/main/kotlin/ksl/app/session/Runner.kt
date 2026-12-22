@@ -20,7 +20,7 @@ package ksl.app.session
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.*
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import ksl.simulation.InMemorySnapshotCollector
 import ksl.simulation.IterativeProcessIfc.EndingStatus.*
 import ksl.simulation.SimulationDispatcher

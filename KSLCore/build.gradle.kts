@@ -24,8 +24,8 @@ import org.jetbrains.dokka.gradle.engine.parameters.VisibilityModifier
 
 plugins {
     `java-library`
-    kotlin("jvm") version "2.4.20"
-    kotlin("plugin.serialization") version "2.4.20"
+    kotlin("jvm") version "2.4.21"
+    kotlin("plugin.serialization") version "2.4.21"
     id("org.jetbrains.dokka") version "2.2.0"
     id("com.vanniktech.maven.publish") version "0.37.0"
 }
@@ -40,7 +40,8 @@ repositories {
 
 dependencies {
 
-    api("io.github.oshai:kotlin-logging-jvm:7.0.14")  //TODO consider making implementation
+    // kotlin-logging 8 is what Kotlin DataFrame 1.0 requires; declared so the published POM says what resolves.
+    api("io.github.oshai:kotlin-logging-jvm:8.0.7")
     api("org.slf4j:slf4j-api:2.0.20")  //TODO consider making implementation
 
     // https://mvnrepository.com/artifact/ch.qos.logback/logback-classic
@@ -48,23 +49,33 @@ dependencies {
     // https://mvnrepository.com/artifact/ch.qos.logback/logback-core
     implementation("ch.qos.logback:logback-core:1.6.5")
 
-    api("org.jetbrains.kotlinx:kotlinx-datetime:0.6.1") //TODO fix later, 0.7.0 has code breaking changes
+    // KSL's own code uses kotlin.time.Instant and Clock. Kotlin DataFrame 1.0 still names the old
+    // kotlinx.datetime.Instant class at run time, so the 0.6.x-compat artifact, which keeps it, must resolve.
+    // It is declared directly so that a Maven consumer also resolves it (Maven ignores the strict constraint
+    // below and takes the nearest request), and held by that constraint under Gradle.
+    api("org.jetbrains.kotlinx:kotlinx-datetime-jvm:0.8.0-0.6.x-compat")
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
-    api("org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.11.0")
+    api("org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.13.0")
 
-    // https://mvnrepository.com/artifact/org.jetbrains.lets-plot/lets-plot-kotlin-jvm
-    api("org.jetbrains.lets-plot:lets-plot-kotlin-jvm:4.14.0") //TODO consider making implementation
-    // https://mvnrepository.com/artifact/org.jetbrains.lets-plot/lets-plot-batik
-    implementation("org.jetbrains.lets-plot:lets-plot-batik:4.10.1")
-    // https://mvnrepository.com/artifact/org.jetbrains.lets-plot/lets-plot-image-export
-    api("org.jetbrains.lets-plot:lets-plot-image-export:4.8.2") //TODO consider making implementation
-
-    // https://mvnrepository.com/artifact/org.jetbrains.kotlinx/dataframe-core
-    api("org.jetbrains.kotlinx:dataframe:1.0.0-Beta2") {//TODO update when version 1.0 stabilizes
-        exclude(group = "org.jetbrains.kotlinx", module = "dataframe-excel")
+    constraints {
+        api("org.jetbrains.kotlinx:kotlinx-datetime-jvm") {
+            version { strictly("0.8.0-0.6.x-compat") }
+            because("Kotlin DataFrame 1.0 needs the 0.6.x-compat classes at run time")
+        }
     }
 
-    implementation("org.jetbrains.kotlin:kotlin-reflect:2.4.20")
+    // https://mvnrepository.com/artifact/org.jetbrains.lets-plot/lets-plot-kotlin-jvm
+    api("org.jetbrains.lets-plot:lets-plot-kotlin-jvm:4.15.0") //TODO consider making implementation
+    // Raster export (PNG, JPEG, TIF) through ggsave, at the version of the core lets-plot-kotlin uses. It holds
+    // PlotImageExport, which the image-export artifact had through 4.8.2.
+    api("org.jetbrains.lets-plot:platf-awt:4.11.0")
+
+    // DataFrame's core, CSV and JSON modules; the umbrella artifact would also bring Arrow, JDBC and Excel.
+    api("org.jetbrains.kotlinx:dataframe-core:1.0.0")
+    api("org.jetbrains.kotlinx:dataframe-csv:1.0.0")
+    api("org.jetbrains.kotlinx:dataframe-json:1.0.0")
+
+    implementation("org.jetbrains.kotlin:kotlin-reflect:2.4.21")
 
 // https://mvnrepository.com/artifact/org.hipparchus/hipparchus-core
     api("org.hipparchus:hipparchus-core:4.0.3")

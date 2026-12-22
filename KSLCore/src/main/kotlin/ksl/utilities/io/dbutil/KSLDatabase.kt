@@ -18,8 +18,7 @@
 
 package ksl.utilities.io.dbutil
 
-import kotlinx.datetime.Clock
-import kotlinx.datetime.toJavaInstant
+import kotlin.time.Clock
 import ksl.controls.ControlIfc
 import ksl.controls.Controls
 import ksl.modeling.variable.*
@@ -39,7 +38,6 @@ import org.jetbrains.kotlinx.dataframe.api.*
 import java.sql.Connection
 import java.sql.PreparedStatement
 import java.sql.SQLException
-import java.sql.Timestamp
 
 class KSLDatabase @JvmOverloads constructor(private val db: Database, clearDataOption: Boolean = false) :
     DatabaseIOIfc by db {
@@ -664,7 +662,7 @@ class KSLDatabase @JvmOverloads constructor(private val db: Database, clearDataO
             .filter { it.stat_name == responseName }
             .toDataFrame()
         dm = dm.select("exp_name", "rep_id", "rep_value")
-        dm = dm.rename("rep_value").into { responseName }
+        dm = dm.rename("rep_value").to { responseName }
         return dm
     }
 
@@ -1042,7 +1040,7 @@ class KSLDatabase @JvmOverloads constructor(private val db: Database, clearDataO
 
     private fun finalizeCurrentSimulationRun(model: Model) {
         currentSimRun?.last_rep_id = model.startingRepId + model.numberReplicationsCompleted - 1
-        currentSimRun?.run_end_time_stamp = Timestamp.from(Clock.System.now().toJavaInstant()).time
+        currentSimRun?.run_end_time_stamp = Clock.System.now().toEpochMilliseconds()
         currentSimRun?.run_error_msg = model.runErrorMsg
         db.updateDbDataInTable(currentSimRun!!)
         DatabaseIfc.logger.trace { "Finalized SimulationRun record for simulation: ${model.simulationName}" }
@@ -1088,7 +1086,7 @@ class KSLDatabase @JvmOverloads constructor(private val db: Database, clearDataO
         record.num_reps = model.numberOfReplications
         record.run_name = model.runName
         record.start_rep_id = model.startingRepId
-        record.run_start_time_stamp = Timestamp.from(Clock.System.now().toJavaInstant()).time
+        record.run_start_time_stamp = Clock.System.now().toEpochMilliseconds()
         return record
     }
 

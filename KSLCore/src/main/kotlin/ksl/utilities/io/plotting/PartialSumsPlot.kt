@@ -3,7 +3,6 @@ package ksl.utilities.io.plotting
 import ksl.observers.welch.WelchDataArrayObserver
 import ksl.observers.welch.WelchDataFileAnalyzer
 import ksl.utilities.statistic.Statistic
-import org.jetbrains.kotlinx.dataframe.impl.asList
 import org.jetbrains.letsPlot.geom.geomHLine
 import org.jetbrains.letsPlot.geom.geomLine
 import org.jetbrains.letsPlot.ggplot
@@ -27,7 +26,7 @@ class PartialSumsPlot @JvmOverloads constructor(partialSums: DoubleArray, dataNa
         xLabel = "Indices"
         title = if (dataName != null) "Partial Sums Plot for $dataName" else "Partial Sums Plot"
         data = mapOf(
-            "indices" to (1..partialSums.size).asList(),
+            "indices" to (1..partialSums.size).toList(),
             "partial sums" to partialSums.asList()
         )
     }

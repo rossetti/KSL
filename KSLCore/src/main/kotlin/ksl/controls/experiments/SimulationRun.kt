@@ -18,7 +18,7 @@
 
 package ksl.controls.experiments
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.serialization.json.Json
 import ksl.utilities.io.KSL
 import ksl.utilities.io.StatisticReporter

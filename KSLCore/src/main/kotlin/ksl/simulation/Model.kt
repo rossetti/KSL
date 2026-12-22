@@ -19,7 +19,7 @@
 package ksl.simulation
 
 import io.github.oshai.kotlinlogging.KLogger
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import ksl.animation.AnimationSink
 import ksl.animation.NullAnimationSink
 import ksl.animation.animationInventory

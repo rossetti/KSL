@@ -2,7 +2,6 @@ package ksl.utilities.io.plotting
 
 import ksl.utilities.distributions.DEmpiricalCDF
 import ksl.utilities.statistic.Statistic
-import org.jetbrains.kotlinx.dataframe.impl.asList
 import org.jetbrains.letsPlot.Stat
 import org.jetbrains.letsPlot.geom.*
 import org.jetbrains.letsPlot.geom.extras.arrow

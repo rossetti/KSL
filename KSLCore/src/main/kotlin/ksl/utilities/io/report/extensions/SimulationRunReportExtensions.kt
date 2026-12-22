@@ -18,7 +18,7 @@
 
 package ksl.utilities.io.report.extensions
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import ksl.controls.experiments.ExperimentRunParameters
 import ksl.controls.experiments.SimulationRun
 import ksl.utilities.io.report.ast.ReportNode

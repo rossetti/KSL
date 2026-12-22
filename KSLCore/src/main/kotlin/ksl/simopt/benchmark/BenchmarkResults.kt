@@ -1,6 +1,6 @@
 package ksl.simopt.benchmark
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import ksl.simopt.evaluator.EstimatedResponse
 import ksl.simopt.evaluator.ResponseConstraintAssessment
 import ksl.simopt.evaluator.Solution

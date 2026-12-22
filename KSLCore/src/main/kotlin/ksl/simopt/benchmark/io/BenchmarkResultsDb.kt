@@ -2,7 +2,7 @@ package ksl.simopt.benchmark.io
 
 import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import ksl.simopt.benchmark.BenchmarkResultSink

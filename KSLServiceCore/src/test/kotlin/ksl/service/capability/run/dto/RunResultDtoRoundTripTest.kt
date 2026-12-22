@@ -18,7 +18,7 @@
 
 package ksl.service.capability.run.dto
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.serialization.json.Json
 import ksl.app.session.RunResult
 import ksl.app.session.RunSummary

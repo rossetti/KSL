@@ -9,12 +9,12 @@ import java.awt.GraphicsEnvironment
 /**
  * Disables the annotated test class or method when the JVM is headless (no display).
  *
- * KSL report/plot tests render lets-plot figures, which need AWT font/graphics metrics
- * and throw `java.awt.HeadlessException` in a headless JVM (e.g. CI without a display).
- * The first such failure raises an `ExceptionInInitializerError` that poisons the
- * lets-plot class for the rest of the JVM fork, so every later plot test in the module
- * fails too. Tests carrying this annotation are reported as skipped in a headless JVM
- * and run normally on any machine with a display.
+ * Rendering and saving a lets-plot figure needs no display: KSLCore brings no lets-plot
+ * display frontend, and raster export goes through lets-plot's AWT platform module, so
+ * report and plot tests run headless (the build's `headlessTest` tasks run them that way).
+ * What needs a display is showing something on screen: a window, or a page opened in the
+ * browser. A test that does that carries this annotation; it is reported as skipped in a
+ * headless JVM and runs normally on any machine with a display.
  */
 @Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.RUNTIME)
@@ -25,7 +25,7 @@ annotation class DisabledIfHeadless
 class HeadlessCondition : ExecutionCondition {
     override fun evaluateExecutionCondition(context: ExtensionContext): ConditionEvaluationResult =
         if (GraphicsEnvironment.isHeadless())
-            ConditionEvaluationResult.disabled("Headless JVM - renders a lets-plot figure that needs a display")
+            ConditionEvaluationResult.disabled("Headless JVM - shows something on a display")
         else
             ConditionEvaluationResult.enabled("Display available")
 }

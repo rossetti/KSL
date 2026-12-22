@@ -5,7 +5,7 @@ import org.gradle.jvm.toolchain.JavaLanguageVersion
 
 plugins {
     `java-library`
-    kotlin("jvm") version "2.4.20"
+    kotlin("jvm") version "2.4.21"
 }
 
 // ── Your bundle's identity — EDIT THESE ──────────────────────────────────────
@@ -33,6 +33,12 @@ dependencies {
 
 kotlin {
     jvmToolchain(21)
+}
+
+// kotlin-logging 8, which KSLCore uses, prints a startup message on standard output unless this is false. Every
+// JavaExec task gets it, which includes an IDE's run of a main function delegated to Gradle.
+tasks.withType<JavaExec>().configureEach {
+    systemProperty("kotlin-logging.logStartupMessage", "false")
 }
 
 // ═════════════════════════════════════════════════════════════════════════════

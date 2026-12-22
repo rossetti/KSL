@@ -33,7 +33,7 @@ import kotlin.test.assertTrue
  *  A data frame read from a result set declares each column with the type its values have. Before R1.8 a
  *  DECIMAL column was declared Double but held BigDecimal (so `column[0] as Double` threw), REAL held Float,
  *  SMALLINT held Integer, the date and time columns held java.sql values under kotlinx.datetime types, and a
- *  column of any other SQL type came back empty.
+ *  column of any other SQL type came back empty. Date and time columns are declared as `java.time` types.
  */
 class DataFrameColumnTypesTest {
 
@@ -62,8 +62,8 @@ class DataFrameColumnTypesTest {
 
     private val expected: Map<String, KClass<*>> = mapOf(
         "CDEC" to BigDecimal::class, "CDBL" to Double::class, "CRL" to Double::class, "CINT" to Int::class,
-        "CBIG" to Long::class, "CSML" to Short::class, "CTS" to java.sql.Timestamp::class,
-        "CDT" to java.sql.Date::class, "CTM" to java.sql.Time::class, "CSTR" to String::class,
+        "CBIG" to Long::class, "CSML" to Short::class, "CTS" to java.time.LocalDateTime::class,
+        "CDT" to java.time.LocalDate::class, "CTM" to java.time.LocalTime::class, "CSTR" to String::class,
         "CBIN" to ByteArray::class, "CBOOL" to Boolean::class
     )
 

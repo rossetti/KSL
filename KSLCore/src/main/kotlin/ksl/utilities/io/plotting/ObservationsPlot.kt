@@ -3,7 +3,6 @@ package ksl.utilities.io.plotting
 import ksl.utilities.Interval
 import ksl.utilities.statistic.Statistic
 import ksl.utilities.toDoubles
-import org.jetbrains.kotlinx.dataframe.impl.asList
 import org.jetbrains.letsPlot.geom.geomHLine
 import org.jetbrains.letsPlot.geom.geomLine
 import org.jetbrains.letsPlot.geom.geomPoint
@@ -43,7 +42,7 @@ class ObservationsPlot @JvmOverloads constructor(
             Statistic(dataName, data)
         }
         this.dataMap = mapOf(
-            "indices" to (1..data.size).asList(),
+            "indices" to (1..data.size).toList(),
             "data" to data.asList()
         )
     }

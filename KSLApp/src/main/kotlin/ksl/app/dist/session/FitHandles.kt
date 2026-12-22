@@ -24,7 +24,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 /**
  * Builds a pre-failed handle that resolves immediately with the supplied

@@ -1,6 +1,6 @@
 plugins {
-    kotlin("jvm") version "2.4.20"
-    kotlin("plugin.serialization") version "2.4.20"
+    kotlin("jvm") version "2.4.21"
+    kotlin("plugin.serialization") version "2.4.21"
     application
 }
 
@@ -12,19 +12,10 @@ repositories {
     mavenCentral()
 }
 
-// Headless server: drop the lets-plot Swing *display* frontend (pulled in
-// transitively from KSLCore). Its static initializer eagerly constructs an AWT
-// window to probe for a display and throws HeadlessException with none, which
-// poisons the LetsPlot class for the whole JVM. Without it the frontend probe
-// degrades to a no-op context, so report rendering (HTML-embed and SVG/PNG image
-// export via lets-plot-image-export + Apache Batik) works fully headless. The
-// desktop apps keep the frontend for interactive display. See the gap-closure
-// plan §B5. Applied to all configurations (incl. test) so tests reflect the
-// deployed, headless runtime; compile-safe — no code references the frontend.
-configurations.all {
-    exclude(group = "org.jetbrains.lets-plot", module = "lets-plot-batik")
-    exclude(group = "org.jetbrains.lets-plot", module = "platf-batik-jvm")
-}
+// Headless server. KSLCore brings no lets-plot display frontend (the Batik one, whose static initializer probes
+// for a display and throws without one), so report rendering, HTML and SVG and the PNG, JPEG and TIF export through
+// lets-plot's AWT platform module, works with no display. HeadlessReportRenderingTest asserts the frontend stays off
+// the class path. Showing a plot in a window is the one thing that needs a display, and a server never does it.
 
 dependencies {
     // The REST/SSE transport over the headless service core. Ktor is isolated
@@ -35,7 +26,7 @@ dependencies {
     implementation("io.ktor:ktor-server-sse:3.6.0")
     implementation("io.ktor:ktor-server-content-negotiation:3.6.0")
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.0")
-    implementation("io.github.oshai:kotlin-logging-jvm:7.0.14")
+    implementation("io.github.oshai:kotlin-logging-jvm:8.0.7")
     runtimeOnly("ch.qos.logback:logback-classic:1.6.5")
 
     testImplementation(kotlin("test"))
@@ -54,7 +45,7 @@ application {
     // config non-deterministic; the unique `logback-ksl-rest.xml` + this arg make
     // the REST config win regardless of classpath order. Applies to the `run` task
     // and the generated start scripts (the deployed launcher).
-    // MCP SDK 0.15 brings kotlin-logging 8, which prints a startup banner to stdout unless told not to.
+    // kotlin-logging 8 prints a startup message on standard output unless this is false.
     applicationDefaultJvmArgs = listOf("-Dlogback.configurationFile=logback-ksl-rest.xml", "-Dkotlin-logging.logStartupMessage=false")
 }
 

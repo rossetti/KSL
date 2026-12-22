@@ -18,7 +18,7 @@
 
 package ksl.utilities.io.report.extensions
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import ksl.utilities.io.OutputDirectory
 import ksl.utilities.io.dbutil.AcrossRepStatTableData
 import ksl.utilities.io.dbutil.FrequencyTableData

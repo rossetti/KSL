@@ -22,7 +22,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import ksl.app.dist.catalog.FittingCatalog
 import ksl.app.dist.config.FitSpec
 import ksl.app.dist.data.DatasetImporter

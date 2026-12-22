@@ -3,6 +3,21 @@ package ksl.bundle.tools
 import kotlin.system.exitProcess
 
 /**
+ * kotlin-logging 8 prints a startup message on standard output, where kslpkg writes its own output, when the
+ * first logger is made, unless the system property `kotlin-logging.logStartupMessage` or the environment
+ * variable `KOTLIN_LOGGING_STARTUP_MESSAGE` turns it off. The suite's launcher passes the property; this covers
+ * `java -jar kslpkg.jar` and a run of this main class from a build. It runs when this file's class is loaded,
+ * before `main` and so before any logger, and leaves either setting alone when the user has made one.
+ */
+private val quietLoggingStartup: Unit = run {
+    if (System.getProperty("kotlin-logging.logStartupMessage") == null &&
+        System.getenv("KOTLIN_LOGGING_STARTUP_MESSAGE") == null
+    ) {
+        System.setProperty("kotlin-logging.logStartupMessage", "false")
+    }
+}
+
+/**
  * Entry point for the `kslpkg` CLI tool.
  *
  * Two commands: `inspect` (read-only summary of a bundle JAR) and `assemble`

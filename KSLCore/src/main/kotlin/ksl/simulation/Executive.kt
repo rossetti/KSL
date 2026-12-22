@@ -18,7 +18,7 @@
 
 package ksl.simulation
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import ksl.calendar.CalendarIfc
 import ksl.calendar.PriorityQueueEventCalendar
 import ksl.utilities.exceptions.KSLEventException

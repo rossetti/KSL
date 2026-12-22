@@ -45,8 +45,8 @@
  */
 
 plugins {
-    kotlin("multiplatform") version "2.4.20"
-    kotlin("plugin.serialization") version "2.4.20"
+    kotlin("multiplatform") version "2.4.21"
+    kotlin("plugin.serialization") version "2.4.21"
 }
 
 group = "io.github.rossetti"
@@ -156,7 +156,7 @@ kotlin {
             kotlin.setIncludes(sharedSources + ownSources)
             dependencies {
                 // The platform-agnostic artifact, NOT the `-jvm` one KSLCore declares.
-                implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+                implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
             }
         }
         val commonTest by getting {
