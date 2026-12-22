@@ -3934,7 +3934,7 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
                         fromX = fromLoc.x, fromY = fromLoc.y, toX = toLoc.x, toY = toLoc.y,
                         velocity = velocity, duration = t, arrivalTime = time + t,
                         fromZ = fromLoc.z, toZ = toLoc.z,
-                        fromLocationName = fromLoc.name, toLocationName = toLoc.name,
+                        fromLocationName = fromLoc.animationStartName, toLocationName = toLoc.name,
                         waypoints = moveWaypoints(fromLoc, toLoc),
                         spatialModelName = fromLoc.spatialModel.name,
                         fromGeo = fromLoc.geoPointOrNull(), toGeo = toLoc.geoPointOrNull()
@@ -3947,7 +3947,7 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
                 currentLocation = toLoc
                 isMoving = false
                 logger.trace { "r = ${model.currentReplicationNumber} : $time > entity_id = ${entity.id} completed move from ${fromLoc.name} to ${toLoc.name}" }
-                emitAnimation { AnimationEvent.MoveCompleted(time, entity.id, toLoc.x, toLoc.y, toLoc.z, toLoc.spatialModel.name, toLoc.geoPointOrNull()) }
+                emitAnimation { AnimationEvent.MoveCompleted(time, entity.id, toLoc.x, toLoc.y, toLoc.z, toLoc.spatialModel.name, toLoc.geoPointOrNull(), toLoc.animationName) }
             }
 
             override suspend fun move(
@@ -3983,7 +3983,7 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
                         fromX = fromLoc.x, fromY = fromLoc.y, fromZ = fromLoc.z,
                         toX = toLoc.x, toY = toLoc.y, toZ = toLoc.z,
                         velocity = velocity, duration = t, arrivalTime = time + t,
-                        fromLocationName = fromLoc.name, toLocationName = toLoc.name,
+                        fromLocationName = fromLoc.animationStartName, toLocationName = toLoc.name,
                         mode = mode,
                         carriedEntityId = if (carrying) entity.id else null,
                         carriedEntityType = if (carrying) entity.javaClass.simpleName.ifEmpty { "Entity" } else null,
@@ -4008,7 +4008,7 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
                     ?.recordMove(d, t)
                 logger.trace { "r = ${model.currentReplicationNumber} : $time > spatial element ${spatialElement.spatialName} completed move to ${toLoc.name}" }
                 if (moverCaptured) {
-                    emitAnimation { AnimationEvent.SpatialElementMoveCompleted(time, spatialElement.spatialName, toLoc.x, toLoc.y, toLoc.z, toLoc.spatialModel.name, toLoc.geoPointOrNull()) }
+                    emitAnimation { AnimationEvent.SpatialElementMoveCompleted(time, spatialElement.spatialName, toLoc.x, toLoc.y, toLoc.z, toLoc.spatialModel.name, toLoc.geoPointOrNull(), toLoc.animationName) }
                 }
             }
 
@@ -4031,7 +4031,7 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
                         fromX = currentLocation.x, fromY = currentLocation.y, toX = toLoc.x, toY = toLoc.y,
                         velocity = velocity, duration = moveDuration, arrivalTime = time + moveDuration,
                         fromZ = currentLocation.z, toZ = toLoc.z,
-                        fromLocationName = currentLocation.name, toLocationName = toLoc.name,
+                        fromLocationName = currentLocation.animationStartName, toLocationName = toLoc.name,
                         waypoints = moveWaypoints(currentLocation, toLoc),
                         spatialModelName = currentLocation.spatialModel.name,
                         fromGeo = currentLocation.geoPointOrNull(), toGeo = toLoc.geoPointOrNull()
@@ -4041,7 +4041,7 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
                 move(spatialElement, toLoc, velocity, movePriority, suspensionName)
                 isMoving = false
                 currentLocation = toLoc
-                emitAnimation { AnimationEvent.MoveCompleted(time, entity.id, toLoc.x, toLoc.y, toLoc.z, toLoc.spatialModel.name, toLoc.geoPointOrNull()) }
+                emitAnimation { AnimationEvent.MoveCompleted(time, entity.id, toLoc.x, toLoc.y, toLoc.z, toLoc.spatialModel.name, toLoc.geoPointOrNull(), toLoc.animationName) }
             }
 
             override suspend fun moveWith(
@@ -4740,7 +4740,7 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
                 ) ?: true
                 if (captured && !executive.isEnded) {
                     val at = moved.currentLocation
-                    emitAnimation { AnimationEvent.SpatialElementMoveCompleted(time, moved.spatialName, at.x, at.y, at.z, at.spatialModel.name, at.geoPointOrNull()) }
+                    emitAnimation { AnimationEvent.SpatialElementMoveCompleted(time, moved.spatialName, at.x, at.y, at.z, at.spatialModel.name, at.geoPointOrNull(), at.animationName) }
                 }
                 if (moved is ksl.modeling.spatial.MovableResource) {
                     moved.isMovingEmpty = false

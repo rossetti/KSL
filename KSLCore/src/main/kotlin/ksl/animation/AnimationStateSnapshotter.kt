@@ -20,7 +20,9 @@ package ksl.animation
 
 import ksl.modeling.fleet.FleetSystem
 import ksl.modeling.guidedpath.GuidedPathSpace
+import ksl.modeling.spatial.LocationIfc
 import ksl.modeling.spatial.MovableResource
+import ksl.modeling.spatial.animationName
 import ksl.modeling.agent.AgentModel
 import ksl.modeling.agent.ContinuousProjection
 import ksl.modeling.agent.ContinuousVolume
@@ -32,6 +34,7 @@ import ksl.modeling.entity.Conveyor
 import ksl.modeling.entity.ProcessModel
 import ksl.modeling.entity.Resource
 import ksl.modeling.queue.Queue
+import ksl.animation.emitters.agent.flowFieldEvents
 import ksl.animation.emitters.station.SResourceAnimationEmitter
 import ksl.modeling.station.SResource
 import ksl.modeling.variable.Counter
@@ -70,7 +73,8 @@ import ksl.simulation.ModelElement
  *     belt at its front cell (placing each conveyed entity).
  *  6. Per captured [AgentModel]: [AnimationEvent.SpaceDefined] per projection, then per agent
  *     [AnimationEvent.AgentRegistered] and [AnimationEvent.AgentStateEntered] (current statechart state),
- *     then [AnimationEvent.AgentPositionChanged] for each placed agent.
+ *     then [AnimationEvent.AgentPositionChanged] for each placed agent, then, when the flow-field overlay
+ *     is on, [AnimationEvent.FlowFieldDefined] for each attached flow field.
  *  7. Per captured [Response]/[Counter]: [AnimationEvent.ResponseObserved] (current value/statistics).
  *  Also, per guide path space: its definition, each transporter's position, state and loads, and every
  *  reserved or held closure; per captured fleet: each vehicle's state and open assignment; and each captured
@@ -78,9 +82,10 @@ import ksl.simulation.ModelElement
  *  drops.
  *  8. Residual entity placement (the **position-resolution order**): any live entity *not* already placed
  *     by a queue (step 4), an allocation (step 2), or a conveyor (step 5) is given a *rest* placement via
- *     [AnimationEvent.MoveCompleted] at its `currentLocation`, but only when that location is Cartesian
- *     (finite `x`/`y`) or has a latitude and longitude (a great-circle location); coordinate-free models (e.g. `DistancesModel`, whose coordinates are `NaN`) leave
- *     the entity registered-but-unplaced rather than emit a meaningless `NaN` position.
+ *     [AnimationEvent.MoveCompleted] at its `currentLocation`, naming the location: with its coordinates when
+ *     they are finite, with its latitude and longitude on a great-circle model, and with NaN coordinates on a
+ *     model without coordinates (e.g. `DistancesModel`), where a player places it by name. A point part way
+ *     along a leg has no name, so without coordinates it is left unplaced.
  *
  * **Semantics / limitation.** The opening frame is a **static rest snapshot**. An entity that was
  * mid-*move* when the window opened is suspended and falls to step 8, so it is shown *at rest at its
@@ -91,12 +96,14 @@ import ksl.simulation.ModelElement
  * @param captureSpec the same spec that gates the live emitters, so the keyframe captures the same elements
  * @param keyframeTime the simulated time at which to emit the opening frame (a capture window's `startTime`)
  * @param name an optional model-element name
+ * @param overlays the overlay settings of the capture; the keyframe restates flow fields when that overlay is on
  */
-class AnimationStateSnapshotter(
+class AnimationStateSnapshotter @JvmOverloads constructor(
     parent: ModelElement,
     private val captureSpec: CaptureSpec,
     private val keyframeTime: Double,
-    name: String? = null
+    name: String? = null,
+    private val overlays: OverlaySpec = OverlaySpec.OFF
 ) : ModelElement(parent, name) {
 
     private val keyframeAction = EventActionIfc<Nothing> { emitKeyframe() }
@@ -147,8 +154,8 @@ class AnimationStateSnapshotter(
                     if (!captureSpec.captures(elementKindOf(element) ?: ElementKind.RESOURCE, element.name)) continue
                     if (element is MovableResource) {
                         val loc = element.currentLocation
-                        if (loc.x.isFinite() && loc.y.isFinite() || loc.geoPointOrNull() != null) {
-                            sink.emit(AnimationEvent.SpatialElementMoveCompleted(now, element.spatialName, loc.x, loc.y, loc.z, loc.spatialModel.name, loc.geoPointOrNull()))
+                        if (isPlaceable(loc)) {
+                            sink.emit(AnimationEvent.SpatialElementMoveCompleted(now, element.spatialName, loc.x, loc.y, loc.z, loc.spatialModel.name, loc.geoPointOrNull(), loc.animationName))
                         }
                     }
                     sink.emit(
@@ -222,6 +229,8 @@ class AnimationStateSnapshotter(
                             else -> {}
                         }
                     }
+                    // (d) The attached flow fields, 2D and 3D, when the flow-field overlay is on.
+                    if (overlays.flowField) for (event in element.flowFieldEvents(now)) sink.emit(event)
                 }
             }
         }
@@ -247,11 +256,18 @@ class AnimationStateSnapshotter(
         for (entity in liveEntities) {
             if (entity.id in placedIds) continue
             val loc = entity.currentLocation
-            if (loc.x.isFinite() && loc.y.isFinite() || loc.geoPointOrNull() != null) {
-                sink.emit(AnimationEvent.MoveCompleted(now, entity.id, loc.x, loc.y, loc.z, loc.spatialModel.name, loc.geoPointOrNull()))
+            if (isPlaceable(loc)) {
+                sink.emit(AnimationEvent.MoveCompleted(now, entity.id, loc.x, loc.y, loc.z, loc.spatialModel.name, loc.geoPointOrNull(), loc.animationName))
             }
         }
     }
+
+    /**
+     * Whether a rest at [loc] can be drawn: it has finite coordinates, a latitude and longitude, or a name a
+     * layout can place (a location of a model without coordinates, written with NaN coordinates).
+     */
+    private fun isPlaceable(loc: LocationIfc): Boolean =
+        loc.x.isFinite() && loc.y.isFinite() || loc.geoPointOrNull() != null || loc.animationName != null
 
     /** Emits a projection's spatial backdrop as a [AnimationEvent.SpaceDefined] (mirrors the coordinator's). */
     private fun emitSpace(sink: AnimationSink, p: Projection<*>, now: Double) {

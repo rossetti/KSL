@@ -325,7 +325,8 @@ class InterpolatedMovement @JvmOverloads constructor(
         if (!sink.isActive || !moverCaptured(mover)) return
         sink.emit(
             ksl.animation.AnimationEvent.SpatialElementMoveCompleted(
-                time, mover.spatialName, at.x, at.y, at.z, at.spatialModel.name, at.geoPointOrNull()
+                time, mover.spatialName, at.x, at.y, at.z, at.spatialModel.name, at.geoPointOrNull(),
+                toLocationName = at.animationName
             )
         )
     }
@@ -367,7 +368,10 @@ class InterpolatedMovement @JvmOverloads constructor(
         myDistanceTravelled += covered
         myOperatingTime += time - stepStartedAt
         val fraction = (travelledOnLeg / legLength).coerceIn(0.0, 1.0)
-        path.positionAlong(from, to, fraction)?.let { path.placeAt(it) }
+        path.positionAlong(from, to, fraction)?.let {
+            markPartWay(it, from, to)
+            path.placeAt(it)
+        }
         plannedStep = 0.0
         stepStartedAt = Double.NaN
     }
@@ -383,7 +387,10 @@ class InterpolatedMovement @JvmOverloads constructor(
         myOperatingTime += plannedStep / stepVelocity
         val fraction = (travelledOnLeg / legLength).coerceIn(0.0, 1.0)
         val next = if (fraction >= 1.0 - 1e-12) planned else path.positionAlong(from, planned, fraction)
-        if (next != null) path.placeAt(next)
+        if (next != null) {
+            markPartWay(next, from, planned)
+            path.placeAt(next)
+        }
         // Asked here, at the step boundary, and before the next step is planned: a vehicle told it
         // may not go on stops where this step left it.
         if (continuationGate?.invoke() == false) {

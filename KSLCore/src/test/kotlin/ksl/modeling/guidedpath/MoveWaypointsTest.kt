@@ -174,7 +174,10 @@ class MoveWaypointsTest {
         assertEquals(1, definitions.size)
         assertEquals("L", definitions.single().name)
         assertEquals("WORLD", definitions.single().units)
-        assertTrue(walkerEvents.none { it is AnimationEvent.GuidedPathDefined })
+        // and, being used by no guide-path space, it is a guide path of its own, with no space name
+        val path = walkerEvents.filterIsInstance<AnimationEvent.GuidedPathDefined>().single()
+        assertEquals("L", path.networkName)
+        assertEquals(null, path.spaceName)
     }
 
     @Test

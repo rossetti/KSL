@@ -313,5 +313,20 @@ suspend fun <A : AgentLike> KSLProcessBuilder.runDynamicsAll(
     }
 }
 
-/** A type-erased per-agent velocity/force sample for the G10 overlay; NaN components are uncaptured. */
-data class AgentVectorSample(val name: String, val vx: Double, val vy: Double, val fx: Double, val fy: Double)
+/**
+ * A type-erased per-agent velocity/force sample for the velocity and force overlay; NaN components are uncaptured. A 2D
+ * sample leaves [vz] and [fz] NaN; a 3D one fills them.
+ */
+data class AgentVectorSample(
+    val name: String,
+    val vx: Double,
+    val vy: Double,
+    val fx: Double,
+    val fy: Double,
+    val vz: Double = Double.NaN,
+    val fz: Double = Double.NaN
+) {
+    /** A 2D sample, with [vz] and [fz] NaN. */
+    constructor(name: String, vx: Double, vy: Double, fx: Double, fy: Double) :
+        this(name, vx, vy, fx, fy, Double.NaN, Double.NaN)
+}

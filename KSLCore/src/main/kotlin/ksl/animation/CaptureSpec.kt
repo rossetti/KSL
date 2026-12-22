@@ -32,8 +32,9 @@ enum class CaptureMode { ALL, SELECTED }
  * enumerate. Shared vocabulary between the capture configuration ([CaptureSpec]) and the renderer's
  * element bindings, so selection and layout key off one identifier space. (`SPACE` is an agent
  * projection's spatial space; station resources are reported as `RESOURCE`.) `GUIDED_PATH` is a
- * guide path space (named by the space element, which is unique), `GUIDED_TRANSPORTER` a transporter
- * on one, and `FLEET` a fleet system, whose assignments are its own events.
+ * guide path, named by its guide-path space (an element, so the name is unique) or, for a network no
+ * space uses, by the network's own name; `GUIDED_TRANSPORTER` is a transporter on one, and `FLEET` a
+ * fleet system, whose assignments are its own events.
  */
 enum class ElementKind {
     QUEUE, RESOURCE, RESPONSE, COUNTER, STATION, NETWORK, AGENT, CONVEYOR, MOVABLE_RESOURCE, SPACE,

@@ -73,7 +73,7 @@ import ksl.utilities.random.rvariable.ExponentialRV
  *  |---|---|---|
  *  | `Voxel` + `Point3D` | 6.1 | airspace coordinates |
  *  | `ContinuousVolume<AgentLike>` | 6.2 | continuous drone positions |
- *  | `VoxelProjection` | 6.3 | tracks which voxel each drone is "in" |
+ *  | `Context.attachGeometry` with the `VoxelGraph` | animation | the no-fly zones, with their heights, in the trace |
  *  | `VoxelGraph` + `shortestPath` + `VoxelHeuristics.OCTILE` | 6.3 | route planning around no-fly zones |
  *  | `travelThrough3D` | 6.4 | continuous-time motion along the planned path |
  *  | `AgentMessage` / mailbox | 1a | order dispatch |
@@ -218,9 +218,9 @@ class DroneDeliveryExample(parent: ModelElement, name: String? = null) :
     )
 
     init {
-        // Flatten the 3D no-fly voxels to a 2D footprint so the obstacles can be drawn in the 2D animation
-        // (reuses the grid-obstacle overlay); runs after the no-fly zones are blocked above.
-        sky.attachGeometry(space, airspace.toFlattenedGridGraph())
+        // Attach the airspace so the animation knows the no-fly voxels: a 3D player draws them with their
+        // heights, and a 2D player draws their footprints. Runs after the no-fly zones are blocked above.
+        sky.attachGeometry(space, airspace)
     }
 
     // ── Depot and delivery points ──────────────────────────────────────────
@@ -235,7 +235,7 @@ class DroneDeliveryExample(parent: ModelElement, name: String? = null) :
 
     init {
         // Name the depot and drop-off points so the animation surfaces and auto-places them (G1) — no
-        // hand-authored layout. Positions are the voxel centers, flattened to x–y; extraction-only.
+        // hand-authored layout. Positions are the voxel centers, with their heights; extraction-only.
         sky.location("Depot", voxelCenter(depot))
         deliveryPoints.forEachIndexed { i, v -> sky.location("Drop ${i + 1}", voxelCenter(v)) }
     }
@@ -298,7 +298,7 @@ class DroneDeliveryExample(parent: ModelElement, name: String? = null) :
             // Flash a transient highlight at the drop-off while unloading (G-animated overlay; a no-op unless
             // marker-pulse capture is enabled). Holds for the unload duration so the ring fades as the drone waits.
             val drop = voxelCenter(order.deliveryVoxel)
-            reportMarkerPulse(drop.x, drop.y, holdTime = unloadTime, label = "delivered", colorHex = "#2ca02c")
+            reportMarkerPulse(drop, holdTime = unloadTime, label = "delivered", colorHex = "#2ca02c")
             delay(unloadTime)
             // Back to depot.
             flyTo(depot)

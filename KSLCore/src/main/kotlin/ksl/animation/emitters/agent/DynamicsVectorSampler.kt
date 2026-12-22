@@ -56,7 +56,7 @@ class DynamicsVectorSampler(
                     for (dyn in ctx.dynamicsLinks) {
                         for (s in dyn.overlaySample(overlays.velocities, overlays.forces)) {
                             if (subset.isEmpty() || s.name in subset) {
-                                sink.emit(AnimationEvent.AgentVectorSampled(time, s.name, dyn.space.name, s.vx, s.vy, s.fx, s.fy))
+                                sink.emit(AnimationEvent.AgentVectorSampled(time, s.name, dyn.space.name, s.vx, s.vy, s.fx, s.fy, s.vz, s.fz))
                             }
                         }
                     }
@@ -65,7 +65,7 @@ class DynamicsVectorSampler(
                     for (dyn in ctx.dynamics3DLinks) {
                         for (s in dyn.overlaySample(overlays.velocities, overlays.forces)) {
                             if (subset.isEmpty() || s.name in subset) {
-                                sink.emit(AnimationEvent.AgentVectorSampled(time, s.name, dyn.space.name, s.vx, s.vy, s.fx, s.fy))
+                                sink.emit(AnimationEvent.AgentVectorSampled(time, s.name, dyn.space.name, s.vx, s.vy, s.fx, s.fy, s.vz, s.fz))
                             }
                         }
                     }

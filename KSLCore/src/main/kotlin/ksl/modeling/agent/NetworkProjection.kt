@@ -214,7 +214,7 @@ class NetworkProjection<A : AgentLike> @JvmOverloads constructor(
         val nodes = members.map { a -> ksl.animation.NetworkNodeDef(a.name, pos.getValue(a).first, pos.getValue(a).second) }
         val edgeDefs = edges().map { e -> ksl.animation.NetworkEdgeDef(e.from.name, e.to.name, e.weight) }
         // A network projection has no positions of its own: these are a proposal an application may redo.
-        sink.emit(AnimationEvent.NetworkDefined(time, name, nodes, edgeDefs, positionsProposed = true))
+        sink.emit(AnimationEvent.NetworkDefined(time, name, nodes, edgeDefs, positionsProposed = true, directed = directed))
         for (a in members) {
             val (x, y) = pos.getValue(a)
             sink.emit(AnimationEvent.AgentPositionChanged(time, a.name, name, x, y))

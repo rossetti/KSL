@@ -998,6 +998,16 @@ An entity's own `moveTo` over a guide-path network records the intersections
 it passes through (`waypoints` on `MoveStarted`), so it is drawn along the
 path it travels, not in a straight line between its ends.
 
+A network that no guide-path space uses, such as one set as a process
+model's `spatialModel` so its entities walk on it, is still a guide path in
+the trace: it is written as a `GuidedPathDefined` with no `spaceName` and no
+transporters, and the capture selection and the layout name it by the
+network's own name. That name must differ from every guide-path space's name
+and from every other such network's. A clashing network is left out of the
+model's animation inventory, an animation capture of the model is refused, and
+a layout check reports the clash; `AnimationInventory.guidedPathKeyConflicts`
+lists any. The model itself still runs.
+
 Every guided event names the owning space (`spaceName`), which is unique
 even when two networks share a name. `GuidedPathDefined` also carries each
 link's length, each intersection's station aliases, and each transporter's
