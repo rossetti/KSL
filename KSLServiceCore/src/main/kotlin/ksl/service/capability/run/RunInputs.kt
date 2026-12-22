@@ -27,6 +27,7 @@ import ksl.controls.JsonControlData
 import ksl.controls.ModelControlsExport
 import ksl.controls.StringControlData
 import ksl.simulation.ModelDescriptor
+import ksl.simulation.ModelInputKind
 import ksl.utilities.random.rvariable.parameters.RVParameterSetter
 
 /**
@@ -62,7 +63,8 @@ object RunInputs {
      * Routes `inputs` (each value kept as a [JsonElement] so its kind survives) to
      * numeric / string / JSON control overrides and RV-parameter overrides against
      * `descriptor`. Throws `IllegalArgumentException` on an unknown key, or on a value
-     * whose kind is wrong for its control family (e.g. a non-numeric numeric control).
+     * whose kind is wrong for its control family (e.g. a non-numeric numeric control), or on
+     * an array parameter, which a run cannot set.
      */
     fun bind(descriptor: ModelDescriptor, inputs: Map<String, JsonElement>): Bound {
         if (inputs.isEmpty()) {
@@ -77,6 +79,8 @@ object RunInputs {
         val rvByKey = descriptor.rvParameterData.associateBy {
             "${it.rvName}${RVParameterSetter.rvParamConCatChar}${it.paramName}"
         }
+        val arrayKeys = descriptor.inputs.orEmpty()
+            .filter { it.kind == ModelInputKind.DOUBLE_ARRAY_PARAMETER }.map { it.key }.toSet()
 
         val numericControls = mutableListOf<ControlData>()
         val stringControls = mutableListOf<StringControlData>()
@@ -92,6 +96,9 @@ object RunInputs {
                 string != null -> stringControls.add(string.copy(value = stringValue(value)))
                 jsonControl != null -> jsonControls.add(jsonControl.copy(jsonValue = jsonText(value)))
                 rv != null -> rvOverrides.add(RVParameterOverride(rv.rvName, rv.paramName, numericValue(key, value)))
+                key in arrayKeys -> throw IllegalArgumentException(
+                    "input '$key' is an array parameter (a list of values), which a run cannot set",
+                )
                 else -> throw IllegalArgumentException(
                     "unknown input '$key'; valid inputs are " +
                         (numericByKey.keys + stringByKey.keys + jsonByKey.keys + rvByKey.keys).sorted(),

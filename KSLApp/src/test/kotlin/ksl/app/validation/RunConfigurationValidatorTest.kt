@@ -12,6 +12,9 @@ import ksl.simulation.MapModelProvider
 import ksl.simulation.Model
 import ksl.simulation.ModelBuilderIfc
 import ksl.simulation.ModelProviderIfc
+import ksl.modeling.variable.RandomVariable
+import ksl.utilities.random.rvariable.DEmpiricalRV
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -197,6 +200,39 @@ class RunConfigurationValidatorTest {
         assertFalse(result.isValid)
         assertTrue(
             result.hasError("scenarios[0].rvOverrides[0].rvName", "RV_NAME_UNKNOWN"),
+            "errors: ${result.errors.map { it.path to it.code }}"
+        )
+    }
+
+    @Test
+    @DisplayName("A single value aimed at an array parameter is an error, not a run that fails later")
+    fun scalarOverrideOnArrayParameterIsAnError() {
+        val provider = MapModelProvider(
+            "ArrayModel",
+            object : ModelBuilderIfc {
+                override fun build(
+                    modelConfiguration: Map<String, String>?,
+                    experimentRunParameters: ExperimentRunParametersIfc?
+                ): Model {
+                    val model = Model("ArrayModel", autoCSVReports = false)
+                    RandomVariable(model, DEmpiricalRV(doubleArrayOf(1.0, 2.0), doubleArrayOf(0.5, 1.0), 1), "Sizes")
+                    return model
+                }
+            }
+        )
+        val config = RunConfiguration(
+            scenarios = listOf(
+                ScenarioSpec(
+                    name = "Arrays",
+                    modelReference = ModelReference.ByProviderId("ArrayModel"),
+                    rvOverrides = listOf(RVParameterOverride("Sizes", "values", 3.0))
+                )
+            )
+        )
+        val result = RunConfigurationValidator.validateForRun(config, provider)
+        assertFalse(result.isValid)
+        assertTrue(
+            result.hasError("scenarios[0].rvOverrides[0].paramName", "RV_PARAMETER_IS_ARRAY"),
             "errors: ${result.errors.map { it.path to it.code }}"
         )
     }
