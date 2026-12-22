@@ -23,6 +23,10 @@ import javax.sql.DataSource
  * the same name will be deleted and an empty database will be constructed.
  * @return an embedded Derby database
  */
+@Deprecated(
+    "Derby is retired and will be removed in the next release; use H2Db",
+    ReplaceWith("H2Db", "ksl.utilities.io.dbutil.H2Db")
+)
 @Suppress("LeakingThis")
 open class DerbyDb @JvmOverloads constructor(
     dbName: String,

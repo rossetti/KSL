@@ -2,7 +2,6 @@ package ksl.examples.general.utilities.fitting
 
 import ksl.utilities.io.KSL
 import ksl.utilities.io.dbutil.DbTableData
-import ksl.utilities.io.dbutil.DerbyDb
 import ksl.utilities.io.dbutil.SQLiteDb
 import ksl.utilities.random.rvariable.ParameterizedRV
 import ksl.utilities.random.rvariable.RVParametersTypeIfc

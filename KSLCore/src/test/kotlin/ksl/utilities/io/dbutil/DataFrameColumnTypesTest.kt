@@ -40,21 +40,23 @@ class DataFrameColumnTypesTest {
     private fun readTable(): AnyFrame {
         val dir = Files.createTempDirectory("ksl_frame_types")
         try {
-            val db = DerbyDb.createDatabase("frames", dir)
+            val db = H2Db.createDatabase("frames", dir)
             assertTrue(db.executeCommand(
                 "CREATE TABLE T (CDEC DECIMAL(10,4), CDBL DOUBLE, CRL REAL, CINT INTEGER, CBIG BIGINT, " +
-                        "CSML SMALLINT, CTS TIMESTAMP, CDT DATE, CTM TIME, CSTR VARCHAR(10), CBIN VARCHAR(4) FOR BIT DATA, " +
+                        "CSML SMALLINT, CTS TIMESTAMP, CDT DATE, CTM TIME, CSTR VARCHAR(10), CBIN VARBINARY(4), " +
                         "CBOOL BOOLEAN, CCLB CLOB)"
             ), "create the table")
             assertTrue(db.executeCommand(
-                "INSERT INTO T VALUES (0.6241, 1.5, 2.5, 3, 4, 5, TIMESTAMP('2026-10-14 12:00:00'), " +
-                        "DATE('2026-10-14'), TIME('12:00:00'), 'a', X'CAFE', TRUE, 'text')"
+                "INSERT INTO T VALUES (0.6241, 1.5, 2.5, 3, 4, 5, TIMESTAMP '2026-10-14 12:00:00', " +
+                        "DATE '2026-10-14', TIME '12:00:00', 'a', X'CAFE', TRUE, 'text')"
             ), "insert the values")
             assertTrue(db.executeCommand(
                 "INSERT INTO T VALUES (NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)"
             ), "insert the nulls")
-            val rs = assertNotNull(db.fetchOpenResultSet("SELECT * FROM T ORDER BY CINT"))
-            return rs.use { DatabaseIfc.toDataFrame(it) }
+            val rs = assertNotNull(db.fetchOpenResultSet("SELECT * FROM T ORDER BY CINT NULLS LAST"))
+            val frame = rs.use { DatabaseIfc.toDataFrame(it) }
+            db.close()
+            return frame
         } finally {
             dir.toFile().deleteRecursively()
         }

@@ -35,7 +35,7 @@ import kotlin.test.assertTrue
  * The central guarantee is that creation no longer depends on the working
  * directory being writable or on the static script-copy bootstrap succeeding —
  * the failure mode that broke the packaged headless server ("The script file
- * does not exist"). These tests build real SQLite and Derby databases and assert
+ * does not exist"). These tests build real SQLite and H2 databases and assert
  * the full KSL schema is present, that string- and file-based SQL parsing are
  * equivalent (so the switch is behavior-preserving), and that creation succeeds
  * even when the legacy script file is absent.
@@ -62,13 +62,15 @@ class KSLDatabaseSchemaCreationTest {
     }
 
     @Test
-    @DisplayName("Embedded Derby creation builds the full KSL schema from the classpath resource")
-    fun derbyCreationProducesFullSchema() {
-        val tempDir = Files.createTempDirectory("ksl_derby_schema_test")
-        val derbyDb = KSLDatabase.createEmbeddedDerbyKSLDatabase("derby_schema_test", tempDir)
-        val kslDb = KSLDatabase(derbyDb)
-        assertTrue(kslDb.configured, "a freshly created Derby KSLDatabase must report the full table schema")
+    @DisplayName("H2 creation builds the full KSL schema from the classpath resource")
+    fun h2CreationProducesFullSchema() {
+        val tempDir = Files.createTempDirectory("ksl_h2_schema_test")
+        val kslDb = KSLDatabase.createH2KSLDatabase("h2_schema_test", tempDir)
+        assertTrue(kslDb.configured, "a freshly created H2 KSLDatabase must report the full table schema")
         assertTrue(kslDb.experimentNames.isEmpty(), "a fresh database must have no experiments")
+        assertEquals(0, kslDb.acrossReplicationViewStatistics.rowsCount(), "the views exist and are empty")
+        kslDb.close()
+        tempDir.toFile().deleteRecursively()
     }
 
     @Test
@@ -101,7 +103,7 @@ class KSLDatabaseSchemaCreationTest {
         )
         assertNotNull(
             loader.getResourceAsStream("KSL_Db.sql"),
-            "KSL_Db.sql must be on the classpath for Derby/Postgres creation",
+            "KSL_Db.sql must be on the classpath for H2, Derby and PostgreSQL creation",
         )
         assertNull(
             loader.getResourceAsStream("KSL_DoesNotExist.sql"),

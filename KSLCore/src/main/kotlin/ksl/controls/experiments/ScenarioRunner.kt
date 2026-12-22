@@ -22,7 +22,9 @@ import java.nio.file.Path
  *  is used as the name of the database
  *  @param scenarioList a list of scenarios to execute
  *  @param kslDb optional KSLDatabase that persists the results from the scenarios;
- *  when null, no database is opened or written and results remain in-memory only
+ *  when null, no database is opened or written and results remain in-memory only. By default, a new SQLite file
+ *  named for the runner; pass `KSLDatabase.createInMemoryKSLDatabase()` to keep a queryable results database in
+ *  memory, and close it when done.
  */
 class ScenarioRunner @JvmOverloads constructor(
     name: String,

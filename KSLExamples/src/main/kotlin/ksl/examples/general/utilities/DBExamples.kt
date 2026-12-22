@@ -11,7 +11,6 @@ import org.jetbrains.kotlinx.dataframe.api.schema
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.util.*
-import javax.sql.DataSource
 
 /**
  * The purpose of this class is to provide a series of examples that utilize some functionality within
@@ -22,7 +21,7 @@ fun main() {
 
 //    DBExamples.createKSLDatabases()
 
-//    DBExamples.createDerbyDatabase("TestDerby")
+//    DBExamples.createH2Database("TestH2")
     DBExamples.testKSLDatabase()
 
 //    DBExamples.exampleExcelDbImport()
@@ -33,15 +32,13 @@ object DBExamples {
     var pathToDbExamples: Path = pathToWorkingDir.resolve("dbExamples")
 
     /**
-     *  Creates an empty embedded Derby database called [dbName]
+     *  Creates an empty H2 database called [dbName]
      *  in the kslOutput/dbDir
      */
-    fun createDerbyDatabase(dbName: String){
-        val ds = DerbyDb.createDataSource(dbName, create = true)
-        val db = Database(ds, dbName)
-  //      db.defaultSchemaName = "APP"
+    fun createH2Database(dbName: String){
+        val db = H2Db.createDatabase(dbName)
 
-        val list = db.tableNames("APP")
+        val list = db.tableNames("PUBLIC")
         println(list.toString())
 
         println(db)
@@ -64,9 +61,7 @@ object DBExamples {
 
         // this creates and attaches a KSLDatabase
 //        val sdb = KSLDatabase.createSQLiteKSLDatabase("TestSQLiteKSLDb")
-        val sdb = KSLDatabase.createEmbeddedDerbyKSLDatabase("TestDerbyKSLDb", model.outputDirectory.dbDir)
-//        val sdb = KSLDatabase.createPostgreSQLKSLDatabase(dbName = "postgres")
-        val kdb = KSLDatabase(sdb)
+        val kdb = KSLDatabase.createH2KSLDatabase("TestH2KSLDb", model.outputDirectory.dbDir)
         KSLDatabaseObserver(model, kdb)
         // this also creates and attached another KSLDatabase, using the defaults
         val adb = KSLDatabaseObserver(model)
@@ -77,7 +72,7 @@ object DBExamples {
 //        println("Exporting from sqlite to Excel")
 //        adb.db.exportToExcel()
 
-        sdb.writeAllTablesAsMarkdown()
+        kdb.writeAllTablesAsMarkdown()
 
         println()
         val df = kdb.withinRepViewStatistics
@@ -93,31 +88,32 @@ object DBExamples {
         val observations = kdb.withinReplicationObservationsFor("Experiment_1", "# in System")
         println(observations.toList())
 
-        val rs = sdb.selectAllIntoOpenResultSet("ACROSS_REP_STAT")
-        if (rs != null) {
-            val r = DatabaseIfc.toDataFrame(rs)
-            println(r)
-        }
+        println(kdb.acrossReplicationStatistics)
 
         println("Exporting from db to csv")
-        sdb.exportAllTablesAsCSV()
+        kdb.exportAllTablesAsCSV()
         println("Exporting from db to Excel")
-        sdb.exportToExcel()
+        kdb.exportToExcel()
 
         println("Done!")
     }
 
     /**
-     *  Illustrates the creation of a blank KSLDatabase based on SQLite and Derby
+     *  Illustrates the creation of a blank KSLDatabase based on SQLite, on an H2 file and in memory
      */
     fun createKSLDatabases() {
         val sdb = KSLDatabase.createSQLiteKSLDatabase("TestSQLiteKSLDb")
         println("created SQLite based KSLDatabase")
         println(sdb)
         println()
-        val ddb = KSLDatabase.createEmbeddedDerbyKSLDatabase("TestDerbyKSLDb")
-        println("created Derby based KSLDatabase")
-        println(ddb)
+        val hdb = KSLDatabase.createH2KSLDatabase("TestH2KSLDb")
+        println("created H2 based KSLDatabase")
+        println(hdb)
+        println()
+        val mdb = KSLDatabase.createInMemoryKSLDatabase("TestInMemory")
+        println("created in-memory KSLDatabase")
+        println(mdb)
+        mdb.close()
         println()
     }
 
@@ -126,15 +122,9 @@ object DBExamples {
      * operations on the database
      */
     fun createDbViaCreationScript() {
-        // This is an embedded Derby database which resides on the disk
-        // Derby holds the database (its files) in a directory.
-        // This is the full path to where the database will be held.
-        // Define the path to the database.
-        val pathToDb = pathToDbExamples.resolve("SP_Example_Db")
-        // Specify the path as a datasource with true indicating that new database will be created (even if old exists)
-        val dataSource: DataSource = DerbyDb.createDataSource(pathToDb = pathToDb, create = true)
-        // Now, make the database from the data source
-        val db = Database(dataSource, "SP_Example_Db")
+        // This is an H2 database which resides on the disk, in the file SP_Example_Db.mv.db.
+        // A new database is created, replacing any earlier one of the same name.
+        val db = H2Db.createDatabase("SP_Example_Db", pathToDbExamples)
         // We have only established the database, but there isn't anything in it.
         // Specify the path to the full SQL script file that will create the database structure and fill it.
         val script = pathToDbExamples.resolve("SPDatabase_FullCreate.sql")
@@ -145,7 +135,7 @@ object DBExamples {
         // You can even print out the script commands
         task.creationScriptCommands.forEach(::println)
         // Perform a simple select * command on the table SP
-        db.printAllTablesAsText("APP")
+        db.printAllTablesAsText("PUBLIC")
     }
 
     /** Shows how to make a SP database from scripts and then writes the database to an Excel workbook
@@ -155,7 +145,7 @@ object DBExamples {
     fun exampleDbToExcelExport() {
         val dbName = "SP_To_Excel"
         // make the database
-        val db: DatabaseIfc = DerbyDb.createDatabase(dbName, pathToDbExamples)
+        val db: DatabaseIfc = H2Db.createDatabase(dbName, pathToDbExamples)
         // build the creation task
         val tables = pathToDbExamples.resolve("SPDatabase_Tables.sql")
         val inserts = pathToDbExamples.resolve("SPDatabase_Insert.sql")
@@ -165,8 +155,8 @@ object DBExamples {
             .withConstraints(alters)
             .execute()
         println(task)
-        db.printAllTablesAsText("APP")
-        db.exportToExcel("APP", "${dbName}_${Clock.System.now()}", pathToDbExamples)
+        db.printAllTablesAsText("PUBLIC")
+        db.exportToExcel("PUBLIC", "${dbName}_${Clock.System.now()}", pathToDbExamples)
     }
 
     /** Shows how to create the SP database by importing from an Excel workbook
@@ -176,7 +166,7 @@ object DBExamples {
     fun exampleExcelDbImport() {
         val dbName = "SP_From_Excel"
         // make the database
-        val db: DatabaseIfc = DerbyDb.createDatabase(dbName, pathToDbExamples)
+        val db: DatabaseIfc = H2Db.createDatabase(dbName, pathToDbExamples)
 
         // builder the creation task
         val tables = pathToDbExamples.resolve("SPDatabase_Tables.sql")
@@ -187,7 +177,7 @@ object DBExamples {
             .withExcelData(wbPath, listOf("S", "P", "SP"))
             .withConstraints(alters)
             .execute()
-        db.printAllTablesAsText("APP")
+        db.printAllTablesAsText("PUBLIC")
     }
 
     /**
@@ -197,22 +187,16 @@ object DBExamples {
      * @return the created database
      */
     fun exampleSPCreationFromFullScript(): DatabaseIfc {
-        // This is an embedded Derby database which resides on the disk
-        // Derby holds the database (its files) in a directory.
-        // This is the full path to where the database will be held.
-        // Define the path to the database.
-        val pathToDb = pathToDbExamples.resolve("SP_FullCreate_Db")
-        // Specify the path as a datasource with true indicating that new database will be created (even if old exists)
-        val dataSource: DataSource = DerbyDb.createDataSource(pathToDb, create = true)
-        // Now, make the database from the data source
-        val db = Database(dataSource, "SP_FullCreate_Db")
+        // This is an H2 database which resides on the disk, in the file SP_FullCreate_Db.mv.db.
+        // A new database is created, replacing any earlier one of the same name.
+        val db = H2Db.createDatabase("SP_FullCreate_Db", pathToDbExamples)
         // We have only established the database, but there isn't anything in it.
         // Specify the path to the full SQL script file that will create the database structure and fill it.
         val script = pathToDbExamples.resolve("SPDatabase_FullCreate.sql")
         // Create a database creation execution task and execute it.
         val task: DbCreateTask = db.create().withCreationScript(script).execute()
         // Perform a simple select * command on the table SP
-        db.printTableAsText(tableName = "SP", schemaName = "APP")
+        db.printTableAsText(tableName = "SP", schemaName = "PUBLIC")
         return db
     }
 }

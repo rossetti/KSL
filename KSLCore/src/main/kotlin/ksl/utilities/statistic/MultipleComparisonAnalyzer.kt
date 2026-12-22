@@ -1599,10 +1599,49 @@ class MultipleComparisonAnalyzer(
         context: String? = this.name,
         subject: String? = null
     ): DatabaseIfc {
-        val db = Database.createSimpleDb(setOf(
-            MCBResultData(), MCBIntervalData(),
-            MCBScreeningIntervalData(), StatisticDataDb(), ObservationDataDb()
-        ), dbName, dir, deleteIfExists)
+        val db = Database.createSimpleDb(resultTables(), dbName, dir, deleteIfExists)
+        fillResultsDatabase(db, confidenceLevel, delta, probCS, context, subject)
+        return db
+    }
+
+    /**
+     *  Returns the results as an H2 database in memory, holding the same tables as [resultsAsDatabase].
+     *  The database lives until its `close()`; its `saveToFile` keeps it in an H2 file.
+     *  @param dbName the label of the database
+     */
+    @Suppress("unused")
+    @JvmOverloads
+    fun resultsAsInMemoryDatabase(
+        dbName: String,
+        confidenceLevel: Double = defaultLevel,
+        delta: Double = defaultIndifferenceZone,
+        probCS: Double = defaultLevel,
+        context: String? = this.name,
+        subject: String? = null
+    ): Database {
+        val db = Database.createInMemorySimpleDb(resultTables(), dbName)
+        try {
+            fillResultsDatabase(db, confidenceLevel, delta, probCS, context, subject)
+        } catch (e: RuntimeException) {
+            db.close()
+            throw e
+        }
+        return db
+    }
+
+    private fun resultTables(): Set<DbTableData> = setOf(
+        MCBResultData(), MCBIntervalData(),
+        MCBScreeningIntervalData(), StatisticDataDb(), ObservationDataDb()
+    )
+
+    private fun fillResultsDatabase(
+        db: DatabaseIfc,
+        confidenceLevel: Double,
+        delta: Double,
+        probCS: Double,
+        context: String?,
+        subject: String?
+    ) {
         val mcbResults = mcbResultData(context, subject)
         val stats = statisticData(confidenceLevel, context, subject)
         val mcbIntervals = mcbIntervalData(delta, probCS, context, subject)
@@ -1613,7 +1652,6 @@ class MultipleComparisonAnalyzer(
         db.insertAllDbDataIntoTable(mcbIntervals, "tblMCBIntervals")
         db.insertAllDbDataIntoTable(mcbScreening, "tblMCBScreeningIntervals")
         db.insertAllDbDataIntoTable(rawData, "tblObservations")
-        return db
     }
 
     companion object {

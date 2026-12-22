@@ -24,13 +24,19 @@ import ksl.simulation.ModelElement
 import ksl.utilities.io.KSL
 
 /** The observer is automatically attached to the model upon creation. Use startObserving() or stopObserving() as needed.
+ *
+ * The observer does not close its database. To collect results in memory, with no file to name or clean up, pass
+ * `KSLDatabase.createInMemoryKSLDatabase()` (or use `createInMemoryKSLDatabaseObserver`), and close the database
+ * when done with it; `saveToFile` keeps its contents in an H2 file.
+ *
  * @param model the model to observe
- * @param db the properly configured databased to hold KSL related results
+ * @param db the properly configured databased to hold KSL related results. By default, a new SQLite file named for
+ * the simulation in the model's database directory
  * @param clearDataBeforeExperimentOption indicates whether data should be cleared before each experiment. The
  * default is false. Data will not be cleared if multiple simulations of the same model are executed within
  * the same execution frame. An error is issued if the experiment name has not changed.
  */
-class KSLDatabaseObserver(
+class KSLDatabaseObserver @JvmOverloads constructor(
     private val model: Model,
     val db: KSLDatabase = KSLDatabase("${model.simulationName}.db".replace(" ", "_"), model.outputDirectory.dbDir),
     var clearDataBeforeExperimentOption: Boolean = false
@@ -110,10 +116,56 @@ class KSLDatabaseObserver(
 
     companion object {
 
+        /**
+         *  An observer writing to a new SQLite file named for the simulation in the model's database directory.
+         *
+         *  @param model the model to observe
+         */
+        @JvmStatic
         fun createSQLiteKSLDatabaseObserver(model: Model): KSLDatabaseObserver {
             return KSLDatabaseObserver(model)
         }
 
+        /**
+         *  An observer writing to a new H2 file `dbName.mv.db` in the model's database directory, replacing one
+         *  that exists.
+         *
+         *  @param model the model to observe
+         *  @param dbName the name of the database. By default, the simulation's name.
+         */
+        @JvmStatic
+        @JvmOverloads
+        fun createH2KSLDatabaseObserver(
+            model: Model,
+            dbName: String = model.simulationName.replace(" ", "_")
+        ): KSLDatabaseObserver {
+            val kslDb = KSLDatabase.createH2KSLDatabase(dbName, model.outputDirectory.dbDir)
+            return KSLDatabaseObserver(model, kslDb, false)
+        }
+
+        /**
+         *  An observer writing to a new in-memory results database labeled with the simulation's name. The
+         *  database is the observer's `db`; close it when done with it, and use its `saveToFile` to keep it.
+         *
+         *  @param model the model to observe
+         */
+        @JvmStatic
+        fun createInMemoryKSLDatabaseObserver(model: Model): KSLDatabaseObserver {
+            val kslDb = KSLDatabase.createInMemoryKSLDatabase(model.simulationName)
+            return KSLDatabaseObserver(model, kslDb, false)
+        }
+
+        /**
+         *  An observer writing to a new embedded Derby database named for the simulation.
+         *
+         *  @param model the model to observe
+         */
+        @Deprecated(
+            "Derby is retired and will be removed in the next release; use createH2KSLDatabaseObserver",
+            ReplaceWith("createH2KSLDatabaseObserver(model)")
+        )
+        @Suppress("DEPRECATION")
+        @JvmStatic
         fun createDerbyKSLDatabaseObserver(model: Model): KSLDatabaseObserver {
             val db = KSLDatabase.createEmbeddedDerbyKSLDatabase(
                 model.simulationName.replace(" ", "_"),
@@ -136,6 +188,8 @@ class KSLDatabaseObserver(
          *  @param user the username, defaults to "postgres"
          *  @param pWord the password as a string, defaults to ""
          */
+        @JvmStatic
+        @JvmOverloads
         fun createPostgresKSLDatabaseObserver(
             model: Model,
             dbName: String,

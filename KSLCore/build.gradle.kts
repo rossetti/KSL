@@ -84,6 +84,11 @@ dependencies {
 // Source: https://mvnrepository.com/artifact/org.hipparchus/hipparchus-optim
     implementation("org.hipparchus:hipparchus-optim:4.0.3")
 
+    // H2, the embedded database that replaces Derby; files move between H2 versions through its SCRIPT command
+    // https://github.com/h2database/h2database/releases
+    implementation("com.h2database:h2:2.6.260")
+
+    // Derby is deprecated, to be removed in the next release; H2 replaces it
     // https://db.apache.org/derby/releases
     implementation("org.apache.derby:derby:10.17.1.0")
     implementation("org.apache.derby:derbyshared:10.17.1.0")

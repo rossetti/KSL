@@ -6,7 +6,10 @@ import java.nio.file.Path
 import javax.sql.DataSource
 
 enum class EmbeddedDbType {
-    SQLITE, DERBY
+    SQLITE,
+    H2,
+    @Deprecated("Derby is retired and will be removed in the next release; use H2", ReplaceWith("EmbeddedDbType.H2"))
+    DERBY
 }
 
 interface EmbeddedDbIfc {
@@ -15,19 +18,19 @@ interface EmbeddedDbIfc {
      * Checks if a file is an embedded database
      *
      * @param path the path to the database file, must not be null
-     * @return true if the path points to a valid SQLite database file
+     * @return true if the path is a database of this engine
      */
     fun isDatabase(path: Path): Boolean
 
     /**
-     * A convenience method for those that use File instead of Path.
-     * Calls isEmbeddedDerbyDatabase(file.toPath())
+     * A convenience method for those that use File instead of Path: this engine's own check of
+     * `file.toPath()`.
      *
      * @param file the file to check, must not be null
-     * @return true if it could be an embedded derby database
+     * @return true if the file is a database of this engine
      */
     fun isDatabase(file: File): Boolean {
-        return DerbyDb.isDatabase(file.toPath())
+        return isDatabase(file.toPath())
     }
 
     /**

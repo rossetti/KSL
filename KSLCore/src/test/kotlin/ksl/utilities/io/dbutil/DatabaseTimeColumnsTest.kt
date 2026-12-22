@@ -52,25 +52,34 @@ class DatabaseTimeColumnsTest {
     /** Runs [block] with the JVM's default time zone set to [zoneId], restoring the zone afterward. */
     private fun <T> inZone(zoneId: String, block: () -> T): T {
         val saved = TimeZone.getDefault()
+        // H2 caches the default zone when it first needs it, so it is told each time the zone changes
         try {
             TimeZone.setDefault(TimeZone.getTimeZone(zoneId))
+            org.h2.util.DateTimeUtils.resetCalendar()
             return block()
         } finally {
             TimeZone.setDefault(saved)
+            org.h2.util.DateTimeUtils.resetCalendar()
         }
     }
 
-    private fun readDerbyTable(): AnyFrame {
+    private fun readH2Table(): AnyFrame {
         val dir = Files.createTempDirectory("ksl_time_columns")
         try {
-            val db = DerbyDb.createDatabase("times", dir)
-            assertTrue(db.executeCommand("CREATE TABLE T (ID INTEGER, CTS TIMESTAMP, CDT DATE, CTM TIME)"))
+            val db = H2Db.createDatabase("times", dir)
             assertTrue(db.executeCommand(
-                "INSERT INTO T VALUES (1, TIMESTAMP('2026-10-14 12:34:56.789'), DATE('2026-10-14'), TIME('12:34:56'))"
+                "CREATE TABLE T (ID INTEGER, CTS TIMESTAMP, CDT DATE, CTM TIME, " +
+                        "CTSZ TIMESTAMP WITH TIME ZONE, CTMZ TIME(3) WITH TIME ZONE)"
             ))
-            assertTrue(db.executeCommand("INSERT INTO T VALUES (2, NULL, NULL, NULL)"))
+            assertTrue(db.executeCommand(
+                "INSERT INTO T VALUES (1, TIMESTAMP '2026-10-14 12:34:56.789', DATE '2026-10-14', TIME '12:34:56', " +
+                        "TIMESTAMP WITH TIME ZONE '2026-10-14 12:34:56.789-05:00', TIME WITH TIME ZONE '12:34:56.789-05:00')"
+            ))
+            assertTrue(db.executeCommand("INSERT INTO T VALUES (2, NULL, NULL, NULL, NULL, NULL)"))
             val rs = assertNotNull(db.fetchOpenResultSet("SELECT * FROM T ORDER BY ID"))
-            return rs.use { DatabaseIfc.toDataFrame(it) }
+            val frame = rs.use { DatabaseIfc.toDataFrame(it) }
+            db.close()
+            return frame
         } finally {
             dir.toFile().deleteRecursively()
         }
@@ -86,13 +95,33 @@ class DatabaseTimeColumnsTest {
     }
 
     @Test
-    @DisplayName("Derby's date, time and timestamp columns read as local java.time values under any default zone")
-    fun derbyColumnsAreLocalValues() {
+    @DisplayName("H2's date, time and timestamp columns read as local java.time values under any default zone")
+    fun h2ColumnsAreLocalValues() {
         for (zone in zones) {
-            val frame = inZone(zone) { readDerbyTable() }
+            val frame = inZone(zone) { readH2Table() }
             assertColumn(frame, "CDT", LocalDate::class, LocalDate.of(2026, 10, 14))
             assertColumn(frame, "CTM", LocalTime::class, LocalTime.of(12, 34, 56))
             assertColumn(frame, "CTS", LocalDateTime::class, LocalDateTime.of(2026, 10, 14, 12, 34, 56, 789_000_000))
+        }
+    }
+
+    @Test
+    @DisplayName("H2's columns with a time zone read as offset values holding the stored instant under any default zone")
+    fun h2ZonedColumnsHoldTheInstant() {
+        for (zone in zones) {
+            val frame = inZone(zone) { readH2Table() }
+            val timestamp = frame.getColumn("CTSZ")
+            assertEquals(OffsetDateTime::class, timestamp.type().classifier, "under $zone")
+            assertEquals(instant, (timestamp[0] as OffsetDateTime).toInstant(), "under $zone")
+            assertNull(timestamp[1])
+            val time = frame.getColumn("CTMZ")
+            assertEquals(OffsetTime::class, time.type().classifier, "under $zone")
+            assertEquals(
+                OffsetTime.ofInstant(instant, ZoneOffset.UTC),
+                (time[0] as OffsetTime).withOffsetSameInstant(ZoneOffset.UTC),
+                "under $zone"
+            )
+            assertNull(time[1])
         }
     }
 

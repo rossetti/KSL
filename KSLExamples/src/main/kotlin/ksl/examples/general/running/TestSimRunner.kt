@@ -91,10 +91,7 @@ fun testSimulationRunner(){
     val stemFairMixer = StemFairMixer(model)
     // demonstrate capturing data to database with an observer
     val kslDatabaseObserver = KSLDatabaseObserver(model)
-    val sdb = KSLDatabase.createEmbeddedDerbyKSLDatabase("TestDerbyKSLDb", model.outputDirectory.dbDir)
-//        val sdb = KSLDatabase.createPostgreSQLKSLDatabase(dbName = "postgres")
-//    val sdb = KSLDatabase.createDuckDbKSLDatabase("TestDuckDbKSLDB.db", model.outputDirectory.dbDir)
-    val kdb = KSLDatabase(sdb)
+    val kdb = KSLDatabase.createH2KSLDatabase("TestH2KSLDb", model.outputDirectory.dbDir)
     KSLDatabaseObserver(model, kdb)
 
     val controls = model.controls()

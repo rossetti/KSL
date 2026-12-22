@@ -37,7 +37,7 @@ set of focused areas rather than one API:
 | **Excel** | `ExcelUtil` | Reading/writing `.xlsx` workbooks. |
 | **Tabular files** | `tabularfiles.*` | A typed, columnar file format with random access. |
 | **Data frames** | `DataFrameUtil` | Bridging to Kotlin DataFrame. |
-| **Databases** | `dbutil.*` | Persisting results to SQLite/Derby/Postgres. |
+| **Databases** | `dbutil.*` | Persisting results to SQLite, H2 (a file or in memory) or Postgres. |
 | **Plotting** | `plotting.*` | Charts via the lets-plot library. |
 | **Reporting** | `StatisticReporter`, `MarkDown`, `report.*` | Formatted text/Markdown/HTML output. |
 
@@ -263,20 +263,46 @@ DataFrameUtil.toTabularFile(df, "DataFrameVersion")
 
 ### ...persist results to a database?
 
-The `dbutil` package supports embedded SQLite and Derby, plus Postgres.
-Create an embedded database in `KSL.dbDir`:
+The `dbutil` package supports two embedded engines, SQLite and H2, plus
+Postgres. (Derby is deprecated and will be removed in the next release; H2
+replaces it.) Create an embedded database in `KSL.dbDir`:
 
 ```kotlin
 import ksl.utilities.io.KSL
+import ksl.utilities.io.dbutil.H2Db
 import ksl.utilities.io.dbutil.SQLiteDb
 
-val db = SQLiteDb.createDatabase(dbName = "Results.db", dbDir = KSL.dbDir)
+val lite = SQLiteDb.createDatabase(dbName = "Results.db", dbDir = KSL.dbDir)   // the file Results.db
+val h2 = H2Db.createDatabase(dbName = "Results", dbDir = KSL.dbDir)           // the file Results.mv.db
 ```
 
 For capturing a model's simulation results automatically, attach a
 `KSLDatabaseObserver` to the model (see `KSLDatabase` / `KSLDatabaseObserver`
-and the appendix D plotting demo). `TabularInputFile.asDatabase()` is the
-quickest way to get tabular data into SQLite.
+and the appendix D plotting demo). By default its results go to a SQLite file
+named for the simulation; `KSLDatabaseObserver.createH2KSLDatabaseObserver(model)`
+writes an H2 file instead. `TabularInputFile.asDatabase()` is the quickest way
+to get tabular data into SQLite.
+
+**In memory.** When the results are only needed while the program runs, keep
+them in memory, where nothing is written to disk:
+
+```kotlin
+val db = model.createInMemoryDatabase()      // a KSLDatabase held in memory by H2
+model.createDatabaseObserver(db)
+model.simulate()
+println(db.acrossReplicationViewStatistics)  // every view and frame works as on a file
+db.saveToFile("MyResults")                   // optional: keep them, as MyResults.mv.db in KSL.dbDir
+db.close()                                   // frees the memory
+```
+
+`KSLDatabase.createInMemoryKSLDatabase()` makes one without a model, and
+`DesignedExperiment`, `ScenarioRunner` and the other runners accept it as their
+`kslDb`. An in-memory database lives until `close()` (or the end of the
+program), and two of them never share tables, whatever their labels.
+`Database.createInMemorySimpleDb` and the analyzers' `resultsAsInMemoryDatabase`
+functions hold simple tables in memory the same way. Saving works for H2
+databases only (`canSaveToFile`), and the saved file opens with
+`KSLDatabase.openH2KSLDatabase`.
 
 ### ...create plots?
 
@@ -508,7 +534,7 @@ For full member lists, see the Dokka API reference. This is the orientation map.
 `Row`/`RowSetterIfc`/`RowGetterIfc`, `DataType`.
 
 **Databases (`io.dbutil`)** — `DatabaseIfc` / `Database` (the general contract),
-embedded engines `SQLiteDb` / `DerbyDb` and `PostgresDb`,
+embedded engines `SQLiteDb` / `H2Db` (with the deprecated `DerbyDb`) and `PostgresDb`,
 `KSLDatabase` and `KSLDatabaseObserver` (auto-capture of simulation results),
 `DbTableData` / `TabularData`.
 
@@ -533,6 +559,11 @@ the `toReport` / `buildReport` and per-domain builder extensions
   `KSL.csvDir`, `KSL.excelDir`, `KSL.dbDir`, and `KSL.plotDir` keeps artifacts
   organized and portable. Use a fresh `OutputDirectory` only when you need
   isolation.
+
+- **Close databases, above all H2 and in-memory ones.** An H2 file is locked
+  against other programs while it is open, and an in-memory database keeps its
+  memory until `close()`. A closed database refuses new connections
+  (`isClosed` says whether it is closed).
 
 - **Tabular output must be flushed; input must be closed.** Call
   `flushRows()` after writing a `TabularOutputFile` or buffered rows may be lost,
