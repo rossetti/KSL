@@ -34,6 +34,8 @@ import ksl.app.config.ScenarioSpec
 import ksl.service.capability.run.BundleRegistry
 import ksl.service.store.ArtifactStore
 import ksl.service.store.ResultStore
+import ksl.utilities.io.dbutil.KSLDatabase
+import ksl.utilities.io.dbutil.KSLDatabaseObserver
 import org.junit.jupiter.api.DisplayName
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -227,5 +229,46 @@ class McpDatabaseAnalysisTest {
         Files.writeString(bogus, "hello")
         val bad = tools.dbOpenExternal(buildJsonObject { put("path", bogus.toString()) })
         assertEquals(true, bad.isError, "a non-KSL file should be refused")
+    }
+
+    /** Runs one experiment of a small queue, named [experiment], into [db], and closes it. */
+    private fun fill(db: KSLDatabase, experiment: String) {
+        val model = ksl.simulation.Model("ExternalKinds", autoCSVReports = false)
+        model.numberOfReplications = 3
+        model.lengthOfReplication = 200.0
+        model.experimentName = experiment
+        ksl.examples.book.appendixD.GIGcQueue(model, name = "Q")
+        KSLDatabaseObserver(model, db)
+        model.simulate()
+        db.close()
+    }
+
+    /** Opens [path] with db_open_external, then checks that db_summary and db_view read [experiment] from it. */
+    private fun assertOpensAndAnalyzes(path: java.nio.file.Path, experiment: String) {
+        val opened = tools.dbOpenExternal(buildJsonObject { put("path", path.toString()) })
+        assertEquals(false, opened.isError ?: false, "opening $path: $opened")
+        val content = opened.structuredContent!!.jsonObject
+        assertEquals(listOf(experiment),
+            content["experiments"]!!.jsonArray.map { it.jsonObject["name"]!!.jsonPrimitive.content })
+        val id = content["resultId"]!!.jsonPrimitive.content
+        val summary = tools.dbSummary(buildJsonObject { put("resultId", id); put("experimentName", experiment) })
+        assertEquals(false, summary.isError ?: false, "db_summary on $path: $summary")
+        val view = tools.dbView(buildJsonObject { put("resultId", id); put("view", "across-replication") })
+            .structuredContent!!.jsonObject["view"]!!.jsonObject
+        assertTrue(view["rows"]!!.jsonArray.isNotEmpty(), "db_view on $path: $view")
+    }
+
+    @Test
+    @DisplayName("db_open_external opens a SQLite file, an H2 file and a Derby directory given as the path")
+    @Suppress("DEPRECATION")
+    fun opensEachKindByPath() {
+        val dir = Files.createTempDirectory("mcp-external-kinds")
+        fill(KSLDatabase.createKSLDatabase("lite.db", dir), "liteExperiment")
+        fill(KSLDatabase.createH2KSLDatabase("h2", dir), "h2Experiment")
+        fill(KSLDatabase(KSLDatabase.createEmbeddedDerbyKSLDatabase("derby", dir)), "derbyExperiment")
+        // all three share one directory, so each answer shows the tools used the database that was named
+        assertOpensAndAnalyzes(dir.resolve("lite.db"), "liteExperiment")
+        assertOpensAndAnalyzes(dir.resolve("h2.mv.db"), "h2Experiment")
+        assertOpensAndAnalyzes(dir.resolve("derby"), "derbyExperiment")
     }
 }

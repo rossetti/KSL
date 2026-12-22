@@ -22,6 +22,7 @@ import ksl.app.comparison.ExperimentRow
 import ksl.app.comparison.KSLDatabaseComparisonSource
 import ksl.app.session.AppWorkspacePaths
 import ksl.app.settings.UserSettingsStore
+import ksl.app.results.EmbeddedDbFiles
 import ksl.utilities.io.dbutil.DerbyDb
 import ksl.utilities.io.dbutil.KSLDatabase
 import ksl.utilities.io.dbutil.PostgresDb
@@ -52,12 +53,13 @@ data class PostgresConnectionSpec(
  *  where generated reports are written.  No Swing types appear here;
  *  the frame and panels observe state changes via [addListener].
  *
- *  A database is opened by [openDatabase], which detects SQLite (a
- *  `.db` file) versus an embedded Derby database (a directory holding
- *  `service.properties`), opens it through the appropriate KSL opener,
- *  and wraps it in a [KSLDatabase].  Opening always uses the
- *  non-clearing [KSLDatabase] constructor — the database is treated as
- *  read-only result data and is never mutated by this app.
+ *  A database is opened by [openDatabase], which recognizes a SQLite
+ *  file, an H2 file (`.mv.db`) or an embedded Derby database (a
+ *  directory holding `service.properties`) by its content, opens it
+ *  through the appropriate KSL opener (an H2 file read-only), and
+ *  wraps it in a [KSLDatabase].  Opening always uses the non-clearing
+ *  [KSLDatabase] constructor — the database is treated as read-only
+ *  result data and is never mutated by this app.
  */
 class ResultsAppController(val appName: String) : AutoCloseable {
 
@@ -70,7 +72,7 @@ class ResultsAppController(val appName: String) : AutoCloseable {
     var comparisonSource: KSLDatabaseComparisonSource? = null
         private set
 
-    /** Kind of the open database — "SQLite", "Derby", or "Postgres".
+    /** Kind of the open database — "SQLite", "H2", "Derby", or "Postgres".
      *  Tracked explicitly rather than inferred from [databaseFile],
      *  which is `null` for a server connection. */
     var databaseKind: String = ""
@@ -129,23 +131,29 @@ class ResultsAppController(val appName: String) : AutoCloseable {
     }
 
     /**
-     *  Open the supplied SQLite `.db` file or Derby directory as a
+     *  Open the supplied SQLite file, H2 file or Derby directory as a
      *  [KSLDatabase], rebuild the comparison source, point the output
-     *  directory beside it, and notify listeners.
+     *  directory beside it, and notify listeners.  The previously open
+     *  database, if any, is closed once the new one is open.
      *
-     *  Throws on failure (not a KSL database, unreadable file, etc.) —
-     *  the previous open database, if any, is left intact and the
-     *  caller surfaces the error.
+     *  Throws on failure (not a KSL database, unreadable file, an H2 file
+     *  in use by another program, etc.) — the previous open database, if
+     *  any, is left intact and the caller surfaces the error. The one
+     *  exception is reopening the Derby directory that is open: it is closed
+     *  first, since closing it afterward would shut the new handle down too.
      */
     fun openDatabase(file: File) {
-        val derby = file.isDirectory && File(file, "service.properties").exists()
-        val opened = openEmbeddedKslDatabase(file, derby)
-        database = opened
-        databaseFile = file
-        databaseKind = if (derby) "Derby" else "SQLite"
-        databaseDisplayName = file.name
-        comparisonSource = KSLDatabaseComparisonSource(opened)
-        notifyChanged()
+        val kind = EmbeddedDbFiles.kindOf(file.toPath())
+        // Closing a Derby database shuts its engine down for every handle on that directory, so reopening the
+        // open Derby directory closes the previous handle first rather than after.
+        if (kind == EmbeddedDbFiles.Kind.DERBY && databaseFile?.canonicalFile == file.canonicalFile) close()
+        val opened = openEmbeddedKslDatabase(file, kind)
+        val kindName = when (kind) {
+            EmbeddedDbFiles.Kind.H2 -> "H2"
+            EmbeddedDbFiles.Kind.DERBY -> "Derby"
+            else -> "SQLite"
+        }
+        install(opened, file, kindName, file.name)
     }
 
     /**
@@ -171,11 +179,27 @@ class ResultsAppController(val appName: String) : AutoCloseable {
             portNumber = spec.port
         )
         val opened = KSLDatabase.connectKSLDatabase(clearDataOption = false, dBProperties = props)
+        install(opened, null, "Postgres", "${spec.databaseName}@${spec.server}")
+    }
+
+    /**
+     *  Makes [opened] the open database once its comparison source is built, then closes the database it replaces.
+     *  When building the source fails, [opened] is closed and the previous database stays open and in use.
+     */
+    private fun install(opened: KSLDatabase, file: File?, kindName: String, displayName: String) {
+        val source = try {
+            KSLDatabaseComparisonSource(opened)
+        } catch (e: Exception) {
+            runCatching { opened.close() }
+            throw e
+        }
+        val previous = database
         database = opened
-        databaseFile = null
-        databaseKind = "Postgres"
-        databaseDisplayName = "${spec.databaseName}@${spec.server}"
-        comparisonSource = KSLDatabaseComparisonSource(opened)
+        databaseFile = file
+        databaseKind = kindName
+        databaseDisplayName = displayName
+        comparisonSource = source
+        if (previous != null && previous !== opened) runCatching { previous.close() }
         notifyChanged()
     }
 
@@ -232,9 +256,14 @@ class ResultsAppController(val appName: String) : AutoCloseable {
             " · $responseCount response${if (responseCount == 1) "" else "s"}"
     }
 
-    private fun openEmbeddedKslDatabase(file: File, derby: Boolean): KSLDatabase {
-        val database = if (derby) {
-            DerbyDb.openDatabase(file.toPath()).apply {
+    private fun openEmbeddedKslDatabase(file: File, kind: EmbeddedDbFiles.Kind): KSLDatabase {
+        @Suppress("DEPRECATION") // Derby keeps working while it is deprecated
+        val database = when (kind) {
+            EmbeddedDbFiles.Kind.H2 -> return KSLDatabase.openH2KSLDatabaseReadOnly(file.toPath().toAbsolutePath())
+            EmbeddedDbFiles.Kind.NONE -> throw IllegalArgumentException(
+                "${file.name} is not a SQLite or H2 database file or a Derby database directory"
+            )
+            EmbeddedDbFiles.Kind.DERBY -> DerbyDb.openDatabase(file.toPath()).apply {
                 // KSL stores its tables in the KSL_DB schema. DerbyDb.openDatabase
                 // defaults the schema to "APP", which would make the KSLDatabase
                 // table-existence check look in the wrong schema and wrongly report
@@ -242,11 +271,15 @@ class ResultsAppController(val appName: String) : AutoCloseable {
                 // KSLDatabase.createEmbeddedDerbyKSLDatabase does on creation.
                 defaultSchemaName = DERBY_KSL_SCHEMA
             }
-        } else {
-            SQLiteDb.openDatabase(file.toPath())
+            EmbeddedDbFiles.Kind.SQLITE -> SQLiteDb.openDatabase(file.toPath())
         }
-        // Non-clearing constructor: result data is never mutated here.
-        return KSLDatabase(database)
+        // Non-clearing constructor: result data is never mutated here. A file without the KSL tables is closed again.
+        return try {
+            KSLDatabase(database)
+        } catch (e: Exception) {
+            database.close()
+            throw e
+        }
     }
 
     private companion object {

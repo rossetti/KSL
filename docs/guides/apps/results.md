@@ -61,9 +61,10 @@ folder for the `.db` file. This guide uses a database with two M/M/1 experiments
 ### Step 1 — Open the database
 
 Click **Open Database…** (or **File → Open Database**). Choose the kind — **File or
-Directory (SQLite / Derby)…** or **Postgres Server…** — then browse to the database: a
-`.db` file for SQLite, the database *folder* for Derby, or connection details for
-Postgres. The header updates to show the database name, type, and how many experiments and
+Directory (SQLite / H2 / Derby)…** or **Postgres Server…** — then browse to the database: a
+`.db` file for SQLite, a `.mv.db` file for H2, the database *folder* for Derby, or connection
+details for Postgres. The app recognizes a file's kind by its content and opens an H2 file
+read-only. The header updates to show the database name, type, and how many experiments and
 responses it holds.
 
 ### Step 2 — Browse the metadata (Database tab)
@@ -129,7 +130,8 @@ identify **TwoServers** as the lower-cost-in-time configuration.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| "not a valid database" on open | The file isn't a KSL SQLite/Derby database, or is still being written. | Pick the finished `.db` file (or Derby folder); ensure the run completed. |
+| "not a valid database" on open | The file isn't a KSL SQLite, H2 or Derby database, or is still being written. | Pick the finished `.db` or `.mv.db` file (or Derby folder); ensure the run completed. |
+| "in use by another program" on open | An H2 file is still open in the program that wrote it. | Close the database (or end the program) there, then open it again. |
 | MCB option won't generate | Fewer than two experiments, or unequal replication counts. | Include ≥ 2 experiments with the same number of replications. |
 | Responses table is empty | No experiment is selected. | Click an experiment row on the left. |
 | A response has no time series | It wasn't collected as a time-series response. | Only responses flagged *Time Series* support those plots. |

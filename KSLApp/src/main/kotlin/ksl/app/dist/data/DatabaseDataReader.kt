@@ -18,6 +18,7 @@
 
 package ksl.app.dist.data
 
+import ksl.app.dist.config.CredentialSource
 import ksl.app.dist.config.DataSourceReference
 import ksl.app.dist.config.DatabaseConnectionRef
 import ksl.app.dist.config.DatasetLayout
@@ -26,6 +27,7 @@ import ksl.app.dist.config.DbType
 import ksl.utilities.io.dbutil.Database
 import ksl.utilities.io.dbutil.DatabaseIfc
 import ksl.utilities.io.dbutil.DerbyDb
+import ksl.utilities.io.dbutil.H2Db
 import ksl.utilities.io.dbutil.PostgresDb
 import ksl.utilities.io.dbutil.SQLiteDb
 import org.jetbrains.kotlinx.dataframe.*
@@ -37,9 +39,10 @@ import java.nio.file.Paths
  * connection, runs the table/query, converts the result set to a Kotlin
  * DataFrame, and extracts numeric columns per the requested layout.
  *
- * Embedded databases (SQLite, Derby) connect by file path and ignore
- * credentials. Server databases (Postgres) resolve credentials at run time
- * via the supplied [CredentialResolver].
+ * Embedded databases (SQLite, H2, Derby) connect by file path; of these only H2 uses
+ * credentials, when the reference gives some, for a file made under another user. Server
+ * databases (Postgres) resolve credentials at run time via the supplied [CredentialResolver].
+ * The database is closed once the table or query has been read.
  */
 object DatabaseDataReader {
 
@@ -73,16 +76,21 @@ object DatabaseDataReader {
         resolver: CredentialResolver
     ): AnyFrame {
         val db = openDatabase(reference.connection, resolver)
-        // Use an open (forward-only) ResultSet for both table and query —
-        // DatabaseIfc.toDataFrame wraps it in a CachedRowSet itself, and a
-        // CachedRowSet (as returned by selectAll) is not compatible with that.
-        val sql = when (val source = reference.source) {
-            is DbSource.Table -> "select * from ${source.name}"
-            is DbSource.Query -> source.sql
+        // close the database once read: an embedded file stays locked against other programs while it is open
+        try {
+            // Use an open (forward-only) ResultSet for both table and query —
+            // DatabaseIfc.toDataFrame wraps it in a CachedRowSet itself, and a
+            // CachedRowSet (as returned by selectAll) is not compatible with that.
+            val sql = when (val source = reference.source) {
+                is DbSource.Table -> "select * from ${DbTableNames.sqlReference(db, source.name)}"
+                is DbSource.Query -> source.sql
+            }
+            val resultSet = db.fetchOpenResultSet(sql)
+                ?: throw ImportException("database source did not execute: $sql")
+            return resultSet.use { DatabaseIfc.toDataFrame(it) }
+        } finally {
+            (db as? AutoCloseable)?.close()
         }
-        val resultSet = db.fetchOpenResultSet(sql)
-            ?: throw ImportException("database source did not execute: $sql")
-        return resultSet.use { DatabaseIfc.toDataFrame(it) }
     }
 
     private fun openDatabase(
@@ -90,8 +98,17 @@ object DatabaseDataReader {
         resolver: CredentialResolver
     ): DatabaseIfc {
         return when (connection.dbType) {
-            // Embedded: connect by file path; credentials are not applicable.
+            // Embedded: connect by file path; only H2 can use credentials, when the reference gives some.
             DbType.SQLITE -> SQLiteDb.openDatabase(Paths.get(connection.location))
+            DbType.H2 -> {
+                val path = Paths.get(connection.location).toAbsolutePath()
+                val creds = if (connection.credentials is CredentialSource.None) null
+                else resolver.resolve(connection)
+                    ?: throw ImportException("the credentials ${connection.credentials} for the H2 database could not be resolved")
+                if (creds == null) H2Db.openDatabase(path)
+                else H2Db.openDatabase(path, creds.username, creds.password)
+            }
+            @Suppress("DEPRECATION") // Derby keeps working while it is deprecated
             DbType.DERBY -> DerbyDb.openDatabase(Paths.get(connection.location))
             // Server: resolve credentials at run time, then connect.
             DbType.POSTGRES -> {

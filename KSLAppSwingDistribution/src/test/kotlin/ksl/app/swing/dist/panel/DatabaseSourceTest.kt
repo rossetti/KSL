@@ -28,6 +28,10 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
+import org.junit.jupiter.api.DisplayName
+import ksl.utilities.io.dbutil.H2Db
 
 /**
  * Proves the GUI database path: tables are enumerated from a real embedded
@@ -100,5 +104,60 @@ class DatabaseSourceTest {
         val result = DatasetImporter.default.import(ref)
         assertEquals(listOf("red", "blue"), result.map { it.name })
         assertContentEquals(doubleArrayOf(1.0, 2.0), result[0].data)
+    }
+
+    /** Creates an H2 file `t.mv.db` holding the WIDE table, and closes it; returns the file. */
+    private fun createH2Db(): Path {
+        val dir = Files.createTempDirectory("dbsourceh2")
+        H2Db.createDatabase("t", dir).use { db ->
+            db.executeCommand("CREATE TABLE wide (a DOUBLE PRECISION, b INTEGER, label VARCHAR(10))")
+            db.executeCommand("INSERT INTO wide VALUES (1.5, 10, 'x'), (2.5, 20, 'y'), (3.5, 30, 'z')")
+        }
+        return dir.resolve("t.mv.db")
+    }
+
+    @Test
+    @DisplayName("The database type is recognized from the file, and other files are refused")
+    fun dbTypeIsRecognized() {
+        assertEquals(DbType.SQLITE, DatabaseSource.dbTypeOf(createDb()))
+        assertEquals(DbType.H2, DatabaseSource.dbTypeOf(createH2Db()))
+        val text = Files.writeString(Files.createTempDirectory("dbsourcetext").resolve("notes.db"), "text")
+        assertFailsWith<IllegalArgumentException> { DatabaseSource.dbTypeOf(text) }
+    }
+
+    @Test
+    @DisplayName("An H2 file is listed, previewed and imported, and released after each")
+    fun h2FileIsReadAndReleased() {
+        val file = createH2Db()
+        val tables = DatabaseSource.listTablesWithColumns(DbType.H2, file)
+        assertEquals(setOf("A", "B", "LABEL"), tables["WIDE"]!!.map { it.name }.toSet())
+        assertFalse(H2Db.isOpen(file), "listing releases the file")
+        val text = DatabaseSource.previewTable(DbType.H2, file, "WIDE", maxRows = 2)
+        assertTrue(text.contains("1.5") && !text.contains("3.5"), "preview shows the first rows only; got:\n$text")
+        assertFalse(H2Db.isOpen(file), "previewing releases the file")
+        val ref = DatabaseSource.buildRef(DbType.H2, file.toString(), "WIDE", DatasetLayout.WIDE, null, null, null)
+        assertEquals(listOf("A", "B"), DatasetImporter.default.import(ref).map { it.name })
+        assertFalse(H2Db.isOpen(file), "importing releases the file")
+    }
+
+    @Test
+    @DisplayName("A table outside the default schema is listed as SCHEMA.TABLE, and previews and imports by that name")
+    fun otherSchemaTableIsUsable() {
+        val dir = Files.createTempDirectory("dbsrcschema")
+        java.sql.DriverManager.getConnection("jdbc:h2:${dir.resolve("s")}", "sa", "").use { con ->
+            con.createStatement().use { st ->
+                st.execute("CREATE SCHEMA KSL_DB")
+                st.execute("CREATE TABLE KSL_DB.\"Observations\" (\"value\" DOUBLE PRECISION)")
+                st.execute("INSERT INTO KSL_DB.\"Observations\" VALUES (2.5), (4.5)")
+            }
+        }
+        val file = dir.resolve("s.mv.db")
+        val tables = DatabaseSource.listTablesWithColumns(DbType.H2, file)
+        assertEquals(setOf("KSL_DB.Observations"), tables.keys)
+        val text = DatabaseSource.previewTable(DbType.H2, file, "KSL_DB.Observations")
+        assertTrue(text.contains("2.5"), "preview reads the table; got:\n$text")
+        val ref = DatabaseSource.buildRef(DbType.H2, file.toString(), "KSL_DB.Observations", DatasetLayout.WIDE, null, null, null)
+        assertContentEquals(doubleArrayOf(2.5, 4.5), DatasetImporter.default.import(ref).single().data)
+        assertFalse(H2Db.isOpen(file))
     }
 }

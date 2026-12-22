@@ -25,7 +25,6 @@ import ksl.app.dist.catalog.DistributionFamilyDescriptor
 import ksl.app.dist.catalog.FittingCatalog
 import ksl.app.dist.config.DataSourceReference
 import ksl.app.dist.config.DatasetLayout
-import ksl.app.dist.config.DbType
 import ksl.app.dist.config.Delimiter
 import ksl.app.swing.dist.DistributionAppController
 import ksl.app.swing.dist.LoadStatus
@@ -101,10 +100,10 @@ class DataPanel(private val controller: DistributionAppController) : JPanel(Bord
 
     // add-source selector + cards
     private val addSourceCombo =
-        JComboBox(arrayOf("Inline (paste)", "Delimited File", "Generated (sample)", "SQLite database"))
+        JComboBox(arrayOf("Inline (paste)", "Delimited File", "Generated (sample)", "Database file"))
     private val cards = JPanel(CardLayout())
 
-    // database card (embedded SQLite)
+    // database card (an embedded SQLite, H2 or Derby database)
     private val dbPathField = JTextField(24).apply { isEditable = false }
     private var dbFullPath: String = ""
     private val dbTableCombo = JComboBox<String>()
@@ -497,11 +496,11 @@ class DataPanel(private val controller: DistributionAppController) : JPanel(Bord
             ?: dbFullPath.takeIf { it.isNotBlank() }?.let { File(it).parentFile }
             ?: controller.ensureAppWorkspace().toFile()
         val chooser = JFileChooser(start).apply {
-            dialogTitle = "Choose SQLite Database"
-            fileSelectionMode = JFileChooser.FILES_ONLY
+            dialogTitle = "Choose a SQLite or H2 Database, or a Derby Database Folder"
+            fileSelectionMode = JFileChooser.FILES_AND_DIRECTORIES
             isMultiSelectionEnabled = false
             fileFilter = FileNameExtensionFilter(
-                "SQLite databases (*.db, *.sqlite, *.sqlite3, *.db3)", "db", "sqlite", "sqlite3", "db3"
+                "SQLite and H2 databases (*.db, *.mv.db, *.sqlite, *.sqlite3, *.db3)", "db", "sqlite", "sqlite3", "db3"
             )
         }
         if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
@@ -523,7 +522,7 @@ class DataPanel(private val controller: DistributionAppController) : JPanel(Bord
         controller.edtScope.launch {
             val res = runCatching {
                 withContext(Dispatchers.IO) {
-                    DatabaseSource.listTablesWithColumns(DbType.SQLITE, File(path).toPath())
+                    DatabaseSource.listTablesWithColumns(DatabaseSource.dbTypeOf(File(path).toPath()), File(path).toPath())
                 }
             }
             res.onSuccess { map ->
@@ -587,7 +586,7 @@ class DataPanel(private val controller: DistributionAppController) : JPanel(Bord
         }
         controller.edtScope.launch {
             val res = runCatching {
-                withContext(Dispatchers.IO) { DatabaseSource.previewTable(DbType.SQLITE, File(path).toPath(), table) }
+                withContext(Dispatchers.IO) { DatabaseSource.previewTable(DatabaseSource.dbTypeOf(File(path).toPath()), File(path).toPath(), table) }
             }
             res.onSuccess { text ->
                 dbPreviewArea.text = text
@@ -614,19 +613,24 @@ class DataPanel(private val controller: DistributionAppController) : JPanel(Bord
             genError("Select a table."); return
         }
         val layout = dbLayoutCombo.selectedItem as DatasetLayout
+        val dbType = try {
+            DatabaseSource.dbTypeOf(File(path).toPath())
+        } catch (e: IllegalArgumentException) {
+            genError(e.message ?: "Not a database."); return
+        }
         val ref = if (layout == DatasetLayout.LONG) {
             val id = dbIdCombo.selectedItem as? String
             val value = dbValueCombo.selectedItem as? String
             if (id.isNullOrBlank() || value.isNullOrBlank()) {
                 genError("Select id and value columns for the LONG layout."); return
             }
-            DatabaseSource.buildRef(DbType.SQLITE, path, table, layout, null, id, value)
+            DatabaseSource.buildRef(dbType, path, table, layout, null, id, value)
         } else {
             val checked = dbColumnChecks.filter { it.isSelected }.map { it.text }
             if (checked.isEmpty()) {
                 genError("Select at least one column to import."); return
             }
-            DatabaseSource.buildRef(DbType.SQLITE, path, table, DatasetLayout.WIDE, checked, null, null)
+            DatabaseSource.buildRef(dbType, path, table, DatasetLayout.WIDE, checked, null, null)
         }
         controller.addFrom(ref, origin = "db:${File(path).name}")
     }

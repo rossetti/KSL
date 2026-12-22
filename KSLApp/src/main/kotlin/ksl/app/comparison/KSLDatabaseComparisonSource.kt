@@ -156,7 +156,7 @@ class KSLDatabaseComparisonSource(
          *  database adapter.  Renders as
          *  `"KSL database · <db label>"`, where the label is whatever
          *  the underlying [ksl.utilities.io.dbutil.Database] reports
-         *  (typically the SQLite file stem or the Derby directory
+         *  (typically the SQLite or H2 file name, or the Derby directory
          *  name).
          */
         @JvmStatic

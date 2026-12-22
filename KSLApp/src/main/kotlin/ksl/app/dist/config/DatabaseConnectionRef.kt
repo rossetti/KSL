@@ -21,9 +21,12 @@ package ksl.app.dist.config
 import kotlinx.serialization.Serializable
 import net.peanuuutz.tomlkt.TomlComment
 
-/** Supported database backends. */
+/**
+ * The database a [DatabaseConnectionRef] connects to. `DERBY` still opens, but is deprecated: the validator warns on
+ * it, and documents should name `H2` instead.
+ */
 @Serializable
-enum class DbType { SQLITE, DERBY, POSTGRES }
+enum class DbType { SQLITE, H2, DERBY, POSTGRES }
 
 /**
  * How database credentials are obtained at run time. The connection reference
@@ -65,16 +68,16 @@ sealed class CredentialSource {
 
 /**
  * Credential-free locator for a database connection. Embedded databases
- * (SQLite, Derby) put the file path in [location] and use
- * [CredentialSource.None]. Server databases (Postgres) additionally set
+ * (SQLite, H2, Derby) put the file path in [location] and usually use
+ * [CredentialSource.None]; an H2 file made under another user takes that user's credentials. Server databases (Postgres) additionally set
  * [serverName] / [portNumber] and a non-`None` credential source; that path
  * lands in the server-database phase.
  */
 @Serializable
 data class DatabaseConnectionRef(
-    @TomlComment("String. Backend: \"SQLITE\", \"DERBY\", or \"POSTGRES\".")
+    @TomlComment("String. Backend: \"SQLITE\", \"H2\", \"POSTGRES\", or \"DERBY\" (deprecated; use H2).")
     val dbType: DbType,
-    @TomlComment("String. For embedded databases, the file/directory path; for servers, the database name.")
+    @TomlComment("String. For embedded databases, the file path (a Derby database is a directory); for servers, the database name.")
     val location: String,
     @TomlComment("String. Server host name (server databases only).")
     val serverName: String? = null,
@@ -92,7 +95,7 @@ data class DatabaseConnectionRef(
 sealed class DbSource {
     @Serializable
     data class Table(
-        @TomlComment("String. Name of the table to read.")
+        @TomlComment("String. Name of the table to read, as SCHEMA.TABLE when it is outside the default schema; case is not significant.")
         val name: String
     ) : DbSource()
 

@@ -35,6 +35,7 @@ import java.awt.GraphicsEnvironment
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -228,5 +229,76 @@ class ResultDatabaseServiceTest {
             "absence must carry guidance; got: $status")
         assertEquals(DbQueryResult.NoDatabase, service.compare(outDir, "System Time"))
         assertTrue(service.experiments(outDir) == null)
+    }
+
+    /** Runs one experiment of the queue into an H2 file `<dir>/h2results.mv.db`, and closes it. */
+    private fun buildH2Database(dir: Path) {
+        Files.createDirectories(dir)
+        KSLDatabase.createH2KSLDatabase("h2results", dir).use { db ->
+            val m = Model("DbAnalysisH2", autoCSVReports = false)
+            m.numberOfReplications = 3
+            m.lengthOfReplication = 200.0
+            m.experimentName = "h2Experiment"
+            GIGcQueue(m, name = "Q")
+            KSLDatabaseObserver(m, db)
+            m.simulate()
+        }
+    }
+
+    @Test
+    @DisplayName("locate finds an H2 file and skips trace files and other files that only carry the suffix")
+    fun locateFindsH2(@TempDir tempDir: Path) {
+        val outDir = tempDir.resolve("output")
+        buildH2Database(outDir)
+        // both sort before the database, so they are skipped for their content, not passed over by order
+        Files.writeString(outDir.resolve("a.trace.db"), "2026-12-22 trace\n")
+        Files.writeString(outDir.resolve("b_notes.db"), "not a database\n")
+        assertEquals(outDir.resolve("h2results.mv.db"), service.locate(outDir))
+        assertEquals(listOf("h2Experiment"), service.experiments(outDir)!!.map { it.name })
+    }
+
+    @Test
+    @DisplayName("Every query takes the path of a database as well as a directory to search")
+    fun databaseGivenByPath(@TempDir tempDir: Path) {
+        val outDir = tempDir.resolve("output")
+        buildH2Database(outDir)
+        val file = outDir.resolve("h2results.mv.db")
+        assertEquals(file, service.databaseAt(file))
+        assertEquals(file, service.databaseAt(outDir))
+        assertTrue(service.status(file).present)
+        assertEquals(listOf("h2Experiment"), service.experiments(file)!!.map { it.name })
+        assertNull(service.databaseAt(tempDir.resolve("missing")))
+    }
+
+    @Test
+    @DisplayName("Calls on one Derby directory from several threads all succeed")
+    @Suppress("DEPRECATION")
+    fun concurrentDerbyCalls(@TempDir tempDir: Path) {
+        val db = KSLDatabase(KSLDatabase.createEmbeddedDerbyKSLDatabase("derbyresults", tempDir))
+        val m = Model("DbAnalysisDerby", autoCSVReports = false)
+        m.numberOfReplications = 3
+        m.lengthOfReplication = 100.0
+        GIGcQueue(m, name = "Q")
+        KSLDatabaseObserver(m, db)
+        m.simulate()
+        db.close()
+        val dir = tempDir.resolve("derbyresults")
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
+        try {
+            val calls = (1..24).map { pool.submit<Int> { service.experiments(dir)!!.size } }
+            assertTrue(calls.all { it.get() == 1 }, "every call reads the one experiment")
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    @DisplayName("status answers, rather than throws, for a database that cannot be opened")
+    fun statusOfUnopenableDatabase(@TempDir tempDir: Path) {
+        val file = tempDir.resolve("plain.db")
+        ksl.utilities.io.dbutil.SQLiteDb.createDatabase("plain.db", tempDir).use { it.executeCommand("create table t (x integer)") }
+        val status = service.status(file)
+        assertEquals(false, status.present)
+        assertTrue(status.message.contains("could not be opened"), status.message)
     }
 }

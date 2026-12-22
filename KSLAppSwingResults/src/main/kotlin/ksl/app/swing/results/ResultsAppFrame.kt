@@ -191,13 +191,13 @@ class ResultsAppFrame(private val controller: ResultsAppController) : JFrame() {
 
     /**
      *  Single entry point for opening a database of any kind.  Because an
-     *  embedded database (SQLite file / Derby directory) and a Postgres
+     *  embedded database (SQLite or H2 file / Derby directory) and a Postgres
      *  server connection need very different inputs, this first asks which
      *  kind the user wants, then routes to the matching flow — so Postgres
      *  is discoverable from the same "Open Database…" affordance.
      */
     private fun openDatabase() {
-        val embedded = "File or Directory (SQLite / Derby)…"
+        val embedded = "File or Directory (SQLite / H2 / Derby)…"
         val server = "Postgres Server…"
         val options = arrayOf<Any>(embedded, server, "Cancel")
         val choice = JOptionPane.showOptionDialog(
@@ -222,8 +222,8 @@ class ResultsAppFrame(private val controller: ResultsAppController) : JFrame() {
         // working directory (KSLWork) — never the home directory.
         val start = lastOpenDir?.toFile() ?: nearestExistingDir(controller.settingsStore.activeWorkspace())
         val chooser = JFileChooser(start).apply {
-            dialogTitle = "Open KSL Database (SQLite .db file or Derby directory)"
-            // Derby databases are directories; SQLite databases are files.
+            dialogTitle = "Open KSL Database (SQLite .db file, H2 .mv.db file, or Derby directory)"
+            // Derby databases are directories; SQLite and H2 databases are files.
             fileSelectionMode = JFileChooser.FILES_AND_DIRECTORIES
         }
         if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return

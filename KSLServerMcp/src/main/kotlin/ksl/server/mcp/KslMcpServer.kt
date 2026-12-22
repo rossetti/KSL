@@ -1278,15 +1278,15 @@ object KslMcpServer {
 
         add(
             name = "db_open_external",
-            description = "Open a pre-existing KSL database the server did not produce — a SQLite .db file or an " +
-                "embedded Derby directory — so the db_* tools can analyze it. Opening validates the KSL schema (a " +
-                "non-KSL file is refused). Returns structuredContent {resultId, path, experiments}; pass the " +
+            description = "Open a pre-existing KSL database the server did not produce — a SQLite .db file, an H2 " +
+                ".mv.db file, or an embedded Derby directory, or a directory holding a SQLite or H2 file — so the db_* " +
+                "tools can analyze it. Opening validates the KSL schema (a non-KSL file is refused). Returns structuredContent {resultId, path, experiments}; pass the " +
                 "resultId to db_status / db_experiments / db_summary / db_compare / db_view like any other result.",
             inputSchema = ToolSchema(
                 properties = buildJsonObject {
                     putJsonObject("path") {
                         put("type", "string")
-                        put("description", "Filesystem path to the KSL database (a .db file, or an embedded Derby directory).")
+                        put("description", "Filesystem path to the KSL database (a SQLite .db file, an H2 .mv.db file, or an embedded Derby directory), or to a directory holding a SQLite or H2 file.")
                     }
                 },
                 required = listOf("path"),
