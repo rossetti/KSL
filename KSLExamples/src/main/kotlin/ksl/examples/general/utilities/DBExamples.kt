@@ -1,15 +1,13 @@
 package ksl.examples.general.utilities
 
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import ksl.examples.book.chapter4.DriveThroughPharmacy
 import ksl.simulation.Model
 import ksl.utilities.io.dbutil.*
 import ksl.utilities.io.writeMarkDownTable
 import ksl.utilities.random.rvariable.ExponentialRV
-import org.jetbrains.kotlinx.dataframe.api.column
 import org.jetbrains.kotlinx.dataframe.api.filter
 import org.jetbrains.kotlinx.dataframe.api.schema
-import org.jetbrains.kotlinx.dataframe.api.values
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.util.*
@@ -88,10 +86,7 @@ object DBExamples {
 
         df.writeMarkDownTable()
 
-        val stat_name by column<String>()
-        val exp_name by column<String>()
-        println(exp_name.name())
-        val filter = df.filter { exp_name.name() == "Experiment_1" }.values { stat_name }
+        val filter = df.filter { it["exp_name"] == "Experiment_1" }["stat_name"].values()
 
         println("Found = " + filter.count())
 

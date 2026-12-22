@@ -31,7 +31,7 @@ import ksl.utilities.statistic.Statistic
 import ksl.utilities.statistic.U01Test
 import ksl.utilities.toMapOfRows
 import org.jetbrains.kotlinx.dataframe.DataColumn
-import org.jetbrains.kotlinx.dataframe.api.column
+import org.jetbrains.kotlinx.dataframe.api.cast
 import org.jetbrains.kotlinx.dataframe.api.describe
 
 val testData = doubleArrayOf(
@@ -110,8 +110,7 @@ fun demoDataFrame() {
     println()
     println(df.boxPlotSummaryData())
     println()
-    val weight by column<Double>()
-    val wdc= df.get { weight }
+    val wdc = df["weight"].cast<Double>()
     val dataColumn = wdc.statistics().toStatDataFrame()
     println(dataColumn)
 }

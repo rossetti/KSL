@@ -30,7 +30,6 @@ import ksl.utilities.io.dbutil.KSLDatabaseObserver
 import ksl.utilities.random.RandomIfc
 import ksl.utilities.random.rvariable.ExponentialRV
 import ksl.utilities.random.rvariable.RVariableIfc
-import org.jetbrains.kotlinx.dataframe.io.toStandaloneHTML
 
 /**
  *  Example 6.1

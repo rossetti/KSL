@@ -17,7 +17,6 @@ import ksl.utilities.toMapOfLists
 import org.jetbrains.kotlinx.dataframe.AnyFrame
 import org.jetbrains.kotlinx.dataframe.DataFrame
 import org.jetbrains.kotlinx.dataframe.api.*
-import org.jetbrains.kotlinx.dataframe.io.writeCSV
 import org.jetbrains.kotlinx.dataframe.io.writeCsv
 import java.nio.file.Path
 
@@ -255,7 +254,7 @@ class DesignedExperiment @JvmOverloads constructor(
         val cols = points.toMapOfLists(design.factorNames)
         val dpi = replicatedDesignPointInfo()
         val df = if (dpi.rowsCount() == points.size) {
-            dpi.add(cols.toDataFrame())
+            dpi.addAll(cols.toDataFrame())
         } else {
             cols.toDataFrame()
         }
@@ -291,7 +290,7 @@ class DesignedExperiment @JvmOverloads constructor(
             }
         }
         if (myRows.isEmpty()) return DataFrame.empty()
-        return myRows.toDataFrame().rename("value").into(responseName)
+        return myRows.toDataFrame().rename("value").to(responseName)
     }
 
     /**
@@ -355,13 +354,10 @@ class DesignedExperiment @JvmOverloads constructor(
         }
         val vn = responseNames
         var df = replicatedDesignPointsAsDataFrame(coded)
-        val exp_name by column<String>()
-        val rep_id by column<Int>()
-        val point by column<Int>()
         for (name in names) {
             if (vn.contains(name)) {
                 val df2 = responseAsDataFrame(name)
-                df = df2.join(df, type = JoinType.Inner) { exp_name and rep_id and point }
+                df = df2.join(df, "exp_name", "rep_id", "point", type = JoinType.Inner)
             }
         }
         return df

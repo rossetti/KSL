@@ -36,10 +36,16 @@ data class RVData(
         return rvp.createRVariable()
     }
 
+    /**
+     * This data as JSON. A parameter may be infinite, such as a bound of a truncated distribution. Values that are not
+     * finite are written as the bare words `Infinity`, `-Infinity` and `NaN`, which strict JSON does not allow.
+     * [RVData.Companion.fromJson] reads them back.
+     */
     override fun toJson(): String {
         val format = Json {
             prettyPrint = true
             encodeDefaults = true
+            allowSpecialFloatingPointValues = true
         }
         return format.encodeToString(this)
     }
@@ -60,11 +66,14 @@ data class RVData(
          *
          * @param jsonString The JSON string to be deserialized into an RVData object.
          *                   The JSON representation must conform to the structure of the RVData class.
+         *                   The words `Infinity`, `-Infinity` and `NaN` are accepted as numbers,
+         *                   as [RVData.toJson] writes them.
          * @return An instance of RVData populated with the data from the provided JSON string.
          */
         fun fromJson(jsonString: String): RVData {
             val format = Json {
                 ignoreUnknownKeys = true
+                allowSpecialFloatingPointValues = true
             }
             return format.decodeFromString<RVData>(jsonString)
         }

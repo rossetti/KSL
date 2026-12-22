@@ -801,8 +801,8 @@ class ScenarioAppControllerTest {
                 totalItems = names.size,
                 completedItems = names.size,
                 failedItems = 0,
-                beginTime = kotlinx.datetime.Instant.fromEpochMilliseconds(0L),
-                endTime = kotlinx.datetime.Instant.fromEpochMilliseconds(1000L)
+                beginTime = kotlin.time.Instant.fromEpochMilliseconds(0L),
+                endTime = kotlin.time.Instant.fromEpochMilliseconds(1000L)
             ),
             snapshots = names.map { name ->
                 ksl.utilities.io.dbutil.SimulationSnapshot.ExperimentCompleted(

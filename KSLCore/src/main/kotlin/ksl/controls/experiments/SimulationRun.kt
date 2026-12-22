@@ -18,7 +18,7 @@
 
 package ksl.controls.experiments
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.serialization.json.Json
 import ksl.utilities.io.KSL
 import ksl.utilities.io.StatisticReporter
@@ -267,8 +267,17 @@ class SimulationRun private constructor(
         return sb.toString()
     }
 
+    /**
+     * This run as JSON. A run can hold values that are not finite: a replication length is infinite until it is
+     * set, and a response with no observations has a NaN average. They are written as the bare words `Infinity`,
+     * `-Infinity` and `NaN`, which strict JSON does not allow. To read such a run back, use a `Json` whose
+     * `allowSpecialFloatingPointValues` is true.
+     */
     override fun toJson(): String {
-        val format = Json { prettyPrint = true }
+        val format = Json {
+            prettyPrint = true
+            allowSpecialFloatingPointValues = true
+        }
         return format.encodeToString(this)
     }
 }

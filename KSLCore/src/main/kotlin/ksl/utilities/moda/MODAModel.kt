@@ -15,7 +15,6 @@ import ksl.utilities.statistic.Statistic
 import org.jetbrains.kotlinx.dataframe.AnyFrame
 import org.jetbrains.kotlinx.dataframe.DataColumn
 import org.jetbrains.kotlinx.dataframe.api.*
-import org.jetbrains.kotlinx.dataframe.impl.asList
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
@@ -143,7 +142,7 @@ abstract class MODAModel(
      *  the defineMetrics() function.
      */
     val metrics: List<MetricIfc>
-        get() = metricFunctionMap.keys.asList()
+        get() = metricFunctionMap.keys.toList()
 
     /**
      *  The list of alternative within the model. The order of the alternatives
@@ -151,7 +150,7 @@ abstract class MODAModel(
      *  the defineAlternatives() function.
      */
     val alternatives: List<String>
-        get() = myAlternatives.keys.asList()
+        get() = myAlternatives.keys.toList()
 
     /**
      *   Defines the metrics to be used in the evaluation of the alternatives.
@@ -1202,7 +1201,7 @@ abstract class MODAModel(
                 }
                 map[name] = list
             }
-            return Pair(map, metrics.values.asList())
+            return Pair(map, metrics.values.toList())
         }
 
         /**

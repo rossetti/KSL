@@ -147,6 +147,8 @@ object ServerProcessInventory {
         // a process whose listener has died. (The launcher script carries the same flag.)
         val pb = ProcessBuilder(
             java, "-XX:+ExitOnOutOfMemoryError", "-Dlogback.configurationFile=logback-ksl-suite-mcp.xml",
+            // kotlin-logging 8 prints a startup message on standard output, into the console log, unless this is false.
+            "-Dkotlin-logging.logStartupMessage=false",
             "-jar", suiteJar.toString(),
         )
         port?.let { pb.environment()["KSL_MCP_PORT"] = it.toString() }

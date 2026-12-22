@@ -18,7 +18,7 @@
 
 package ksl.app.dist.session
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import ksl.app.dist.result.BatchFitResultData
 import ksl.app.dist.result.FitResultData
 

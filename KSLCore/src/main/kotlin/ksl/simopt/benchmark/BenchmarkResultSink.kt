@@ -1,6 +1,6 @@
 package ksl.simopt.benchmark
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  *  What is known about a benchmark experiment before its first problem runs.

@@ -6,8 +6,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.swing.Swing
-import kotlinx.datetime.Instant
-import kotlinx.datetime.Instant.Companion.fromEpochMilliseconds
+import kotlin.time.Instant
+import kotlin.time.Instant.Companion.fromEpochMilliseconds
 import ksl.app.session.RunEvent
 import org.junit.jupiter.api.Test
 import javax.swing.SwingUtilities

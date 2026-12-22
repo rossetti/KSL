@@ -33,7 +33,6 @@ import ksl.utilities.random.sample
 import ksl.utilities.statistic.*
 import ksl.utilities.toMapOfLists
 import org.jetbrains.kotlinx.dataframe.*
-import org.jetbrains.kotlinx.dataframe.annotations.DataSchema
 import org.jetbrains.kotlinx.dataframe.api.*
 import java.io.PrintWriter
 import java.lang.Appendable
@@ -543,7 +542,7 @@ fun AnyFrame.multiply(columns: List<DataColumn<Double>>): AnyFrame {
     for (col in columns) {
         sb.append("${col.name()}*")
     }
-    return add(list.toColumn(sb.toString().dropLast(1)))
+    return addAll(list.toColumn(sb.toString().dropLast(1)))
 }
 
 /**
@@ -651,23 +650,17 @@ fun AnyRow.toCSV(separator: String = ","): String {
     return values().joinToString(separator) { if (it is String) "\"$it\"" else it.toString() }
 }
 
-@DataSchema
-interface StatSchema {
-    val statName: String
-    val statValue: Double
-}
-
 /**
  *  Converts the box plot summary data to a data frame with two columns.
  *  The first column holds the name of the statstics and the second column
  *  holds the values.
  *
  */
-fun BoxPlotSummary.toDataFrame(): DataFrame<BoxPlotDataIfc> {
+fun BoxPlotSummary.toDataFrame(): AnyFrame {
     val map = this.asMap()
     val c1 = column(map.keys) named "Box Plot Statistic"
     val c2 = column(map.values) named "Value"
-    return dataFrameOf(c1, c2).cast()
+    return dataFrameOf(c1, c2)
 }
 
 /**
@@ -677,11 +670,11 @@ fun BoxPlotSummary.toDataFrame(): DataFrame<BoxPlotDataIfc> {
  *  to provide a column name for the value columns. By default,
  *  it is "Value".
  */
-fun StatisticIfc.toStatDataFrame(valueLabel: String = "Value"): DataFrame<StatSchema> {
+fun StatisticIfc.toStatDataFrame(valueLabel: String = "Value"): AnyFrame {
     val map = this.statisticsAsMap
     val c1 = column(map.keys) named "Statistic"
     val c2 = column(map.values) named valueLabel
-    return dataFrameOf(c1, c2).cast()
+    return dataFrameOf(c1, c2)
 }
 
 /**

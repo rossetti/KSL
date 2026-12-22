@@ -1,6 +1,6 @@
 plugins {
-    kotlin("jvm") version "2.4.20"
-    kotlin("plugin.serialization") version "2.4.20"
+    kotlin("jvm") version "2.4.21"
+    kotlin("plugin.serialization") version "2.4.21"
 }
 
 group = "io.github.rossetti"
@@ -11,20 +11,11 @@ repositories {
     mavenCentral()
 }
 
-// Headless server: drop the lets-plot Swing *display* frontend (pulled in
-// transitively from KSLCore). Its static initializer eagerly constructs an AWT
-// window to probe for a display and throws HeadlessException with none, which
-// poisons the LetsPlot class for the whole JVM. Without it the frontend probe
-// degrades to a no-op context, so report rendering (HTML-embed and SVG/PNG image
-// export via lets-plot-image-export + Apache Batik) works fully headless. The
-// desktop apps keep the frontend for interactive display. See the gap-closure
-// plan §B5. Applied to all configurations (incl. test + shadowJar) so the shaded
-// jar and tests reflect the deployed, headless runtime; compile-safe — no code
-// references the frontend.
-configurations.all {
-    exclude(group = "org.jetbrains.lets-plot", module = "lets-plot-batik")
-    exclude(group = "org.jetbrains.lets-plot", module = "platf-batik-jvm")
-}
+// Headless server. KSLCore brings no lets-plot display frontend (the Batik one, whose static initializer probes
+// for a display and throws without one), so report rendering, HTML and SVG and the PNG, JPEG and TIF export through
+// lets-plot's AWT platform module, works with no display. KSLMcpSuite's HeadlessClassPathTest, whose class path
+// includes this module's, asserts the frontend stays off the class path. Showing a plot in a window is the one thing
+// that needs a display, and a server never does it.
 
 dependencies {
     // The MCP transport over the headless service core. Ktor and the MCP SDK
@@ -33,7 +24,7 @@ dependencies {
     implementation("io.modelcontextprotocol:kotlin-sdk:0.16.0")
     // Embedded HTTP engine for the Streamable HTTP (SSE) MCP transport.
     implementation("io.ktor:ktor-server-cio:3.6.0")
-    implementation("io.github.oshai:kotlin-logging-jvm:7.0.14")
+    implementation("io.github.oshai:kotlin-logging-jvm:8.0.7")
     runtimeOnly("ch.qos.logback:logback-classic:1.6.5")
 
     testImplementation(kotlin("test"))

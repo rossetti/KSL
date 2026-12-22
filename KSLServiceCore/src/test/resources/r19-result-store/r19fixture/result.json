@@ -1,0 +1,14 @@
+{
+    "resultId": "r19fixture",
+    "kind": "FIT",
+    "createdAt": "2026-06-17T17:53:39.413427Z",
+    "request": {
+        "kind": "FIT",
+        "automaticShifting": true
+    },
+    "payload": {
+        "datasetName": "data",
+        "kind": "FIT",
+        "recommendedFamilyId": "Gamma"
+    }
+}

@@ -590,8 +590,8 @@ class ExperimentAppControllerTest {
             totalItems = 1,
             completedItems = 1,
             failedItems = 0,
-            beginTime = kotlinx.datetime.Instant.fromEpochMilliseconds(0L),
-            endTime = kotlinx.datetime.Instant.fromEpochMilliseconds(1000L)
+            beginTime = kotlin.time.Instant.fromEpochMilliseconds(0L),
+            endTime = kotlin.time.Instant.fromEpochMilliseconds(1000L)
         ),
         snapshots = emptyList()
     )

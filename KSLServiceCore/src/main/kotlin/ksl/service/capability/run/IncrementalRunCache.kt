@@ -18,7 +18,7 @@
 
 package ksl.service.capability.run
 
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToJsonElement
 import ksl.app.config.RunConfiguration

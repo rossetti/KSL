@@ -1,5 +1,5 @@
 plugins {
-    kotlin("jvm") version "2.4.20"
+    kotlin("jvm") version "2.4.21"
     application
 }
 
@@ -30,6 +30,9 @@ dependencies {
 
 application {
     mainClass.set("ksl.app.swing.experiment.MainKt")
+    // kotlin-logging 8 prints a startup message on standard output unless this is false; the suite's
+    // launcher passes these arguments on (the root build's verifyStartupMessageOff checks it).
+    applicationDefaultJvmArgs = listOf("-Dkotlin-logging.logStartupMessage=false")
 }
 
 kotlin {

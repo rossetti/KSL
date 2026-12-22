@@ -26,7 +26,7 @@ import ksl.simulation.SimulationDispatcher
 import ksl.utilities.io.KSL
 import ksl.utilities.observers.Emitter
 import kotlinx.coroutines.*
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import ksl.simulation.IterativeProcessIfc.EndingStatus
 
 /**

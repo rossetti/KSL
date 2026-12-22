@@ -94,10 +94,16 @@ data class ScheduleData @JvmOverloads constructor(
         }
     }
 
+    /**
+     * This schedule's data as JSON. The schedule length is infinite unless it is set. Values that are not finite are
+     * written as the bare words `Infinity`, `-Infinity` and `NaN`, which strict JSON does not allow.
+     * [Schedule.configureFromJson] reads them back.
+     */
     override fun toJson(): String {
         val format = Json {
             prettyPrint = true
             encodeDefaults = true
+            allowSpecialFloatingPointValues = true
         }
         return format.encodeToString(this)
     }
@@ -256,11 +262,13 @@ interface ScheduleCIfc : JsonSettingsIfc<ScheduleData> {
     /**
      *  Uses the supplied JSON string to configure the schedule via ScheduleData
      *
-     *  @param json a valid JSON encoded string representing ScheduleData
+     *  @param json a valid JSON encoded string representing ScheduleData. The words `Infinity`, `-Infinity`
+     *  and `NaN` are accepted as numbers, as [ScheduleData.toJson] writes them.
      */
     override fun configureFromJson(json: String): ScheduleData {
         // decode from the string
-        val settings = Json.decodeFromString<ScheduleData>(json)
+        val format = Json { allowSpecialFloatingPointValues = true }
+        val settings = format.decodeFromString<ScheduleData>(json)
         // apply the settings
         scheduleData = settings
         return settings

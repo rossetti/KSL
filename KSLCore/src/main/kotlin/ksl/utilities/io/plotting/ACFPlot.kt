@@ -2,7 +2,6 @@ package ksl.utilities.io.plotting
 
 import ksl.utilities.Interval
 import ksl.utilities.statistic.Statistic
-import org.jetbrains.kotlinx.dataframe.impl.asList
 import org.jetbrains.letsPlot.geom.geomHLine
 import org.jetbrains.letsPlot.geom.geomPoint
 import org.jetbrains.letsPlot.geom.geomSegment
@@ -42,7 +41,7 @@ class ACFPlot @JvmOverloads constructor(
         title = if (dataName != null) "ACF Plot for $dataName" else "ACF Plot"
 
         this.dataMap = mapOf(
-            "lags" to (1..maxLag).asList(),
+            "lags" to (1..maxLag).toList(),
             "data" to acf.asList()
         )
     }

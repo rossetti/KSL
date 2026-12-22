@@ -18,8 +18,8 @@
 
 package ksl.simulation
 
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 import ksl.simulation.IterativeProcessIfc.EndingStatus.*
 import ksl.utilities.Identity
 import ksl.utilities.IdentityIfc

@@ -1,6 +1,7 @@
 package ksl.simopt.cache
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 import ksl.controls.experiments.SimulationRun
 import ksl.simopt.evaluator.ModelInputs
@@ -40,6 +41,8 @@ class MemorySimulationRunCache private constructor(
      */
     constructor(capacity: Int = defaultCacheSize) : this(capacity, mutableMapOf())
 
+    // a rule is code, not data, so it is not part of the JSON
+    @Transient
     override var evictionRule: SimulationRunEvictionRuleIfc? = null
 
     override val entries: Set<Map.Entry<ModelInputs, SimulationRun>>
@@ -128,10 +131,19 @@ class MemorySimulationRunCache private constructor(
         return map.keys.minBy { it.requestTime }
     }
 
+    /**
+     *  This cache as JSON. The keys are [ModelInputs] objects, which JSON cannot use as the keys of an object, so
+     *  the map is written as an array in which each key is followed by its simulation run. Values that are not
+     *  finite are written as the bare words `Infinity`, `-Infinity` and `NaN`, which strict JSON does not allow.
+     *  To read a cache back, use a `Json` whose `allowStructuredMapKeys` and `allowSpecialFloatingPointValues`
+     *  are true. The eviction rule is not written, so a cache read back uses the default rule.
+     */
     override fun toJson(): String {
         val format = Json {
             prettyPrint = true
             encodeDefaults = true
+            allowStructuredMapKeys = true
+            allowSpecialFloatingPointValues = true
         }
         return format.encodeToString(this)
     }

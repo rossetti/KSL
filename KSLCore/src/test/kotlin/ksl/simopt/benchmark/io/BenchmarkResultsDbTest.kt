@@ -31,7 +31,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import java.nio.file.Path
 
 /**

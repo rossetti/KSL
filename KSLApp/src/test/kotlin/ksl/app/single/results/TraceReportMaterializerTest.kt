@@ -22,7 +22,6 @@ import ksl.examples.book.appendixD.GIGcQueue
 import ksl.observers.ResponseTrace
 import ksl.observers.ResponseTraceData
 import ksl.simulation.Model
-import ksl.testutils.DisabledIfHeadless
 import ksl.utilities.io.OutputDirectory
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -35,13 +34,12 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- *  Phase-3 tests for [TraceReportMaterializer].
+ *  Tests for [TraceReportMaterializer].
  *
  *  A helper runs a short simulation that streams real trace files to a temp
- *  directory (no plot rendering, so it is headless-safe).  The discovery,
- *  clear, and "no data" tests then run unguarded; the HTML-render test carries
- *  [DisabledIfHeadless] because the trace report embeds lets-plot figures that
- *  throw `java.awt.HeadlessException` in a headless JVM.
+ *  directory. The HTML-render test embeds lets-plot figures, which render with
+ *  no display, so the build's headless test task also runs this class in a JVM
+ *  started headless.
  */
 class TraceReportMaterializerTest {
 
@@ -109,7 +107,6 @@ class TraceReportMaterializerTest {
 
     @Test
     @DisplayName("materialize HTML writes a non-empty file with a section per response")
-    @DisabledIfHeadless
     fun materializeHtmlWritesSectionPerResponse(@TempDir tempDir: Path) {
         writeTraces(tempDir)
         val traces = listOf(

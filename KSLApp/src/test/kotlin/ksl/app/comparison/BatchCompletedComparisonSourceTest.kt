@@ -18,7 +18,7 @@
 
 package ksl.app.comparison
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import ksl.app.session.OrchestratorSummary
 import ksl.app.session.RunResult
 import ksl.app.comparison.ResponseCategory

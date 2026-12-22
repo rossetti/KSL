@@ -33,10 +33,9 @@ import ksl.utilities.statistic.IntegerFrequency
 import ksl.utilities.toDoubles
 import org.jetbrains.kotlinx.dataframe.DataColumn
 import org.jetbrains.kotlinx.dataframe.DataFrame
-import org.jetbrains.kotlinx.dataframe.api.column
+import org.jetbrains.kotlinx.dataframe.api.cast
 import org.jetbrains.kotlinx.dataframe.api.toIntArray
 import org.jetbrains.kotlinx.dataframe.io.ColType
-import org.jetbrains.kotlinx.dataframe.io.readCSV
 import org.jetbrains.kotlinx.dataframe.io.readCsv
 
 /**
@@ -86,8 +85,7 @@ fun readCountData(): IntArray {
             ),
             skipLines = 0, readLines = null, allowMissingColumns = true, parserOptions = null
         )
-        val count by column<Int>()
-        val countData: DataColumn<Int> = df.get { count}
+        val countData: DataColumn<Int> = df["count"].cast<Int>()
         return countData.toIntArray()
     }
     return IntArray(0)

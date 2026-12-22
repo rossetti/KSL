@@ -18,8 +18,8 @@
 
 package ksl.observers
 
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 import ksl.simulation.Model
 import ksl.simulation.ModelElement
 import ksl.utilities.DoubleArraySaver

@@ -18,7 +18,7 @@
 
 package ksl.app.session
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import ksl.utilities.io.dbutil.ExperimentTableData
 import ksl.utilities.io.dbutil.SimulationRunTableData
 import ksl.utilities.io.dbutil.SimulationSnapshot

@@ -2,7 +2,7 @@ package ksl.simopt.benchmark.io
 
 import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.serialization.json.Json
 import ksl.simopt.benchmark.BenchmarkSummaryHeader
 import ksl.simopt.benchmark.GapType

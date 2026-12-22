@@ -4,8 +4,8 @@ import org.gradle.api.artifacts.component.ProjectComponentIdentifier
 
 plugins {
     `java-library`
-    kotlin("jvm") version "2.4.20"
-    kotlin("plugin.serialization") version "2.4.20"
+    kotlin("jvm") version "2.4.21"
+    kotlin("plugin.serialization") version "2.4.21"
     id("org.jetbrains.dokka") version "2.2.0"
 }
 
@@ -46,11 +46,13 @@ allprojects {
         // apple.awt.UIElement makes the process an accessory instead -- no Dock tile, no activation --
         // the same flag KSLServerTray uses to be a menu-bar agent. Ignored off macOS.
         //
-        // This is deliberately NOT java.awt.headless. A headless JVM cannot render a lets-plot figure
-        // (it throws, and poisons the class for the rest of the fork), which is why those tests carry
-        // @DisabledIfHeadless: forcing headless here would make them skip instead of run. An accessory
-        // process still has a full display connection, so they keep running -- just invisibly.
+        // This is deliberately NOT java.awt.headless. Plots render headless (the headlessTest tasks below
+        // run those tests that way), but a test that shows something on screen carries @DisabledIfHeadless,
+        // and forcing headless here would make it skip instead of run. An accessory process still has a
+        // full display connection, so such tests keep running -- just invisibly.
         systemProperty("apple.awt.UIElement", "true")
+        // kotlin-logging 8 prints a startup message on standard output unless this is false.
+        systemProperty("kotlin-logging.logStartupMessage", "false")
         // Check the guide path's space invariants continuously, in every test that builds one.
         //
         // Set here rather than forwarded, because the check is worth most exactly where it is least
@@ -67,6 +69,59 @@ allprojects {
             "ksl.guidedpath.checkInvariants",
             System.getProperty("ksl.guidedpath.checkInvariants") ?: "true"
         )
+    }
+    // Every JavaExec task (the examples, the animation and screenshot tasks, an IDE's run of a main function
+    // delegated to Gradle) gets the same setting, so kotlin-logging 8 prints no startup message there either.
+    tasks.withType<JavaExec>().configureEach {
+        systemProperty("kotlin-logging.logStartupMessage", "false")
+    }
+}
+
+// Plot rendering and saving need no display: lets-plot's raster export goes through its AWT platform module, and
+// KSLCore brings no display frontend. Whether a JVM is headless is fixed for its life, and the ordinary test tasks
+// above keep a display connection, so each of these modules has a `headlessTest` task that runs its plot and
+// report tests in a JVM started headless. `check` runs it.
+val headlessTestClasses: Map<String, List<String>> = mapOf(
+    ":KSLCore" to listOf(
+        "ksl.utilities.io.plotting.PlotSaveFormatsTest",
+        "ksl.utilities.io.report.ReportingFrameworkTest",
+        "ksl.utilities.io.report.extensions.PDFModelerReportExtensionsTest",
+        "ksl.utilities.io.report.extensions.PMFModelerReportExtensionsTest",
+    ),
+    ":KSLApp" to listOf(
+        "ksl.app.KSLAppSessionExperimentHeadlessDemoTest",
+        "ksl.app.KSLAppSessionScenarioHeadlessDemoTest",
+        "ksl.app.dist.reporting.FitResultDataCanonicalRenderTest",
+        "ksl.app.dist.reporting.FitResultDataReportTest",
+        "ksl.app.dist.session.DistributionModelingSessionIntegrationTest",
+        "ksl.app.optimization.results.OptimizationResultsWriterTest",
+        "ksl.app.results.comparison.ComparisonReportRendererTest",
+        "ksl.app.single.results.TraceReportMaterializerTest",
+        "ksl.app.single.results.WelchReportMaterializerTest",
+    ),
+    ":KSLServerRest" to listOf(
+        "ksl.server.rest.HeadlessReportRenderingTest",
+    ),
+)
+headlessTestClasses.forEach { (path, classes) ->
+    project(path) {
+        // A filter pattern that matches nothing is silent while the others match, so a renamed or moved class
+        // would lose its headless run without a failure. Each listed class must still have its source file.
+        val missing = classes.filterNot { file("src/test/kotlin/${it.replace('.', '/')}.kt").isFile }
+        require(missing.isEmpty()) { "$path: headlessTest lists classes with no source file: $missing" }
+        plugins.withId("org.jetbrains.kotlin.jvm") {
+            val headlessTest = tasks.register<Test>("headlessTest") {
+                description = "Runs the plot and report tests in a JVM started headless (no display)."
+                group = "verification"
+                val sourceSets = project.extensions.getByType<SourceSetContainer>()
+                testClassesDirs = sourceSets["test"].output.classesDirs
+                classpath = sourceSets["test"].runtimeClasspath
+                useJUnitPlatform()
+                systemProperty("java.awt.headless", "true")
+                filter { classes.forEach { includeTestsMatching(it) } }
+            }
+            tasks.named("check") { dependsOn(headlessTest) }
+        }
     }
 }
 
@@ -114,6 +169,68 @@ val checkBacktickNames by tasks.registering {
 }
 
 tasks.named("check") { dependsOn(checkBacktickNames) }
+
+/**
+ * An exclusion that matches nothing is dead text that reads like a decision. When a library update stops bringing
+ * a module in, its exclusion stays behind, and a misspelled artifact name excludes nothing while looking correct.
+ * For every module that declares exclusions (on a dependency, or on its runtime class path), this resolves that
+ * module's declared runtime dependencies again with no exclusions and fails when an exclusion matches no resolved
+ * module: a group exclusion must match some module of that group, and a module exclusion that module.
+ */
+subprojects {
+    val p = this
+    tasks.register("verifyOwnExclusions") {
+        group = "verification"
+        description = "Assert each of this module's dependency exclusions matches a module in its unexcluded runtime graph."
+        doLast {
+            val runtime = p.configurations.findByName("runtimeClasspath") ?: return@doLast
+            val declared = listOf("api", "implementation", "runtimeOnly").mapNotNull { p.configurations.findByName(it) }
+            val rules = mutableListOf<Pair<String, ExcludeRule>>()
+            declared.forEach { c ->
+                c.dependencies.withType(ModuleDependency::class.java).forEach { d ->
+                    d.excludeRules.forEach { rules += "${c.name}(${d.group}:${d.name})" to it }
+                }
+            }
+            runtime.hierarchy.forEach { c -> c.excludeRules.forEach { rules += "configuration ${c.name}" to it } }
+            if (rules.isEmpty()) return@doLast
+            val unexcluded = declared.flatMap { c ->
+                c.dependencies.mapNotNull { d ->
+                    when (d) {
+                        is ProjectDependency -> p.dependencies.project(mapOf("path" to d.path))
+                        is ExternalModuleDependency ->
+                            p.dependencies.create("${d.group}:${d.name}" + (d.version?.let { ":$it" } ?: ""))
+                        else -> null
+                    }
+                }
+            }
+            val detached = p.configurations.detachedConfiguration(*unexcluded.toTypedArray())
+            detached.attributes {
+                runtime.attributes.keySet().forEach { key ->
+                    @Suppress("UNCHECKED_CAST")
+                    val k = key as Attribute<Any>
+                    attribute(k, runtime.attributes.getAttribute(k)!!)
+                }
+            }
+            val resolved = detached.incoming.resolutionResult.allComponents
+                .mapNotNull { it.moduleVersion }.map { it.group to it.name }.toSet()
+            val problems = rules.filter { (_, rule) ->
+                resolved.none { (g, n) -> (rule.group == null || rule.group == g) && (rule.module == null || rule.module == n) }
+            }.map { (where, rule) -> "$where excludes ${rule.group ?: "*"}:${rule.module ?: "*"}, which nothing brings in" }
+            if (problems.isNotEmpty()) throw GradleException(
+                "${p.path}: exclusions that match nothing in the unexcluded runtime graph (remove them, or correct " +
+                    "the name):\n" + problems.joinToString("\n") { "  $it" }
+            )
+            logger.lifecycle("${p.path}: ${rules.size} exclusions, each matching a module it keeps out")
+        }
+    }
+}
+
+val verifyExclusions by tasks.registering {
+    group = "verification"
+    description = "Assert every dependency exclusion in the build still matches a module in the unexcluded runtime graph."
+    dependsOn(subprojects.map { "${it.path}:verifyOwnExclusions" })
+}
+tasks.named("check") { dependsOn(verifyExclusions) }
 
 // The animation layout belongs to the applications: the suite's own layout type is in KSLApp
 // (ksl.app.animation.layout). KSLCore still carries its older copy of the layout, its builder DSL, the starter
@@ -300,8 +417,8 @@ val validateKSLAppIcons = tasks.register("validateKSLAppIcons") {
 
 tasks.named("check") { dependsOn(validateKSLAppIcons) }
 
-// kslpkg is a deliberately-trimmed, self-contained fat jar (it excludes the DB drivers /
-// lets-plot / POI the shared lib/ carries), so it ships standalone under Tools/, NOT over lib/.
+// kslpkg is a deliberately-trimmed, self-contained fat jar (it excludes the DB drivers and
+// lets-plot the shared lib/ carries), so it ships standalone under Tools/, NOT over lib/.
 val kslBundleTools = evaluationDependsOn(":KSLBundleTools")
 
 // The consolidated MCP suite (Phase F): ONE Servers/suite/ dir holds THREE artifacts — the thin suite
@@ -448,6 +565,30 @@ fun jvmArgsOf(project: Project): String {
         .applicationDefaultJvmArgs.joinToString(" ")
     return if (args.isEmpty()) "" else " $args"
 }
+
+/**
+ * kotlin-logging 8 prints a startup message on standard output unless the system property
+ * kotlin-logging.logStartupMessage is false. KSLCore does not set it (a library should not change a JVM-wide
+ * setting), so every program the suite ships sets it through its launcher's JVM arguments. This fails the
+ * build when a launcher target's arguments do not carry it, so a new app cannot forget it.
+ */
+val verifyStartupMessageOff by tasks.registering {
+    group = "verification"
+    description = "Assert every suite launcher passes -Dkotlin-logging.logStartupMessage=false."
+    val flag = "-Dkotlin-logging.logStartupMessage=false"
+    val launcherArgs: Map<String, String> =
+        (kslAppTargets.map { it.first } + listOf(kslBundleTools, kslSuite, kslServerTray, kslBridge))
+            .associate { it.name to jvmArgsOf(it) }
+    doLast {
+        val missing = launcherArgs.filterValues { !it.split(" ").contains(flag) }.keys
+        if (missing.isNotEmpty()) throw GradleException(
+            "These launcher targets do not pass $flag in applicationDefaultJvmArgs, so their programs print " +
+                "kotlin-logging's startup message: ${missing.sorted().joinToString(", ")}"
+        )
+        logger.lifecycle("every launcher target turns off the kotlin-logging startup message")
+    }
+}
+tasks.named("check") { dependsOn(verifyStartupMessageOff) }
 
 // Windows .cmd launchers (written CRLF). Batch uses %VAR% / %* / ';' and no '$', so these
 // templates need no escaping. GUI apps use javaw + start (no lingering console); the KSL-runtime

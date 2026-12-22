@@ -2,7 +2,7 @@ package ksl.server.mcp
 
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceLink
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject

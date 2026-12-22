@@ -18,7 +18,7 @@
 
 package ksl.app.results.batchreports
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import ksl.app.config.ReportFormat
 import ksl.app.session.OrchestratorSummary
 import ksl.app.session.RunResult

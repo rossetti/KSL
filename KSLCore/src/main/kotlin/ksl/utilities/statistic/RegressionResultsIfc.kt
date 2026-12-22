@@ -13,8 +13,6 @@ import org.jetbrains.kotlinx.dataframe.AnyFrame
 import org.jetbrains.kotlinx.dataframe.api.dataFrameOf
 import org.jetbrains.kotlinx.dataframe.api.toColumn
 import org.jetbrains.kotlinx.dataframe.io.DisplayConfiguration
-import org.jetbrains.kotlinx.dataframe.io.toHTML
-import org.jetbrains.kotlinx.dataframe.io.toStandaloneHTML
 import org.jetbrains.kotlinx.dataframe.io.toStandaloneHtml
 import java.util.*
 import kotlin.math.abs
@@ -333,7 +331,8 @@ interface RegressionResultsIfc {
             appendLine("</div>")
             val pr = parameterResults(level)
             pr.rowsCount()
-            val config = DisplayConfiguration.DEFAULT
+            // a configuration of its own: DisplayConfiguration.DEFAULT is shared by every HTML table in the JVM
+            val config = DisplayConfiguration()
             config.rowsLimit = pr.rowsCount() + 1
             config.cellContentLimit = 72
             appendLine("<div>")

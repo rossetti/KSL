@@ -19,7 +19,6 @@ import ksl.utilities.random.rvariable.DEmpiricalRV
 import ksl.utilities.random.rvariable.ExponentialRV
 import ksl.utilities.random.rvariable.NormalRV
 import ksl.utilities.statistic.*
-import org.jetbrains.kotlinx.dataframe.impl.asList
 import org.jetbrains.letsPlot.*
 import org.jetbrains.letsPlot.core.util.PlotHtmlExport
 import org.jetbrains.letsPlot.core.util.PlotHtmlHelper

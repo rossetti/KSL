@@ -7,7 +7,7 @@
 // so this module is a thin presentation over that seam, packaged THIN over the shared lib/ like the
 // desktop apps. Start/Stop/Configure/capabilities/usage stay in the console, not the tray.
 plugins {
-    kotlin("jvm") version "2.4.20"
+    kotlin("jvm") version "2.4.21"
     application
 }
 
@@ -25,7 +25,7 @@ dependencies {
     implementation(project(":KSLServerManager"))
     implementation(project(":KSLAgentConfig"))                               // AgentConfigurator.ConfigResult (the --remove report rows)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")   // collect the controller's StateFlows
-    implementation("io.github.oshai:kotlin-logging-jvm:7.0.14")
+    implementation("io.github.oshai:kotlin-logging-jvm:8.0.7")
     runtimeOnly("ch.qos.logback:logback-classic:1.6.5")
 
     testImplementation(kotlin("test"))
@@ -40,7 +40,7 @@ application {
     applicationDefaultJvmArgs = listOf(
         "-Dapple.awt.UIElement=true",
         "-Dlogback.configurationFile=logback-ksl-server.xml",
-        "-Dkotlin-logging.logStartupMessage=false", // kotlin-logging 8 (via MCP SDK 0.15) prints a startup banner otherwise
+        "-Dkotlin-logging.logStartupMessage=false", // kotlin-logging 8 prints a startup message otherwise
     )
 }
 

@@ -18,6 +18,8 @@
 
 package ksl.server.rest
 
+import ksl.utilities.io.plotting.PlotIfc
+import ksl.utilities.io.plotting.ScatterPlot
 import ksl.app.single.results.TraceManifest
 import ksl.examples.book.appendixD.GIGcQueue
 import ksl.observers.ResponseTrace
@@ -38,14 +40,14 @@ import java.nio.file.Path
 import kotlin.test.assertTrue
 
 /**
- * The Phase B headless guarantee for the server: with the lets-plot Swing
- * display frontend excluded from this module's runtime (see build.gradle.kts),
- * Welch and trace reports render on a HEADLESS JVM — no display, no Xvfb.
+ * The server renders reports and plots on a headless JVM, with no display. KSLCore brings no lets-plot
+ * display frontend (the Batik one, whose static initializer probes for a display and throws without one), so
+ * Welch and trace reports render, and a plot saves as PNG through lets-plot's AWT platform module.
  *
- * `java.awt.headless=true` is forced before any lets-plot class loads (the
- * server's CI/production target is headless), and the test asserts the Swing
- * frontend probe class really is absent, so this fails loudly if a future
- * dependency change drags it back onto the classpath.
+ * `java.awt.headless=true` is forced before any lets-plot class loads (the server's production target is
+ * headless), and the test asserts the display frontend's class is absent, so it fails if a dependency change
+ * brings the frontend back onto the class path. The build's headless test task also runs this class in a JVM
+ * started headless.
  */
 class HeadlessReportRenderingTest {
 
@@ -77,7 +79,7 @@ class HeadlessReportRenderingTest {
     }
 
     @Test
-    @DisplayName("the lets-plot Swing display frontend is excluded from the server runtime")
+    @DisplayName("the lets-plot display frontend is not on the server's class path")
     fun swingFrontendIsExcluded() {
         val present = runCatching {
             Class.forName("org.jetbrains.letsPlot.batik.plot.component.PlotViewerWindowBatik")
@@ -86,7 +88,17 @@ class HeadlessReportRenderingTest {
     }
 
     @Test
-    @DisplayName("Welch and trace reports render headless with the frontend excluded")
+    @DisplayName("a plot saves as PNG on a headless JVM")
+    fun pngSavesHeadless(@TempDir tempDir: Path) {
+        val file = ScatterPlot(DoubleArray(20) { it.toDouble() }, DoubleArray(20) { it * 2.0 })
+            .saveToFile("headless", tempDir, extType = PlotIfc.ExtType.PNG)
+        val bytes = file.readBytes()
+        val png = listOf(0x89, 0x50, 0x4E, 0x47)
+        assertTrue(bytes.size > png.size && png.indices.all { (bytes[it].toInt() and 0xFF) == png[it] }, "a PNG file: $file")
+    }
+
+    @Test
+    @DisplayName("Welch and trace reports render headless")
     fun reportsRenderHeadless(@TempDir tempDir: Path) {
         val outDir = tempDir.resolve("output").also { Files.createDirectories(it) }
         runCapture(outDir)

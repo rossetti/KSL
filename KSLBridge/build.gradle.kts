@@ -3,8 +3,8 @@
 // JSON-RPC both ways. It holds NONE of the heavy KSL state — no KSLCore, no Lucene indexes — so it
 // is a lightweight per-session process; all the weight lives in the one shared suite server.
 plugins {
-    kotlin("jvm") version "2.4.20"
-    kotlin("plugin.serialization") version "2.4.20"
+    kotlin("jvm") version "2.4.21"
+    kotlin("plugin.serialization") version "2.4.21"
     application
     id("com.gradleup.shadow") version "9.6.1"
 }
@@ -25,7 +25,7 @@ dependencies {
     implementation("io.ktor:ktor-client-cio:3.6.0")    // the HTTP engine
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-io-core:0.9.1")
-    implementation("io.github.oshai:kotlin-logging-jvm:7.0.14")
+    implementation("io.github.oshai:kotlin-logging-jvm:8.0.7")
     runtimeOnly("ch.qos.logback:logback-classic:1.6.5")
 
     testImplementation(kotlin("test"))

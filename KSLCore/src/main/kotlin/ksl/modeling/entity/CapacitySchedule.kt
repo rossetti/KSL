@@ -104,10 +104,16 @@ data class CapacityScheduleData @JvmOverloads constructor(
         }
     }
 
+    /**
+     * This capacity schedule's data as JSON. An item's duration may be infinite. Values that are not finite are written
+     * as the bare words `Infinity`, `-Infinity` and `NaN`, which strict JSON does not allow.
+     * [CapacitySchedule.configureFromJson] reads them back.
+     */
     override fun toJson(): String {
         val format = Json {
             prettyPrint = true
             encodeDefaults = true
+            allowSpecialFloatingPointValues = true
         }
         return format.encodeToString(this)
     }
@@ -271,11 +277,13 @@ interface CapacityScheduleCIfc : JsonSettingsIfc<CapacityScheduleData> {
     /**
      *  Uses the supplied JSON string to configure the schedule via CapacityScheduleData
      *
-     *  @param json a valid JSON encoded string representing CapacityScheduleData
+     *  @param json a valid JSON encoded string representing CapacityScheduleData. The words `Infinity`,
+     *  `-Infinity` and `NaN` are accepted as numbers, as [CapacityScheduleData.toJson] writes them.
      */
     override fun configureFromJson(json: String): CapacityScheduleData {
         // decode from the string
-        val settings = Json.decodeFromString<CapacityScheduleData>(json)
+        val format = Json { allowSpecialFloatingPointValues = true }
+        val settings = format.decodeFromString<CapacityScheduleData>(json)
         // apply the settings
         capacityScheduleData = settings
         return settings

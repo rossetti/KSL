@@ -2039,11 +2039,6 @@ interface DatabaseIfc : DatabaseIOIfc {
             return con.prepareStatement(sql)
         }
 
-        enum class ColumnType {
-            BOOLEAN, DOUBLE, FLOAT, INSTANT, INTEGER, LOCAL_DATE, LOCAL_TIME,
-            LONG, SHORT, STRING
-        }
-
         /**
          * @param resultSet the result set that needs conversion
          * @return the result set as a DataFrame
@@ -2067,16 +2062,52 @@ interface DatabaseIfc : DatabaseIOIfc {
          * Double (a REAL comes back as a Float), INTEGER to Int, BIGINT to Long, and SMALLINT and
          * TINYINT to Short (drivers return an Integer). DECIMAL and NUMERIC are kept as the exact
          * BigDecimal values they hold, or converted to Double when the driver returns other numbers
-         * for them. Dates and times are declared as the java.sql types JDBC
-         * returns, and binary data as a byte array. Every column is nullable, since an SQL NULL
-         * comes through as null.
+         * for them. Binary data is declared as a byte array. Every column is nullable, since an SQL
+         * NULL comes through as null.
          *
-         * A driver that returns something other than the usual type for a column, as SQLite can,
-         * gets a column declared `Any?` rather than one whose declared type its values contradict.
-         * A column of any other SQL type keeps its values, also declared `Any?`.
+         * Dates and times are declared as `java.time` types. A DATE becomes a `LocalDate`, a TIME a
+         * `LocalTime` (keeping its milliseconds) and a TIMESTAMP a `LocalDateTime`: none of these has a
+         * zone, so each keeps the wall-clock value stored, whatever the JVM's default zone. The one
+         * exception is a wall-clock time inside a daylight-saving gap of the default zone: drivers that
+         * return a `java.sql.Timestamp` build it in that zone, which moves such a time forward by the
+         * gap. A column with a time zone, recognized by its JDBC type code or by its type name
+         * (PostgreSQL reports `timestamptz` and `timetz` under the plain TIMESTAMP and TIME codes),
+         * holds an instant. A `java.sql` value from such a column becomes an `OffsetDateTime` or
+         * `OffsetTime` at UTC holding that instant; an `OffsetDateTime` or `OffsetTime` a driver gives
+         * is kept as it is, at the offset the driver chose.
+         *
+         * A driver that returns something other than the usual type for a column, as SQLite can (it
+         * stores dates as text or numbers), gets a column declared `Any?` holding the values as
+         * stored, rather than one whose declared type its values contradict. A column of any other
+         * SQL type keeps its values, also declared `Any?`.
          */
-        private fun makeDataFrameColumn(columnMetaData: ColumnMetaData, data: List<Any?>): ValueColumn<Any?> {
+        internal fun makeDataFrameColumn(columnMetaData: ColumnMetaData, data: List<Any?>): ValueColumn<Any?> {
             val label = columnMetaData.label
+            val typeName = columnMetaData.typeName.lowercase()
+            if (columnMetaData.type == Types.TIMESTAMP_WITH_TIMEZONE || typeName == "timestamptz" ||
+                typeName == "timestamp with time zone"
+            ) {
+                return convertedColumn<java.time.OffsetDateTime>(label, data) {
+                    when (it) {
+                        is java.time.OffsetDateTime -> it
+                        is java.sql.Timestamp -> java.time.OffsetDateTime.ofInstant(it.toInstant(), java.time.ZoneOffset.UTC)
+                        else -> null
+                    }
+                }
+            }
+            if (columnMetaData.type == Types.TIME_WITH_TIMEZONE || typeName == "timetz" ||
+                typeName == "time with time zone"
+            ) {
+                return convertedColumn<java.time.OffsetTime>(label, data) {
+                    when (it) {
+                        is java.time.OffsetTime -> it
+                        is java.sql.Time -> java.time.OffsetTime.ofInstant(
+                            java.time.Instant.ofEpochMilli(it.time), java.time.ZoneOffset.UTC
+                        )
+                        else -> null
+                    }
+                }
+            }
             return when (columnMetaData.type) {
                 Types.BIT, Types.BOOLEAN -> typedColumn<Boolean>(label, data)
                 Types.DECIMAL, Types.NUMERIC ->
@@ -2092,14 +2123,54 @@ interface DatabaseIfc : DatabaseIOIfc {
                 Types.BIGINT -> typedColumn<Long>(label, data.map { (it as? Number)?.toLong() ?: it })
                 Types.SMALLINT, Types.TINYINT ->
                     typedColumn<Short>(label, data.map { (it as? Number)?.toShort() ?: it })
-                Types.TIMESTAMP -> typedColumn<java.sql.Timestamp>(label, data)
-                Types.DATE -> typedColumn<java.sql.Date>(label, data)
-                Types.TIME -> typedColumn<java.sql.Time>(label, data)
+                Types.TIMESTAMP -> convertedColumn<java.time.LocalDateTime>(label, data) {
+                    when (it) {
+                        is java.time.LocalDateTime -> it
+                        is java.sql.Timestamp -> it.toLocalDateTime()
+                        else -> null
+                    }
+                }
+                Types.DATE -> convertedColumn<java.time.LocalDate>(label, data) {
+                    when (it) {
+                        is java.time.LocalDate -> it
+                        is java.sql.Date -> it.toLocalDate()
+                        else -> null
+                    }
+                }
+                Types.TIME -> convertedColumn<java.time.LocalTime>(label, data) {
+                    when (it) {
+                        is java.time.LocalTime -> it
+                        // toLocalTime() alone drops the milliseconds a Time can hold
+                        is java.sql.Time -> it.toLocalTime().withNano(Math.floorMod(it.time, 1000L).toInt() * 1_000_000)
+                        else -> null
+                    }
+                }
                 Types.BINARY, Types.VARBINARY, Types.LONGVARBINARY -> typedColumn<ByteArray>(label, data)
                 Types.CHAR, Types.NCHAR, Types.NVARCHAR,
                 Types.VARCHAR, Types.LONGVARCHAR, Types.LONGNVARCHAR -> typedColumn<String>(label, data)
                 else -> DataColumn.createValueColumn(label, data, typeOf<Any?>())
             }
+        }
+
+        /**
+         * A nullable column of type `T` holding each value converted by [convert], when [convert] gives a
+         * value for every non-null one; otherwise a column of `Any?` holding the values as they are.
+         */
+        private inline fun <reified T : Any> convertedColumn(
+            label: String,
+            data: List<Any?>,
+            convert: (Any) -> T?
+        ): ValueColumn<Any?> {
+            val converted = ArrayList<Any?>(data.size)
+            for (value in data) {
+                if (value == null) {
+                    converted.add(null)
+                } else {
+                    val c = convert(value) ?: return DataColumn.createValueColumn(label, data, typeOf<Any?>())
+                    converted.add(c)
+                }
+            }
+            return DataColumn.createValueColumn(label, converted, typeOf<T?>())
         }
 
         /** A nullable column of type `T` when every value is a `T` or null, otherwise a column of `Any?`. */

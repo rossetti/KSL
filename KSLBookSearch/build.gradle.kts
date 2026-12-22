@@ -9,8 +9,8 @@
 // ksl.book.search (and ksl.book.gen -> ksl.book.search.gen) so its classes never collide with the
 // still-shipping KSLBookServer on a shared classpath.
 plugins {
-    kotlin("jvm") version "2.4.20"
-    kotlin("plugin.serialization") version "2.4.20"
+    kotlin("jvm") version "2.4.21"
+    kotlin("plugin.serialization") version "2.4.21"
 }
 
 group = "io.github.rossetti"
@@ -21,7 +21,7 @@ repositories { mavenCentral() }
 kotlin { jvmToolchain(21) }
 
 dependencies {
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("org.apache.lucene:lucene-core:10.5.1")
     implementation("org.apache.lucene:lucene-analysis-common:10.5.1")
     implementation("org.apache.lucene:lucene-queryparser:10.5.1")
@@ -30,7 +30,7 @@ dependencies {
     // jsoup 1.21+ annotates its API with jspecify but does not ship it; Kotlin needs it to read those types.
     compileOnly("org.jspecify:jspecify:1.0.0")
     implementation("com.vladsch.flexmark:flexmark-html2md-converter:0.64.8")
-    implementation("io.github.oshai:kotlin-logging-jvm:7.0.14")
+    implementation("io.github.oshai:kotlin-logging-jvm:8.0.7")
     runtimeOnly("ch.qos.logback:logback-classic:1.6.5")
 
     testImplementation(kotlin("test"))

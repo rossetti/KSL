@@ -23,7 +23,7 @@ import ksl.utilities.io.dbutil.DatabaseIfc
 import ksl.utilities.io.dbutil.ResultSetRowIterator
 import ksl.utilities.io.dbutil.SQLiteDb
 import org.jetbrains.kotlinx.dataframe.AnyFrame
-import org.jetbrains.kotlinx.dataframe.api.emptyDataFrame
+import org.jetbrains.kotlinx.dataframe.DataFrame
 import java.io.IOException
 import java.io.PrintWriter
 import java.nio.file.Path
@@ -371,7 +371,7 @@ class TabularInputFile internal constructor(columnTypes: Map<String, DataType>, 
         val df  = if (resultSet!= null){
             DatabaseIfc.toDataFrame(resultSet)
         }else{
-            emptyDataFrame<Nothing>()
+            DataFrame.empty()
         }
         resultSet?.close()
         return df

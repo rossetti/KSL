@@ -20,8 +20,8 @@ package ksl.app.comparison
 
 import ksl.app.session.RunResult
 import ksl.utilities.io.dbutil.SimulationSnapshot
-import kotlinx.datetime.Instant
-import kotlinx.datetime.toJavaInstant
+import kotlin.time.Instant
+import kotlin.time.toJavaInstant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 

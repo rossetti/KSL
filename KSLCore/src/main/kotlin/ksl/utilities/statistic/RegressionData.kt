@@ -6,7 +6,7 @@ import ksl.utilities.maxNumColumns
 import ksl.utilities.transpose
 import org.jetbrains.kotlinx.dataframe.AnyFrame
 import org.jetbrains.kotlinx.dataframe.DataFrame
-import org.jetbrains.kotlinx.dataframe.api.add
+import org.jetbrains.kotlinx.dataframe.api.addAll
 import org.jetbrains.kotlinx.dataframe.api.emptyDataFrame
 import org.jetbrains.kotlinx.dataframe.api.toColumn
 
@@ -60,10 +60,10 @@ data class RegressionData(
     fun toDataFrame(): DataFrame<Any> {
         val r = response.toList().toColumn(responseName)
         var df = emptyDataFrame<Any>()
-        df = df.add(r)
+        df = df.addAll(r)
         for ((i, name) in predictorNames.withIndex()) {
             val col = KSLArrays.column(i, data).toList().toColumn(name)
-            df = df.add(col)
+            df = df.addAll(col)
         }
         return df
     }
