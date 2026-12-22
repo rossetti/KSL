@@ -109,7 +109,7 @@ private fun AnimationLayout.withObservedFlow(trace: AnimationSource?): Animation
 /** The scaffold path: the static model scaffold, finished with the model-derived overlays (spaces + geometry,
  *  seeded object classes, located anchors, then mover homes last so movers anchor to the final positions). */
 private fun Model.scaffoldAutoLayout(inventory: AnimationInventory, trace: AnimationSource? = null): AnimationLayout =
-    scaffoldLayout()
+    scaffoldLayout(inventory = inventory)
         .withScaffoldedSpaces(inventory)
         .withModelObjectClasses(inventory)
         .withModelLocations(inventory) // finalize location positions (MDS) first...
@@ -188,9 +188,12 @@ fun AnimationLayout.withModelLocations(inventory: AnimationInventory): Animation
     if (known.isEmpty()) return this
     val have = locations.map { it.locationName }.toSet()
     val overridden = locations.map { loc -> known[loc.locationName]?.let { loc.copy(position = it) } ?: loc }
-    // A guide path's junctions are drawn by the path; only the stations it names are places to label.
-    val junctions = inventory.guidedPaths.flatMap { p -> p.intersections.map { it.name } }.toSet() -
-        inventory.guidedPaths.flatMap { p -> p.intersections.flatMap { it.aliases } }.toSet()
+    // A guide path's junctions are drawn by the path; only the stations it names are places to label. A network
+    // used without a guide-path space has no stations, and its entities move between its intersections by name,
+    // so those stay locations, placed on the drawn path.
+    val spacePaths = inventory.guidedPaths.filterNot { it.bare }
+    val junctions = spacePaths.flatMap { p -> p.intersections.map { it.name } }.toSet() -
+        spacePaths.flatMap { p -> p.intersections.flatMap { it.aliases } }.toSet()
     val added = known.filterKeys { it !in have && it !in junctions }.map { (name, p) -> LocationLayoutElement(name, p) }
     return copy(locations = overridden + added)
 }

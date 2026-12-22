@@ -178,6 +178,45 @@ class VoxelGraph @JvmOverloads constructor(
             blockedVoxels.map { Cell(it.col, it.row) }.toSet().forEach { g.block(it) }
         }
 
+    /**
+     * A neutral [VoxelGeometrySpec] of this graph's structure (dimensions, topology, obstacles, costs) for the
+     * space drawn as [spaceName]. Each column and row's blocked layers become vertical runs. [originX], [originY],
+     * [originZ] and [cellSize] optionally pin the grid's placement in world coordinates.
+     */
+    @JvmOverloads
+    fun toSpec(
+        spaceName: String,
+        originX: Double? = null,
+        originY: Double? = null,
+        originZ: Double? = null,
+        cellSize: Double? = null
+    ): VoxelGeometrySpec {
+        val runs = mutableListOf<BlockedRun>()
+        val byColumn = blockedVoxels.groupBy { it.col to it.row }
+            .toSortedMap(compareBy<Pair<Int, Int>>({ it.first }, { it.second }))
+        for ((key, voxels) in byColumn) {
+            val blockedLayers = voxels.map { it.layer }.sorted()
+            var start = blockedLayers.first()
+            var previous = start
+            for (layer in blockedLayers.drop(1)) {
+                if (layer != previous + 1) {
+                    runs += BlockedRun(key.first, key.second, start, previous)
+                    start = layer
+                }
+                previous = layer
+            }
+            runs += BlockedRun(key.first, key.second, start, previous)
+        }
+        return VoxelGeometrySpec(
+            spaceName = spaceName, cols = columns, rows = rows, layers = layers, torus = torus,
+            movementRule = movementRule, allowCornerCutting = allowCornerCutting,
+            blockedRuns = runs,
+            voxelCosts = voxelCosts.entries.sortedWith(compareBy({ it.key.col }, { it.key.row }, { it.key.layer }))
+                .map { (v, w) -> VoxelCost(v.col, v.row, v.layer, w) },
+            originX = originX, originY = originY, originZ = originZ, cellSize = cellSize
+        )
+    }
+
     /** Total voxel count (columns × rows × layers). */
     val voxelCount: Int
         get() = columns * rows * layers

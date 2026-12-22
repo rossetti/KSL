@@ -133,6 +133,31 @@ class SharedCodecTest {
         assertEquals(layout, reparsed)
     }
 
+    /** Events with the fields the trace gained for where a move ended, directed networks and the third dimension. */
+    private val additionLines = listOf(
+        """{"event":"MoveCompleted","simTime":6.0,"entityId":1,"toX":NaN,"toY":NaN,"toZ":0.0,"spatialModelName":null,"toGeo":null,"toLocationName":"Exam"}""",
+        """{"event":"SpatialElementMoveCompleted","simTime":7.0,"name":"AGV_1","toX":10.0,"toY":0.0,"toZ":0.0,"spatialModelName":null,"toGeo":null,"toLocationName":null}""",
+        """{"event":"NetworkDefined","simTime":0.0,"name":"graph","nodes":[],"edges":[],"positionsProposed":true,"directed":true}""",
+        """{"event":"SpaceDefined","simTime":0.0,"name":"air","kind":"Continuous","cols":0,"rows":0,"cellSize":1.0,"xMin":0.0,"xMax":300.0,"yMin":0.0,"yMax":300.0,"torus":false,"units":"WORLD","zMin":0.0,"zMax":100.0,"layers":0}""",
+        """{"event":"FlowFieldDefined","simTime":0.0,"spaceName":"air","cols":2,"rows":2,"cellSize":10.0,"originX":0.0,"originY":0.0,"cells":[{"col":0,"row":0,"distance":2.5,"layer":3}],"maxDistance":2.5,"layers":10,"originZ":5.0}""",
+        """{"event":"PlannedPath","simTime":1.0,"agentName":"Drone_1","points":[{"x":0.0,"y":0.0,"z":5.0},{"x":5.0,"y":5.0,"z":80.0}]}""",
+        """{"event":"AgentVectorSampled","simTime":2.0,"agentName":"Drone_1","projectionName":"air","vx":1.0,"vy":2.0,"fx":NaN,"fy":NaN,"vz":0.5,"fz":NaN}""",
+        """{"event":"GuidedPathDefined","simTime":0.0,"networkName":"Floor","intersections":[],"links":[],"transporters":[],"spaceName":null,"positionsProposed":false}""",
+    )
+
+    @Test
+    fun traceAdditionsRoundTripOnJs() {
+        for (line in additionLines) {
+            val decoded = AnimationEvent.decodeFromLine(line)
+            val reDecoded = AnimationEvent.decodeFromLine(AnimationEvent.encodeToLine(decoded))
+            assertEquals(decoded.toString(), reDecoded.toString(), "round trip of: $line")
+        }
+        val field = AnimationEvent.decodeFromLine(additionLines[4]) as AnimationEvent.FlowFieldDefined
+        assertEquals(3, field.cells.single().layer)
+        val path = AnimationEvent.decodeFromLine(additionLines[5]) as AnimationEvent.PlannedPath
+        assertEquals(80.0, path.points[1].z)
+    }
+
     @Test
     fun traceIndexesIntoAQueryableModelOnJs() {
         val events = traceLines.map { AnimationEvent.decodeFromLine(it) }

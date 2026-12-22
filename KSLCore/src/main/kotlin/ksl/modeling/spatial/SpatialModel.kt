@@ -287,5 +287,31 @@ abstract class SpatialModel() : Observable<SpatialElementIfc>() {
         final override val id: Int = ++locationCount
         override val name: String = aName ?: "ID_$id"
 
+        /**
+         * True for a point placed part way along a leg, where a moving vehicle stood when it was asked: not a
+         * location the model declared, so an animation event that says where a move ended does not name it.
+         */
+        internal var isPartWayAlongALeg: Boolean = false
+
     }
+}
+
+/** True for a point placed part way along a leg of a move, which is not a location the model declared. */
+internal val LocationIfc.isPartWayAlongALeg: Boolean
+    get() = (this as? SpatialModel.AbstractLocation)?.isPartWayAlongALeg == true
+
+/**
+ * The name an animation event gives this location as where a move ended: null for a point part way along a leg,
+ * and for its spatial model's default location, which is a starting place rather than one a player can draw.
+ */
+internal val LocationIfc.animationName: String?
+    get() = if (isPartWayAlongALeg || this === spatialModel.defaultLocation) null else name
+
+/** The name an animation event gives this location as where a move began: null for a point part way along a leg. */
+internal val LocationIfc.animationStartName: String?
+    get() = if (isPartWayAlongALeg) null else name
+
+/** Marks [point] as part way along the leg from [from] to [to], unless it is one of the leg's own ends. */
+internal fun markPartWay(point: LocationIfc, from: LocationIfc, to: LocationIfc) {
+    if (point !== from && point !== to) (point as? SpatialModel.AbstractLocation)?.isPartWayAlongALeg = true
 }

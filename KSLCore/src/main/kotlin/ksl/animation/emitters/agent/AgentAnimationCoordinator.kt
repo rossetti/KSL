@@ -19,6 +19,7 @@
 package ksl.animation.emitters.agent
 
 import ksl.animation.AnimationEvent
+import ksl.animation.FlowCell
 import ksl.modeling.agent.AgentLike
 import ksl.modeling.agent.AgentModel
 import ksl.animation.spaceDefinedEvent
@@ -26,6 +27,34 @@ import ksl.modeling.agent.NetworkProjection
 import ksl.modeling.agent.Projection
 import ksl.observers.ModelElementObserver
 import ksl.simulation.ModelElement
+
+/**
+ * The flow fields attached to the contexts of this agent model, 2D and 3D, as trace events at [time]: each
+ * reachable cell, or voxel with its layer, and its distance.
+ */
+internal fun AgentModel.flowFieldEvents(time: Double): List<AnimationEvent.FlowFieldDefined> {
+    val events = mutableListOf<AnimationEvent.FlowFieldDefined>()
+    for (ctx in animationContexts()) {
+        for ((spaceName, ff) in ctx.flowFields) {
+            val cells = ff.distances.entries.filter { it.value.isFinite() }
+                .map { (c, d) -> FlowCell(c.col, c.row, d) }
+            val maxD = cells.maxOfOrNull { it.distance } ?: 0.0
+            events += AnimationEvent.FlowFieldDefined(
+                time, spaceName, ff.graph.columns, ff.graph.rows, ff.cellSize, ff.origin.x, ff.origin.y, cells, maxD
+            )
+        }
+        for ((spaceName, ff) in ctx.flowFields3D) {
+            val cells = ff.distances.entries.filter { it.value.isFinite() }
+                .map { (v, d) -> FlowCell(v.col, v.row, d, v.layer) }
+            val maxD = cells.maxOfOrNull { it.distance } ?: 0.0
+            events += AnimationEvent.FlowFieldDefined(
+                time, spaceName, ff.graph.columns, ff.graph.rows, ff.cellSize, ff.origin.x, ff.origin.y, cells, maxD,
+                layers = ff.graph.layers, originZ = ff.origin.z
+            )
+        }
+    }
+    return events
+}
 
 /**
  * Coordinates all per-agent animation for one [AgentModel]: it announces each agent
@@ -77,16 +106,7 @@ class AgentAnimationCoordinator(
     private fun snapshotFlowFields() {
         val sink = model.animationSink
         if (!sink.isActive) return
-        for (ctx in agentModel.animationContexts()) {
-            for ((spaceName, ff) in ctx.flowFields) {
-                val cells = ff.distances.entries.filter { it.value.isFinite() }
-                    .map { (c, d) -> ksl.animation.FlowCell(c.col, c.row, d) }
-                val maxD = cells.maxOfOrNull { it.distance } ?: 0.0
-                sink.emit(AnimationEvent.FlowFieldDefined(
-                    model.time, spaceName, ff.graph.columns, ff.graph.rows, ff.cellSize, ff.origin.x, ff.origin.y, cells, maxD
-                ))
-            }
-        }
+        for (event in agentModel.flowFieldEvents(model.time)) sink.emit(event)
     }
 
     /** Begin observing registrations so transient agents are wired as they appear. */

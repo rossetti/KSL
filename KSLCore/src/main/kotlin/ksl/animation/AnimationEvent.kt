@@ -451,6 +451,8 @@ sealed class AnimationEvent {
     /**
      * An entity completed a move and is at rest at `(toX, toY, toZ)`, in the spatial model named
      * [spatialModelName]; [toGeo] gives the latitude and longitude on a great-circle model.
+     * [toLocationName] names the location it reached, as [MoveStarted.toLocationName] does; it is null
+     * for a point the move stopped at part way along a leg, and in a trace written before it was recorded.
      */
     @Serializable
     @SerialName("MoveCompleted")
@@ -461,7 +463,8 @@ sealed class AnimationEvent {
         val toY: Double,
         val toZ: Double = 0.0,
         val spatialModelName: String? = null,
-        val toGeo: GeoPoint? = null
+        val toGeo: GeoPoint? = null,
+        val toLocationName: String? = null
     ) : AnimationEvent()
 
     /**
@@ -497,7 +500,9 @@ sealed class AnimationEvent {
 
     /**
      * A named spatial element finished moving (8K.5), in the spatial model named [spatialModelName];
-     * [toGeo] gives the latitude and longitude on a great-circle model.
+     * [toGeo] gives the latitude and longitude on a great-circle model. [toLocationName] names the
+     * location it reached, as [SpatialElementMoved.toLocationName] does; it is null for a point the move
+     * stopped at part way along a leg, and in a trace written before it was recorded.
      */
     @Serializable
     @SerialName("SpatialElementMoveCompleted")
@@ -506,7 +511,8 @@ sealed class AnimationEvent {
         val name: String,
         val toX: Double, val toY: Double, val toZ: Double = 0.0,
         val spatialModelName: String? = null,
-        val toGeo: GeoPoint? = null
+        val toGeo: GeoPoint? = null,
+        val toLocationName: String? = null
     ) : AnimationEvent()
 
     /**
@@ -516,6 +522,11 @@ sealed class AnimationEvent {
      * [units] says what the coordinates count: `SpaceUnits.CELLS` for a grid (a cell has no physical
      * size; a layout supplies one), `SpaceUnits.WORLD` for a continuous space, and empty in a trace
      * written before it was recorded.
+     *
+     * A space with height says so in three more fields: a continuous volume gives its height range
+     * ([zMin], [zMax]), and a voxel space keeps the kind "Grid" and gives a positive number of [layers]
+     * stacked over its columns and rows. A flat space leaves all three at zero, as a trace written before
+     * they were recorded does.
      */
     @Serializable
     @SerialName("SpaceDefined")
@@ -526,7 +537,10 @@ sealed class AnimationEvent {
         val cols: Int = 0, val rows: Int = 0, val cellSize: Double = 1.0,
         val xMin: Double = 0.0, val xMax: Double = 0.0, val yMin: Double = 0.0, val yMax: Double = 0.0,
         val torus: Boolean = false,
-        val units: String = ""
+        val units: String = "",
+        val zMin: Double = 0.0,
+        val zMax: Double = 0.0,
+        val layers: Int = 0
     ) : AnimationEvent()
 
     /**
@@ -576,7 +590,9 @@ sealed class AnimationEvent {
         val nodes: List<NetworkNodeDef> = emptyList(),
         val edges: List<NetworkEdgeDef> = emptyList(),
         /** True when KSL placed the positions (the model gave none); an application may lay the space out again. */
-        val positionsProposed: Boolean = false
+        val positionsProposed: Boolean = false,
+        /** True when each edge runs from its first node to its second only; false when edges run both ways. */
+        val directed: Boolean = false
     ) : AnimationEvent()
 
     /**
@@ -584,6 +600,9 @@ sealed class AnimationEvent {
      * snapshot (the field is computed once at initialize()). [cells] gives reachable cells with their
      * distance-to-goal; [maxDistance] anchors the heatmap color ramp; [cellSize]/[originX]/[originY] place
      * the grid in world coordinates. Opt-in (off by default) — an "agent debugging / teaching" overlay.
+     * A field over a voxel space gives its number of [layers], each reachable voxel's layer in its cell, and
+     * the bottom layer's height [originZ]; layer k spans k·cellSize to (k+1)·cellSize above it. A field over
+     * a flat grid leaves both at zero.
      */
     @Serializable
     @SerialName("FlowFieldDefined")
@@ -596,7 +615,9 @@ sealed class AnimationEvent {
         val originX: Double,
         val originY: Double,
         val cells: List<FlowCell> = emptyList(),
-        val maxDistance: Double = 0.0
+        val maxDistance: Double = 0.0,
+        val layers: Int = 0,
+        val originZ: Double = 0.0
     ) : AnimationEvent()
 
     /**
@@ -633,9 +654,10 @@ sealed class AnimationEvent {
     ) : AnimationEvent()
 
     /**
-     * A sampled per-agent velocity ([vx],[vy]) and/or net steering force ([fx],[fy]) for the vector overlay
-     * (G10). Rate-limited by the sampler's interval (default 5/sec), decoupled from the model's integration
-     * step. A NaN component means it wasn't captured. Opt-in (off by default) — the volume-sensitive overlay.
+     * A sampled per-agent velocity ([vx],[vy],[vz]) and/or net steering force ([fx],[fy],[fz]) for the vector
+     * overlay. Rate-limited by the sampler's interval (default 5/sec), decoupled from the model's
+     * integration step. A NaN component means it wasn't captured; 2D dynamics leave [vz] and [fz] NaN.
+     * Opt-in (off by default) — the volume-sensitive overlay.
      */
     @Serializable
     @SerialName("AgentVectorSampled")
@@ -646,7 +668,9 @@ sealed class AnimationEvent {
         val vx: Double = Double.NaN,
         val vy: Double = Double.NaN,
         val fx: Double = Double.NaN,
-        val fy: Double = Double.NaN
+        val fy: Double = Double.NaN,
+        val vz: Double = Double.NaN,
+        val fz: Double = Double.NaN
     ) : AnimationEvent()
 
     // ──────────────────────────────────────────────────────────────────────
@@ -751,7 +775,8 @@ sealed class AnimationEvent {
      * [transporters] describes each vehicle's size and capacity, so a multi-zone vehicle can be drawn
      * covering its zones. [spaceName] is the owning space element's unique name; every guided event
      * carries it, so two networks that happen to share a name stay distinct. Key on it, not on
-     * [networkName]. [positionsProposed] is true when the network was built without coordinates and KSL
+     * [networkName]. A network that no guide-path space uses has no [spaceName] and no transporters,
+     * and is keyed by its [networkName]. [positionsProposed] is true when the network was built without coordinates and KSL
      * laid it out, so an application may lay it out again.
      */
     @Serializable
@@ -1343,13 +1368,13 @@ data class NetworkNodeDef(val id: String, val x: Double, val y: Double)
 data class NetworkEdgeDef(val from: String, val to: String, val weight: Double = 1.0)
 
 /** One cell of a [AnimationEvent.FlowFieldDefined] heatmap: grid ([col],[row]) with its [distance] to the
- *  nearest source/goal (G11). */
+ *  nearest source/goal; over a voxel space, [layer] is the voxel's layer, else 0. */
 @Serializable
-data class FlowCell(val col: Int, val row: Int, val distance: Double)
+data class FlowCell(val col: Int, val row: Int, val distance: Double, val layer: Int = 0)
 
-/** One world-coordinate vertex of a [AnimationEvent.PlannedPath] route polyline (G12). */
+/** One world-coordinate vertex of a [AnimationEvent.PlannedPath] route polyline; [z] is 0 on a flat route. */
 @Serializable
-data class PathPoint(val x: Double, val y: Double)
+data class PathPoint(val x: Double, val y: Double, val z: Double = 0.0)
 
 /**
  * A point a move passes through ([AnimationEvent.MoveStarted.waypoints]): its position, the name of the

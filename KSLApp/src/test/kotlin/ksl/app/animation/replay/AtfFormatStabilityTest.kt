@@ -46,7 +46,9 @@ class AtfFormatStabilityTest {
      * `z` coordinates, nullable location names, an enum-valued mover mode, non-finite coordinates, the
      * conveyor structure, and the nested list payloads. Defaulted fields are always written, so a field
      * added to an event appears in its golden here, on purpose: the move events' waypoints, spatial model
-     * and latitude and longitude, a space's units, and a network's proposed positions.
+     * and latitude and longitude, a space's units, and a network's proposed positions; where a completed move
+     * ended, a network's direction, a space's heights and layers, a flow field's layers, a planned path's
+     * heights and a vector sample's z components.
      */
     private val goldenLines = listOf(
         """{"event":"ExperimentStarted","simTime":0.0,"experimentName":"Experiment_1","numberOfReplications":3}""",
@@ -55,19 +57,24 @@ class AtfFormatStabilityTest {
         """{"event":"ResourceStateChanged","simTime":1.5,"resourceName":"Nurse","state":"Busy","busyUnits":1,"capacity":2}""",
         """{"event":"MoveStarted","simTime":2.0,"entityId":1,"fromX":0.0,"fromY":0.0,"toX":10.0,"toY":20.0,"velocity":5.0,"duration":4.0,"arrivalTime":6.0,"fromZ":0.0,"toZ":0.0,"fromLocationName":"Door","toLocationName":"Exam","waypoints":[],"spatialModelName":null,"fromGeo":null,"toGeo":null}""",
         """{"event":"MoveStarted","simTime":2.0,"entityId":1,"fromX":0.0,"fromY":0.0,"toX":30.0,"toY":40.0,"velocity":10.0,"duration":7.0,"arrivalTime":9.0,"fromZ":0.0,"toZ":0.0,"fromLocationName":"A","toLocationName":"C","waypoints":[{"x":30.0,"y":0.0,"z":0.0,"name":"B","distance":30.0}],"spatialModelName":"L","fromGeo":{"latitude":36.0,"longitude":-94.0},"toGeo":{"latitude":34.7,"longitude":-92.3}}""",
-        """{"event":"MoveCompleted","simTime":6.0,"entityId":1,"toX":NaN,"toY":NaN,"toZ":0.0,"spatialModelName":null,"toGeo":null}""",
+        """{"event":"MoveCompleted","simTime":6.0,"entityId":1,"toX":NaN,"toY":NaN,"toZ":0.0,"spatialModelName":null,"toGeo":null,"toLocationName":null}""",
+        """{"event":"MoveCompleted","simTime":6.0,"entityId":1,"toX":10.0,"toY":20.0,"toZ":0.0,"spatialModelName":null,"toGeo":null,"toLocationName":"Exam"}""",
+        """{"event":"SpatialElementMoveCompleted","simTime":7.0,"name":"AGV_1","toX":10.0,"toY":0.0,"toZ":0.0,"spatialModelName":null,"toGeo":null,"toLocationName":"Cell"}""",
         """{"event":"ConveyorDefined","simTime":0.0,"conveyorName":"Belt","anchorLocations":["In","Out"],"anchorCells":[0,12]}""",
         """{"event":"ConveyorItemMoved","simTime":3.25,"entityId":4,"conveyorName":"Belt","cellIndex":7}""",
         """{"event":"ResponseObserved","simTime":9.0,"responseName":"WaitTime","value":2.5,"count":4.0,"average":1.75,"min":0.5,"max":2.5}""",
         """{"event":"AgentPositionChanged","simTime":1.0,"agentName":"Boid_1","projectionName":"sky","x":3.5,"y":4.5,"z":0.0}""",
-        """{"event":"NetworkDefined","simTime":0.0,"name":"graph","nodes":[{"id":"a","x":0.0,"y":0.0},{"id":"b","x":1.0,"y":2.0}],"edges":[{"from":"a","to":"b","weight":1.0}],"positionsProposed":false}""",
-        """{"event":"NetworkDefined","simTime":0.0,"name":"graph","nodes":[],"edges":[],"positionsProposed":true}""",
-        """{"event":"SpaceDefined","simTime":0.0,"name":"grid","kind":"Grid","cols":8,"rows":6,"cellSize":1.0,"xMin":0.0,"xMax":0.0,"yMin":0.0,"yMax":0.0,"torus":false,"units":"CELLS"}""",
+        """{"event":"NetworkDefined","simTime":0.0,"name":"graph","nodes":[{"id":"a","x":0.0,"y":0.0},{"id":"b","x":1.0,"y":2.0}],"edges":[{"from":"a","to":"b","weight":1.0}],"positionsProposed":false,"directed":false}""",
+        """{"event":"NetworkDefined","simTime":0.0,"name":"graph","nodes":[],"edges":[],"positionsProposed":true,"directed":true}""",
+        """{"event":"SpaceDefined","simTime":0.0,"name":"grid","kind":"Grid","cols":8,"rows":6,"cellSize":1.0,"xMin":0.0,"xMax":0.0,"yMin":0.0,"yMax":0.0,"torus":false,"units":"CELLS","zMin":0.0,"zMax":0.0,"layers":0}""",
+        """{"event":"SpaceDefined","simTime":0.0,"name":"air","kind":"Continuous","cols":0,"rows":0,"cellSize":1.0,"xMin":0.0,"xMax":300.0,"yMin":0.0,"yMax":300.0,"torus":false,"units":"WORLD","zMin":0.0,"zMax":100.0,"layers":0}""",
         """{"event":"SpatialModelDefined","simTime":0.0,"name":"Shop","kind":"RectangularGrid","units":"WORLD","yDown":true,"rows":5,"cols":10,"cellWidth":10.0,"cellHeight":10.0,"originX":10.0,"originY":20.0,"width":100.0,"height":50.0}""",
         """{"event":"SpatialModelDefined","simTime":0.0,"name":"Plane","kind":"Plane","units":"WORLD","yDown":false,"rows":0,"cols":0,"cellWidth":NaN,"cellHeight":NaN,"originX":0.0,"originY":0.0,"width":NaN,"height":NaN}""",
         """{"event":"RunEndedAbnormally","simTime":5.0,"replicationNumber":1}""",
-        """{"event":"FlowFieldDefined","simTime":0.0,"spaceName":"grid","cols":2,"rows":2,"cellSize":1.0,"originX":0.0,"originY":0.0,"cells":[{"col":0,"row":0,"distance":2.0}],"maxDistance":2.0}""",
-        """{"event":"PlannedPath","simTime":1.0,"agentName":"Drone_1","points":[{"x":0.0,"y":0.0},{"x":5.0,"y":5.0}]}""",
+        """{"event":"FlowFieldDefined","simTime":0.0,"spaceName":"grid","cols":2,"rows":2,"cellSize":1.0,"originX":0.0,"originY":0.0,"cells":[{"col":0,"row":0,"distance":2.0,"layer":0}],"maxDistance":2.0,"layers":0,"originZ":0.0}""",
+        """{"event":"FlowFieldDefined","simTime":0.0,"spaceName":"air","cols":2,"rows":2,"cellSize":10.0,"originX":0.0,"originY":0.0,"cells":[{"col":0,"row":0,"distance":2.0,"layer":3}],"maxDistance":2.0,"layers":10,"originZ":0.0}""",
+        """{"event":"PlannedPath","simTime":1.0,"agentName":"Drone_1","points":[{"x":0.0,"y":0.0,"z":0.0},{"x":5.0,"y":5.0,"z":80.0}]}""",
+        """{"event":"AgentVectorSampled","simTime":2.0,"agentName":"Drone_1","projectionName":"air","vx":1.0,"vy":2.0,"fx":NaN,"fy":NaN,"vz":0.5,"fz":NaN}""",
         """{"event":"MarkerPulsed","simTime":4.0,"x":1.0,"y":2.0,"z":0.0,"holdTime":1.5,"label":"drop","colorHex":"#1f77b4"}""",
         """{"event":"EnteredNetwork","simTime":0.5,"entityId":9,"networkName":"Shop","ingressName":"In","qObjectType":2,"qObjectTypeName":"Rush"}""",
     )

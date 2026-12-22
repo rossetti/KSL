@@ -153,17 +153,17 @@ class Dynamics3D<A : AgentLike> @JvmOverloads constructor(
     /**
      * Type-erased per-agent velocity/force samples for the animation overlay (G10),
      * the 3D analog of [Dynamics.overlaySample]. NaN marks an uncaptured component.
-     *
-     * Samples are **flattened to the x–y plane**, matching how
-     * [ContinuousVolume.placeAt] emits 3D positions: the vector overlay event carries
-     * no z channel, and the renderer draws in 2D. The z components of velocity and
-     * net force are therefore dropped here rather than silently mis-drawn.
+     * Each sample carries all three components of the velocity and the net force;
+     * a 2D player draws the x-y components.
      */
     fun overlaySample(wantVelocity: Boolean, wantForce: Boolean): List<AgentVectorSample> =
         space.context.members.map { a ->
             val v = if (wantVelocity) velocityOf(a) else null
             val f = if (wantForce) netForceOn(a) else null
-            AgentVectorSample(a.name, v?.x ?: Double.NaN, v?.y ?: Double.NaN, f?.x ?: Double.NaN, f?.y ?: Double.NaN)
+            AgentVectorSample(
+                a.name, v?.x ?: Double.NaN, v?.y ?: Double.NaN, f?.x ?: Double.NaN, f?.y ?: Double.NaN,
+                vz = v?.z ?: Double.NaN, fz = f?.z ?: Double.NaN
+            )
         }
 
     /**

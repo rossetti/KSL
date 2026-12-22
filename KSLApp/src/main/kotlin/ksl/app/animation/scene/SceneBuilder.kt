@@ -1615,12 +1615,17 @@ class SceneBuilder(
      * The teaching value is seeing the gradient the agents are descending — which is why this is drawn at
      * all rather than left as an internal detail. It is a one-time snapshot the model opted into emitting,
      * so an ordinary trace simply has none.
+     *
+     * A field over a voxel space is drawn as one cell per column and row, at its least distance over the
+     * layers, so the layers do not stack on one footprint.
      */
     private fun flowFieldCommands(): List<DrawCmd> {
         val cmds = ArrayList<DrawCmd>()
         for (field in model.flowFieldOverlays) {
             if (field.cells.isEmpty() || field.maxDistance <= 0.0) continue
-            for (cell in field.cells) {
+            val cells = if (field.layers <= 0) field.cells
+            else field.cells.groupBy { it.col to it.row }.values.map { column -> column.minBy { it.distance } }
+            for (cell in cells) {
                 val f = (cell.distance / field.maxDistance).coerceIn(0.0, 1.0)
                 cmds.add(
                     DrawCmd.Rect(

@@ -22,19 +22,13 @@ import ksl.examples.general.agent.DroneDeliveryExample
 import ksl.simulation.Model
 
 /**
- * Example 15 — 3D drone delivery, **flattened to 2D** (G8). Drones fly a 300×300×100 m airspace
- * (a `ContinuousVolume`), routing around no-fly zones via a `VoxelGraph`. The app is 2D, so the 3D
- * positions are projected onto the x–y plane (altitude/`z` is carried in the trace but ignored when
- * drawing). This exercises the G8 work: `ContinuousVolume` now emits `AgentPositionChanged` and a
- * flattened backdrop, so the model animates at all (previously it emitted nothing).
- *
- * The no-fly zones are 3D voxel obstacles in the `VoxelGraph`; they are flattened to a 2D footprint (a cell
- * is blocked if any layer there is blocked) and drawn via the grid-obstacle overlay — the voxel analog of
- * P5's grid-obstacle extraction. The demo shows the drones flying over the airspace, around the no-fly
- * footprints, with live delivery read-outs. The depot (where drones pick up) and the four delivery
- * (drop-off) points are marked, read from the model and projected to x–y. With the "Capture pulses"
- * overlay enabled (off by default), a transient ring flashes at a drop-off when a delivery completes there
- * (G-animated), so the otherwise-static markers come alive during Replay.
+ * Example 15: 3D drone delivery. Drones fly a 300 by 300 by 100 m airspace (a `ContinuousVolume`), routing
+ * around no-fly zones through a `VoxelGraph`. The trace carries the third dimension: each drone's height,
+ * the airspace's height range, the no-fly zones as vertical runs of blocked voxels with their heights (and
+ * their footprints, for a 2D player), the depot and drop-off points with their heights, and the height of
+ * each delivery's marker pulse. A 2D player draws the x-y projection: drones over the airspace, around the
+ * no-fly footprints, with live delivery read-outs and the depot and drop-off points marked. With the
+ * "Capture pulses" overlay on (off by default), a ring flashes at a drop-off when a delivery completes there.
  */
 object Example15DroneDelivery {
 

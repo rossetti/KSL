@@ -150,6 +150,9 @@ class MotionTrack {
 
     val isEmpty: Boolean get() = segments.isEmpty()
 
+    /** The segment added last, or null for an empty track. */
+    val lastSegment: MotionSegment? get() = segments.lastOrNull()
+
     fun add(segment: MotionSegment) {
         segments.add(segment)
         restingHeadings.add(PositionInterpolator.arrivalHeading(segment) ?: restingHeadings.lastOrNull())

@@ -76,6 +76,8 @@ import java.nio.file.Path
  * @param description optional label written into the trace header (defaults to the model name)
  * @param kslVersion the library version written into the trace header; defaults to the version in the
  *   KSLCore jar's manifest, which is null when running from classes
+ * @throws IllegalArgumentException if two guide paths of the model share a key, as
+ *   [AnimationInventory.guidedPathKeyConflicts] reports
  */
 class AnimationCapture(
     private val model: Model,
@@ -134,6 +136,10 @@ class AnimationCapture(
         // include=false entries (@KSLAnimatedEntity / @KSLAnimatedProcess) merged with any explicit
         // CaptureSpec excludes; processes are keyed by the composite "Type.process" identity. Exclusion-only,
         // so the default (nothing excluded) captures everything and structural SELECTED mode is unaffected.
+        val keyConflicts = AnimationInventory.guidedPathKeyConflicts(model)
+        require(keyConflicts.isEmpty()) {
+            "The guide paths of model '${model.name}' cannot be told apart in a trace: ${keyConflicts.joinToString(" ")}"
+        }
         val inv = model.animationInventory()
         val excludedTypes = (inv.entityTypes.filterNot { it.include }.map { it.typeName } +
             captureSpec.exclude.filter { it.kind == ElementKind.ENTITY_TYPE }.map { it.name }).toSet()
@@ -163,7 +169,7 @@ class AnimationCapture(
         // a blank one. It parents to the model and self-schedules; nothing is installed when no window is
         // set (the default), so the common case is unaffected.
         captureSpec.captureWindow?.let { w ->
-            AnimationStateSnapshotter(model, captureSpec, w.startTime)
+            AnimationStateSnapshotter(model, captureSpec, w.startTime, overlays = overlays)
         }
     }
 

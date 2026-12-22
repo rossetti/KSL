@@ -100,6 +100,46 @@ class TraceCompatibilityTest {
     }
 
     @Test
+    fun linesWrittenByR110DecodeWithTheTraceAdditionsDefaulted() {
+        val moveCompleted = AnimationEvent.decodeFromLine(
+            """{"event":"MoveCompleted","simTime":6.0,"entityId":7,"toX":3.0,"toY":4.0,"toZ":0.0,"spatialModelName":null,"toGeo":null}"""
+        ) as AnimationEvent.MoveCompleted
+        assertEquals(null, moveCompleted.toLocationName)
+        val moveEnded = AnimationEvent.decodeFromLine(
+            """{"event":"SpatialElementMoveCompleted","simTime":6.0,"name":"Cart","toX":3.0,"toY":4.0,"toZ":0.0,"spatialModelName":null,"toGeo":null}"""
+        ) as AnimationEvent.SpatialElementMoveCompleted
+        assertEquals(null, moveEnded.toLocationName)
+        val network = AnimationEvent.decodeFromLine(
+            """{"event":"NetworkDefined","simTime":0.0,"name":"graph","nodes":[],"edges":[],"positionsProposed":true}"""
+        ) as AnimationEvent.NetworkDefined
+        assertEquals(false, network.directed)
+        val space = AnimationEvent.decodeFromLine(
+            """{"event":"SpaceDefined","simTime":0.0,"name":"grid","kind":"Grid","cols":8,"rows":6,"cellSize":1.0,""" +
+                """"xMin":0.0,"xMax":0.0,"yMin":0.0,"yMax":0.0,"torus":false,"units":"CELLS"}"""
+        ) as AnimationEvent.SpaceDefined
+        assertEquals(Triple(0.0, 0.0, 0), Triple(space.zMin, space.zMax, space.layers))
+        val field = AnimationEvent.decodeFromLine(
+            """{"event":"FlowFieldDefined","simTime":0.0,"spaceName":"grid","cols":2,"rows":2,"cellSize":1.0,""" +
+                """"originX":0.0,"originY":0.0,"cells":[{"col":0,"row":0,"distance":2.0}],"maxDistance":2.0}"""
+        ) as AnimationEvent.FlowFieldDefined
+        assertEquals(0, field.layers)
+        assertEquals(0.0, field.originZ)
+        assertEquals(0, field.cells.single().layer)
+        val path = AnimationEvent.decodeFromLine(
+            """{"event":"PlannedPath","simTime":1.0,"agentName":"D","points":[{"x":0.0,"y":0.0},{"x":5.0,"y":5.0}]}"""
+        ) as AnimationEvent.PlannedPath
+        assertEquals(listOf(0.0, 0.0), path.points.map { it.z })
+        val vector = AnimationEvent.decodeFromLine(
+            """{"event":"AgentVectorSampled","simTime":2.0,"agentName":"D","projectionName":"air","vx":1.0,"vy":2.0,"fx":3.0,"fy":4.0}"""
+        ) as AnimationEvent.AgentVectorSampled
+        assertTrue(vector.vz.isNaN() && vector.fz.isNaN())
+        // the guide-path fixture written before the additions decodes too
+        val resource: Path = Paths.get(javaClass.getResource("/animation/r17-simpleagv.atf.gz")!!.toURI())
+        val (_, events) = TraceFileReader.readAll(resource)
+        assertTrue(events.filterIsInstance<AnimationEvent.MoveCompleted>().all { it.toLocationName == null })
+    }
+
+    @Test
     fun theNewFieldsRoundTrip() {
         val events = listOf(
             AnimationEvent.MoveStarted(
@@ -113,7 +153,18 @@ class TraceCompatibilityTest {
                 0.0, "Shop", "RectangularGrid", SpaceUnits.WORLD, yDown = true, rows = 5, cols = 10,
                 cellWidth = 10.0, cellHeight = 10.0, originX = 10.0, originY = 20.0, width = 100.0, height = 50.0
             ),
-            AnimationEvent.SpatialModelDefined(0.0, "Plane", "Plane", SpaceUnits.WORLD)
+            AnimationEvent.SpatialModelDefined(0.0, "Plane", "Plane", SpaceUnits.WORLD),
+            AnimationEvent.MoveCompleted(8.0, 7L, 30.0, 40.0, toLocationName = "C"),
+            AnimationEvent.SpatialElementMoveCompleted(8.0, "Cart", 30.0, 40.0, toLocationName = "C"),
+            AnimationEvent.NetworkDefined(0.0, "graph", emptyList(), emptyList(), directed = true),
+            AnimationEvent.SpaceDefined(0.0, "air", "Continuous", xMax = 300.0, yMax = 300.0, zMin = 0.0, zMax = 100.0),
+            AnimationEvent.SpaceDefined(0.0, "voxels", "Grid", cols = 30, rows = 30, layers = 10),
+            AnimationEvent.FlowFieldDefined(
+                0.0, "air", 2, 2, 10.0, 0.0, 0.0, listOf(FlowCell(0, 0, 2.0, layer = 3)), 2.0, layers = 10, originZ = 5.0
+            ),
+            AnimationEvent.PlannedPath(1.0, "D", listOf(PathPoint(0.0, 0.0, 5.0), PathPoint(1.0, 1.0, 85.0))),
+            AnimationEvent.AgentVectorSampled(2.0, "D", "air", 1.0, 2.0, 3.0, 4.0, vz = 5.0, fz = 6.0),
+            AnimationEvent.MarkerPulsed(3.0, 1.0, 2.0, z = 40.0)
         )
         for (event in events) assertEquals(event, AnimationEvent.decodeFromLine(AnimationEvent.encodeToLine(event)))
     }

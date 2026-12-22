@@ -25,10 +25,12 @@ import ksl.modeling.agent.ContinuousVolume
 import ksl.modeling.agent.GridGeometrySpec
 import ksl.modeling.agent.GridProjection
 import ksl.modeling.agent.VoxelProjection
+import ksl.modeling.agent.VoxelGeometrySpec
 import ksl.modeling.agv.AgvSystem
 import ksl.modeling.agv.bodyNameOf
 import ksl.modeling.entity.Conveyor
 import ksl.modeling.fleet.FleetSystem
+import ksl.modeling.guidedpath.GuidedPathNetwork
 import ksl.modeling.guidedpath.GuidedPathSpace
 import ksl.modeling.guidedpath.GuidedTransporter
 import ksl.modeling.guidedpath.intersectionDefs
@@ -67,7 +69,18 @@ data class SpaceInfo(
     val yMax: Double? = null,
     val torus: Boolean = false,
     /** Obstacle/cost geometry extracted from a graph the modeler linked via `Context.attachGeometry` (P5a/G2). */
-    val geometry: GridGeometrySpec? = null
+    val geometry: GridGeometrySpec? = null,
+    /** A continuous volume's lowest height; null for a flat space. */
+    val zMin: Double? = null,
+    /** A continuous volume's highest height; null for a flat space. */
+    val zMax: Double? = null,
+    /** A voxel space's number of layers over its columns and rows; null for a flat space. */
+    val layers: Int? = null,
+    /**
+     * The voxel obstacles and costs attached to a 3D space with the voxel overload of `Context.attachGeometry`;
+     * the 2D [geometry] then holds their footprints, so a 2D player still draws them.
+     */
+    val voxelGeometry: VoxelGeometrySpec? = null
 ) {
     @Serializable
     enum class SpaceKind { GRID, CONTINUOUS }
@@ -134,12 +147,22 @@ data class EntityTypeInfo(
  * coordinate-free location (e.g. a `DistancesModel` name) has null [x]/[y]; the application places it.
  */
 @Serializable
-data class LocationInfo(val name: String, val x: Double? = null, val y: Double? = null)
+data class LocationInfo(
+    val name: String,
+    val x: Double? = null,
+    val y: Double? = null,
+    /** The height of an agent location declared at a 3D point above or below zero; null otherwise. */
+    val z: Double? = null
+)
 
 /**
  * A guide path known before a run: its network, laid out (intersections always have coordinates once
  * the network is built), its links and its transporters, in the same vocabulary the trace uses so a
  * preview, a capture selection and a layout check all name the same things.
+ *
+ * A guide path is keyed by [spaceName]: the name of its guide-path space, or, for a [bare] network that
+ * no space uses (a model or element's spatial model only), the network's own name. The capture
+ * selection, the layout and the trace all use that key.
  */
 @Serializable
 data class GuidedPathInfo(
@@ -149,7 +172,9 @@ data class GuidedPathInfo(
     val links: List<GuidedPathLinkDef> = emptyList(),
     val transporters: List<GuidedTransporterDef> = emptyList(),
     /** True when KSL laid the network out because it was built without coordinates. */
-    val positionsProposed: Boolean = false
+    val positionsProposed: Boolean = false,
+    /** True for a network no guide-path space uses; it has no transporters, and [spaceName] is its own name. */
+    val bare: Boolean = false
 )
 
 /** A fleet vehicle: [bodyName] is what moves (the name movement events carry), [agentName] its controller. */
@@ -211,11 +236,39 @@ data class AnimationInventory(
     val locations: List<String> = emptyList(),           // named spatial locations (DistancesModel + agent Context.location)
     val entityTypes: List<EntityTypeInfo> = emptyList(),  // entity/agent types + their processes (10.1a/10.1b)
     val locationInfos: List<LocationInfo> = emptyList(),  // named locations with positions where known (G1)
-    val guidedPaths: List<GuidedPathInfo> = emptyList(),  // guide path spaces, keyed by space name
+    val guidedPaths: List<GuidedPathInfo> = emptyList(),  // guide paths, keyed by space name (a bare network by its own)
     val guidedTransporters: List<String> = emptyList(),   // transporters on guide paths (not in resources)
     val fleets: List<FleetInfo> = emptyList(),            // fleet systems (not in agentModels)
     val notCapturedByDefault: List<String> = emptyList()  // statistics a capture of everything leaves out
 ) {
+    companion object {
+        /**
+         * The guide-path key clashes in [model], one message for each: a bare guide-path network (one no
+         * guide-path space uses) is keyed by its own name, which nothing else checks for uniqueness, so it
+         * must differ from every guide-path space's name and from every other bare network's. The inventory
+         * leaves a clashing network out of its guide paths, an animation capture of the model is refused, and
+         * a layout check reports each clash.
+         */
+        fun guidedPathKeyConflicts(model: Model): List<String> {
+            val spaceNames = guidedPathSpaceNames(model)
+            val messages = mutableListOf<String>()
+            val bare = bareGuidedPathNetworks(model)
+            for (network in bare) {
+                if (network.name in spaceNames) {
+                    messages += "The guide-path network '${network.name}', used without a guide-path space, has the " +
+                        "name of the guide-path space '${network.name}'; rename one of them."
+                }
+            }
+            for ((name, same) in bare.groupBy { it.name }) {
+                if (same.size > 1) {
+                    messages += "${same.size} guide-path networks used without a guide-path space are named '$name'; " +
+                        "rename all but one."
+                }
+            }
+            return messages
+        }
+    }
+
     /** True when [responseName] is backed by a time-weighted response (`TWResponse`) rather than a tally. */
     fun isTimeWeighted(responseName: String): Boolean = responseName in timeWeightedResponses
 
@@ -320,6 +373,21 @@ fun elementKindOf(e: ModelElement): ElementKind? = when (e) {
  */
 fun Model.animatableModelElements(): List<ModelElement> = getModelElements()
 
+/** The names of the guide-path spaces of [model]. */
+private fun guidedPathSpaceNames(model: Model): Set<String> =
+    model.animatableModelElements().filterIsInstance<GuidedPathSpace>().map { it.name }.toSet()
+
+/**
+ * The bare guide-path networks of [model] (see [bareGuidedPathNetworks]) whose key clashes with a guide-path
+ * space's name or with another bare network's; [AnimationInventory.guidedPathKeyConflicts] describes each clash.
+ */
+internal fun clashingBareGuidedPathNetworks(model: Model): Set<GuidedPathNetwork> {
+    val spaceNames = guidedPathSpaceNames(model)
+    val bare = bareGuidedPathNetworks(model)
+    val counts = bare.groupingBy { it.name }.eachCount()
+    return bare.filter { it.name in spaceNames || counts.getValue(it.name) > 1 }.toSet()
+}
+
 fun Model.animationInventory(): AnimationInventory {
     val queues = LinkedHashSet<String>()
     val queueInfos = mutableListOf<QueueInfo>()
@@ -403,20 +471,34 @@ fun Model.animationInventory(): AnimationInventory {
                             spaces.putIfAbsent(p.name, SpaceInfo(p.name, SpaceInfo.SpaceKind.CONTINUOUS,
                                 xMin = p.xRange.start, xMax = p.xRange.endInclusive, yMin = p.yRange.start, yMax = p.yRange.endInclusive, torus = p.torus,
                                 geometry = ctx.geometries[p.name]?.toSpec(p.name)))
-                        // 3D spaces flattened to their x–y (col/row) footprint (G8); obstacles flatten too (voxel no-fly zones).
-                        is ContinuousVolume<*> ->
+                        // 3D spaces keep their x-y (col/row) footprint for the 2D players, and say their height:
+                        // a volume its z range, a voxel space its layers.
+                        is ContinuousVolume<*> -> {
+                            val voxels = ctx.voxelGeometries[p.name]
                             spaces.putIfAbsent(p.name, SpaceInfo(p.name, SpaceInfo.SpaceKind.CONTINUOUS,
                                 xMin = p.xRange.start, xMax = p.xRange.endInclusive, yMin = p.yRange.start, yMax = p.yRange.endInclusive, torus = p.torus,
-                                geometry = ctx.geometries[p.name]?.toSpec(p.name)))
-                        is VoxelProjection<*> ->
-                            spaces.putIfAbsent(p.name, SpaceInfo(p.name, SpaceInfo.SpaceKind.GRID, cols = p.columns, rows = p.rows, torus = p.torus))
+                                geometry = voxels?.toFlattenedGridGraph()?.toSpec(p.name) ?: ctx.geometries[p.name]?.toSpec(p.name),
+                                zMin = p.zRange.start, zMax = p.zRange.endInclusive,
+                                // placed in the volume: its lower corner is voxel (0, 0, 0)'s, and its width sets the voxel size
+                                voxelGeometry = voxels?.toSpec(
+                                    p.name, originX = p.xRange.start, originY = p.yRange.start, originZ = p.zRange.start,
+                                    cellSize = (p.xRange.endInclusive - p.xRange.start) / voxels.columns
+                                )))
+                        }
+                        is VoxelProjection<*> -> {
+                            val voxels = ctx.voxelGeometries[p.name]
+                            spaces.putIfAbsent(p.name, SpaceInfo(p.name, SpaceInfo.SpaceKind.GRID, cols = p.columns, rows = p.rows, torus = p.torus,
+                                geometry = voxels?.toFlattenedGridGraph()?.toSpec(p.name) ?: ctx.geometries[p.name]?.toSpec(p.name),
+                                layers = p.layers,
+                                voxelGeometry = voxels?.toSpec(p.name)))
+                        }
                         else -> {} // Network projections have no drawn backdrop yet
                     }
                     // Named locations (landmarks / points of interest) declared on the context (G1): carry their
                     // positions so auto-layout can place them without any hand-authored layout.
-                    for ((locName, pt) in ctx.namedLocations) {
+                    for ((locName, pt) in ctx.namedLocations3D) {
                         locations += locName
-                        locationInfos.putIfAbsent(locName, LocationInfo(locName, pt.x, pt.y))
+                        locationInfos.putIfAbsent(locName, LocationInfo(locName, pt.x, pt.y, pt.z.takeIf { it != 0.0 }))
                     }
                 }
             }
@@ -475,6 +557,21 @@ fun Model.animationInventory(): AnimationInventory {
             EntityTypeInfo(name, processesOf(cls), include = entityIncluded(cls), isAgent = entityIsAgent(cls))
                 .also { it.isInternal = entityIsInternal(cls) }
         }
+
+    // A guide-path network used without a guide-path space, keyed by its own name; one whose key clashes is
+    // left out, since nothing could tell it apart (guidedPathKeyConflicts lists the clash).
+    val clashing = clashingBareGuidedPathNetworks(this)
+    for (network in bareGuidedPathNetworks(this)) {
+        if (network in clashing) continue
+        guidedPaths += GuidedPathInfo(
+            networkName = network.name,
+            spaceName = network.name,
+            intersections = network.intersectionDefs(),
+            links = network.linkDefs(),
+            positionsProposed = network.positionsProposed,
+            bare = true
+        )
+    }
 
     return AnimationInventory(
         queues = queues.toList(),

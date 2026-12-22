@@ -1279,6 +1279,17 @@ open class AgentModel(
         if (sink.isActive) sink.emit(AnimationEvent.PlannedPath(time, agentName, worldPoints.map { ksl.animation.PathPoint(it.x, it.y) }))
     }
 
+    /**
+     * Report a route the model just planned for [agentName] through 3D space, as the world-coordinate polyline
+     * [worldPoints] with each point's height; otherwise as `reportPlannedPath`. Its name differs from the 2D
+     * form's because the two would have the same JVM signature.
+     */
+    fun reportPlannedPath3D(agentName: String, worldPoints: List<Point3D>) {
+        if (!capturePlannedPaths || worldPoints.size < 2) return
+        val sink = model.animationSink
+        if (sink.isActive) sink.emit(AnimationEvent.PlannedPath(time, agentName, worldPoints.map { ksl.animation.PathPoint(it.x, it.y, it.z) }))
+    }
+
     /** Whether the marker-pulse overlay (G-animated) is being captured this run; set by the animation coordinator. */
     private var captureMarkerPulses = false
     internal fun setCaptureMarkerPulses(on: Boolean) { captureMarkerPulses = on }
@@ -1293,6 +1304,16 @@ open class AgentModel(
         if (!captureMarkerPulses) return
         val sink = model.animationSink
         if (sink.isActive) sink.emit(AnimationEvent.MarkerPulsed(time, x, y, holdTime = holdTime, label = label, colorHex = colorHex))
+    }
+
+    /**
+     * Report a transient highlight at the 3D [point], keeping its height; otherwise as the x-y form of
+     * `reportMarkerPulse`. A no-op unless the marker-pulse overlay is being captured.
+     */
+    fun reportMarkerPulse(point: Point3D, holdTime: Double = 1.0, label: String? = null, colorHex: String? = null) {
+        if (!captureMarkerPulses) return
+        val sink = model.animationSink
+        if (sink.isActive) sink.emit(AnimationEvent.MarkerPulsed(time, point.x, point.y, point.z, holdTime, label, colorHex))
     }
 
     open inner class Agent(aName: String? = null) : Entity(aName), AgentLike {
@@ -1783,15 +1804,44 @@ open class AgentModel(
          *  (a [GridGraph] is not a model element and projections don't reference one). P5a/G2.
          */
         fun attachGeometry(projection: Projection<*>, graph: GridGraph) {
+            _voxelGeometries.remove(projection.name)
             _geometries[projection.name] = graph
         }
 
-        /** The geometry graphs declared via [attachGeometry], keyed by projection name. */
+        /** The grid geometry graphs declared via [attachGeometry], keyed by projection name. */
         val geometries: Map<String, GridGraph>
             get() = _geometries
 
-        /** Named locations (landmarks / points of interest) declared in this context's space (G1). */
-        private val _namedLocations = LinkedHashMap<String, Point2D>()
+        /** Voxel obstacle and cost geometry declared for a projection, keyed by the projection's name. */
+        private val _voxelGeometries: MutableMap<String, VoxelGraph> = mutableMapOf()
+
+        /**
+         *  Declare that the voxel [graph] supplies the obstacles and costs for the space drawn as [projection],
+         *  as the [GridGraph] overload does for a flat space. It is for animation only and does not change the
+         *  simulation. A projection has one geometry: attaching a voxel graph replaces a grid graph attached
+         *  for the same projection, and the reverse. Only a 3D space takes a voxel graph; see [acceptsVoxelGeometry].
+         *
+         *  @throws IllegalArgumentException if [projection] is not a [ContinuousVolume] or a [VoxelProjection]
+         */
+        fun attachGeometry(projection: Projection<*>, graph: VoxelGraph) {
+            require(acceptsVoxelGeometry(projection)) {
+                "A voxel graph describes a 3D space, but projection '${projection.name}' is a flat " +
+                    "${projection::class.simpleName}; attach a GridGraph to it instead."
+            }
+            _geometries.remove(projection.name)
+            _voxelGeometries[projection.name] = graph
+        }
+
+        /** Whether [projection] takes a voxel graph as its geometry: true for a [ContinuousVolume] or a [VoxelProjection]. */
+        fun acceptsVoxelGeometry(projection: Projection<*>): Boolean =
+            projection is ContinuousVolume<*> || projection is VoxelProjection<*>
+
+        /** The voxel geometry graphs declared via the [VoxelGraph] overload of `attachGeometry`, keyed by projection name. */
+        val voxelGeometries: Map<String, VoxelGraph>
+            get() = _voxelGeometries
+
+        /** Named locations (landmarks / points of interest) declared in this context's space, with their heights. */
+        private val _namedLocations = LinkedHashMap<String, Point3D>()
 
         /**
          * Declare a named location (a landmark / point of interest) at ([x], [y]) in this context's space — a
@@ -1799,14 +1849,18 @@ open class AgentModel(
          * animation layer surfaces and places it (no hand-authored layout needed); it does **not** change
          * simulation behavior. Re-declaring a name overwrites its position.
          */
-        fun location(name: String, x: Double, y: Double) { _namedLocations[name] = Point2D(x, y) }
+        fun location(name: String, x: Double, y: Double) { _namedLocations[name] = Point3D(x, y, 0.0) }
         /** Declares a named location at [point]. */
         fun location(name: String, point: Point2D) = location(name, point.x, point.y)
-        /** Declares a named location at [point], flattening 3-D to its x–y footprint (G8). */
-        fun location(name: String, point: Point3D) = location(name, point.x, point.y)
+        /** Declares a named location at the 3D [point], keeping its height. */
+        fun location(name: String, point: Point3D) { _namedLocations[name] = point }
 
-        /** The named locations declared via [location], keyed by name. */
+        /** The named locations declared via [location], keyed by name, as their x-y footprints. */
         val namedLocations: Map<String, Point2D>
+            get() = _namedLocations.mapValues { (_, p) -> Point2D(p.x, p.y) }
+
+        /** The named locations declared via [location], keyed by name, with their heights (0 for a 2D declaration). */
+        val namedLocations3D: Map<String, Point3D>
             get() = _namedLocations
 
         /** Flow fields declared for the flow-field overlay (G11), keyed by the space they overlay. */
@@ -1818,12 +1872,30 @@ open class AgentModel(
          *  a model element and projections don't reference one, so the animation layer can't find it otherwise.
          */
         fun attachFlowField(spaceName: String, flowField: FlowField) {
+            _flowFields3D.remove(spaceName)
             _flowFields[spaceName] = flowField
         }
 
         /** The flow fields declared via [attachFlowField], keyed by space name. */
         val flowFields: Map<String, FlowField>
             get() = _flowFields
+
+        /** 3D flow fields declared for the flow-field overlay, keyed by the space they overlay. */
+        private val _flowFields3D: MutableMap<String, FlowField3D> = mutableMapOf()
+
+        /**
+         *  Declare that the 3D [flowField] is the distance gradient drawn over the space named [spaceName], as the
+         *  [FlowField] overload does for a flat grid. Animation only, with no effect on the simulation. A space has
+         *  one flow field: attaching a 3D field replaces a 2D one attached for the same space, and the reverse.
+         */
+        fun attachFlowField(spaceName: String, flowField: FlowField3D) {
+            _flowFields.remove(spaceName)
+            _flowFields3D[spaceName] = flowField
+        }
+
+        /** The 3D flow fields declared via the [FlowField3D] overload of `attachFlowField`, keyed by space name. */
+        val flowFields3D: Map<String, FlowField3D>
+            get() = _flowFields3D
 
         /** Dynamics declared for the velocity/force overlay (G10), keyed by the projection space they drive. */
         private val _dynamics: MutableMap<String, Dynamics<*>> = mutableMapOf()
@@ -1851,8 +1923,8 @@ open class AgentModel(
          *  keyed the same way, so re-declaring each replication overwrites rather than
          *  accumulates.
          *
-         *  Samples are flattened to the x–y plane, since the overlay event carries no
-         *  z channel; see `Dynamics3D.overlaySample`.
+         *  Samples carry all three components of each velocity and force; see
+         *  `Dynamics3D.overlaySample`.
          */
         fun attachDynamics(dynamics: Dynamics3D<*>) {
             _dynamics3D[dynamics.space.name] = dynamics

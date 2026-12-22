@@ -602,8 +602,8 @@ class ReplayModel(
             val entityStorage = LinkedHashMap<Long, StepTimeline<String>>() // entity -> current storage key ("" = none)
             val runningStorage = HashMap<String, MutableList<StorageMember>>()
             val openDelay = HashMap<Long, OpenDelay>() // entity -> its open delay, to find the key on DelayEnded
-            // Last position sample per agent, to turn consecutive samples into interpolation segments.
-            val lastAgentSample = HashMap<String, Triple<Double, Double, Double>>()
+            // Last position sample per agent (time, x, y, z), to turn consecutive samples into interpolation segments.
+            val lastAgentSample = HashMap<String, DoubleArray>()
             var tMin = Double.POSITIVE_INFINITY
             var tMax = Double.NEGATIVE_INFINITY
 
@@ -625,6 +625,23 @@ class ReplayModel(
                 name?.let { anchorResolver.resolve(it) }?.let { return Triple(it.x, it.y, it.z) }
                 return Triple(x, y, z)
             }
+
+            // A move ended: the mover rests from [t]. At the arrival of the track's last move it rests at that move's
+            // end, already resolved against the layout. A move cut short with no place named rests where its drawn
+            // move had brought it at [t]. Otherwise (a window's start, a named place) it rests at the named location's
+            // layout position, else at the event's coordinates. A rest with no position is not drawn, and adds no track.
+            fun <K> rest(tracks: MutableMap<K, MotionTrack>, key: K, t: Double, x: Double, y: Double, z: Double, name: String?) {
+                val last = tracks[key]?.lastSegment
+                val (rx, ry, rz) = when {
+                    last != null && last.t1 == t -> Triple(last.x1, last.y1, last.z1)
+                    last != null && name == null && last.t0 < t && t < last.t1 ->
+                        PositionInterpolator.pointOn(last, t).let { Triple(it.x, it.y, it.z) }
+                    else -> resolvePoint(x, y, z, name)
+                }
+                if (!rx.isFinite() || !ry.isFinite()) return
+                tracks.getOrPut(key) { MotionTrack() }.add(MotionSegment(t, t, rx, ry, rz, rx, ry, rz))
+            }
+
 
             // Adjusts [x1] so the move from [x0] takes the short way around a torus of span [w].
             fun wrapTowards(x0: Double, x1: Double, w: Double?): Double {
@@ -708,18 +725,22 @@ class ReplayModel(
                         moverStates.getOrPut(event.name) { StepTimeline() }
                             .add(event.simTime, MoverState(event.mode, event.carriedEntityId, event.carriedEntityType))
                     }
-                    is AnimationEvent.SpatialElementMoveCompleted ->
+                    is AnimationEvent.MoveCompleted ->
+                        rest(entityMotion, event.entityId, event.simTime, event.toX, event.toY, event.toZ, event.toLocationName)
+                    is AnimationEvent.SpatialElementMoveCompleted -> {
+                        rest(spatialMotion, event.name, event.simTime, event.toX, event.toY, event.toZ, event.toLocationName)
                         moverStates.getOrPut(event.name) { StepTimeline() }
                             .add(event.simTime, MoverState(ksl.animation.MoverMode.EMPTY, null, null)) // at rest, not carrying
+                    }
                     is AnimationEvent.AgentPositionChanged -> {
                         if (event.agentName !in agentFirstSeen) agentFirstSeen[event.agentName] = event.simTime
                         val prev = lastAgentSample[event.agentName]
                         if (prev != null) {
                             // On a torus, take the shortest path across the seam.
-                            val x1 = wrapTowards(prev.second, event.x, torus?.width)
-                            val y1 = wrapTowards(prev.third, event.y, torus?.height)
+                            val x1 = wrapTowards(prev[1], event.x, torus?.width)
+                            val y1 = wrapTowards(prev[2], event.y, torus?.height)
                             agentMotion.getOrPut(event.agentName) { MotionTrack() }.add(
-                                MotionSegment(prev.first, event.simTime, prev.second, prev.third, 0.0, x1, y1, event.z)
+                                MotionSegment(prev[0], event.simTime, prev[1], prev[2], prev[3], x1, y1, event.z)
                             )
                         } else {
                             // First sample: seed a zero-duration rest segment so a never-moving agent (e.g. a
@@ -730,7 +751,7 @@ class ReplayModel(
                             )
                         }
                         // Store the raw (in-bounds) sample as the next segment's start.
-                        lastAgentSample[event.agentName] = Triple(event.simTime, event.x, event.y)
+                        lastAgentSample[event.agentName] = doubleArrayOf(event.simTime, event.x, event.y, event.z)
                     }
                     is AnimationEvent.AgentRegistered ->
                         agentTypes[event.agentName] = event.agentType
@@ -754,7 +775,7 @@ class ReplayModel(
                     }
                     is AnimationEvent.FlowFieldDefined -> flowFieldOverlays.add(event) // G11 heatmap snapshot
                     is AnimationEvent.PlannedPath -> plannedPaths.getOrPut(event.agentName) { StepTimeline() }
-                        .add(event.simTime, event.points.map { WorldPoint(it.x, it.y, 0.0) }) // G12 route
+                        .add(event.simTime, event.points.map { WorldPoint(it.x, it.y, it.z) }) // the planned route
                     is AnimationEvent.AgentVectorSampled -> agentVectors.getOrPut(event.agentName) { StepTimeline() }
                         .add(event.simTime, event) // G10 velocity/force sample
                     is AnimationEvent.MarkerPulsed -> markerPulses.add(event) // G-animated transient highlight
