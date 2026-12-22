@@ -313,7 +313,8 @@ class KslMcpTools(
             put("inputSchema", inputSchema)
             put("outputSchema", SchemaTranslator.outputSchema(descriptor))
         }
-        val inputCount = (inputSchema as? JsonObject)?.get("properties")?.jsonObject?.size ?: 0
+        // array parameters are described but read-only: a run cannot set them
+        val inputCount = SchemaTranslator.settableInputNames(inputSchema).size
         val summary = buildString {
             appendLine("Model ${descriptor.modelName} (${descriptor.modelIdentifier})")
             appendLine("  task kinds: ${kinds.joinToString(", ") { it.name }}")

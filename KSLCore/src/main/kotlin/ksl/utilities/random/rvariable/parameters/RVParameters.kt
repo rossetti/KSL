@@ -18,6 +18,7 @@
 package ksl.utilities.random.rvariable.parameters
 
 import ksl.utilities.math.KSLMath
+import ksl.utilities.random.rng.RNStreamProvider
 import ksl.utilities.random.rng.RNStreamProviderIfc
 import ksl.utilities.random.rvariable.*
 import kotlin.collections.ArrayList
@@ -280,12 +281,14 @@ abstract class RVParameters(val rvClassName: String, val rvType: RVParametersTyp
      * This will work with either double or integer parameters.
      * Integer parameters are coerced to the rounded-up value of the supplied double,
      * provided that the integer can hold the supplied value.  If the named
-     * parameter is not associated with the parameters, then no change occurs.
-     * In other words, the action fails silently by returning false.
+     * parameter is not associated with the parameters, then no change occurs
+     * and false is returned. A double-array parameter cannot take a single value:
+     * use [changeDoubleArrayParameter]; [parameterDataType] tells the kinds apart.
      *
      * @param parameterName the name of the parameter to change
      * @param value the value to change to
-     * @return true if changed, false if no change occurred
+     * @return true if changed, false if there is no such parameter
+     * @throws IllegalArgumentException if the parameter is a double-array parameter
      */
     fun changeParameter(parameterName: String, value: Double): Boolean {
         if (!containsParameter(parameterName)) {
@@ -301,8 +304,9 @@ abstract class RVParameters(val rvClassName: String, val rvType: RVParametersTyp
             changeIntegerParameter(parameterName, iValue)
             return true
         }
-        // must be double[] array, cannot do the setting, return false
-        return false
+        throw IllegalArgumentException(
+            "The parameter $parameterName of $rvClassName is an array of values and cannot be set to the single value $value"
+        )
     }
 
     /**
@@ -445,6 +449,32 @@ abstract class RVParameters(val rvClassName: String, val rvType: RVParametersTyp
         streamNumber: Int = 0,
         streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider
     ): RVariableIfc
+
+    /**
+     * Why a random variable cannot be built from these values, or null when it can. The variable is built with a
+     * stream provider of its own, so the check takes no stream from the default provider and changes nothing
+     * else; the message is the distribution's own, such as "Exponential mean must be > 0.0".
+     */
+    fun validationMessage(): String? = try {
+        createRVariable(1, RNStreamProvider())
+        null
+    } catch (e: IllegalArgumentException) {
+        e.message ?: e.toString()
+    } catch (e: IllegalStateException) {
+        e.message ?: e.toString()
+    }
+
+    /** Whether a random variable can be built from these values; [validationMessage] says why not. */
+    fun isValid(): Boolean = validationMessage() == null
+
+    /**
+     * The double-array parameters as records for a run's results: one per parameter, with its values in order.
+     *
+     * @param elementId the id of the model element that is the random variable
+     * @param rvName the name of the random variable
+     */
+    fun extractArrayParameterData(elementId: Int, rvName: String): List<RVArrayParameterData> =
+        doubleArrayParameters.map { (k, v) -> RVArrayParameterData(rvClassName, elementId, rvName, k, v.toList()) }
 
     internal fun extractParameterData(elementId: Int, rvName: String): List<RVParameterData> {
         val list = mutableListOf<RVParameterData>()

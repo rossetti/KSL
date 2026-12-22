@@ -25,15 +25,29 @@ import ksl.utilities.random.rvariable.parameters.RVParameters
 
 /**
  * Allows a constant value to pretend to be a random variable
+ *
+ * @param constVal the value
+ * @param name an optional name
+ * @param streamProvider the provider the variable is bound to; a constant draws nothing from it
  */
-class ConstantRV @JvmOverloads constructor(
+class ConstantRV(
     var constVal: Double,
-    name: String? = null
+    name: String?,
+    streamProvider: RNStreamProviderIfc
 ) : ParameterizedRV(
-    KSLRandom.defaultStreamNumber,
-    KSLRandom.DefaultRNStreamProvider,
+    streamProvider.defaultStreamNumber,
+    streamProvider,
     name
 ) {
+
+    /**
+     * A constant bound to [KSLRandom.DefaultRNStreamProvider].
+     *
+     * @param constVal the value
+     * @param name an optional name
+     */
+    @JvmOverloads
+    constructor(constVal: Double, name: String? = null) : this(constVal, name, KSLRandom.DefaultRNStreamProvider)
 
     /**
      * rnStream provides a reference to the underlying stream of random numbers
@@ -44,7 +58,7 @@ class ConstantRV @JvmOverloads constructor(
         get() = 1
 
     override fun instance(streamNum: Int, rnStreamProvider: RNStreamProviderIfc): ConstantRV {
-        return ConstantRV(constVal)
+        return ConstantRV(constVal, null, rnStreamProvider)
     }
 
     override fun generate(): Double {

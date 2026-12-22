@@ -32,6 +32,7 @@ import ksl.controls.ControlImportResult
 import ksl.controls.ModelControlsExport
 import ksl.controls.experiments.ExperimentRunParameters
 import ksl.simulation.Model
+import ksl.simulation.ModelInputKind
 import ksl.simulation.ModelProviderIfc
 import ksl.utilities.io.JARModelBuilder
 import ksl.utilities.random.rvariable.parameters.RVParameterSetter
@@ -663,6 +664,13 @@ object RunConfigurationValidator {
                     path = "$itemPath.paramName",
                     code = "RV_PARAMETER_NAME_UNKNOWN",
                     message = "Random variable '${override.rvName}' has no parameter named '${override.paramName}'."
+                )
+            } else if (setter.parameterKind(override.rvName, override.paramName) == ModelInputKind.DOUBLE_ARRAY_PARAMETER) {
+                builder.error(
+                    path = "$itemPath.paramName",
+                    code = "RV_PARAMETER_IS_ARRAY",
+                    message = "Parameter '${override.paramName}' of random variable '${override.rvName}' is an array " +
+                            "of values and cannot be set to the single value ${override.value}."
                 )
             }
         }

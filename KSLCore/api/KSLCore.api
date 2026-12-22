@@ -7997,6 +7997,7 @@ public class ksl/modeling/agv/AgvSystem : ksl/modeling/fleet/FleetSystem {
 	public fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/guidedpath/GuidedPathNetwork;Lksl/modeling/guidedpath/rules/ZoneContentionRuleIfc;Lksl/modeling/fleet/policies/AssignmentPolicyIfc;Ljava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/guidedpath/GuidedPathNetwork;Lksl/modeling/guidedpath/rules/ZoneContentionRuleIfc;Lksl/modeling/fleet/policies/AssignmentPolicyIfc;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	protected fun collectCarry (DDDID)V
+	protected fun conditionalResponses ()Ljava/util/List;
 	public final fun getApproachTime ()Lksl/modeling/variable/ResponseCIfc;
 	public fun getAuditAtReplicationEnd ()Z
 	public final fun getCheckInvariants ()Z
@@ -13386,6 +13387,7 @@ public class ksl/modeling/guidedpath/GuidedPathSpace : ksl/simulation/ModelEleme
 	public fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/guidedpath/GuidedPathNetwork;Lksl/modeling/guidedpath/rules/ZoneContentionRuleIfc;ZZLjava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/guidedpath/GuidedPathNetwork;Lksl/modeling/guidedpath/rules/ZoneContentionRuleIfc;ZZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun allocationFor (Lksl/modeling/guidedpath/ZoneHolderIfc;)Lksl/modeling/guidedpath/ZoneAllocation;
+	protected fun conditionalResponses ()Ljava/util/List;
 	public final fun firstPromisedZone (Ljava/util/List;)Lksl/modeling/guidedpath/Zone;
 	public final fun firstZoneHeldByStationaryVehicle (Ljava/util/List;)Lksl/modeling/guidedpath/Zone;
 	public final fun getApproachTime ()Lksl/modeling/variable/ResponseCIfc;
@@ -14507,6 +14509,7 @@ public class ksl/modeling/nhpp/NHPPEventGenerator : ksl/simulation/ModelElement,
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/elements/GeneratorActionIfc;Lksl/modeling/nhpp/InvertibleCumulativeRateFunctionIfc;IDJDLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/elements/GeneratorActionIfc;Lksl/modeling/nhpp/NHPPTimeBtwEventRV;JDLjava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/elements/GeneratorActionIfc;Lksl/modeling/nhpp/NHPPTimeBtwEventRV;JDLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun canSetRateScale (D)Z
 	protected fun endGeneration ()V
 	protected fun generate ()V
 	public fun getEndGeneratorAction ()Lksl/modeling/elements/EndGeneratorActionIfc;
@@ -14521,6 +14524,7 @@ public class ksl/modeling/nhpp/NHPPEventGenerator : ksl/simulation/ModelElement,
 	protected final fun getMyTimeBtwEvents ()Lksl/utilities/GetValueIfc;
 	public final fun getRateFunction ()Lksl/modeling/nhpp/InvertibleCumulativeRateFunctionIfc;
 	public final fun getRateMultiplier ()D
+	public final fun getRateScale ()D
 	public fun getStartOnInitializeOption ()Z
 	protected fun initialize ()V
 	public fun isDone ()Z
@@ -14540,6 +14544,7 @@ public class ksl/modeling/nhpp/NHPPEventGenerator : ksl/simulation/ModelElement,
 	protected final fun setMyNHPPRV (Lksl/modeling/nhpp/NHPPTimeBtwEventRV;)V
 	public final fun setRateFunction (Lksl/modeling/nhpp/InvertibleCumulativeRateFunctionIfc;)V
 	public final fun setRateMultiplier (D)V
+	public final fun setRateScale (D)V
 	public fun setStartOnInitializeOption (Z)V
 	protected fun setStarted (Z)V
 	protected fun setSuspended (Z)V
@@ -27797,6 +27802,35 @@ public final class ksl/simulation/ConditionalActionProcessor {
 public final class ksl/simulation/ConditionalActionProcessor$Companion {
 }
 
+public final class ksl/simulation/ConditionalResponse {
+	public static final field Companion Lksl/simulation/ConditionalResponse$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/util/List;)Lksl/simulation/ConditionalResponse;
+	public static synthetic fun copy$default (Lksl/simulation/ConditionalResponse;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lksl/simulation/ConditionalResponse;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPresentWhen ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ksl/simulation/ConditionalResponse$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lksl/simulation/ConditionalResponse$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lksl/simulation/ConditionalResponse;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lksl/simulation/ConditionalResponse;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ksl/simulation/ConditionalResponse$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public abstract interface class ksl/simulation/ElementCatalogScope {
 	public abstract fun input (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
 	public fun input (Lksl/controls/ControlIfc;Lkotlin/jvm/functions/Function1;)V
@@ -28489,10 +28523,12 @@ public abstract interface class ksl/simulation/ModelConfigurationManagerIfc {
 
 public final class ksl/simulation/ModelDescriptor : ksl/utilities/io/ToJSONIfc {
 	public static final field Companion Lksl/simulation/ModelDescriptor$Companion;
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Lksl/controls/experiments/ExperimentRunDefaults;Lksl/controls/ModelControlsExport;Ljava/util/List;Ljava/util/Map;Lksl/simulation/ModelElement$TimeUnit;Lksl/simulation/ModelCatalog;Lksl/animation/AnimationInventory;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Lksl/controls/experiments/ExperimentRunDefaults;Lksl/controls/ModelControlsExport;Ljava/util/List;Ljava/util/Map;Lksl/simulation/ModelElement$TimeUnit;Lksl/simulation/ModelCatalog;Lksl/animation/AnimationInventory;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Lksl/controls/experiments/ExperimentRunDefaults;Lksl/controls/ModelControlsExport;Ljava/util/List;Ljava/util/Map;Lksl/simulation/ModelElement$TimeUnit;Lksl/simulation/ModelCatalog;Lksl/animation/AnimationInventory;Ljava/util/List;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Lksl/controls/experiments/ExperimentRunDefaults;Lksl/controls/ModelControlsExport;Ljava/util/List;Ljava/util/Map;Lksl/simulation/ModelElement$TimeUnit;Lksl/simulation/ModelCatalog;Lksl/animation/AnimationInventory;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component10 ()Lksl/animation/AnimationInventory;
+	public final fun component11 ()Ljava/util/List;
+	public final fun component12 ()Ljava/util/List;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/util/Set;
 	public final fun component4 ()Lksl/controls/experiments/ExperimentRunDefaults;
@@ -28501,17 +28537,19 @@ public final class ksl/simulation/ModelDescriptor : ksl/utilities/io/ToJSONIfc {
 	public final fun component7 ()Ljava/util/Map;
 	public final fun component8 ()Lksl/simulation/ModelElement$TimeUnit;
 	public final fun component9 ()Lksl/simulation/ModelCatalog;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Lksl/controls/experiments/ExperimentRunDefaults;Lksl/controls/ModelControlsExport;Ljava/util/List;Ljava/util/Map;Lksl/simulation/ModelElement$TimeUnit;Lksl/simulation/ModelCatalog;Lksl/animation/AnimationInventory;)Lksl/simulation/ModelDescriptor;
-	public static synthetic fun copy$default (Lksl/simulation/ModelDescriptor;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Lksl/controls/experiments/ExperimentRunDefaults;Lksl/controls/ModelControlsExport;Ljava/util/List;Ljava/util/Map;Lksl/simulation/ModelElement$TimeUnit;Lksl/simulation/ModelCatalog;Lksl/animation/AnimationInventory;ILjava/lang/Object;)Lksl/simulation/ModelDescriptor;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Lksl/controls/experiments/ExperimentRunDefaults;Lksl/controls/ModelControlsExport;Ljava/util/List;Ljava/util/Map;Lksl/simulation/ModelElement$TimeUnit;Lksl/simulation/ModelCatalog;Lksl/animation/AnimationInventory;Ljava/util/List;Ljava/util/List;)Lksl/simulation/ModelDescriptor;
+	public static synthetic fun copy$default (Lksl/simulation/ModelDescriptor;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Lksl/controls/experiments/ExperimentRunDefaults;Lksl/controls/ModelControlsExport;Ljava/util/List;Ljava/util/Map;Lksl/simulation/ModelElement$TimeUnit;Lksl/simulation/ModelCatalog;Lksl/animation/AnimationInventory;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lksl/simulation/ModelDescriptor;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAnimationInventory ()Lksl/animation/AnimationInventory;
 	public final fun getBaseTimeUnit ()Lksl/simulation/ModelElement$TimeUnit;
 	public final fun getCatalog ()Lksl/simulation/ModelCatalog;
+	public final fun getConditionalResponses ()Ljava/util/List;
 	public final fun getConfiguration ()Ljava/util/Map;
 	public final fun getControlData ()Ljava/util/List;
 	public final fun getControls ()Lksl/controls/ModelControlsExport;
 	public final fun getExperimentRunDefaults ()Lksl/controls/experiments/ExperimentRunDefaults;
 	public final fun getInputNames ()Ljava/util/Set;
+	public final fun getInputs ()Ljava/util/List;
 	public final fun getModelIdentifier ()Ljava/lang/String;
 	public final fun getModelName ()Ljava/lang/String;
 	public final fun getResponseNames ()Ljava/util/Set;
@@ -28703,6 +28741,8 @@ public abstract class ksl/simulation/ModelElement : ksl/modeling/variable/Parent
 	public final fun cancelTimedUpdateEvent ()V
 	public final fun cancelWarmUpEvent ()V
 	public final fun checkWarmUpOption ()Z
+	protected fun conditionalResponses ()Ljava/util/List;
+	protected final fun controlKeyOf (Ljava/lang/String;)Ljava/lang/String;
 	public final fun countModelElementObservers ()I
 	public final fun day ()D
 	protected fun defaultExcludedControlNames ()Ljava/util/Set;
@@ -28759,6 +28799,7 @@ public abstract class ksl/simulation/ModelElement : ksl/modeling/variable/Parent
 	public final fun getWarmUpIndicator ()Z
 	public final fun getWarmUpOption ()Z
 	public final fun getWarmUpPriority ()I
+	protected final fun hasControlNamed (Ljava/lang/String;)Z
 	public final fun hour ()D
 	public final fun includeControls ([Lkotlin/reflect/KProperty1;)V
 	public final fun initializationOrder (Ljava/lang/StringBuilder;)V
@@ -28984,9 +29025,11 @@ protected abstract class ksl/simulation/ModelElement$TimedEventAction : ksl/simu
 
 public final class ksl/simulation/ModelInput {
 	public static final field Companion Lksl/simulation/ModelInput$Companion;
-	public fun <init> (Ljava/lang/String;Lksl/simulation/ModelInputKind;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/util/List;)V
-	public synthetic fun <init> (Ljava/lang/String;Lksl/simulation/ModelInputKind;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lksl/simulation/ModelInputKind;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Lksl/simulation/ModelInputKind;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ljava/lang/String;
+	public final fun component11 ()Ljava/lang/String;
 	public final fun component2 ()Lksl/simulation/ModelInputKind;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/Double;
@@ -28995,14 +29038,16 @@ public final class ksl/simulation/ModelInput {
 	public final fun component7 ()Ljava/lang/Double;
 	public final fun component8 ()Ljava/lang/Double;
 	public final fun component9 ()Ljava/util/List;
-	public final fun copy (Ljava/lang/String;Lksl/simulation/ModelInputKind;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/util/List;)Lksl/simulation/ModelInput;
-	public static synthetic fun copy$default (Lksl/simulation/ModelInput;Ljava/lang/String;Lksl/simulation/ModelInputKind;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/util/List;ILjava/lang/Object;)Lksl/simulation/ModelInput;
+	public final fun copy (Ljava/lang/String;Lksl/simulation/ModelInputKind;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;)Lksl/simulation/ModelInput;
+	public static synthetic fun copy$default (Lksl/simulation/ModelInput;Ljava/lang/String;Lksl/simulation/ModelInputKind;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lksl/simulation/ModelInput;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAllowedValues ()Ljava/util/List;
+	public final fun getDistribution ()Ljava/lang/String;
 	public final fun getElementName ()Ljava/lang/String;
 	public final fun getKey ()Ljava/lang/String;
 	public final fun getKind ()Lksl/simulation/ModelInputKind;
 	public final fun getLowerBound ()Ljava/lang/Double;
+	public final fun getOwnerName ()Ljava/lang/String;
 	public final fun getText ()Ljava/lang/String;
 	public final fun getUpperBound ()Ljava/lang/Double;
 	public final fun getValue ()Ljava/lang/Double;
@@ -29153,6 +29198,38 @@ public final class ksl/simulation/NominationSpec {
 	public final fun setDescription (Ljava/lang/String;)V
 	public final fun setDisplayName (Ljava/lang/String;)V
 	public final fun setUnit (Ljava/lang/String;)V
+}
+
+public final class ksl/simulation/SettingCondition {
+	public static final field Companion Lksl/simulation/SettingCondition$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/Double;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;)Lksl/simulation/SettingCondition;
+	public static synthetic fun copy$default (Lksl/simulation/SettingCondition;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;ILjava/lang/Object;)Lksl/simulation/SettingCondition;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getControlKey ()Ljava/lang/String;
+	public final fun getNumericValue ()Ljava/lang/Double;
+	public final fun getTextValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ksl/simulation/SettingCondition$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lksl/simulation/SettingCondition$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lksl/simulation/SettingCondition;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lksl/simulation/SettingCondition;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ksl/simulation/SettingCondition$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
 public final class ksl/simulation/SimulationDispatcher {
@@ -36045,6 +36122,7 @@ public final class ksl/utilities/io/dbutil/KSLDatabase : ksl/utilities/io/dbutil
 	public fun printTableAsText (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun replicationDataArraysByExperimentAndResponse ()Ljava/util/Map;
 	public final fun replicationDataByExperimentAndResponse ()Ljava/util/Map;
+	public final fun rvArrayParameterDataFor (Ljava/lang/String;)Ljava/util/Map;
 	public final fun rvParameterDataFor (Ljava/lang/String;)Ljava/util/List;
 	public final fun saveToFile (Ljava/lang/String;)Ljava/nio/file/Path;
 	public final fun saveToFile (Ljava/lang/String;Z)Ljava/nio/file/Path;
@@ -36269,6 +36347,41 @@ public final class ksl/utilities/io/dbutil/ResultSetRowMapIterator : java/util/I
 	public fun remove ()V
 }
 
+public final class ksl/utilities/io/dbutil/RvArrayParameterTableData : ksl/utilities/io/dbutil/DbTableData {
+	public fun <init> ()V
+	public fun <init> (IIILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ID)V
+	public synthetic fun <init> (IIILjava/lang/String;Ljava/lang/String;Ljava/lang/String;IDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()I
+	public final fun component8 ()D
+	public final fun copy (IIILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ID)Lksl/utilities/io/dbutil/RvArrayParameterTableData;
+	public static synthetic fun copy$default (Lksl/utilities/io/dbutil/RvArrayParameterTableData;IIILjava/lang/String;Ljava/lang/String;Ljava/lang/String;IDILjava/lang/Object;)Lksl/utilities/io/dbutil/RvArrayParameterTableData;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArray_index ()I
+	public final fun getClass_name ()Ljava/lang/String;
+	public final fun getElement_id_fk ()I
+	public final fun getExp_id_fk ()I
+	public final fun getParam_name ()Ljava/lang/String;
+	public final fun getParam_value ()D
+	public final fun getRv_array_param_id ()I
+	public final fun getRv_name ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun setArray_index (I)V
+	public final fun setClass_name (Ljava/lang/String;)V
+	public final fun setElement_id_fk (I)V
+	public final fun setExp_id_fk (I)V
+	public final fun setParam_name (Ljava/lang/String;)V
+	public final fun setParam_value (D)V
+	public final fun setRv_array_param_id (I)V
+	public final fun setRv_name (Ljava/lang/String;)V
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class ksl/utilities/io/dbutil/RvParameterTableData : ksl/utilities/io/dbutil/DbTableData {
 	public fun <init> ()V
 	public fun <init> (IIILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;D)V
@@ -36418,18 +36531,21 @@ public final class ksl/utilities/io/dbutil/SimulationSnapshot$ExperimentFailed :
 }
 
 public final class ksl/utilities/io/dbutil/SimulationSnapshot$ExperimentStarted : ksl/utilities/io/dbutil/SimulationSnapshot {
-	public fun <init> (Lksl/utilities/io/dbutil/ExperimentTableData;Lksl/utilities/io/dbutil/SimulationRunTableData;Ljava/util/List;Ljava/util/List;Ljava/util/List;)V
+	public fun <init> (Lksl/utilities/io/dbutil/ExperimentTableData;Lksl/utilities/io/dbutil/SimulationRunTableData;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;)V
+	public synthetic fun <init> (Lksl/utilities/io/dbutil/ExperimentTableData;Lksl/utilities/io/dbutil/SimulationRunTableData;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lksl/utilities/io/dbutil/ExperimentTableData;
 	public final fun component2 ()Lksl/utilities/io/dbutil/SimulationRunTableData;
 	public final fun component3 ()Ljava/util/List;
 	public final fun component4 ()Ljava/util/List;
 	public final fun component5 ()Ljava/util/List;
-	public final fun copy (Lksl/utilities/io/dbutil/ExperimentTableData;Lksl/utilities/io/dbutil/SimulationRunTableData;Ljava/util/List;Ljava/util/List;Ljava/util/List;)Lksl/utilities/io/dbutil/SimulationSnapshot$ExperimentStarted;
-	public static synthetic fun copy$default (Lksl/utilities/io/dbutil/SimulationSnapshot$ExperimentStarted;Lksl/utilities/io/dbutil/ExperimentTableData;Lksl/utilities/io/dbutil/SimulationRunTableData;Ljava/util/List;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lksl/utilities/io/dbutil/SimulationSnapshot$ExperimentStarted;
+	public final fun component6 ()Ljava/util/List;
+	public final fun copy (Lksl/utilities/io/dbutil/ExperimentTableData;Lksl/utilities/io/dbutil/SimulationRunTableData;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;)Lksl/utilities/io/dbutil/SimulationSnapshot$ExperimentStarted;
+	public static synthetic fun copy$default (Lksl/utilities/io/dbutil/SimulationSnapshot$ExperimentStarted;Lksl/utilities/io/dbutil/ExperimentTableData;Lksl/utilities/io/dbutil/SimulationRunTableData;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lksl/utilities/io/dbutil/SimulationSnapshot$ExperimentStarted;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getControls ()Ljava/util/List;
 	public final fun getExperiment ()Lksl/utilities/io/dbutil/ExperimentTableData;
 	public final fun getModelElements ()Ljava/util/List;
+	public final fun getRvArrayParameters ()Ljava/util/List;
 	public final fun getRvParameters ()Ljava/util/List;
 	public final fun getSimulationRun ()Lksl/utilities/io/dbutil/SimulationRunTableData;
 	public fun hashCode ()I
@@ -41407,6 +41523,7 @@ public final class ksl/utilities/random/rvariable/ConstantRV : ksl/utilities/ran
 	public fun <init> (D)V
 	public fun <init> (DLjava/lang/String;)V
 	public synthetic fun <init> (DLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (DLjava/lang/String;Lksl/utilities/random/rng/RNStreamProviderIfc;)V
 	public fun advanceToNextSubStream ()V
 	public fun antitheticInstance ()Lksl/utilities/random/rvariable/ConstantRV;
 	public synthetic fun antitheticInstance ()Lksl/utilities/random/rvariable/RVariableIfc;
@@ -42833,6 +42950,25 @@ public final class ksl/utilities/random/rvariable/parameters/PoissonRVParameters
 	public fun createRVariable (ILksl/utilities/random/rng/RNStreamProviderIfc;)Lksl/utilities/random/rvariable/RVariableIfc;
 }
 
+public final class ksl/utilities/random/rvariable/parameters/RVArrayParameterData {
+	public fun <init> (Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()I
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/util/List;)Lksl/utilities/random/rvariable/parameters/RVArrayParameterData;
+	public static synthetic fun copy$default (Lksl/utilities/random/rvariable/parameters/RVArrayParameterData;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lksl/utilities/random/rvariable/parameters/RVArrayParameterData;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getClazzName ()Ljava/lang/String;
+	public final fun getElementId ()I
+	public final fun getParamName ()Ljava/lang/String;
+	public final fun getRvName ()Ljava/lang/String;
+	public final fun getValues ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class ksl/utilities/random/rvariable/parameters/RVData : ksl/utilities/io/ToJSONIfc {
 	public static final field Companion Lksl/utilities/random/rvariable/parameters/RVData$Companion;
 	public fun <init> (Lksl/utilities/random/rvariable/RVType;Ljava/util/Map;)V
@@ -42929,12 +43065,15 @@ public final class ksl/utilities/random/rvariable/parameters/RVParameterSetter {
 	public final fun getNumberOfParameterizedRandomVariables ()I
 	public final fun getParametersAsDoubles ()Ljava/util/Map;
 	public final fun getRandomVariableNames ()Ljava/util/List;
+	public final fun getRvArrayParametersData ()Ljava/util/List;
 	public final fun getRvParameters ()Ljava/util/Map;
 	public final fun getRvParametersData ()Ljava/util/List;
+	public final fun parameterKind (Ljava/lang/String;Ljava/lang/String;)Lksl/simulation/ModelInputKind;
 	public final fun parametersAsJson ()Ljava/lang/String;
 	public final fun rvParameters (Ljava/lang/String;)Lksl/utilities/random/rvariable/parameters/RVParameters;
 	public final fun rvParametersByElementName ()Ljava/util/Map;
 	public fun toString ()Ljava/lang/String;
+	public final fun validationMessages ()Ljava/util/Map;
 }
 
 public final class ksl/utilities/random/rvariable/parameters/RVParameterSetter$Companion {
@@ -42965,6 +43104,7 @@ public abstract class ksl/utilities/random/rvariable/parameters/RVParameters {
 	public final fun doubleArrayParameterSize (Ljava/lang/String;)I
 	public final fun doubleParameter (Ljava/lang/String;)D
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun extractArrayParameterData (ILjava/lang/String;)Ljava/util/List;
 	public final fun fillFromDoubleArrayMap (Ljava/util/Map;)V
 	protected abstract fun fillParameters ()V
 	public final fun getDoubleArrayParameterNames ()Ljava/util/Set;
@@ -42979,8 +43119,10 @@ public abstract class ksl/utilities/random/rvariable/parameters/RVParameters {
 	public final fun hasIntegerParameter ()Z
 	public fun hashCode ()I
 	public final fun integerParameter (Ljava/lang/String;)I
+	public final fun isValid ()Z
 	public final fun parameterDataType (Ljava/lang/String;)Lksl/utilities/random/rvariable/parameters/RVParameters$DataType;
 	public fun toString ()Ljava/lang/String;
+	public final fun validationMessage ()Ljava/lang/String;
 }
 
 public final class ksl/utilities/random/rvariable/parameters/RVParameters$DataType : java/lang/Enum {

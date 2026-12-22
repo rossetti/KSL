@@ -276,8 +276,14 @@ After the rate function's last interval the pattern repeats: the last rate,
 and the arrivals continue at that rate once the pattern ends.
 `rateMultiplier` scales every rate for the current replication only; it returns
 to 1 after each replication. Set it in `initialize()` or later in the
-replication. When each arrival is an event action rather than an entity, use
-`NHPPPiecewiseRateFunctionEventGenerator` instead.
+replication. To scale the rates of every replication instead, as a scenario
+with more demand does, set the generator's `rateScale` before the run: it is a
+numeric control, keyed by the generator's name (`Arrivals.rateScale` for a
+generator made with `name = "Arrivals"`; name the generator so that the key stays
+the same), so a run configuration or a designed experiment can set it. The rate in force is `rateScale` times `rateMultiplier` times the rate
+function. `rateScale` cannot change while the model runs; `canSetRateScale`
+says whether a value can be set now. When each arrival is an event action rather
+than an entity, use `NHPPPiecewiseRateFunctionEventGenerator` instead.
 
 ### ...use a `Resource` — three patterns
 

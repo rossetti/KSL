@@ -25,6 +25,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import ksl.simulation.ModelDescriptor
+import ksl.simulation.ModelInputKind
 import ksl.simulation.NominatedInputKind
 import ksl.utilities.random.rvariable.parameters.RVParameterData
 import ksl.utilities.random.rvariable.parameters.RVParameterSetter
@@ -52,6 +53,9 @@ object SchemaTranslator {
         val strings = descriptor.controls.stringControls.associateBy { it.keyName }
         val jsons = descriptor.controls.jsonControls.associateBy { it.keyName }
         val rvByKey = descriptor.rvParameterData.associateBy { rvKey(it) }
+        // array parameters come only from the inputs listing; a descriptor without it has none to describe
+        val arraysByKey = descriptor.inputs.orEmpty()
+            .filter { it.kind == ModelInputKind.DOUBLE_ARRAY_PARAMETER }.associateBy { it.key }
 
         val nominated = descriptor.catalog?.nominatedInputs.orEmpty()
         val properties: Map<String, JsonObject> = if (nominated.isNotEmpty()) {
@@ -68,6 +72,7 @@ object SchemaTranslator {
                             ?.let { jsonProp(title, nom.description, nom.unit, it.typeHint) }
                         NominatedInputKind.RV_PARAMETER -> rvByKey[nom.key]
                             ?.let { numberProp(title, nom.description, nom.unit, null, null) }
+                            ?: arraysByKey[nom.key]?.let { arrayProp(title, nom.description, nom.unit, it.values) }
                     } ?: numberProp(title, nom.description, nom.unit, null, null) // key unresolved: emit a plain number
                     put(nom.key, prop)
                 }
@@ -87,15 +92,26 @@ object SchemaTranslator {
                 descriptor.rvParameterData.forEach {
                     put(rvKey(it), numberProp(rvKey(it), null, null, null, null))
                 }
+                arraysByKey.values.forEach { put(it.key, arrayProp(it.key, null, null, it.values)) }
             }
         }
 
         return buildJsonObject {
             put("type", "object")
             put("title", descriptor.modelName)
+            if (descriptor.inputs == null) {
+                put("description", "This model's descriptor was written before descriptors listed every input: " +
+                        "its array parameters are not described.")
+            }
             putJsonObject("properties") { properties.forEach { (k, v) -> put(k, v) } }
         }
     }
+
+    /** The inputs a run can set in an [inputSchema]: its properties less the read-only array parameters. */
+    fun settableInputNames(inputSchema: JsonObject): List<String> =
+        (inputSchema["properties"] as? JsonObject).orEmpty()
+            .filterValues { (it as? JsonObject)?.get("readOnly")?.let { flag -> flag.toString() == "true" } != true }
+            .keys.toList()
 
     /** JSON Schema describing the model's result shape (nominated outputs first,
      *  else all response names). */
@@ -125,6 +141,21 @@ object SchemaTranslator {
             descriptionLine(description, unit)?.let { put("description", it) }
             if (lower != null && lower.isFinite()) put("minimum", lower)
             if (upper != null && upper.isFinite()) put("maximum", upper)
+        }
+
+    /** An array parameter: an array of numbers with its current values, which a run cannot set. */
+    private fun arrayProp(title: String, description: String?, unit: String?, values: List<Double>?): JsonObject =
+        buildJsonObject {
+            put("type", "array")
+            putJsonObject("items") { put("type", "number") }
+            put("title", title)
+            val note = listOfNotNull(
+                description?.takeIf { it.isNotBlank() },
+                "An array parameter, listed with its current values; a run cannot set it."
+            ).joinToString(" ")
+            put("description", descriptionLine(note, unit) ?: note)
+            put("readOnly", true)
+            if (values != null) putJsonArray("default") { values.forEach { add(it) } }
         }
 
     private fun stringProp(title: String, description: String?, unit: String?, allowed: List<String>): JsonObject =

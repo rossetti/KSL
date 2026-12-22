@@ -70,7 +70,17 @@ data class ModelDescriptor(
      *  the model's animatable inventory (queues, resources, responses, stations, conveyors,
      *  agent spaces, …), enumerated pre-run; empty for models with nothing animatable
      */
-    val animationInventory: ksl.animation.AnimationInventory = ksl.animation.AnimationInventory()
+    val animationInventory: ksl.animation.AnimationInventory = ksl.animation.AnimationInventory(),
+    /**
+     *  every input of the model, as [Model.modelInputs] lists it, array parameters included; null in a descriptor
+     *  written before the listing existed, which [controls] and [rvParameterData] still describe
+     */
+    val inputs: List<ModelInput>? = null,
+    /**
+     *  the responses that exist only under a setting, with the settings that create them, whether or not the
+     *  model's settings created them; null in a descriptor written before they were listed
+     */
+    val conditionalResponses: List<ConditionalResponse>? = null
 ) : ToJSONIfc {
 
     /**

@@ -19,6 +19,6 @@ class ConstantRVParameters : RVParameters(
         streamProvider: RNStreamProviderIfc
     ): RVariableIfc {
         val value = doubleParameter("value")
-        return ConstantRV(value)
+        return ConstantRV(value, null, streamProvider)
     }
 }

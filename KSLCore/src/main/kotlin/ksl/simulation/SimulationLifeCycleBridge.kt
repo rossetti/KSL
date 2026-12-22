@@ -34,6 +34,7 @@ import ksl.utilities.io.dbutil.ExperimentTableData
 import ksl.utilities.io.dbutil.FrequencyTableData
 import ksl.utilities.io.dbutil.HistogramTableData
 import ksl.utilities.io.dbutil.ModelElementTableData
+import ksl.utilities.io.dbutil.KSLDatabase
 import ksl.utilities.io.dbutil.RvParameterTableData
 import ksl.utilities.io.dbutil.SimulationRunTableData
 import ksl.utilities.io.dbutil.SimulationSnapshot
@@ -91,13 +92,19 @@ internal class SimulationLifeCycleBridge(
             model.rvParameterSetter.rvParametersData.map { extractRvParameterRecord(it) }
         } else emptyList()
 
+        // the experiment id is filled in by the writer, as it is for the scalar parameters
+        val rvArrayParameters = if (model.hasParameterSetter()) {
+            KSLDatabase.arrayParameterRecords(model.rvParameterSetter.rvArrayParametersData, -1)
+        } else emptyList()
+
         emitters.experimentStarted.emit(
             SimulationSnapshot.ExperimentStarted(
                 experiment = expRecord,
                 simulationRun = runRecord,
                 modelElements = modelElements,
                 controls = controls,
-                rvParameters = rvParameters
+                rvParameters = rvParameters,
+                rvArrayParameters = rvArrayParameters
             )
         )
     }

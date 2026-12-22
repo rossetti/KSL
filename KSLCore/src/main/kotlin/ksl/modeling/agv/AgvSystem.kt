@@ -32,6 +32,7 @@ import ksl.modeling.guidedpath.rules.ZoneContentionRuleIfc
 import ksl.modeling.variable.CounterCIfc
 import ksl.modeling.variable.ResponseCIfc
 import ksl.modeling.variable.TWResponseCIfc
+import ksl.simulation.ConditionalResponse
 import ksl.simulation.ModelElement
 
 /**
@@ -189,6 +190,17 @@ open class AgvSystem @JvmOverloads constructor(
         get() = spaceSystem.collectZoneStatistics
         set(value) {
             spaceSystem.collectZoneStatistics = value
+        }
+
+    /**
+     * The space's conditional responses, listed again under this system's own keys for the same three settings,
+     * which pass through to the space; merged in the descriptor, each response names both keys. A setting excluded from
+     * this system's controls adds no key.
+     */
+    override fun conditionalResponses(): List<ConditionalResponse> =
+        spaceSystem.responseNamesBySetting().filterKeys { hasControlNamed(it) }.flatMap { (property, names) ->
+            val condition = spaceSystem.settingFor(property, controlKeyOf(property))
+            names.map { ConditionalResponse(it, listOf(condition)) }
         }
 
     /**

@@ -1,6 +1,7 @@
 package ksl.simulation
 
 import ksl.examples.book.appendixD.GIGcQueue
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -50,5 +51,19 @@ class CatalogValidationTest {
         assertTrue(problems.any { it.severity == CatalogValidation.Severity.WARNING })
         val fixed = CatalogValidation.sanitize(mismatched, d)
         assertEquals(NominatedInputKind.NUMERIC_CONTROL, fixed.nominatedInputs.single().kind)
+    }
+
+    @Test
+    @DisplayName("A nominated array parameter validates against a descriptor with the listing and is dropped against an older one")
+    fun arrayParameterNominations() {
+        val m = Model("catalogArrays", autoCSVReports = false)
+        InputsListingStation(m)
+        val d = m.modelDescriptor()
+        val catalog = ModelCatalog(nominatedInputs = listOf(NominatedInput("BatchRV.values", NominatedInputKind.RV_PARAMETER)))
+        assertTrue(CatalogValidation.validate(catalog, d).isEmpty())
+        assertEquals(catalog, CatalogValidation.sanitize(catalog, d))
+        val older = d.copy(inputs = null)
+        assertEquals(CatalogValidation.Severity.ERROR, CatalogValidation.validate(catalog, older).single().severity)
+        assertTrue(CatalogValidation.sanitize(catalog, older).isEmpty)
     }
 }

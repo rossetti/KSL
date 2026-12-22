@@ -84,6 +84,9 @@ class BundleAssemblerTest {
 
             val descriptor = lb.descriptorFor("mm1")
             assertTrue("throughput" in descriptor.responseNames)
+            // the assembled descriptor carries the model's inputs listing, as the model gives it
+            assertEquals(Phase1TestBuilder().build(null, null).modelInputs(), descriptor.inputs)
+            assertNotNull(descriptor.conditionalResponses)
             // catalog.toml overlay applied at load:
             assertNotNull(descriptor.catalog)
             assertTrue(descriptor.catalog!!.nominatedOutputs.any { it.name == "throughput" })

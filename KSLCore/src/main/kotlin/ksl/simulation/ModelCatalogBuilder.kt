@@ -69,9 +69,12 @@ class ModelCatalogBuilder internal constructor(private val model: Model) : Catal
         inputSource[key] = currentSource
     }
 
+    private val conditionalNames: Set<String> by lazy { model.conditionalResponseListing().mapTo(HashSet()) { it.name } }
+
     override fun output(name: String, configure: NominationSpec.() -> Unit) {
         val spec = NominationSpec().apply(configure)
-        if (name !in model.responseNames) {
+        // a response that exists only under a setting may be nominated whether or not the settings created it
+        if (name !in model.responseNames && name !in conditionalNames) {
             problem("No response or counter named '$name'.${didYouMean(name, model.responseNames)}")
             return
         }

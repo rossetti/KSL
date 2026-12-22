@@ -260,6 +260,18 @@ infinite (an event generator's ending time, by default), so encode it with
 `model.inputSettings()` are the numeric views: they leave out string and JSON controls
 and array parameters.
 
+A parameter's entry also names the element that owns its random variable
+(`ownerName`) and the distribution (`distribution`, such as `ExponentialRV`), so a
+tool can group a model's parameters by station. The same list is part of the
+model's descriptor (`model.modelDescriptor().inputs`), which a bundle carries, so
+an application can list a model's inputs without building it.
+
+Before a run, `model.rvParameterSetter.validationMessages()` says which staged
+parameter changes would not build a random variable (a negative mean, say), by
+random variable name, and `parameterKind(rvName, paramName)` says whether a
+parameter is a single number or an array. A single value sent to an array
+parameter is an error: `changeParameter` throws.
+
 ### ...read and set a control by key?
 
 ```kotlin

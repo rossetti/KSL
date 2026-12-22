@@ -26,6 +26,7 @@ import ksl.simulation.Model
 import ksl.simulation.ModelElement
 import ksl.utilities.IdentityIfc
 import ksl.utilities.io.KSL
+import ksl.utilities.random.rvariable.parameters.RVArrayParameterData
 import ksl.utilities.random.rvariable.parameters.RVParameterData
 import ksl.utilities.random.rvariable.parameters.RVParameterSetter
 import ksl.utilities.statistic.*
@@ -133,7 +134,9 @@ class KSLDatabase @JvmOverloads constructor(private val db: Database, clearDataO
     fun clearAllData() {
         // remove all data from user tables
         var i = 0
-        for (tblName in TableNames) {
+        // the array-parameter table goes first (it refers to model elements), and only where a run has made it
+        val tables = if (hasArrayParameterTable()) listOf(ARRAY_PARAMETER_TABLE) + TableNames else TableNames
+        for (tblName in tables) {
             val b = db.deleteAllFrom(tblName, db.defaultSchemaName)
             if (b) {
                 i++
@@ -231,6 +234,42 @@ class KSLDatabase @JvmOverloads constructor(private val db: Database, clearDataO
         val expRecord = fetchExperimentData(expName) ?: return emptyList()
         return db.selectTableDataIntoDbData(::RvParameterTableData)
             .filter { it.exp_id_fk == expRecord.exp_id }
+    }
+
+    /**
+     *  The double-array parameter values the named experiment used, by random-variable name and then parameter
+     *  name, each parameter's values in order. Empty when there is no such experiment, when it used no array
+     *  parameters, or when the database has no array-parameter table (one made by an earlier release, before any
+     *  run with an array parameter wrote to it).
+     */
+    fun rvArrayParameterDataFor(expName: String): Map<String, Map<String, List<Double>>> {
+        if (!hasArrayParameterTable()) return emptyMap()
+        val expRecord = fetchExperimentData(expName) ?: return emptyMap()
+        val rows = db.selectTableDataIntoDbData(::RvArrayParameterTableData)
+            .filter { it.exp_id_fk == expRecord.exp_id }
+            .sortedBy { it.array_index }
+        val result = linkedMapOf<String, LinkedHashMap<String, MutableList<Double>>>()
+        for (r in rows) {
+            result.getOrPut(r.rv_name) { linkedMapOf() }.getOrPut(r.param_name) { mutableListOf() }.add(r.param_value)
+        }
+        return result
+    }
+
+    /** Whether the database has the table of double-array parameter values, which a run makes when it first needs it. */
+    private fun hasArrayParameterTable(): Boolean = db.containsTable(ARRAY_PARAMETER_TABLE, defaultSchemaName)
+
+    /** Makes the table of double-array parameter values when the database does not have it. */
+    private fun ensureArrayParameterTable() {
+        if (hasArrayParameterTable()) return
+        val ddl = if (defaultSchemaName == null) arrayParameterTableSQLite() else arrayParameterTableSQL(defaultSchemaName!!)
+        check(db.executeCommands(ddl)) { "The table $ARRAY_PARAMETER_TABLE could not be created in database $label" }
+    }
+
+    /** Records [rows] of double-array parameter values, making their table first when it is missing. */
+    internal fun insertRvArrayParameterData(rows: List<RvArrayParameterTableData>) {
+        if (rows.isEmpty()) return
+        ensureArrayParameterTable()
+        db.insertAllDbDataIntoTable(rows, ARRAY_PARAMETER_TABLE)
     }
 
     /**
@@ -417,6 +456,7 @@ class KSLDatabase @JvmOverloads constructor(private val db: Database, clearDataO
         for (sql in sqlStrings) {
             val ps = connection.prepareStatement(sql)
             ps.setInt(1, expId)
+            statements.add(ps)
         }
         return statements
     }
@@ -427,6 +467,10 @@ class KSLDatabase @JvmOverloads constructor(private val db: Database, clearDataO
      */
     private fun makeExperimentCascadingDeleteSQL(): List<String> {
         val list = mutableListOf<String>()
+        // only where a run has made the table: a statement on a missing table would abort the transaction
+        if (hasArrayParameterTable()) {
+            list.add(DatabaseIfc.deleteFromTableWhereSQL(ARRAY_PARAMETER_TABLE, "exp_id_fk", defaultSchemaName))
+        }
         val deleteControls = DatabaseIfc.deleteFromTableWhereSQL(
             "control", "exp_id_fk", defaultSchemaName
         )
@@ -875,6 +919,7 @@ class KSLDatabase @JvmOverloads constructor(private val db: Database, clearDataO
                 // insert the random variable parameters
                 val ps: RVParameterSetter = model.rvParameterSetter
                 insertDbRvParameterRecords(ps.rvParametersData)
+                insertRvArrayParameterData(arrayParameterRecords(ps.rvArrayParametersData, currentExp.exp_id))
             }
         } else {
 //            println("**** The experiment record was not null. Database: ${db.label} Experiment: ${model.experimentName}")
@@ -1645,6 +1690,56 @@ class KSLDatabase @JvmOverloads constructor(private val db: Database, clearDataO
     }
 
     companion object {
+        /** The table of double-array parameter values, made by a run's first array-parameter row. */
+        internal const val ARRAY_PARAMETER_TABLE = "rv_array_parameter"
+
+        /** One row per value of each double-array parameter of a run, for [expId]. */
+        internal fun arrayParameterRecords(data: List<RVArrayParameterData>, expId: Int): List<RvArrayParameterTableData> =
+            data.flatMap { d ->
+                d.values.mapIndexed { i, v ->
+                    RvArrayParameterTableData(
+                        exp_id_fk = expId, element_id_fk = d.elementId, class_name = d.clazzName, rv_name = d.rvName,
+                        param_name = d.paramName, array_index = i, param_value = v
+                    )
+                }
+            }
+
+        private fun arrayParameterTableSQL(schema: String): List<String> = listOf(
+            """CREATE TABLE $schema.RV_ARRAY_PARAMETER
+            (
+                RV_ARRAY_PARAM_ID INTEGER GENERATED ALWAYS AS IDENTITY (START WITH 1 INCREMENT BY 1) NOT NULL PRIMARY KEY,
+                EXP_ID_FK         INTEGER          NOT NULL,
+                ELEMENT_ID_FK     INTEGER          NOT NULL,
+                CLASS_NAME        VARCHAR(510)     NOT NULL,
+                RV_NAME           VARCHAR(510)     NOT NULL,
+                PARAM_NAME        VARCHAR(510)     NOT NULL,
+                ARRAY_INDEX       INTEGER          NOT NULL,
+                PARAM_VALUE       DOUBLE PRECISION NOT NULL
+            )""".trimIndent(),
+            """ALTER TABLE $schema.RV_ARRAY_PARAMETER
+                ADD CONSTRAINT RV_ARRAY_PARAM_EXP_ID_FK FOREIGN KEY (EXP_ID_FK)
+                REFERENCES $schema.EXPERIMENT (EXP_ID) ON DELETE CASCADE""".trimIndent(),
+            """ALTER TABLE $schema.RV_ARRAY_PARAMETER
+                ADD CONSTRAINT RV_ARRAY_PARAM_MODEL_ELEMENT_FK FOREIGN KEY (EXP_ID_FK, ELEMENT_ID_FK)
+                REFERENCES $schema.MODEL_ELEMENT (EXP_ID_FK, ELEMENT_ID) ON DELETE CASCADE""".trimIndent()
+        )
+
+        private fun arrayParameterTableSQLite(): List<String> = listOf(
+            """CREATE TABLE RV_ARRAY_PARAMETER
+            (
+                RV_ARRAY_PARAM_ID INTEGER PRIMARY KEY,
+                EXP_ID_FK         INTEGER          NOT NULL,
+                ELEMENT_ID_FK     INTEGER          NOT NULL,
+                CLASS_NAME        VARCHAR(510)     NOT NULL,
+                RV_NAME           VARCHAR(510)     NOT NULL,
+                PARAM_NAME        VARCHAR(510)     NOT NULL,
+                ARRAY_INDEX       INTEGER          NOT NULL,
+                PARAM_VALUE       DOUBLE PRECISION NOT NULL,
+                FOREIGN KEY (EXP_ID_FK, ELEMENT_ID_FK)
+                    REFERENCES MODEL_ELEMENT (EXP_ID_FK, ELEMENT_ID) ON DELETE CASCADE
+            )""".trimIndent()
+        )
+
         @JvmStatic
         val TableNames: List<String> = listOf(
             "time_series_response", "frequency", "histogram",
@@ -1877,6 +1972,12 @@ class KSLDatabase @JvmOverloads constructor(private val db: Database, clearDataO
             require(canDropKSLSchema(db)) {
                 "The database ${db.label} is not an H2 or Derby database holding the $SCHEMA_NAME schema"
             }
+            // the array-parameter table is in the database only once a run has needed it
+            if (db.containsTable(ARRAY_PARAMETER_TABLE, SCHEMA_NAME)) {
+                check(db.executeCommand("drop table $SCHEMA_NAME.$ARRAY_PARAMETER_TABLE")) {
+                    "The table $SCHEMA_NAME.$ARRAY_PARAMETER_TABLE could not be dropped from ${db.label}"
+                }
+            }
             executeSchemaResource(db, "KSL_DbDropScript.sql")
         }
 
@@ -2042,6 +2143,18 @@ data class RvParameterTableData(
     var param_name: String = "",
     var param_value: Double = Double.NaN
 ) : DbTableData("rv_parameter", keyFields = listOf("rv_param_id"), autoIncField = true)
+
+/** One value of a double-array parameter that a run used: the table made by a run's first array-parameter row. */
+data class RvArrayParameterTableData(
+    var rv_array_param_id: Int = -1,
+    var exp_id_fk: Int = -1,
+    var element_id_fk: Int = -1,
+    var class_name: String = "",
+    var rv_name: String = "",
+    var param_name: String = "",
+    var array_index: Int = -1,
+    var param_value: Double = Double.NaN
+) : DbTableData("rv_array_parameter", keyFields = listOf("rv_array_param_id"), autoIncField = true)
 
 data class WithinRepStatTableData(
     var id: Int = -1,

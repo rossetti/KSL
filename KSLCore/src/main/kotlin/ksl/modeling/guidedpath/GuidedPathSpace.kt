@@ -44,7 +44,9 @@ import ksl.modeling.queue.QueueCIfc
 import ksl.simulation.KSLEvent
 import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
+import ksl.simulation.ConditionalResponse
 import ksl.simulation.ModelElement
+import ksl.simulation.SettingCondition
 
 /**
  * What a waiter on a transporter's journey is waiting *for*, which decides the queue that holds it.
@@ -289,7 +291,8 @@ open class GuidedPathSpace @JvmOverloads constructor(
      * which it formed.
      *
      * Choosing [GuidedPathDeadlockPolicy.END_REPLICATION] adds the response `TimeToDeadlock`
-     * ([timeToDeadlock]). Changed only while the model is not running.
+     * ([timeToDeadlock]), and choosing [GuidedPathDeadlockPolicy.THROW] again removes it. Changed only
+     * while the model is not running.
      */
     var deadlockPolicy: GuidedPathDeadlockPolicy = GuidedPathDeadlockPolicy.THROW
         set(value) {
@@ -298,7 +301,10 @@ open class GuidedPathSpace @JvmOverloads constructor(
             }
             field = value
             if (value == GuidedPathDeadlockPolicy.END_REPLICATION && myTimeToDeadlock == null) {
-                myTimeToDeadlock = Response(this, name = "${this.name}:TimeToDeadlock")
+                myTimeToDeadlock = Response(this, name = timeToDeadlockName)
+            } else if (value == GuidedPathDeadlockPolicy.THROW) {
+                myTimeToDeadlock?.let { discard(listOf(it)) }
+                myTimeToDeadlock = null
             }
         }
 
@@ -317,10 +323,39 @@ open class GuidedPathSpace @JvmOverloads constructor(
 
     private var myTimeToDeadlock: Response? = null
 
+    private val timeToDeadlockName: String
+        get() = "${this.name}:TimeToDeadlock"
+
+    /**
+     * The names of the responses each setting creates, by the name of the control that switches them:
+     * `TimeToDeadlock` under the deadlock policy END_REPLICATION, the link and intersection coverage under
+     * [collectLinkStatistics], and the zone coverage under [collectZoneStatistics]. Computed from the network,
+     * whether or not the responses exist now.
+     */
+    internal fun responseNamesBySetting(): Map<String, List<String>> = linkedMapOf(
+        "deadlockPolicyName" to listOf(timeToDeadlockName),
+        "collectLinkStatistics" to network.links.flatMap {
+            listOf("${this.name}:${it.name}:NumZonesCovered", "${this.name}:${it.name}:Utilization")
+        } + network.intersections.map { "${this.name}:${it.name}:IntersectionCovered" },
+        "collectZoneStatistics" to network.zones.map { "${this.name}:${it.name}:ZoneCovered" }
+    ).mapValues { (_, names) -> names.map { canonicalName(it) } } // the names the responses take, dots replaced
+
+    /** The setting, by control name, under which the responses of [responseNamesBySetting] exist. */
+    internal fun settingFor(propertyName: String, key: String): SettingCondition =
+        if (propertyName == "deadlockPolicyName") SettingCondition(key, textValue = GuidedPathDeadlockPolicy.END_REPLICATION.name)
+        else SettingCondition(key, numericValue = 1.0)
+
+    // a setting excluded from the controls cannot change in a run, so its responses are not conditional
+    override fun conditionalResponses(): List<ConditionalResponse> =
+        responseNamesBySetting().filterKeys { hasControlNamed(it) }.flatMap { (property, names) ->
+            val condition = settingFor(property, controlKeyOf(property))
+            names.map { ConditionalResponse(it, listOf(condition)) }
+        }
+
     /**
      * When the replication's deadlock formed, observed once per replication when it ends, or the
      * time the replication ended if none formed: a time measured from zero and right-censored at
-     * the replication's end. Null unless [deadlockPolicy] is, or has been, END_REPLICATION.
+     * the replication's end. Null unless [deadlockPolicy] is END_REPLICATION.
      */
     val timeToDeadlock: ResponseCIfc?
         get() = myTimeToDeadlock

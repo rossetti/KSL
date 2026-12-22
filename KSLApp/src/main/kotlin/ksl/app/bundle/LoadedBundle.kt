@@ -2,10 +2,15 @@ package ksl.app.bundle
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import ksl.app.config.ModelCatalogToml
 import ksl.simulation.CatalogValidation
 import ksl.simulation.ModelCatalog
 import ksl.simulation.ModelDescriptor
+import ksl.simulation.ModelInputKind
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 
@@ -54,6 +59,8 @@ class LoadedBundle internal constructor(
         prettyPrint = true
         encodeDefaults = true
         allowSpecialFloatingPointValues = true
+        // a descriptor written by a later release may carry fields this one does not know
+        ignoreUnknownKeys = true
     }
 
     private val myDescriptors = ConcurrentHashMap<String, ModelDescriptor>()
@@ -80,7 +87,7 @@ class LoadedBundle internal constructor(
      * @throws IllegalArgumentException if `modelId` is not declared by this bundle
      * @throws IllegalStateException if this `LoadedBundle` has already been closed
      * @throws IncompleteBundleException if the bundle declares `modelId` but embeds
-     *   no descriptor for it (the JAR was not fully assembled)
+     *   no descriptor for it (the JAR was not fully assembled), or one that cannot be read
      */
     fun descriptorFor(modelId: String): ModelDescriptor {
         check(!closed) { "LoadedBundle ${bundle.bundleId} has been closed" }
@@ -180,12 +187,38 @@ class LoadedBundle internal constructor(
         val stream = classLoader.getResourceAsStream(path) ?: return null
         return try {
             stream.use { input ->
-                myJson.decodeFromString(ModelDescriptor.serializer(), input.bufferedReader().readText())
+                val element = myJson.parseToJsonElement(input.bufferedReader().readText())
+                myJson.decodeFromJsonElement(ModelDescriptor.serializer(), withKnownInputKinds(element, modelId))
             }
         } catch (e: Exception) {
             logger.warn(e) { "Failed to read in-JAR descriptor at $path for ${bundle.bundleId}/$modelId" }
-            null
+            throw IncompleteBundleException(bundle.bundleId, modelId, unreadableBecause = e.message ?: e.toString())
         }
+    }
+
+    /**
+     * Drops from the descriptor's inputs listing each input whose kind this release does not know (a
+     * later release may add kinds), logging what was dropped, so the rest of the descriptor still reads.
+     */
+    private fun withKnownInputKinds(element: JsonElement, modelId: String): JsonElement {
+        val obj = element as? JsonObject ?: return element
+        val inputs = obj["inputs"] as? JsonArray ?: return element
+        val known = ModelInputKind.entries.map { it.name }.toSet()
+        val (kept, dropped) = inputs.partition { input ->
+            ((input as? JsonObject)?.get("kind") as? JsonPrimitive)?.content in known
+        }
+        if (dropped.isEmpty()) return element
+        logger.warn {
+            "Descriptor of ${bundle.bundleId}/$modelId lists ${dropped.size} input(s) of a kind this release " +
+                    "does not know; they are left out: " +
+                    dropped.joinToString { input ->
+                        val fields = input as? JsonObject
+                        val key = (fields?.get("key") as? JsonPrimitive)?.content ?: input.toString()
+                        val kind = (fields?.get("kind") as? JsonPrimitive)?.content ?: "no kind"
+                        "$key ($kind)"
+                    }
+        }
+        return JsonObject(obj + ("inputs" to JsonArray(kept)))
     }
 
     /**
@@ -207,11 +240,24 @@ class LoadedBundle internal constructor(
 
 /**
  * Thrown when a loaded bundle declares a model but embeds no descriptor for it —
- * i.e. the JAR is not a fully-assembled bundle. The message points the user to the
- * bundling step, which is what makes a JAR loadable.
+ * i.e. the JAR is not a fully-assembled bundle — or embeds one that cannot be read,
+ * such as a descriptor written by a later release in a form this one does not know.
+ * The message points the user to the bundling step, which is what makes a JAR loadable.
+ *
+ * @param unreadableBecause why the embedded descriptor cannot be read; null when there is none
  */
-class IncompleteBundleException(val bundleId: String, val modelId: String) : RuntimeException(
-    "Bundle '$bundleId' is incomplete: model '$modelId' has no embedded descriptor at " +
-        "${BundleLayout.descriptorPath(modelId)}. Re-assemble it with 'kslpkg assemble' or " +
-        "the Bundle Workbench before loading."
+class IncompleteBundleException(
+    val bundleId: String,
+    val modelId: String,
+    val unreadableBecause: String? = null
+) : RuntimeException(
+    if (unreadableBecause == null) {
+        "Bundle '$bundleId' is incomplete: model '$modelId' has no embedded descriptor at " +
+            "${BundleLayout.descriptorPath(modelId)}. Re-assemble it with 'kslpkg assemble' or " +
+            "the Bundle Workbench before loading."
+    } else {
+        "Bundle '$bundleId': the descriptor of model '$modelId' at ${BundleLayout.descriptorPath(modelId)} " +
+            "cannot be read ($unreadableBecause). The bundle may have been built by a later release; " +
+            "re-assemble it with this release's 'kslpkg assemble' or Bundle Workbench."
+    }
 )

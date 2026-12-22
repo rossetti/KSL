@@ -132,6 +132,22 @@ CREATE TABLE RV_PARAMETER
         REFERENCES MODEL_ELEMENT (EXP_ID_FK, ELEMENT_ID) ON DELETE CASCADE
 );
 
+-- RV_ARRAY_PARAMETER holds the values of each double-array parameter a run used, one row per value.
+-- A database made before this table existed gains it at a run's first array-parameter row.
+CREATE TABLE RV_ARRAY_PARAMETER
+(
+    RV_ARRAY_PARAM_ID INTEGER PRIMARY KEY,
+    EXP_ID_FK         INTEGER          NOT NULL,
+    ELEMENT_ID_FK     INTEGER          NOT NULL,
+    CLASS_NAME        VARCHAR(510)     NOT NULL,
+    RV_NAME           VARCHAR(510)     NOT NULL,
+    PARAM_NAME        VARCHAR(510)     NOT NULL,
+    ARRAY_INDEX       INTEGER          NOT NULL,
+    PARAM_VALUE       DOUBLE PRECISION NOT NULL,
+    FOREIGN KEY (EXP_ID_FK, ELEMENT_ID_FK)
+        REFERENCES MODEL_ELEMENT (EXP_ID_FK, ELEMENT_ID) ON DELETE CASCADE
+);
+
 -- WITHIN_REP_STAT represents within replication statistics for each response for each replication of
 -- each simulation run of an experiment
 
