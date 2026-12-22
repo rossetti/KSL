@@ -88,8 +88,16 @@ data class ExperimentRunParameters(
         return sb.toString()
     }
 
+    /**
+     * These parameters as JSON. The replication length is infinite unless it is set. Values that are not finite are
+     * written as the bare words `Infinity`, `-Infinity` and `NaN`, which strict JSON does not allow.
+     * To read them back, use a `Json` whose `allowSpecialFloatingPointValues` is true.
+     */
     fun toJson(): String{
-        val format = Json { prettyPrint = true }
+        val format = Json {
+            prettyPrint = true
+            allowSpecialFloatingPointValues = true
+        }
         return format.encodeToString(this)
     }
 }

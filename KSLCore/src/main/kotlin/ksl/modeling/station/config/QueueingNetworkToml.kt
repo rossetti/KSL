@@ -39,13 +39,18 @@ object QueueingNetworkToml {
         myToml.decodeFromString(QueueingNetworkSpec.serializer(), text)
 }
 
-/** JSON codec for [QueueingNetworkSpec]. */
+/**
+ * JSON codec for [QueueingNetworkSpec]. A distribution parameter may be infinite, such as a bound of a metalog
+ * distribution. Values that are not finite are written as the bare words `Infinity`, `-Infinity` and `NaN`, which
+ * strict JSON does not allow, and [decode] reads them back.
+ */
 object QueueingNetworkJson {
 
     private val myJson = Json {
         prettyPrint = true
         encodeDefaults = true
         ignoreUnknownKeys = true
+        allowSpecialFloatingPointValues = true
     }
 
     /** Serializes [spec] to a JSON string. */

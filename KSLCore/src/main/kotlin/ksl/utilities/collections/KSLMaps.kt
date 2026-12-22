@@ -122,30 +122,42 @@ object KSLMaps {
 
     /**
      * Converts a JSON [string] representation to a Map
-     * with keys that are strings and values that are doubles.
+     * with keys that are strings and values that are doubles. The words `Infinity`, `-Infinity`
+     * and `NaN` are accepted as numbers, as [KSLMaps.stringDoubleMapToJson] writes them.
      * @return the map from the string
      */
     fun stringDoubleMapFromJson(string: String): Map<String, Double> {
-        return Json.decodeFromString(string)
+        val format = Json { allowSpecialFloatingPointValues = true }
+        return format.decodeFromString(string)
     }
 
     /**
      *  Converts a [map] that has (String, Double) pairs to
-     *  a JSON string
+     *  a JSON string. Values that are not finite are written as the bare words `Infinity`, `-Infinity` and `NaN`, which
+     *  strict JSON does not allow.
+     *  [KSLMaps.stringDoubleMapFromJson] reads them back.
      *  @return the JSON string
      */
     fun stringDoubleMapToJson(map: Map<String, Double>): String {
-        val format = Json { prettyPrint = true }
+        val format = Json {
+            prettyPrint = true
+            allowSpecialFloatingPointValues = true
+        }
         return format.encodeToString(map)
     }
 
     /**
-     *  Converts a [map] that has (String, Double) pairs to
-     *  a JSON string
+     *  Converts a [map] that has (String, DoubleArray) pairs to
+     *  a JSON string. Values that are not finite are written as the bare words `Infinity`, `-Infinity` and `NaN`, which
+     *  strict JSON does not allow.
+     *  To read them back, use a `Json` whose `allowSpecialFloatingPointValues` is true.
      *  @return the JSON string
      */
     fun stringDoubleArrayMapToJson(map: Map<String, DoubleArray>): String {
-        val format = Json { prettyPrint = true }
+        val format = Json {
+            prettyPrint = true
+            allowSpecialFloatingPointValues = true
+        }
         return format.encodeToString(map)
     }
 

@@ -262,10 +262,15 @@ class RVParameterSetter(private val model: Model) {
 
     /**
      *  Converts the results of the property parametersAsDoubles to a
-     *  Json string
+     *  Json string. A parameter may be infinite, such as a bound of a metalog distribution. Values that are not
+     *  finite are written as the bare words `Infinity`, `-Infinity` and `NaN`, which strict JSON does not allow.
+     *  To read them back, use a `Json` whose `allowSpecialFloatingPointValues` is true.
      */
     fun parametersAsJson(): String {
-        val format = Json { prettyPrint = true }
+        val format = Json {
+            prettyPrint = true
+            allowSpecialFloatingPointValues = true
+        }
         return format.encodeToString(parametersAsDoubles)
     }
 
