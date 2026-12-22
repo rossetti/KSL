@@ -31,6 +31,7 @@ import ksl.utilities.random.rvariable.ConstantRV
 import ksl.utilities.random.rvariable.DEmpiricalRV
 import ksl.utilities.random.rvariable.DUniformRV
 import ksl.utilities.random.rvariable.ExponentialRV
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -100,6 +101,24 @@ class ModelInputsListingTest {
         assertEquals(listOf(0.4, 1.0), byKey.getValue("BatchRV.cdf").values)
         assertEquals(ModelInputKind.INTEGER_PARAMETER, byKey.getValue("LaneRV.min").kind)
         assertEquals(4.0, byKey.getValue("LaneRV.max").value)
+    }
+
+    @Test
+    @DisplayName("Each parameter names the element that owns its random variable and its distribution; controls name neither")
+    fun parametersNameTheirOwnerAndDistribution() {
+        val (m, _) = model()
+        val byKey = m.modelInputs().associateBy { it.key }
+        val mean = byKey.getValue("ServiceRV.mean")
+        assertEquals("Station", mean.ownerName)
+        assertEquals("ExponentialRV", mean.distribution)
+        // a family with array parameters only
+        val values = byKey.getValue("BatchRV.values")
+        assertEquals("Station", values.ownerName)
+        assertEquals("DEmpiricalRV", values.distribution)
+        assertEquals("DUniformRV", byKey.getValue("LaneRV.min").distribution)
+        val capacity = byKey.getValue("Station.capacity")
+        assertEquals(null, capacity.ownerName)
+        assertEquals(null, capacity.distribution)
     }
 
     @Test

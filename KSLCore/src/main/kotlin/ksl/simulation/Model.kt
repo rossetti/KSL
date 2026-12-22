@@ -438,8 +438,22 @@ class Model @JvmOverloads constructor(
             configuration          = this.configuration,
             baseTimeUnit           = this.baseTimeUnit,
             catalog                = this.modelCatalog,
-            animationInventory     = this.animationInventory()
+            animationInventory     = this.animationInventory(),
+            inputs                 = this.modelInputs(),
+            conditionalResponses   = this.conditionalResponseListing()
         )
+    }
+
+    /** The conditional responses of every element, merged by response name with their settings joined. */
+    internal fun conditionalResponseListing(): List<ConditionalResponse> {
+        val all = mutableListOf<ConditionalResponse>()
+        collectConditionalResponses(all)
+        val merged = linkedMapOf<String, MutableList<SettingCondition>>()
+        for (cr in all) {
+            val conditions = merged.getOrPut(cr.name) { mutableListOf() }
+            for (c in cr.presentWhen) if (c !in conditions) conditions.add(c)
+        }
+        return merged.map { (n, c) -> ConditionalResponse(n, c) }
     }
 
     /**
@@ -1858,7 +1872,8 @@ class Model @JvmOverloads constructor(
      *  @param inputKeys the set of keys to check
      *  @param conCatString the character used to concatenate random variables with their parameters.
      *  By default, this is "."
-     *  @return true if all provided input keys are valid
+     *  @return true if all provided input keys are valid; the key of a parameter that holds an array of
+     *  values is not, since an input takes a single value
      */
     @JvmOverloads
     fun validateInputKeys(inputKeys: Set<String>, conCatString: Char = rvParamConCatChar): Boolean {
@@ -1871,8 +1886,9 @@ class Model @JvmOverloads constructor(
                 // not a control, check for parameter
                 val rvKeys = RVParameterSetter.splitFlattenedRVKey(key, conCatString)
 //                println(rvKeys.joinToString())
-                if (rvs.containsParameter(rvKeys[0], rvKeys[1])) {
-                    // it is a parameter
+                if (rvs.containsParameter(rvKeys[0], rvKeys[1]) &&
+                    rvs.parameterKind(rvKeys[0], rvKeys[1]) != ModelInputKind.DOUBLE_ARRAY_PARAMETER) {
+                    // it is a parameter that takes a single value
                     continue
                 } else {
                     // not a control and not a parameter
@@ -1932,23 +1948,28 @@ class Model @JvmOverloads constructor(
                 ModelInput(key = c.keyName, kind = ModelInputKind.JSON_CONTROL, elementName = c.elementName, text = c.value)
             )
         }
+        // the element that owns each random variable, found as the parameter setter finds it
+        val owners = randomVariables().associate { rv -> rv.name to ModelElementHierarchy.parentElement(rv)?.name }
         for ((rvName, parameters) in RVParameterSetter(this).rvParameters) {
+            val owner = owners[rvName]
+            val distribution = parameters.rvClassName
             for (p in parameters.doubleParameterNames) {
                 inputs.add(
                     ModelInput("$rvName$conCatString$p", ModelInputKind.DOUBLE_PARAMETER, rvName,
-                        value = parameters.doubleParameter(p))
+                        value = parameters.doubleParameter(p), ownerName = owner, distribution = distribution)
                 )
             }
             for (p in parameters.integerParameterNames) {
                 inputs.add(
                     ModelInput("$rvName$conCatString$p", ModelInputKind.INTEGER_PARAMETER, rvName,
-                        value = parameters.integerParameter(p).toDouble())
+                        value = parameters.integerParameter(p).toDouble(), ownerName = owner, distribution = distribution)
                 )
             }
             for (p in parameters.doubleArrayParameterNames) {
                 inputs.add(
                     ModelInput("$rvName$conCatString$p", ModelInputKind.DOUBLE_ARRAY_PARAMETER, rvName,
-                        values = parameters.doubleArrayParameter(p).toList())
+                        values = parameters.doubleArrayParameter(p).toList(), ownerName = owner,
+                        distribution = distribution)
                 )
             }
         }

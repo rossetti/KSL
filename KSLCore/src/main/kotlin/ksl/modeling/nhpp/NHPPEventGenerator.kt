@@ -127,6 +127,27 @@ open class NHPPEventGenerator (
             myNHPPRV.rateMultiplier = value
         }
 
+    /**
+     *  Multiplies every rate of the arrival process in every replication: with a scale of s, arrivals follow s
+     *  times the rate function (and s times the last rate, if there is one). It combines with the per-replication
+     *  [rateMultiplier]: the rate in force is rateScale × rateMultiplier × λ(t). Set it before the run, directly or
+     *  as a control from a run configuration (the key is the generator's name and "rateScale", so name the
+     *  generator to keep the key stable); setting it again replaces the value. Unlike [rateMultiplier] it is not
+     *  reset after a replication. It must be positive and finite and cannot change while the model runs;
+     *  [canSetRateScale] says whether a value can be set now.
+     */
+    @set:KSLControl(controlType = ControlType.DOUBLE, lowerBound = Double.MIN_VALUE)
+    var rateScale: Double
+        get() = myNHPPRV.rateScale
+        set(value) {
+            require(model.isNotRunning) { "The rate scale of $name cannot change while the model is running" }
+            require(value > 0.0 && value.isFinite()) { "The rate scale of $name must be positive and finite: $value" }
+            myNHPPRV.rateScale = value
+        }
+
+    /** Whether [rateScale] can be set to [value] now: the model is not running and the value is positive and finite. */
+    fun canSetRateScale(value: Double): Boolean = model.isNotRunning && value > 0.0 && value.isFinite()
+
     /** Reschedules the pending event when its time between events was drawn at the current instant. */
     private fun rateMultiplierChanged(previousMultiplier: Double) {
         val event = myNextEvent ?: return

@@ -43,7 +43,9 @@ sealed class SimulationSnapshot {
         val simulationRun: SimulationRunTableData,
         val modelElements: List<ModelElementTableData>,
         val controls: List<ControlTableData>,
-        val rvParameters: List<RvParameterTableData>
+        val rvParameters: List<RvParameterTableData>,
+        /** one row per value of each double-array parameter; empty when the model has none */
+        val rvArrayParameters: List<RvArrayParameterTableData> = emptyList()
     ) : SimulationSnapshot()
 
     /**

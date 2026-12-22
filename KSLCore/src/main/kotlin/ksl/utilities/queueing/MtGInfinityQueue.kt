@@ -55,7 +55,9 @@ import kotlin.math.min
  *  CDF to a relative accuracy of about 1e-10. Arrivals older than the service distribution's
  *  1 - 1e-15 quantile are taken as gone; when that quantile cannot be computed or is infinite,
  *  every arrival since time 0 is counted. The model works with copies of the rate function and the
- *  service distribution, so changing those objects afterwards does not change it.
+ *  service distribution, so changing those objects afterwards does not change it. A model run with
+ *  a generator's `rateScale` of s is compared with a station built from `rateFunction.instance(s)`
+ *  and a last rate of s times the generator's.
  *
  *  A time or a window outside the model's range is misuse: the functions that take one throw an
  *  `IllegalArgumentException`, and `isValidTime` and `isValidWindow` on the companion are the

@@ -1824,6 +1824,47 @@ abstract class ModelElement internal constructor(
     }
 
     /**
+     * The responses this element creates only under a setting of one of its controls, with the settings that create
+     * them. Override it in an element that creates or discards responses when a control changes; compute the list
+     * from the element's own structure, including the responses the current settings did not create, and build each
+     * key with [controlKeyOf]. The model descriptor lists them, merged by response name across elements.
+     */
+    protected open fun conditionalResponses(): List<ConditionalResponse> = emptyList()
+
+    /** This element's conditional responses and those of every element it contains. */
+    internal fun collectConditionalResponses(into: MutableList<ConditionalResponse>) {
+        into.addAll(conditionalResponses())
+        for (m in myModelElements) {
+            m.collectConditionalResponses(into)
+        }
+    }
+
+    /**
+     * The key a run configuration uses for this element's control named [propertyName], built as
+     * `ksl.controls.ControlIfc.keyName` builds it.
+     *
+     * @throws IllegalArgumentException if this element has no numeric, Boolean, string or JSON control of that
+     * name, as [hasControlNamed] reports (a control excluded with [excludeControls] is not one)
+     */
+    protected fun controlKeyOf(propertyName: String): String {
+        require(hasControlNamed(propertyName)) { "The element $name has no control named $propertyName" }
+        return keyOf(propertyName)
+    }
+
+    /**
+     * Whether this element has a numeric, Boolean, string or JSON control named [propertyName] in the model's
+     * controls; false for a control excluded with [excludeControls].
+     */
+    protected fun hasControlNamed(propertyName: String): Boolean {
+        val key = keyOf(propertyName)
+        val controls = model.controls()
+        return controls.hasControl(key) || controls.hasStringControl(key) || key in controls.jsonControlKeys()
+    }
+
+    private fun keyOf(propertyName: String): String =
+        "${name.replace(".", "\\.")}.${propertyName.replace(".", "\\.")}"
+
+    /**
      * This method should be overridden by subclasses that need actions
      * performed when the replication ends and prior to the calling of
      * afterReplication(). It is called when each replication ends and can be

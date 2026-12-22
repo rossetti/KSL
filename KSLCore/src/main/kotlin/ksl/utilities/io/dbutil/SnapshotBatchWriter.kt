@@ -72,6 +72,9 @@ class SnapshotBatchWriter(private val db: KSLDatabase) {
             db.insertRvParameterData(started.rvParameters)
         }
 
+        started.rvArrayParameters.forEach { it.exp_id_fk = realExpId }
+        db.insertRvArrayParameterData(started.rvArrayParameters)
+
         // Step 4 — per-replication records (keyed to run_id)
         for (rep in snapshots.filterIsInstance<SimulationSnapshot.ReplicationCompleted>()) {
             rep.withinRepStats.forEach { it.sim_run_id_fk = realRunId }

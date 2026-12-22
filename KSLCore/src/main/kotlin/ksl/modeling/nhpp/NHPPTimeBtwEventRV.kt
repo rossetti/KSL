@@ -151,6 +151,12 @@ open class NHPPTimeBtwEventRV(
             rateMultiplierListener?.invoke(old)
         }
 
+    /**
+     *  Multiplies every rate of the process in every replication, set by the generator that uses this variable
+     *  (its `rateScale`); the rate in force is the scale times [rateMultiplier] times the rate function.
+     */
+    internal var rateScale: Double = 1.0
+
     /** Told the previous multiplier when the multiplier changes; set by a generator that uses this variable. */
     internal var rateMultiplierListener: ((Double) -> Unit)? = null
 
@@ -182,7 +188,7 @@ open class NHPPTimeBtwEventRV(
         if (myUseLastRateFlag) {
             // past the end of the pattern: a Poisson process at the last rate
             myLastUnitDraw = Double.NaN
-            myLastGap = myStream.rExponential(1.0 / (myRateMultiplier * myLastRate))
+            myLastGap = myStream.rExponential(1.0 / (rateScale * myRateMultiplier * myLastRate))
             return myLastGap
         }
         // exponential time btw events for rate 1 PP
@@ -192,14 +198,14 @@ open class NHPPTimeBtwEventRV(
     }
 
     /**
-     *  The time until the next event, given the unit-rate draw [x]. With a rate multiplier of m the
-     *  cumulative rate is m times the rate function's, so the next event is x / m further along the
-     *  rate function's cumulative rate.
+     *  The time until the next event, given the unit-rate draw [x]. With a rate in force of m (the
+     *  scale times the multiplier) the cumulative rate is m times the rate function's, so the next event
+     *  is x / m further along the rate function's cumulative rate.
      */
     private fun advance(x: Double): Double {
         val t: Double = time // the current time
         // compute the time of the next event on the cumulative rate scale of the rate function
-        val tppne = myPPTime + x / myRateMultiplier
+        val tppne = myPPTime + x / (rateScale * myRateMultiplier)
         // tne cannot go past the rate range of the cumulative rate function
         // if this happens then the corresponding time will be past the
         // time range of the rate function
@@ -236,6 +242,7 @@ open class NHPPTimeBtwEventRV(
         myNumCycles = myNumCyclesBeforeDraw
         myUseLastRateFlag = myUseLastRateBeforeDraw
         myLastGap = if (myUseLastRateFlag) {
+            // the scale is in both rates and cancels: the ratio of multipliers is the ratio of the rates in force
             myLastGap * previousMultiplier / myRateMultiplier
         } else {
             advance(myLastUnitDraw)

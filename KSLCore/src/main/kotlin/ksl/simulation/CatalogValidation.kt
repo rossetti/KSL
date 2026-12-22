@@ -80,11 +80,20 @@ object CatalogValidation {
             }
         }
         for (output in catalog.nominatedOutputs) {
-            if (output.name !in s.responses) problems += CatalogProblem(
-                output.name, Severity.ERROR,
-                "No response or counter named '${output.name}'." +
-                        didYouMean(output.name, s.responses)
-            )
+            val settings = s.conditional[output.name]
+            when {
+                output.name in s.responses -> {}
+                settings != null -> problems += CatalogProblem(
+                    output.name, Severity.WARNING,
+                    "Output '${output.name}' exists only when ${describe(settings)}; the model's current " +
+                            "settings do not create it."
+                )
+                else -> problems += CatalogProblem(
+                    output.name, Severity.ERROR,
+                    "No response or counter named '${output.name}'." +
+                            didYouMean(output.name, s.responses + s.conditional.keys)
+                )
+            }
         }
         return problems
     }
@@ -101,7 +110,7 @@ object CatalogValidation {
             val kind = s.kindOf(input.key) ?: return@mapNotNull null
             if (kind == input.kind) input else input.copy(kind = kind)
         }
-        val outputs = catalog.nominatedOutputs.filter { it.name in s.responses }
+        val outputs = catalog.nominatedOutputs.filter { it.name in s.responses || it.name in s.conditional }
         return ModelCatalog(inputs, outputs)
     }
 
@@ -112,6 +121,7 @@ object CatalogValidation {
         val json: Set<String>,
         val rv: Set<String>,
         val responses: Set<String>,
+        val conditional: Map<String, List<SettingCondition>>,
     ) {
         val allInputKeys: Set<String> get() = numeric + string + json + rv
 
@@ -130,11 +140,22 @@ object CatalogValidation {
                     numeric = d.controls.numericControls.mapTo(mutableSetOf()) { it.keyName },
                     string = d.controls.stringControls.mapTo(mutableSetOf()) { it.keyName },
                     json = d.controls.jsonControls.mapTo(mutableSetOf()) { it.keyName },
-                    rv = d.rvParameterData.mapTo(mutableSetOf()) { "${it.rvName}$cc${it.paramName}" },
+                    // the listing names array parameters too; an older descriptor has only the scalar ones
+                    rv = d.inputs?.filter { it.kind in PARAMETER_KINDS }?.mapTo(mutableSetOf()) { it.key }
+                        ?: d.rvParameterData.mapTo(mutableSetOf()) { "${it.rvName}$cc${it.paramName}" },
                     responses = d.responseNames,
+                    conditional = d.conditionalResponses.orEmpty().associate { it.name to it.presentWhen },
                 )
             }
         }
+    }
+
+    private val PARAMETER_KINDS = setOf(
+        ModelInputKind.DOUBLE_PARAMETER, ModelInputKind.INTEGER_PARAMETER, ModelInputKind.DOUBLE_ARRAY_PARAMETER
+    )
+
+    private fun describe(settings: List<SettingCondition>): String = settings.joinToString(" or ") {
+        "${it.controlKey} is ${it.textValue ?: it.numericValue}"
     }
 
     // ── "did you mean" suggestions (a local copy; a shared ksl.utilities string-

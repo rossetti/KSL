@@ -64,6 +64,10 @@ enum class ModelInputKind {
  *  @property lowerBound the lower bound of a numeric control
  *  @property upperBound the upper bound of a numeric control
  *  @property allowedValues the values a string control allows; empty when any value is allowed
+ *  @property ownerName for a random-variable parameter, the name of the model element that owns the random
+ *  variable; null for a control
+ *  @property distribution for a random-variable parameter, the random variable's class, such as "ExponentialRV";
+ *  null for a control
  */
 @Serializable
 data class ModelInput(
@@ -75,5 +79,7 @@ data class ModelInput(
     val text: String? = null,
     val lowerBound: Double? = null,
     val upperBound: Double? = null,
-    val allowedValues: List<String> = emptyList()
+    val allowedValues: List<String> = emptyList(),
+    val ownerName: String? = null,
+    val distribution: String? = null
 )

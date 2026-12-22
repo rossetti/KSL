@@ -22,7 +22,7 @@ class AR1NormalRVParameters : RVParameters(
     ): RVariableIfc {
         val mean = doubleParameter("mean")
         val variance = doubleParameter("variance")
-        val correlation = doubleParameter("variance")
+        val correlation = doubleParameter("correlation")
         return AR1NormalRV(mean, variance, correlation, streamNumber, streamProvider)
     }
 }

@@ -24,11 +24,29 @@ import ksl.modeling.variable.RandomVariable
 import ksl.simulation.Model
 import ksl.simulation.ModelElement
 import ksl.simulation.ModelElementHierarchy
+import ksl.simulation.ModelInputKind
 import ksl.utilities.collections.KSLMaps
 import ksl.utilities.collections.toJson
 import ksl.utilities.random.RandomIfc
 import ksl.utilities.random.rvariable.ParameterizedRV
 import java.lang.StringBuilder
+
+/**
+ *  The values of one double-array parameter of a random variable, as a run records them.
+ *
+ *  @property clazzName the random variable's class, such as "DEmpiricalRV"
+ *  @property elementId the id of the model element that is the random variable
+ *  @property rvName the name of the random variable
+ *  @property paramName the name of the parameter
+ *  @property values the parameter's values, in order
+ */
+data class RVArrayParameterData(
+    val clazzName: String,
+    val elementId: Int,
+    val rvName: String,
+    val paramName: String,
+    val values: List<Double>
+)
 
 /**
  *  A data transfer class holding the information about a random
@@ -106,6 +124,18 @@ class RVParameterSetter(private val model: Model) {
      */
     val rvParametersData: List<RVParameterData>
         get() = extractParameters().second
+
+    /**
+     *  The double-array parameter values the model holds, one record per parameter, as a run records them; like
+     *  the scalar parameters in [rvParametersData], they are read from each random variable's current source
+     */
+    val rvArrayParametersData: List<RVArrayParameterData>
+        get() {
+            val ids = model.randomVariables().associate { it.name to it.id }
+            return extractParameters().first.flatMap { (name, parameters) ->
+                parameters.extractArrayParameterData(ids[name] ?: -1, name)
+            }
+        }
 
     /**
      *  The parameters each random variable had when it was last brought in line with this setter: when the
@@ -318,9 +348,11 @@ class RVParameterSetter(private val model: Model) {
      * by rounding up. If the key of the supplied map representing the
      * random variable to change is not found, then no change occurs.
      * If the parameter name is not found for the named random variable's parameters
-     * then no change occurs.  In other words, the change "fails silently"
+     * then no change occurs.  In other words, an unknown name is ignored. A value aimed
+     * at a double-array parameter is a wrong kind, not an unknown name, and is refused.
      *
      * @param settings the map of settings
+     * @throws IllegalArgumentException if a value is aimed at a double-array parameter; see [parameterKind]
      */
     fun changeParameters(settings: Map<String, Map<String, Double>>) {
         for ((rvName) in settings) {
@@ -339,22 +371,57 @@ class RVParameterSetter(private val model: Model) {
      * provided that the integer can hold the supplied value.  If the named
      * random variable is not in the setter, then no value will change. If the named
      * parameter is not associated with the random variable type, then no change occurs.
-     * In other words, the action fails, silently by returning false.
+     * In other words, the action fails, silently by returning false. A double-array
+     * parameter cannot take a single value, and is refused; [parameterKind] tells the kinds apart.
      *
      * @param rvName    the name of the random variable to change, must not be null
      * @param paramName the parameter name of the random variable, must not be null
      * @param value     the value to change to
      * @return true if the value was changed, false if no change occurred
+     * @throws IllegalArgumentException if the parameter is a double-array parameter
      */
     fun changeParameter(rvName: String, paramName: String, value: Double): Boolean {
         if (!rvParameters.containsKey(rvName)) {
             return false
+        }
+        require(parameterKind(rvName, paramName) != ModelInputKind.DOUBLE_ARRAY_PARAMETER) {
+            "The parameter $paramName of random variable $rvName is an array of values and cannot be set to the single value $value"
         }
         val parameters: RVParameters? = rvParameters[rvName]
         return if (!parameters!!.containsParameter(paramName)) {
             false
         } else parameters.changeParameter(paramName, value)
         // ask the parameter to make the change
+    }
+
+    /**
+     * The kind of the named parameter: [ModelInputKind.DOUBLE_PARAMETER], [ModelInputKind.INTEGER_PARAMETER] or
+     * [ModelInputKind.DOUBLE_ARRAY_PARAMETER]; null when the random variable or the parameter does not exist.
+     * A single value can be given to a parameter of the first two kinds only.
+     *
+     * @param rvName the name of the random variable
+     * @param paramName the name of its parameter
+     */
+    fun parameterKind(rvName: String, paramName: String): ModelInputKind? {
+        val parameters = rvParameters[rvName] ?: return null
+        return when {
+            paramName in parameters.doubleParameterNames -> ModelInputKind.DOUBLE_PARAMETER
+            paramName in parameters.integerParameterNames -> ModelInputKind.INTEGER_PARAMETER
+            paramName in parameters.doubleArrayParameterNames -> ModelInputKind.DOUBLE_ARRAY_PARAMETER
+            else -> null
+        }
+    }
+
+    /**
+     * Why each random variable whose parameters are staged here cannot be built from them, by random-variable name;
+     * empty when every one can. A run started with a value listed here throws when the variable is built.
+     */
+    fun validationMessages(): Map<String, String> {
+        val messages = linkedMapOf<String, String>()
+        for ((name, parameters) in rvParameters) {
+            parameters.validationMessage()?.let { messages[name] = it }
+        }
+        return messages
     }
 
     /**
