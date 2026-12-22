@@ -319,6 +319,12 @@ analyzer.analyze()
 analyzer.resultsAsDatabase("MODA_Analyzer_Results.db")   // persist results
 ```
 
+Every alternative is scored on the same replications. When the experiments were
+run for different numbers of replications, the analyzer scores each one on its
+first n replications, where n is the fewest among them, so replications with the
+same number stay paired; `analyzer.replicationsScored` gives n. At least two are
+needed.
+
 A response's domain may leave a limit open (infinite, or plus or minus
 `Double.MAX_VALUE`; the default domain is zero to `Double.MAX_VALUE`). The
 analyzer fills an open limit from the data it scores, by the same rule a model

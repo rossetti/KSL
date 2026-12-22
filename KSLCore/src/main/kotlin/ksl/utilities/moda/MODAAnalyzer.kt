@@ -74,6 +74,15 @@ class MODAAnalyzer(
     private val myResponseData: List<WithinRepViewData>
 
     private var myMODAByRepMap = mutableMapOf<Int, AdditiveMODAModel>()
+
+    /**
+     *  The number of replications each alternative is scored on: the fewest replications among the study's
+     *  experiments. An experiment run for more is scored on its first replications (smallest replication
+     *  numbers first), so every alternative has the same number and replications with the same number stay
+     *  paired.
+     */
+    val replicationsScored: Int
+
     val modaByReplication: Map<Int, AdditiveMODAModel>
         get() = myMODAByRepMap
 
@@ -106,6 +115,7 @@ class MODAAnalyzer(
         val rd = filterWithinRepViewData(alternativeNames, responseNames, responseData)
         require(rd.isNotEmpty()) { "The filtered response data had no remaining records. Check KSL.log for more details." }
         myResponseData = rd
+        replicationsScored = rd.filter { it.exp_name == rd.first().exp_name }.map { it.rep_id }.distinct().size
         // every domain must be completed from, and hold, the data the analyzer will score
         val problems = domainProblemsOf(responseDefinitions, rd)
         require(problems.isEmpty()) {
@@ -841,10 +851,11 @@ class MODAAnalyzer(
             data.filter { it.stat_name == responseName }.map { it.rep_value ?: Double.NaN }
 
         /**
-         *  Filters the within replication view data to only the required experiments and responses, and among
-         *  them to the runs having the fewest replications, which must be 2 or more. Records of other
-         *  experiments or responses do not affect the result. An experiment run for more replications than the
-         *  fewest is left out.
+         *  Filters the within replication view data to only the required experiments and responses, and trims
+         *  every experiment to its first n replications (smallest replication numbers first), where n is the
+         *  fewest replications among the study's experiments and must be 2 or more. Every alternative is scored
+         *  on the same number of replications, and replications with the same number stay paired. Records of
+         *  other experiments or responses do not affect the result.
          */
         private fun filterWithinRepViewData(
             alternativeNames: Set<String>,
@@ -861,14 +872,21 @@ class MODAAnalyzer(
                 KSL.logger.info { "MODAAnalyzer: no within replication view records matched the experiment names and response names." }
                 return emptyList()
             }
-            // find the minimum number replications among the study's records
-            val n = studyData.minOf { it.num_reps }
+            // the replication numbers of each experiment, smallest first
+            val repIdsByExp = studyData.groupBy { it.exp_name }
+                .mapValues { (_, records) -> records.map { it.rep_id }.distinct().sorted() }
+            // the fewest replications among the study's experiments
+            val n = repIdsByExp.values.minOf { it.size }
             if (n <= 1) {
                 KSL.logger.info { "MODAAnalyzer: There was only 1 replication in the within replication view data" }
                 return emptyList()
             }
-            // restrict analysis to those having the specified number of replications
-            return studyData.filter { it.num_reps == n }
+            val trimmed = repIdsByExp.filterValues { it.size > n }.keys
+            if (trimmed.isNotEmpty()) {
+                KSL.logger.info { "MODAAnalyzer: scoring each alternative on its first $n replications; trimmed: ${trimmed.sorted()}" }
+            }
+            val kept = repIdsByExp.mapValues { (_, ids) -> ids.take(n).toSet() }
+            return studyData.filter { it.rep_id in kept.getValue(it.exp_name) }
         }
     }
 

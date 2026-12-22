@@ -39132,6 +39132,7 @@ public final class ksl/utilities/moda/MODAAnalyzer {
 	public final fun changeWeights (Ljava/util/Map;)V
 	public final fun getModaByReplication ()Ljava/util/Map;
 	public final fun getOverallValueByAlternative ()Ljava/util/Map;
+	public final fun getReplicationsScored ()I
 	public final fun getResponseNames ()Ljava/util/Set;
 	public final fun mcbForOverallValue ()Lksl/utilities/statistic/MultipleComparisonAnalyzer;
 	public final fun mcbForResponseMODAValues ()Ljava/util/Map;
