@@ -248,19 +248,18 @@ class SimulationModaAgreementTest {
     // ------------------------------------------------------------------------------------------
 
     /**
-     *  The analyzer keeps only the experiments whose replication count matches the smallest it
-     *  finds, and drops the rest outright. An alternative run more times than the others therefore
-     *  disappears from its results altogether rather than being summarised over fewer runs. A
-     *  source summarises each alternative over everything it has, so the same alternative is still
-     *  compared.
+     *  The analyzer scores every alternative on the same replications: an alternative run more
+     *  times than the others is trimmed to its first replications, as many as the fewest. A source
+     *  summarises each alternative over everything it has. Both keep the alternative, but they
+     *  summarise it over different replications.
      *
      *  Neither is wrong on its own terms, but they answer different questions, and a study should
      *  not silently get one when the reader expects the other. This pins the difference so it is a
      *  decision rather than a surprise.
      */
     @Test
-    @DisplayName("where the replication counts differ the source keeps the alternative and the analyzer drops it")
-    fun whereTheReplicationCountsDifferTheSourceKeepsTheAlternativeAndTheAnalyzerDropsIt() {
+    @DisplayName("where the replication counts differ the source uses every replication and the analyzer the common ones")
+    fun whereTheReplicationCountsDifferTheSourceUsesAllAndTheAnalyzerTheCommonOnes() {
         val base = noisyData(replications = 6)
         // Alpha gets two more replications than the others, and says so on its records.
         val extended = base.map {
@@ -281,12 +280,13 @@ class SimulationModaAgreementTest {
         val plainAverage = source.replicationScores("Alpha", "Cost")!!.average()
         assertEquals(plainAverage, table.values["Alpha"]!!["Cost"]!!, 1.0e-12)
 
-        // The analyzer has nothing for Alpha at all, having discarded every one of its records.
-        val fromAnalyzer = analyzerOver(extended).averagePerformance()
-        assertTrue(
-            "Alpha" !in fromAnalyzer,
-            "the analyzer was expected to discard the alternative whose count differs, but kept it"
-        )
+        // The analyzer scores Alpha over its first six replications only, as many as the others have.
+        val analyzer = analyzerOver(extended)
+        assertEquals(6, analyzer.replicationsScored)
+        val fromAnalyzer = analyzer.averagePerformance()
+        assertTrue("Alpha" in fromAnalyzer, "the analyzer dropped an alternative it had data for")
         assertTrue("Beta" in fromAnalyzer, "the analyzer should have kept the matching alternatives")
+        val firstSix = source.replicationScores("Alpha", "Cost")!!.take(6).average()
+        assertEquals(firstSix, fromAnalyzer.getValue("Alpha").getValue("Cost"), 1.0e-12)
     }
 }
