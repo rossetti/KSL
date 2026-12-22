@@ -240,4 +240,18 @@ class ModaDocumentFormatsTest {
             directory.toFile().deleteRecursively()
         }
     }
+
+    @Test
+    @DisplayName("a study that names no ranking method reads Competition, and one that names Ordinal keeps it")
+    fun aStudyNamingNoRankingMethodReadsCompetition() {
+        val toml = ModaDocumentFormats.toToml(inlineDocument().copy(rankingMethod = "Ordinal"))
+        assertTrue(toml.contains("rankingMethod = \"Ordinal\""), "the method was not written: $toml")
+        assertEquals("Ordinal", ModaDocumentFormats.fromToml(toml).rankingMethod)
+        val withoutMethod = toml.lines().filterNot { it.trim().startsWith("rankingMethod") }.joinToString("\n")
+        assertEquals("Competition", ModaDocumentFormats.fromToml(withoutMethod).rankingMethod)
+        assertEquals("Competition", ModaDocument(
+            name = "Default", metrics = emptyList(), alternatives = emptyList(),
+            source = ModaSourceReference.InlineScores(emptyMap())
+        ).rankingMethod)
+    }
 }

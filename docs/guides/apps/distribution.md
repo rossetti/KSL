@@ -74,6 +74,12 @@ flag, and how many **estimators** (9 here) and **scoring** models (4) will be us
 **Edit estimators…** / **Edit scoring…** to customize, then click **▶ Fit**. A progress
 bar runs and the row's **status** becomes *Done*.
 
+**Edit scoring…** also sets how tied distributions are ranked. The default, *Competition*,
+gives distributions that tie on a criterion the best rank they share (1, 1, 3); *Fractional*
+gives them the average (1.5, 1.5, 3), *Dense* closes the gap (1, 1, 2), and *Ordinal* breaks
+the tie by the order the distributions were fitted. The **Bootstrap** tab ranks each resample
+the same way as the fit.
+
 ### Reading the results
 
 The app ranks every fitted distribution by a multi-criteria score (BIC, Anderson–Darling,

@@ -38,25 +38,50 @@ class AdditiveMODAModel(
     /**
      *  Changes or assigns the weights for the additive model. The required number
      *  of metrics must be the number of metrics defined for the model. And,
-     *  the metrics must all be in the model. The weights are normalized to ensure
-     *  that they sum to 1.0 and are individually between [0, 1].
-     *  The total weight supplied must be greater than 0.0. After assignment
-     *  the total weight should be equal to 1.0.
+     *  the metrics must all be in the model. Every weight must be finite and not negative, and the
+     *  weights must have a positive total; [weightsProblem] says whether a set of weights is acceptable.
+     *  The weights are normalized to sum to 1.0, so each lies from 0 to 1, even when their total would
+     *  overflow.
      */
     fun assignWeights(weights: Map<MetricIfc, Double>) {
         require(weights.keys.size == metricFunctionMap.keys.size) { "The supplied number of metrics does not match the required number of metrics!" }
         for (metric in weights.keys) {
             require(metrics.contains(metric)) { "The supplied weight's metric is not in the model" }
         }
-        val totalWeight = sumWeights(weights)
-        require(totalWeight > 0.0) { "The total weight must be > 0.0" }
-        for ((metric, weight) in weights) {
-            myWeights[metric] = weight / totalWeight
+        val problem = weightsProblem(weights.values)
+        require(problem == null) { problem!! }
+        val normalized = normalized(weights.values.toList())
+        myWeights.clear()
+        for ((i, metric) in weights.keys.withIndex()) {
+            myWeights[metric] = normalized[i]
         }
     }
 
     val weights: Map<MetricIfc, Double>
         get() = myWeights
+
+    /**
+     *  Replaces the metrics and their weights together: the metrics as [MODAModel.defineMetrics] defines them,
+     *  then [weights] as [assignWeights] assigns them. [weights] must have a weight for exactly the metrics of
+     *  [definitions], acceptable to [weightsProblem]; both are checked before anything changes, so a refusal leaves
+     *  the model as it was.
+     */
+    fun defineMetrics(definitions: Map<MetricIfc, ValueFunctionIfc>, weights: Map<MetricIfc, Double>) {
+        require(weights.keys == definitions.keys) {
+            "The weights must be for exactly the metrics being defined: ${definitions.keys.map { it.name }}, " +
+                    "but were for ${weights.keys.map { it.name }}"
+        }
+        val problem = weightsProblem(weights.values)
+        require(problem == null) { problem!! }
+        defineMetrics(definitions)
+        assignWeights(weights)
+    }
+
+    /** Gives newly defined metrics equal weights, and an empty set of metrics no weights. */
+    override fun metricsRedefined() {
+        myWeights.clear()
+        if (metrics.isNotEmpty()) assignWeights(makeEqualWeights(metrics))
+    }
 
     override fun multiObjectiveValue(alternative: String): Double {
         require(myAlternatives.contains(alternative)) { "The supplied alternative = $alternative is not part of the model." }
@@ -146,18 +171,54 @@ class AdditiveMODAModel(
         }
 
         /**
-         *  Mutates the supplied array such that the elements sum to 1.0
+         *  The reason [weight] cannot be a weight, or null when it can: a weight must be a finite number that is
+         *  not negative. Zero is allowed.
+         */
+        fun weightProblem(weight: Double): String? = when {
+            weight.isNaN() -> "A weight must be a number, but was NaN"
+            weight.isInfinite() -> "A weight must be finite, but was $weight"
+            weight < 0.0 -> "A weight must not be negative, but was $weight"
+            else -> null
+        }
+
+        /**
+         *  The reason [weights] cannot be a set of weights, or null when they can: the first weight that
+         *  [weightProblem] refuses, or a total that is not positive (every weight zero, or no weights).
+         */
+        fun weightsProblem(weights: Collection<Double>): String? {
+            for (weight in weights) {
+                weightProblem(weight)?.let { return it }
+            }
+            if (weights.none { it > 0.0 }) return "The weights must have a positive total, but every weight was zero"
+            return null
+        }
+
+        /** Whether [weights] are acceptable as a set of weights: true when [weightsProblem] gives null. */
+        fun areValidWeights(weights: Collection<Double>): Boolean = weightsProblem(weights) == null
+
+        /**
+         *  [weights], acceptable to [weightsProblem], divided by their total. They are first divided by the
+         *  largest, so a total that would overflow does not.
+         */
+        internal fun normalized(weights: List<Double>): List<Double> {
+            val largest = weights.max()
+            val scaled = weights.map { it / largest }
+            val total = scaled.sum()
+            return scaled.map { it / total }
+        }
+
+        /**
+         *  Mutates the supplied array such that the elements sum to 1.0. Every weight must be finite and not
+         *  negative, with a positive total, as [weightsProblem] judges.
          */
         fun normalizeWeights(weights: DoubleArray) {
             require(weights.isNotEmpty()) { "The weights array was empty" }
-            val sum = weights.sum()
-            require(sum > 0.0) { "The sum of the weights must be > 0.0" }
-            var ps = 0.0
-            for (i in 0..<weights.size - 1) {
-                weights[i] = weights[i] / sum
-                ps = ps + weights[i]
+            val problem = weightsProblem(weights.toList())
+            require(problem == null) { problem!! }
+            // each weight is its own quotient, so a zero weight stays zero and none goes below it
+            for ((i, w) in normalized(weights.toList()).withIndex()) {
+                weights[i] = w
             }
-            weights[weights.size - 1] = 1.0 - ps
         }
     }
 

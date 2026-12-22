@@ -124,18 +124,33 @@ class ModaRescaleRepresentationTest {
     }
 
     /**
-     *  With only two scores the range estimate does not apply, and the limits are rounded outward
-     *  instead. That path is kept as it was.
+     *  Two scores that differ are fitted like more: the capped margin, a quarter of the range at
+     *  each end, with nothing rounded, so a metric keeps its own scale.
      */
     @Test
-    @DisplayName("two differing scores round the domain outward as before")
-    fun twoDifferingScoresRoundTheDomainOutwardAsBefore() {
+    @DisplayName("two differing scores take the capped margin without rounding")
+    fun twoDifferingScoresTakeTheCappedMargin() {
         val metric = Metric("Cost", Interval(0.0, 100.0))
         val model = AdditiveMODAModel(mapOf(metric to LinearValueFunction()))
         model.defineAlternatives(
             mapOf("A" to listOf(Score(metric, 20.4)), "B" to listOf(Score(metric, 60.7)))
         )
-        assertEquals(Interval(20.0, 61.0), model.effectiveDomainOf(metric))
+        val domain = model.effectiveDomainOf(metric)
+        assertEquals(20.4 - 0.25 * 40.3, domain.lowerLimit, 1e-9)
+        assertEquals(60.7 + 0.25 * 40.3, domain.upperLimit, 1e-9)
+    }
+
+    @Test
+    @DisplayName("two fractional scores keep their scale")
+    fun twoFractionalScoresKeepTheirScale() {
+        val metric = Metric("Rate", Interval(0.0, 1.0))
+        val model = AdditiveMODAModel(mapOf(metric to LinearValueFunction()))
+        model.defineAlternatives(
+            mapOf("A" to listOf(Score(metric, 0.02)), "B" to listOf(Score(metric, 0.05)))
+        )
+        val domain = model.effectiveDomainOf(metric)
+        assertEquals(0.0125, domain.lowerLimit, 1e-12)
+        assertEquals(0.0575, domain.upperLimit, 1e-12)
     }
 
     // ------------------------------------------------------------------------------------------

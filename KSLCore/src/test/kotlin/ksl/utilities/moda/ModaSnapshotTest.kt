@@ -308,4 +308,69 @@ class ModaSnapshotTest {
             "the error does not point at how to find out why there are no alternatives"
         )
     }
+
+    // ------------------------------------------------------------------------------------------
+    // Ties judged once, and the same way as the model
+    // ------------------------------------------------------------------------------------------
+
+    private fun fixedModel(scores: Map<String, Double>, valueFunction: ValueFunctionIfc = LinearValueFunction()): AdditiveMODAModel {
+        val cost = Metric("Cost", Interval(0.0, 1.0), false, false)
+        val model = AdditiveMODAModel(mapOf(cost as MetricIfc to valueFunction), name = "Fixed")
+        model.defineAlternatives(scores.mapValues { listOf(Score(cost, it.value)) }, allowRescalingByMetrics = false)
+        return model
+    }
+
+    @Test
+    @DisplayName("a tie under a fixed domain is flagged, though no domain was fitted")
+    fun aTieUnderAFixedDomainIsFlagged() {
+        val snapshot = ModaSnapshot.of(fixedModel(mapOf("A" to 0.4, "B" to 0.4)))
+        assertTrue(snapshot.warnings.isEmpty(), "no domain was fitted, so there is no warning")
+        assertTrue(snapshot.metric("Cost")!!.hadTiedScores)
+    }
+
+    @Test
+    @DisplayName("an overall value that is not a number sorts last")
+    fun aNaNOverallValueSortsLast() {
+        val nanForA = ValueFunctionIfc { if (it.value == 0.1) Double.NaN else 1.0 - it.value }
+        val snapshot = ModaSnapshot.of(fixedModel(mapOf("A" to 0.1, "B" to 0.5, "C" to 0.9), nanForA))
+        assertEquals(listOf("B", "C", "A"), snapshot.recommendationOrder)
+        assertEquals("B", snapshot.primaryRecommendation)
+        assertEquals(setOf("B"), snapshot.bestAlternatives)
+    }
+
+    @Test
+    @DisplayName("overall values a rounding step apart give the same order and best group from the model and the snapshot")
+    fun roundingApartOverallValuesTie() {
+        // Zed's value is a rounding step larger than Abe's
+        val model = fixedModel(mapOf("Zed" to 0.7 - 1e-16 * 4, "Abe" to 0.7))
+        val values = model.multiObjectiveValuesByAlternative()
+        assertTrue(values["Zed"]!! > values["Abe"]!!, "the setup needs Zed a rounding step ahead")
+        val snapshot = ModaSnapshot.of(model)
+        assertEquals(model.sortedMultiObjectiveValuesByAlternative().map { it.first }, snapshot.recommendationOrder)
+        assertEquals(listOf("Abe", "Zed"), snapshot.recommendationOrder)
+        assertEquals("Abe", snapshot.primaryRecommendation)
+        assertEquals(model.topAlternativesByMultiObjectiveValue(), snapshot.bestAlternatives)
+        assertEquals(setOf("Abe", "Zed"), snapshot.bestAlternatives)
+        val column = model.alternativeResultsAsDataFrame()["Overall Rank"].values().toList()
+        assertEquals(model.alternatives.withIndex().associate { (i, a) -> a to column[i] }, snapshot.overallRanks())
+    }
+
+    @Test
+    @DisplayName("under first-rank count the best alternatives are all those with the largest count")
+    fun firstRankCountBestAlternatives() {
+        val cost = Metric("Cost", Interval(0.0, 100.0), false, false)
+        val delay = Metric("Delay", Interval(0.0, 100.0), false, false)
+        val model = AdditiveMODAModel(mapOf(cost as MetricIfc to LinearValueFunction(), delay to LinearValueFunction()))
+        model.defineAlternatives(
+            mapOf(
+                "A" to listOf(Score(cost, 10.0), Score(delay, 90.0)),
+                "B" to listOf(Score(cost, 90.0), Score(delay, 10.0)),
+                "C" to listOf(Score(cost, 50.0), Score(delay, 50.0))
+            ),
+            allowRescalingByMetrics = false
+        )
+        val snapshot = ModaSnapshot.of(model, aggregation = AggregationMethod.FIRST_RANK_COUNT)
+        assertEquals(setOf("A", "B"), snapshot.bestAlternatives)
+        assertEquals("A", snapshot.primaryRecommendation)
+    }
 }

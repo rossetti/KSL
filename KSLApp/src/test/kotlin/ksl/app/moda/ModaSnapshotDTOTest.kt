@@ -152,4 +152,29 @@ class ModaSnapshotDTOTest {
         assertEquals(listOf("Cost", "Delay"), restored.metrics.map { it.name })
         assertEquals(listOf("Alpha", "Beta", "Gamma"), restored.alternatives)
     }
+
+    @Test
+    @DisplayName("the best alternatives and the overall ranks survive the trip under either aggregation")
+    fun bestAlternativesSurviveTheTrip() {
+        val cost = Metric("Cost", Interval(0.0, 100.0), false, false)
+        val delay = Metric("Delay", Interval(0.0, 100.0), false, false)
+        val model = AdditiveMODAModel(mapOf(cost to LinearValueFunction(), delay to LinearValueFunction()))
+        model.defineAlternatives(
+            mapOf(
+                "A" to listOf(Score(cost, 10.0), Score(delay, 90.0)),
+                "B" to listOf(Score(cost, 90.0), Score(delay, 10.0)),
+                "C" to listOf(Score(cost, 50.0), Score(delay, 50.0))
+            ),
+            allowRescalingByMetrics = false
+        )
+        for (aggregation in AggregationMethod.entries) {
+            val original = ModaSnapshot.of(model, aggregation = aggregation)
+            val restored = ModaJson.decodeFromString<ModaSnapshotDTO>(ModaJson.encodeToString(original.toDTO())).toSnapshot()
+            assertEquals(original.bestAlternatives, restored.bestAlternatives, "$aggregation")
+            assertEquals(original.overallRanks(), restored.overallRanks(), "$aggregation")
+            assertEquals(original.recommendationOrder, restored.recommendationOrder, "$aggregation")
+        }
+        assertEquals(setOf("A", "B"), ModaSnapshot.of(model, aggregation = AggregationMethod.FIRST_RANK_COUNT).bestAlternatives)
+        assertEquals(setOf("A", "B", "C"), ModaSnapshot.of(model).bestAlternatives)
+    }
 }

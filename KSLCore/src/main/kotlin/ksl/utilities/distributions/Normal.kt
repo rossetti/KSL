@@ -240,7 +240,8 @@ class Normal(mean: Double = 0.0, variance: Double = 1.0, name: String? = null) :
                 term = term * z * z / i
                 i += 2
             }
-            return 0.5 + sum * stdNormalPDF(z)
+            // near |z| = 8 the series' rounding can step just past 0 or 1; a probability stays within them
+            return (0.5 + sum * stdNormalPDF(z)).coerceIn(0.0, 1.0)
         }
 
         /** Computes the pdf function for a standard normal distribution

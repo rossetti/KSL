@@ -52,11 +52,30 @@ data class ElicitationRecord(
     val adjustableRanges: List<String>
 ) {
 
-    /** The weights these answers imply, normalized to sum to one. */
+    /**
+     *  The reason the [ratings] cannot be turned into weights, or null when they can: every rating must be a
+     *  finite number that is not negative, and at least one swing must be rated above zero, as
+     *  [AdditiveMODAModel.weightsProblem] judges weights.
+     */
+    fun ratingsProblem(): String? {
+        for ((name, rating) in ratings) {
+            AdditiveMODAModel.weightProblem(rating)?.let { return "The rating of $name cannot be a weight: $it" }
+        }
+        if (ratings.values.none { it > 0.0 }) return "At least one swing must have been rated above zero."
+        return null
+    }
+
+    /**
+     *  The weights these answers imply, normalized to sum to one.
+     *
+     *  @throws IllegalStateException if [ratingsProblem] gives a reason
+     */
     fun weights(): Map<String, Double> {
-        val total = ratings.values.sum()
-        check(total > 0.0) { "At least one swing must have been rated above zero." }
-        return ratings.mapValues { it.value / total }
+        val problem = ratingsProblem()
+        check(problem == null) { problem!! }
+        val names = ratings.keys.toList()
+        val normalized = AdditiveMODAModel.normalized(names.map { ratings.getValue(it) })
+        return names.withIndex().associate { (i, name) -> name to normalized[i] }
     }
 
     /**

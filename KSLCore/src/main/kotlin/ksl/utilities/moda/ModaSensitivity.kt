@@ -115,14 +115,31 @@ class ModaSensitivity(
 
     /**
      *  The alternative a study would recommend if [metric] carried the given [weight]. Alternatives
-     *  that tie are resolved by name, the same way a snapshot resolves them, so asking twice gives
-     *  the same answer.
+     *  that tie are resolved by name, and a value that is not a finite number comes last, the same
+     *  way a snapshot resolves them, so asking twice gives the same answer.
      */
-    fun winnerAt(metric: String, weight: Double): String {
-        val values = overallValuesAt(metric, weight)
-        return snapshot.alternatives.sortedWith(
-            compareByDescending<String> { values[it] ?: Double.NEGATIVE_INFINITY }.thenBy { it }
-        ).first()
+    fun winnerAt(metric: String, weight: Double): String = winnerOf(overallValuesAt(metric, weight))
+
+    private fun winnerOf(values: Map<String, Double>): String {
+        val alternatives = snapshot.alternatives
+        val groups = TieGroups.ofOverall(alternatives.map { values[it] ?: Double.NaN })
+        return groups.groups.first().minOf { alternatives[it] }
+    }
+
+    /**
+     *  Whether this snapshot's flip points can be found: true when its recommendation comes from the
+     *  weighted value, which is what varying a weight traces. A recommendation by first-rank count is
+     *  not decided by the weighted value, so its flip points would describe crossings that are not
+     *  changes of the recommendation.
+     */
+    fun canFindFlipPoints(): Boolean = snapshot.aggregationMethod == AggregationMethod.WEIGHTED_VALUE
+
+    private fun requireFlipPoints() {
+        require(canFindFlipPoints()) {
+            "The study recommends by ${snapshot.aggregationMethod}, which the weighted value does not decide, so the " +
+                "weights at which its recommendation changes cannot be found by sweeping a weight. The sweep and " +
+                "the crossings between alternatives are still available."
+        }
     }
 
     /**
@@ -159,8 +176,11 @@ class ModaSensitivity(
      *  Every weight on [metric] at which the study's current recommendation would be displaced,
      *  nearest first, so the most fragile comparison is reported first. Ties are broken by the name
      *  of the displacing alternative so the order is the same every time.
+     *
+     *  @throws IllegalArgumentException if the study does not recommend by weighted value; see [canFindFlipPoints]
      */
     fun flipPointsForWinner(metric: String): List<FlipPoint> {
+        requireFlipPoints()
         requireMetric(metric)
         val winner = snapshot.primaryRecommendation
         val currentWeight = weights[metric]!!
@@ -178,10 +198,14 @@ class ModaSensitivity(
      *  The weight this study's recommendation is most fragile to, across every metric, or null when
      *  no weight within [0, 1] would change it. A null here is the strongest thing sensitivity can
      *  say for a recommendation: no single weight can be moved anywhere and displace it.
+     *
+     *  @throws IllegalArgumentException if the study does not recommend by weighted value; see [canFindFlipPoints]
      */
-    fun mostCriticalMetric(): FlipPoint? =
-        metricNames.flatMap { flipPointsForWinner(it) }
+    fun mostCriticalMetric(): FlipPoint? {
+        requireFlipPoints()
+        return metricNames.flatMap { flipPointsForWinner(it) }
             .minWithOrNull(compareBy({ it.margin }, { it.metric }, { it.displacedBy }))
+    }
 
     /**
      *  The study evaluated across the whole range of weights for [metric], for plotting or for
@@ -198,10 +222,7 @@ class ModaSensitivity(
             // Computed from the step rather than accumulated, so the endpoint is exactly 1.0.
             val weight = step.toDouble() / steps.toDouble()
             val values = overallValuesAt(metric, weight)
-            val winner = snapshot.alternatives.sortedWith(
-                compareByDescending<String> { values[it] ?: Double.NEGATIVE_INFINITY }.thenBy { it }
-            ).first()
-            SweepPoint(weight, values, winner)
+            SweepPoint(weight, values, winnerOf(values))
         }
     }
 }

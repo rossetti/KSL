@@ -426,4 +426,77 @@ class ModaDocumentValidatorTest {
         assertTrue(issue.toString().contains("metrics.Cost"))
         assertFalse(issue.message.isBlank())
     }
+
+    // ------------------------------------------------------------------------------------------
+    // Weights and ratings that are not numbers
+    // ------------------------------------------------------------------------------------------
+
+    @Test
+    @DisplayName("a weight that is not a finite number is reported against its metric")
+    fun aNonFiniteWeightIsReportedAgainstItsMetric() {
+        val nan = soundDocument().copy(
+            metrics = listOf(
+                MetricSpec("Cost", weight = Double.NaN, upperLimit = 100.0),
+                MetricSpec("Delay", weight = 1.0, upperLimit = 60.0)
+            )
+        )
+        assertErrorMentioning(nan, "metrics.Cost", "NaN")
+        val infinite = soundDocument().copy(
+            metrics = listOf(
+                MetricSpec("Cost", weight = 1.0, upperLimit = 100.0),
+                MetricSpec("Delay", weight = Double.POSITIVE_INFINITY, upperLimit = 60.0)
+            )
+        )
+        assertErrorMentioning(infinite, "metrics.Delay", "finite")
+        assertFalse(validator.isRunnable(nan))
+        assertFalse(validator.isRunnable(infinite))
+    }
+
+    @Test
+    @DisplayName("a rating that is not a finite number is reported, naming its metric")
+    fun aNonFiniteRatingIsReportedNamingItsMetric() {
+        val fixed = soundDocument().copy(rescalePolicy = RescalePolicy.FIXED)
+        val nan = fixed.copy(elicitation = elicited().copy(ratings = mapOf("Cost" to 100.0, "Delay" to Double.NaN)))
+        assertErrorMentioning(nan, "elicitation", "Delay", "NaN")
+        val infinite = fixed.copy(
+            elicitation = elicited().copy(ratings = mapOf("Cost" to Double.POSITIVE_INFINITY, "Delay" to 50.0))
+        )
+        assertErrorMentioning(infinite, "elicitation", "Cost", "finite")
+        assertTrue(errorsOf(fixed.copy(elicitation = elicited())).isEmpty(), "the sound ratings were refused")
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Scores the document holds
+    // ------------------------------------------------------------------------------------------
+
+    @Test
+    @DisplayName("an inline score outside its metric's limits is reported under that metric, under every policy")
+    fun anInlineScoreOutsideItsLimitsIsReported() {
+        val outside = soundDocument().copy(
+            source = ModaSourceReference.InlineScores(
+                mapOf(
+                    "A" to mapOf("Cost" to 20.0, "Delay" to 30.0),
+                    "B" to mapOf("Cost" to 150.0, "Delay" to 20.0),
+                    "C" to mapOf("Cost" to 80.0, "Delay" to -1.0)
+                )
+            )
+        )
+        for (policy in RescalePolicy.entries) {
+            val document = outside.copy(rescalePolicy = policy)
+            assertErrorMentioning(document, "metrics.Cost", "'B'", "150.0", "100.0")
+            assertErrorMentioning(document, "metrics.Delay", "'C'", "-1.0", "0.0")
+            assertFalse(ModaRunner().run(document) is ModaRunResult.Completed, "$policy ran a document the validator refused")
+        }
+        val nan = soundDocument().copy(
+            source = ModaSourceReference.InlineScores(
+                mapOf(
+                    "A" to mapOf("Cost" to Double.NaN, "Delay" to 30.0),
+                    "B" to mapOf("Cost" to 50.0, "Delay" to 20.0),
+                    "C" to mapOf("Cost" to 80.0, "Delay" to 10.0)
+                )
+            )
+        )
+        assertErrorMentioning(nan, "metrics.Cost", "'A'", "not a finite number")
+        assertTrue(errorsOf(soundDocument()).isEmpty())
+    }
 }

@@ -305,4 +305,48 @@ class SimulationModaSourceTest {
         assertEquals(RescalePolicy.NONE, document.rescalePolicy)
         assertTrue(document.metrics.none { it.allowUpperLimitAdjustment || it.allowLowerLimitAdjustment })
     }
+
+    @Test
+    @DisplayName("a response with values below the declared floor is refused with its reason, and the check names it")
+    fun aResponseBelowItsFloorIsRefusedWithItsReason() {
+        val records = data() + listOf("Alpha", "Beta", "Gamma").flatMap { alternative ->
+            (1..5).map { replication -> record(alternative, "Profit", replication, -3.0 + replication) }
+        }
+        val problems = SimulationModaSource.domainProblems(setOf("Cost", "Profit"), records)
+        assertEquals(setOf("Profit"), problems.keys)
+        assertTrue(problems.getValue("Profit").contains("-2.0"), problems.toString())
+        val error = assertFailsWith<IllegalArgumentException> {
+            SimulationModaSource.metricSpecsFor(mapOf("Cost" to 1.0, "Profit" to 1.0), records)
+        }
+        assertTrue(error.message!!.contains("Profit") && error.message!!.contains("declared lower limit"), error.message)
+        // declaring a floor below the data lets it through
+        val declared = mapOf("Profit" to ksl.utilities.Interval(-10.0, Double.MAX_VALUE))
+        assertTrue(SimulationModaSource.domainProblems(setOf("Profit"), records, declared).isEmpty())
+        assertEquals(2, SimulationModaSource.metricSpecsFor(
+            mapOf("Cost" to 1.0, "Profit" to 1.0), records, declaredDomains = declared
+        ).size)
+    }
+
+    @Test
+    @DisplayName("a response that was never recorded is refused as having no data")
+    fun aResponseNeverRecordedIsRefusedAsHavingNoData() {
+        val problems = SimulationModaSource.domainProblems(setOf("Throughput"), data())
+        assertTrue(problems.getValue("Throughput").contains("no finite value"), problems.toString())
+    }
+
+    @Test
+    @DisplayName("a study's ranges come from its own alternatives, not from other experiments in the same records")
+    fun rangesComeFromTheStudysOwnAlternatives() {
+        val records = data() + (1..5).flatMap { replication ->
+            listOf(record("Other", "Cost", replication, -5.0), record("Other", "Delay", replication, 500.0))
+        }
+        val document = SimulationModaSource.documentFor(
+            "S", listOf("Alpha", "Beta", "Gamma"), mapOf("Cost" to 1.0, "Delay" to 1.0), records
+        )
+        val own = SimulationModaSource.metricSpecsFor(mapOf("Cost" to 1.0, "Delay" to 1.0), data())
+        assertEquals(own, document.metrics)
+        val analyzer = ksl.utilities.moda.MODAAnalyzer
+            .recommendMetricDomainIntervals(setOf("Delay"), data())
+        assertEquals(analyzer.getValue("Delay").upperLimit, document.metrics.single { it.name == "Delay" }.upperLimit)
+    }
 }

@@ -53,7 +53,10 @@ sealed interface ModaWarning {
     ) : ModaWarning {
         override val message: String
             get() = "Every alternative scored $score on metric '$metric', so it cannot separate them. " +
-                    "It contributes equally to every alternative and changes no ranking."
+                    "It adds the same to every overall value and counts as a first rank for every " +
+                    "alternative. Under the Competition, Fractional and Dense ranking methods it gives every " +
+                    "alternative the same rank, shifting average ranks without reordering them; under Ordinal " +
+                    "it ranks them in the order they were declared."
     }
 
     /**

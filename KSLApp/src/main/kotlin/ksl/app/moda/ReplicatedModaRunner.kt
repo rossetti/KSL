@@ -43,7 +43,9 @@ sealed interface PerReplicationResult {
      *  ordered to match [replicationIds], so the values for one replication line up across
      *  alternatives and paired comparisons remain valid
      *  @param replicationIds the replications the study was run over, in order
-     *  @param winCounts how many replications each alternative came first in
+     *  @param winCounts how many replications each alternative came first in, or tied for first: a
+     *  replication whose best alternatives tie (the snapshot's `bestAlternatives`) credits each of
+     *  them, so the counts can add up to more than the number of replications
      */
     data class Completed(
         val byReplication: Map<Int, ModaSnapshot>,
@@ -53,15 +55,32 @@ sealed interface PerReplicationResult {
     ) : PerReplicationResult {
 
         /**
+         *  Whether some replication had a best alternative. False only when no replication gave any
+         *  alternative a finite overall value, so that no win was credited.
+         */
+        val hasWinner: Boolean
+            get() = winCounts.values.any { it > 0 }
+
+        /**
          *  The alternative winning most replications, ties resolved by name so the same runs give
          *  the same answer every time.
+         *
+         *  @throws IllegalStateException when no replication had a best alternative; see [hasWinner]
          */
         val mostFrequentWinner: String
-            get() = winCounts.entries
-                .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
-                .first().key
+            get() {
+                check(hasWinner) {
+                    "No replication had a best alternative: no alternative had a finite overall value in any replication."
+                }
+                return winCounts.entries
+                    .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+                    .first().key
+            }
 
-        /** The share of replications each alternative came first in. */
+        /**
+         *  The share of replications each alternative came first in, or tied for first. Because a tie
+         *  credits every tied alternative, the shares can add up to more than 1.
+         */
         val winProportions: Map<String, Double>
             get() = winCounts.mapValues { it.value.toDouble() / replicationIds.size.toDouble() }
     }
@@ -164,8 +183,9 @@ class ReplicatedModaRunner(
                     for (alternative in document.alternatives) {
                         overall[alternative]!!.add(single.snapshot.overallValues[alternative] ?: Double.NaN)
                     }
-                    wins[single.snapshot.primaryRecommendation] =
-                        (wins[single.snapshot.primaryRecommendation] ?: 0) + 1
+                    for (winner in single.snapshot.bestAlternatives) {
+                        wins[winner] = (wins[winner] ?: 0) + 1
+                    }
                 }
             }
         }

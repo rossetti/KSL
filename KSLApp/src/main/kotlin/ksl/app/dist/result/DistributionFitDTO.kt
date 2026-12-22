@@ -33,6 +33,10 @@ import kotlinx.serialization.Serializable
  * `chiSquaredPValue` (a convenience mirror of `goodnessOfFit?.chiSquaredPValue`,
  * used as the discrete ranking key).
  *
+ * `rank` is the fit's place, 1 for the best. On the continuous side fits that tie
+ * on the recommendation criterion share the best rank among them (1, 1, 3); fits
+ * that failed follow the scored ones.
+ *
  * `goodnessOfFit` and `bootstrap` are populated in a later phase by the
  * result extractor; they are null until then.
  */

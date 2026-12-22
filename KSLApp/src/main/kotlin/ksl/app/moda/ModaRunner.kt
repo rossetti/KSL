@@ -111,6 +111,14 @@ class ModaRunner(
         val weights = weightsFor(document, metrics)
         val model = AdditiveMODAModel(functions, weights, name = document.name)
 
+        // A score must lie within its metric's declared domain under every rescale policy, since
+        // fitting only narrows a domain. One that does not is the document's or the data's problem,
+        // so it is reported as a refused study naming the score rather than failing inside Score.
+        val outside = outOfDomainIssues(table, metrics)
+        if (outside.isNotEmpty()) {
+            return ModaRunResult.Invalid(issues + outside)
+        }
+
         val scores = table.values.mapValues { (_, byMetric) ->
             metrics.map { metric -> Score(metric, byMetric[metric.name]!!) }
         }
@@ -163,6 +171,29 @@ class ModaRunner(
             ?: return document.weightsBy(metrics)
         return metrics.associateWith { elicited[it.name] ?: 0.0 }
     }
+
+    /**
+     *  One error for each score that is not a finite number or lies outside its metric's declared domain, in metric
+     *  then alternative order.
+     */
+    private fun outOfDomainIssues(table: ScoreTable, metrics: List<MetricIfc>): List<ValidationIssue> =
+        metrics.flatMap { metric ->
+            table.values.toSortedMap().mapNotNull { (alternative, byMetric) ->
+                val value = byMetric[metric.name] ?: return@mapNotNull null
+                if (metric.domain.contains(value)) return@mapNotNull null
+                if (!value.isFinite()) return@mapNotNull ValidationIssue(
+                    Severity.ERROR, "metrics.${metric.name}",
+                    "The score of alternative '$alternative' on metric '${metric.name}' is $value, which is not a " +
+                            "finite number. Every score must be a number; correct it where the scores come from."
+                )
+                ValidationIssue(
+                    Severity.ERROR, "metrics.${metric.name}",
+                    "The score of alternative '$alternative' on metric '${metric.name}' is $value, which is " +
+                            "outside the metric's declared domain (${metric.domain.lowerLimit} to " +
+                            "${metric.domain.upperLimit}). Declare limits that hold every score."
+                )
+            }
+        }
 
     private fun shortfallDetail(table: ScoreTable, rejected: List<AlternativeRejection>): String {
         val parts = mutableListOf<String>()

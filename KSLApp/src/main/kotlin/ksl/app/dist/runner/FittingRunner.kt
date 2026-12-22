@@ -124,7 +124,8 @@ object FittingRunner {
      * analysis, separate from [fit]. It resamples [dataset] `config.numSamples`
      * times, re-runs the full fit + evaluation on each resample, and tallies how
      * often each family is the recommended fit. Estimators/scoring default to the
-     * continuous catalog defaults unless provided.
+     * continuous catalog defaults unless provided. Each resample's distributions are
+     * ranked by [rankingMethod], so a bootstrap ranks as the fit it explores does.
      */
     fun familyFrequencyBootstrap(
         dataset: NamedDataset,
@@ -133,7 +134,8 @@ object FittingRunner {
         scoringModelIds: Set<String> = emptySet(),
         evaluationMethod: EvaluationMethod = EvaluationMethod.SCORING,
         automaticShifting: Boolean = true,
-        catalog: FittingCatalog = FittingCatalog
+        catalog: FittingCatalog = FittingCatalog,
+        rankingMethod: RankingMethod = RankingMethod.COMPETITION
     ): FamilyFrequencyResult {
         val estIds = estimatorIds.ifEmpty { catalog.defaultEstimatorIds(DistributionKind.CONTINUOUS) }
         val scoreIds = scoringModelIds.ifEmpty { catalog.defaultScoringModelIds() }
@@ -146,7 +148,8 @@ object FittingRunner {
             scoringModels = scoringModels,
             numBootstrapSamples = config.numSamples,
             automaticShifting = automaticShifting,
-            streamNum = config.streamNumber
+            streamNum = config.streamNumber,
+            rankingMethod = rankingMethod.toKslRanking()
         )
         return FamilyFrequencyResult(dataset.name, config.numSamples, freq.toIntegerFrequencyDTO())
     }
@@ -227,6 +230,7 @@ object FittingRunner {
         RankingMethod.DENSE -> Statistic.Companion.Ranking.Dense
         RankingMethod.FRACTIONAL -> Statistic.Companion.Ranking.Fractional
         RankingMethod.ORDINAL -> Statistic.Companion.Ranking.Ordinal
+        RankingMethod.COMPETITION -> Statistic.Companion.Ranking.Competition
     }
 
     private fun EvaluationMethod.toKsl(): KslEvaluationMethod = when (this) {

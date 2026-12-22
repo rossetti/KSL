@@ -502,22 +502,49 @@ class Statistic @JvmOverloads constructor(name: String? = "Statistic_${++StatCou
     companion object {
 
         /**
-         *  The types of ranking methods for the ranks() function.
+         *  The types of ranking methods for the ranks() function. Each judges ties by exact equality.
+         *
+         *  - Dense: tied values share a rank and the next value takes the next rank (1, 1, 2).
+         *  - Fractional: tied values share the mean of the positions they occupy (1.5, 1.5, 3).
+         *  - Ordinal: every value gets its own position; a tie is broken by the values' order in the data (1, 2, 3).
+         *  - Competition: tied values share the best position among them, and the next value's rank skips the shared
+         *    positions (1, 1, 3).
          */
         enum class Ranking {
-            Dense, Fractional, Ordinal
+            Dense, Fractional, Ordinal, Competition
+        }
+
+        /**
+         * Whether [p] is a probability a quantile or percentile accepts: from 0 to 1 inclusive, so not NaN.
+         */
+        @JvmStatic
+        fun isValidProbability(p: Double): Boolean = p in 0.0..1.0
+
+        /**
+         * Whether [data] can be ranked by [ranks] and the ranking functions: true when no element is NaN, which has
+         * no place in an order.
+         */
+        @JvmStatic
+        fun canRank(data: DoubleArray): Boolean = data.none { it.isNaN() }
+
+        private fun requireRankable(data: DoubleArray) {
+            require(canRank(data)) { "The data to rank must not contain NaN; it does at index ${data.indexOfFirst { it.isNaN() }}" }
+        }
+
+        private fun requireProbability(p: Double) {
+            require(isValidProbability(p)) { "The probability must be from 0 to 1 inclusive, but was $p" }
         }
 
         /**
          * Uses definition 7, as per R definitions
          *
          * @param unsortedData the array of data. The data will be sorted as a side effect of the call
-         * @param p the percentile, must be within (0, 1)
+         * @param p the probability, from 0 to 1 inclusive; 0 gives the minimum and 1 the maximum
          * @return the quantile
          */
         @JvmStatic
         fun quantile(unsortedData: DoubleArray, p: Double): Double {
-            require((p <= 0.0) || (p < 1.0)) { "Percentile value must be (0,1)" }
+            requireProbability(p)
             val n = unsortedData.size
             if (n == 1) {
                 return unsortedData[0]
@@ -530,7 +557,7 @@ class Statistic @JvmOverloads constructor(name: String? = "Statistic_${++StatCou
          * Uses definition 7, as per R definitions
          *
          * @param unsortedData the array of data. The data will be sorted as a side effect of the call
-         * @param p the percentile array, each element must be within (0, 1)
+         * @param p the probabilities, each from 0 to 1 inclusive
          * @return the quantiles associated with each value of [p]. The default values for p
          * are 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95
          */
@@ -541,6 +568,7 @@ class Statistic @JvmOverloads constructor(name: String? = "Statistic_${++StatCou
             p: DoubleArray = doubleArrayOf(0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95)
         ): DoubleArray {
             require(p.isNotEmpty()) { "The array of requested percentiles was empty!" }
+            p.forEach { requireProbability(it) }
             unsortedData.sort()
             return DoubleArray(p.size) { quantileFromSortedData(unsortedData, p[it]) }
         }
@@ -550,7 +578,7 @@ class Statistic @JvmOverloads constructor(name: String? = "Statistic_${++StatCou
          *
          * @param sortedData the array of data. It is assumed that the data is already sorted. This
          * requirement is not checked!
-         * @param p the percentile array, each element must be within (0, 1)
+         * @param p the probabilities, each from 0 to 1 inclusive
          * @return the quantiles associated with each value of [p]. The default values for p
          * are 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95
          */
@@ -561,6 +589,7 @@ class Statistic @JvmOverloads constructor(name: String? = "Statistic_${++StatCou
             p: DoubleArray = doubleArrayOf(0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95)
         ): DoubleArray {
             require(p.isNotEmpty()) { "The array of requested percentiles was empty!" }
+            p.forEach { requireProbability(it) }
             return DoubleArray(p.size) { quantileFromSortedData(sortedData, p[it]) }
         }
 
@@ -569,12 +598,13 @@ class Statistic @JvmOverloads constructor(name: String? = "Statistic_${++StatCou
          *
          * @param sortedData the array of data. It is assumed that the data is already sorted. This
          * requirement is not checked!
-         * @param p the percentile, must be within (0, 1)
+         * @param p the probability, from 0 to 1 inclusive; 0 gives the minimum and 1 the maximum
          * @return the quantile associated with the value of [p]
          */
         @JvmStatic
         fun quantileFromSortedData(sortedData: DoubleArray, p: Double): Double {
             require(sortedData.isNotEmpty()) { "There were no observations in the provided data. The array was empty" }
+            requireProbability(p)
             val n = sortedData.size
             if (n == 1) {
                 return sortedData[0]
@@ -599,13 +629,13 @@ class Statistic @JvmOverloads constructor(name: String? = "Statistic_${++StatCou
          * As per Apache Math commons definition
          *
          * @param data the array of data. will be sorted
-         * @param p the percentile, must be within (0, 1)
+         * @param p the probability, from 0 to 1 inclusive; 0 gives the minimum and 1 the maximum
          * @return the percentile
          */
         @JvmStatic
         fun percentile(data: DoubleArray, p: Double): Double {
             require(data.isNotEmpty()) { "There were no observations in the provided data. The array was empty" }
-            require((p <= 0.0) || (p < 1.0)) { "Percentile value must be (0,1)" }
+            requireProbability(p)
             val n = data.size
             if (n == 1) {
                 return data[0]
@@ -1355,12 +1385,12 @@ class Statistic @JvmOverloads constructor(name: String? = "Statistic_${++StatCou
          *  Computes the ranks for the data array based on the supplied
          *  ranking method.
          *  @param data the data to rank
-         *  @param method the method to use for ranking (Ordinal, Fractional, Dense) with
-         *  Ordinal as the default
+         *  @param method the method to use for ranking (see [Ranking]), with Ordinal as the default
          *  @param largestToSmallest if true the rankings are largest to smallest. The default
          *   is false (smallest to largest).
          *  @return the ranks returned in an array, where element k of the array holds the rank
-         *  of element k in the [data] array
+         *  of element k in the [data] array; empty for empty data
+         *  @throws IllegalArgumentException if [data] contains NaN; see [canRank]
          */
         @JvmStatic
         @Suppress("unused")
@@ -1374,6 +1404,7 @@ class Statistic @JvmOverloads constructor(name: String? = "Statistic_${++StatCou
                 Ranking.Ordinal -> ordinalRanks(data, largestToSmallest)
                 Ranking.Dense -> denseRanks(data, largestToSmallest)
                 Ranking.Fractional -> fractionalRanks(data, largestToSmallest)
+                Ranking.Competition -> competitionRanks(data, largestToSmallest)
             }
         }
 
@@ -1392,6 +1423,7 @@ class Statistic @JvmOverloads constructor(name: String? = "Statistic_${++StatCou
         @Suppress("unused")
         @JvmOverloads
         fun fractionalRanks(data: DoubleArray, largestToSmallest: Boolean = false): DoubleArray {
+            requireRankable(data)
             // create the ranks array
             val ranks = DoubleArray(data.size) { 0.0 }
             // Create an auxiliary array of pairs, each pair stores the data as well as its index
@@ -1440,6 +1472,7 @@ class Statistic @JvmOverloads constructor(name: String? = "Statistic_${++StatCou
         @Suppress("unused")
         @JvmOverloads
         fun ordinalRanks(data: DoubleArray, largestToSmallest: Boolean = false): DoubleArray {
+            requireRankable(data)
             // create the ranks array
             val ranks = DoubleArray(data.size) { 0.0 }
             // Create an auxiliary array of pairs, each pair stores the data as well as its index
@@ -1471,6 +1504,7 @@ class Statistic @JvmOverloads constructor(name: String? = "Statistic_${++StatCou
         @Suppress("unused")
         @JvmOverloads
         fun denseRanks(data: DoubleArray, largestToSmallest: Boolean = false): DoubleArray {
+            requireRankable(data)
             // create the ranks array
             val ranks = DoubleArray(data.size) { 0.0 }
             // Create an auxiliary array of pairs, each pair stores the data as well as its index
@@ -1482,13 +1516,44 @@ class Statistic @JvmOverloads constructor(name: String? = "Statistic_${++StatCou
             } else {
                 pairs.sortWith(comparator)
             }
+            if (data.isEmpty()) return ranks
             var r = 1
             ranks[pairs[0].second] = r.toDouble()
             for (k in 1.until(data.size)) {
-                if (pairs[k].first > pairs[k - 1].first) {
+                if (pairs[k].first != pairs[k - 1].first) {
                     r = r + 1
                 }
                 ranks[pairs[k].second] = r.toDouble()
+            }
+            return ranks
+        }
+
+        /**
+         *   Returns the rank of each element in the supplied data
+         *   as a separate array of ranks.  If ranks is the returned
+         *   array, then ranks[0] indicates the rank of element 0 in
+         *   the [data] array.  In competition ranking, items that compare equally share the best position
+         *   among them, and the next item's rank skips the positions they share (1, 1, 3).
+         *   This is called [standard competition ranking](https://en.wikipedia.org/wiki/Ranking)
+         *   @param largestToSmallest if true the rankings are largest to smallest. The default
+         *   is false (smallest to largest).
+         */
+        @JvmStatic
+        @JvmOverloads
+        fun competitionRanks(data: DoubleArray, largestToSmallest: Boolean = false): DoubleArray {
+            requireRankable(data)
+            val ranks = DoubleArray(data.size) { 0.0 }
+            val pairs = Array<Pair<Double, Int>>(data.size) { Pair(data[it], it) }
+            val comparator = compareBy<Pair<Double, Int>> { it.first }
+            if (largestToSmallest) {
+                pairs.sortWith(comparator.reversed())
+            } else {
+                pairs.sortWith(comparator)
+            }
+            var position = 1
+            for (k in pairs.indices) {
+                if (k == 0 || pairs[k].first != pairs[k - 1].first) position = k + 1
+                ranks[pairs[k].second] = position.toDouble()
             }
             return ranks
         }

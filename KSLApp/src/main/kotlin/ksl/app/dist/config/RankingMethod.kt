@@ -22,10 +22,16 @@ package ksl.app.dist.config
  * Serializable mirror of the engine's rank-assignment method
  * (`ksl.utilities.statistic.Statistic.Companion.Ranking`), surfaced so a
  * caller can choose how ties are handled when MODA ranks the fitted
- * distributions. The default (`ORDINAL`) matches the engine default.
+ * distributions. The default (`COMPETITION`) matches the engine default.
+ * Ties are judged the same way under every method: on each metric,
+ * distributions whose scores agree to within the model's relative tolerance,
+ * or whose values are equal, tie.
  *
- * DENSE      — tied values share a rank; the next rank is not skipped.
- * FRACTIONAL — tied values receive the average of the ranks they span.
- * ORDINAL    — every value gets a distinct rank (ties broken arbitrarily).
+ * DENSE       — tied values share a rank; the next rank is not skipped.
+ * FRACTIONAL  — tied values receive the average of the ranks they span.
+ * ORDINAL     — every value gets a distinct rank, ties broken by the order
+ *               in which the distributions were evaluated.
+ * COMPETITION — tied values share the best rank they span; the ranks after
+ *               them are skipped (1, 1, 3).
  */
-enum class RankingMethod { DENSE, FRACTIONAL, ORDINAL }
+enum class RankingMethod { DENSE, FRACTIONAL, ORDINAL, COMPETITION }

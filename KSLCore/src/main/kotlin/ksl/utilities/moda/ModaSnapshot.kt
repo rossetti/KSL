@@ -90,7 +90,10 @@ data class MetricRecord(
      */
     val realizedLowestScore: Double? = null,
     val realizedHighestScore: Double? = null,
-    /** Indicates every alternative scored the same here, so this metric separated nothing. */
+    /**
+     *  Indicates every alternative tied for best here, so this metric separated nothing. Judged by the test
+     *  [MODAModel.defaultRankingMethod] describes, whether or not the domain was fitted.
+     */
     val hadTiedScores: Boolean,
     val valueFunctionId: String,
     val unitsOfMeasure: String?,
@@ -108,6 +111,12 @@ data class MetricRecord(
  *  object identity and it can be written out and read back without losing meaning. [metrics] and
  *  [alternatives] are in the order they were declared, so a report built from a snapshot presents
  *  them the way the study set them out rather than in whatever order a map happened to yield.
+ *
+ *  The counts and flags recorded here ([firstRankCounts], `hadTiedScores`) were judged when the
+ *  snapshot was taken. What is worked out from the recorded scores and values ([bestAlternatives],
+ *  [overallRanks], [ranksByMetric], [recommendationOrder] and the rows built from them) judges ties
+ *  with [MODAModel.tiedScoreRelativeTolerance] as it stands when asked. The two agree unless that
+ *  tolerance was changed in between.
  */
 data class ModaSnapshot(
     val name: String,
@@ -121,9 +130,9 @@ data class ModaSnapshot(
     val values: Map<String, Map<String, Double>>,
     /** The weighted overall value of each alternative. */
     val overallValues: Map<String, Double>,
-    /** How many metrics ranked each alternative first. */
+    /** How many metrics have each alternative in their best tie group, so alternatives tied for best each count. */
     val firstRankCounts: Map<String, Int>,
-    /** The average of each alternative's ranks across the metrics. */
+    /** The average of each alternative's ranks across the metrics, under [rankingMethod]. */
     val averageRankings: Map<String, Double>,
     /** How ties were handled when ranking. */
     val rankingMethod: String,
@@ -154,17 +163,38 @@ data class ModaSnapshot(
 
     /**
      *  The alternatives ordered best first under [aggregationMethod], with ties broken by name so
-     *  the order is the same every time it is asked for.
+     *  the order is the same every time it is asked for. Under weighted value, overall values tie by
+     *  the test [MODAModel.defaultRankingMethod] describes, applied to the overall values, and a value
+     *  that is not a finite number comes last; this is the order of the model's
+     *  `sortedMultiObjectiveValuesByAlternative`.
      */
     val recommendationOrder: List<String>
+        get() = orderOf(alternatives, overallValues, firstRankCounts, aggregationMethod)
+
+    /**
+     *  The alternatives this study finds best under [aggregationMethod]: under weighted value, those
+     *  whose overall values tie for the largest; under first-rank count, those with the largest count.
+     *  Empty only under weighted value when no alternative has a finite overall value.
+     */
+    val bestAlternatives: Set<String>
         get() = when (aggregationMethod) {
-            AggregationMethod.WEIGHTED_VALUE -> alternatives.sortedWith(
-                compareByDescending<String> { overallValues[it] ?: Double.NEGATIVE_INFINITY }.thenBy { it }
-            )
-            AggregationMethod.FIRST_RANK_COUNT -> alternatives.sortedWith(
-                compareByDescending<String> { firstRankCounts[it] ?: Int.MIN_VALUE }.thenBy { it }
-            )
+            AggregationMethod.WEIGHTED_VALUE -> overallGroups(alternatives, overallValues).best
+                ?.map { alternatives[it] }?.toSet() ?: emptySet()
+            AggregationMethod.FIRST_RANK_COUNT -> {
+                val most = alternatives.maxOfOrNull { firstRankCounts[it] ?: 0 }
+                alternatives.filter { (firstRankCounts[it] ?: 0) == most }.toSet()
+            }
         }
+
+    /**
+     *  The competition rank of each alternative's overall value, largest first, with tied overall
+     *  values sharing the best rank among them: the model's "Overall Rank" column.
+     */
+    fun overallRanks(): Map<String, Double> {
+        val ranks = overallGroups(alternatives, overallValues)
+            .ranks(alternatives.size, Statistic.Companion.Ranking.Competition)
+        return alternatives.withIndex().associate { (i, name) -> name to ranks[i] }
+    }
 
     /** The record for the named metric, or null when the study had no such metric. */
     fun metric(metricName: String): MetricRecord? = metrics.firstOrNull { it.name == metricName }
@@ -179,19 +209,29 @@ data class ModaSnapshot(
      *  Derived rather than recorded. A rank is a function of the values and the way ties are
      *  handled, both of which are already here, so storing it as well would be storing the same
      *  thing twice and inviting the two to disagree. [rankingMethod] is the method the study
-     *  actually used, so the ranks come out as the model produced them.
+     *  actually used, and ties are judged from the scores and values by the model's own test, so the
+     *  ranks come out as the model produced them.
      */
     fun ranksByMetric(): Map<String, List<Double>> {
+        val method = rankingMethodOrThrow()
+        return metrics.associate { metric ->
+            metric.name to tieGroupsOf(metric.name).ranks(alternatives.size, method).toList()
+        }
+    }
+
+    private fun rankingMethodOrThrow(): Statistic.Companion.Ranking {
         val method = Statistic.Companion.Ranking.entries.firstOrNull { it.name == rankingMethod }
         requireNotNull(method) {
             "The ranking method '$rankingMethod' is not one this version knows, so the ranks " +
                     "behind this result cannot be reproduced."
         }
-        return metrics.associate { metric ->
-            val byAlternative = alternatives.map { values[it]?.get(metric.name) ?: Double.NaN }
-            metric.name to Statistic.ranks(byAlternative.toDoubleArray(), method, true).toList()
-        }
+        return method
     }
+
+    private fun tieGroupsOf(metricName: String): TieGroups = TieGroups.of(
+        alternatives.map { values[it]?.get(metricName) ?: Double.NaN },
+        alternatives.map { scores[it]?.get(metricName) ?: Double.NaN }
+    )
 
     /** The metric rows this result would write, in the order the study declared its metrics. */
     fun metricData(modaName: String = name): List<MetricData> = metrics.map { metric ->
@@ -260,18 +300,24 @@ data class ModaSnapshot(
     }
 
     /**
-     *  The rank-frequency rows this result would write, ordered by average rank as a model orders
-     *  them, so the best-placed alternative comes first.
+     *  The rank-frequency rows this result would write, ordered by average rank under [rankingMethod]
+     *  and then by name, as a model orders them, so the best-placed alternative comes first. The
+     *  frequencies are of competition ranks under every ranking method, as a model's are.
      */
     fun rankFrequencyData(modaName: String = name): List<AlternativeRankFrequencyData> {
         val frequencies = alternatives.associateWith {
             IntegerFrequency(name = "$it Metric Rank Frequencies")
         }
-        for (row in valueData(modaName)) {
-            frequencies[row.alternative]!!.collect(row.rank)
+        for (metric in metrics) {
+            val ranks = tieGroupsOf(metric.name).ranks(alternatives.size, Statistic.Companion.Ranking.Competition)
+            for ((i, alternative) in alternatives.withIndex()) {
+                frequencies[alternative]!!.collect(ranks[i].toInt())
+            }
         }
         return frequencies.toList()
-            .sortedBy { (_, frequency) -> frequency.average }
+            .sortedWith(compareBy<Pair<String, IntegerFrequency>> { (alternative, _) ->
+                averageRankings[alternative] ?: Double.NaN
+            }.thenBy { it.first })
             .flatMap { (alternative, frequency) ->
                 frequency.frequencyData().map {
                     AlternativeRankFrequencyData(
@@ -345,6 +391,22 @@ data class ModaSnapshot(
 
     companion object {
 
+        private fun overallGroups(alternatives: List<String>, overallValues: Map<String, Double>): TieGroups =
+            TieGroups.ofOverall(alternatives.map { overallValues[it] ?: Double.NaN })
+
+        private fun orderOf(
+            alternatives: List<String>,
+            overallValues: Map<String, Double>,
+            firstRankCounts: Map<String, Int>,
+            aggregation: AggregationMethod
+        ): List<String> = when (aggregation) {
+            AggregationMethod.WEIGHTED_VALUE -> overallGroups(alternatives, overallValues).groups
+                .flatMap { group -> group.map { alternatives[it] }.sorted() }
+            AggregationMethod.FIRST_RANK_COUNT -> alternatives.sortedWith(
+                compareByDescending<String> { firstRankCounts[it] ?: Int.MIN_VALUE }.thenBy { it }
+            )
+        }
+
         /**
          *  Takes a snapshot of [model] as it currently stands.
          *
@@ -352,8 +414,9 @@ data class ModaSnapshot(
          *  the weighted values a snapshot records are that model's, not every model's.
          *
          *  Where alternatives tie on whatever [aggregation] compares, the recommendation is the
-         *  first by name. Some alternative has to be named, and choosing by name means the same
-         *  study recommends the same one every time rather than depending on map ordering.
+         *  first by name, as in [recommendationOrder]. Some alternative has to be named, and choosing by
+         *  name means the same study recommends the same one every time rather than depending on map
+         *  ordering.
          *
          *  @param model the model to record. It is only read.
          *  @param rankTieMethod how to handle ties when ranking, defaulting to the model's own
@@ -391,7 +454,7 @@ data class ModaSnapshot(
                     allowUpperLimitAdjustment = metric.allowUpperLimitAdjustment,
                     realizedLowestScore = realized.minOrNull(),
                     realizedHighestScore = realized.maxOrNull(),
-                    hadTiedScores = warnings.any { it is ModaWarning.TiedScores && it.metric == metric.name },
+                    hadTiedScores = model.allAlternativesTiedOn(metric),
                     valueFunctionId = model.valueFunctionIdOf(metric),
                     unitsOfMeasure = metric.unitsOfMeasure,
                     description = metric.description
@@ -415,14 +478,7 @@ data class ModaSnapshot(
             val firstRankCounts = model.alternativeFirstRankCounts(false, rankTieMethod).toMap()
             val averageRankings = model.alternativeAverageRanking(false, rankTieMethod).toMap()
 
-            val primary = when (aggregation) {
-                AggregationMethod.WEIGHTED_VALUE -> alternatives.sortedWith(
-                    compareByDescending<String> { overallValues[it] ?: Double.NEGATIVE_INFINITY }.thenBy { it }
-                ).first()
-                AggregationMethod.FIRST_RANK_COUNT -> alternatives.sortedWith(
-                    compareByDescending<String> { firstRankCounts[it] ?: Int.MIN_VALUE }.thenBy { it }
-                ).first()
-            }
+            val primary = orderOf(alternatives, overallValues, firstRankCounts, aggregation).first()
 
             return ModaSnapshot(
                 name = model.name,

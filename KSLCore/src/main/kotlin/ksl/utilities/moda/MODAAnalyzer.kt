@@ -1,7 +1,6 @@
 package ksl.utilities.moda
 
 import ksl.utilities.Interval
-import ksl.utilities.distributions.fitting.PDFModeler
 import ksl.utilities.io.KSL
 import ksl.utilities.io.dbutil.Database
 import ksl.utilities.io.dbutil.DatabaseIfc
@@ -12,26 +11,32 @@ import ksl.utilities.collections.ObservationDataDb
 import ksl.utilities.statistic.*
 import java.io.PrintWriter
 import java.nio.file.Path
-import kotlin.math.ceil
-import kotlin.math.floor
 
 /**
  * @param responseName the name of the response or counter to be included in the analysis
  * @param direction the indication of the direction of value that provides the context for evaluation based on the
  * response value, with two cases: 1) bigger values are considered better or 2) smaller values are considered
  * better. The default is SmallerIsBetter.
- * @param weight thw swing weight associated with the response. The default is 1.0. The weights
- * are normalized to ultimately be between 0 and 1. A common equal weight will lead to equal weighting of the responses.
+ * @param weight the swing weight associated with the response. The default is 1.0. It must be finite and not
+ * negative (see [AdditiveMODAModel.weightProblem]); zero is allowed, and the weights of a study must have a positive
+ * total when its models are built. The weights are normalized to ultimately be between 0 and 1. A common equal weight
+ * will lead to equal weighting of the responses. To change a weight, use [MODAAnalyzer.changeWeights].
  * @param valueFunction the value function associated with the response. The default is a linear value function.
  * @param domain an interval that specifies the set of possible values for the response. The default is 0.0 to Double.Max_Value.
  * If the lower limit or upper limit of the domain is negative infinity, positive infinity, -Double.MAX_VALUE, or Double.MAX_VALUE then
- * the limits will be respecified based on available data.
+ * that limit is open, and the analyzer fills it from the data it scores (see [MODAAnalyzer.recommendDomainInterval]). A
+ * limit that is not open is kept, and the analyzer refuses a response with a value beyond it
+ * (see [MODAAnalyzer.domainProblems]).
  * @param unitsOfMeasure an optional description of the units of measure for the response
  * @param description an optional narrative explanation of the response
  */
 data class MODAAnalyzerData(
     val responseName: String,
     val direction: MetricIfc.Direction = MetricIfc.Direction.SmallerIsBetter,
+    @set:Deprecated(
+        "Change a weight with MODAAnalyzer.changeWeights. The setter remains so that compiled code using it still " +
+                "runs; an analyzer checks the weights it reads when it is built."
+    )
     var weight: Double = 1.0,
     val valueFunction: ValueFunctionIfc = LinearValueFunction(),
     val domain: Interval = Interval(0.0, Double.MAX_VALUE),
@@ -40,7 +45,8 @@ data class MODAAnalyzerData(
 ) {
     init {
         require(responseName.isNotBlank()) { "The response name must not be empty or blank" }
-        require(weight > 0.0) { "The supplied weight must be > 0.0" }
+        val problem = AdditiveMODAModel.weightProblem(weight)
+        require(problem == null) { "The weight of response $responseName is refused: $problem" }
     }
 }
 
@@ -89,16 +95,29 @@ class MODAAnalyzer(
             responseSet.add(responseDefinition.responseName)
         }
         responseNames = responseSet
+        // the weights as read now, each by the rule and their total positive
+        for (definition in responseDefinitions) {
+            val problem = AdditiveMODAModel.weightProblem(definition.weight)
+            require(problem == null) { "The weight of response ${definition.responseName} is refused: $problem" }
+        }
+        val weightsProblem = AdditiveMODAModel.weightsProblem(responseDefinitions.map { it.weight })
+        require(weightsProblem == null) { "The response weights are refused: $weightsProblem" }
         // filter the data to required alternatives, number of replications, and response names
-        val rd = filterWithinRepViewData(responseData)
+        val rd = filterWithinRepViewData(alternativeNames, responseNames, responseData)
         require(rd.isNotEmpty()) { "The filtered response data had no remaining records. Check KSL.log for more details." }
         myResponseData = rd
+        // every domain must be completed from, and hold, the data the analyzer will score
+        val problems = domainProblemsOf(responseDefinitions, rd)
+        require(problems.isEmpty()) {
+            "The domains of these responses cannot hold their data: " +
+                problems.entries.joinToString("; ") { (name, reason) -> "$name: $reason" }
+        }
         // set up the definition maps here
         val rMap = mutableMapOf<String, MetricIfc>()
         val mMap = mutableMapOf<MetricIfc, ValueFunctionIfc>()
         val wMap = mutableMapOf<MetricIfc, Double>()
         for (responseDefinition in responseDefinitions) {
-            val m = createMetric(responseDefinition, responseData)
+            val m = createMetric(responseDefinition, rd)
             rMap[responseDefinition.responseName] = m
             mMap[m] = responseDefinition.valueFunction
             wMap[m] = responseDefinition.weight
@@ -109,55 +128,17 @@ class MODAAnalyzer(
     }
 
     /**
-     *  Filters the within replication view data to only the required experiments, runs that have 2 or
-     *  more replications, and have the required responses.
-     */
-    private fun filterWithinRepViewData(responseData: List<WithinRepViewData>): List<WithinRepViewData> {
-        if (responseData.isEmpty()) {
-            KSL.logger.info { "MODAAnalyzer: the supplied list of within replication view data was empty." }
-            return emptyList()
-        }
-        // find the minimum number replications
-        val n = responseData.minOf { it.num_reps }
-        if (n <= 1) {
-            KSL.logger.info { "MODAAnalyzer: There was only 1 replication in the within replication view data" }
-            return emptyList()
-        }
-        // restrict analysis to those having the specified number of replications
-        val expData = responseData.filter {
-            (it.num_reps == n) && (it.exp_name in alternativeNames) && (it.stat_name in responseNames)
-        }
-        if (expData.isEmpty()) {
-            KSL.logger.info { "MODAAnalyzer: no within replication view records matched the experiment names and response names." }
-            return emptyList()
-        }
-        return expData
-    }
-
-    /**
      *  Creates the metrics needed for the MODA analysis. Ensures reasonable metric domains
-     *  that cannot be changed (rescaled) based on MODA processing
+     *  that cannot be changed (rescaled) based on MODA processing. The domain is the declared one with its open
+     *  limits filled from the data the analyzer scores; construction has already checked that it holds that data.
      */
     private fun createMetric(
         responseDefinition: MODAAnalyzerData,
-        responseData: List<WithinRepViewData>
+        scoredData: List<WithinRepViewData>
     ): Metric {
-        // check the supplied domain, if needed find recommended domain
-        var lowerLimit = responseDefinition.domain.lowerLimit
-        var upperLimit = responseDefinition.domain.upperLimit
         val responseName = responseDefinition.responseName
-        if (lowerLimit.isInfinite() || lowerLimit == -Double.MAX_VALUE || upperLimit.isInfinite() || upperLimit == Double.MAX_VALUE) {
-            // use data to get limits, then only adjust the ones that need adjustment
-            val data = responseData.filter { it.stat_name == responseName }.map { it.rep_value ?: Double.NaN }
-            val interval = recommendDomainInterval(data)
-            if (lowerLimit.isInfinite() || lowerLimit == -Double.MAX_VALUE) {
-                lowerLimit = interval.lowerLimit
-            }
-            if (upperLimit.isInfinite() || upperLimit == Double.MAX_VALUE) {
-                upperLimit = interval.upperLimit
-            }
-        }
-        val domain = Interval(lowerLimit, upperLimit)
+        val data = valuesOf(responseName, scoredData)
+        val domain = completeDomain(responseDefinition.domain, data)!!
         val metric = Metric(responseName, domain, allowLowerLimitAdjustment = false, allowUpperLimitAdjustment = false)
         metric.direction = responseDefinition.direction
         metric.description = responseDefinition.description
@@ -168,15 +149,22 @@ class MODAAnalyzer(
     /**
      *  Changes or assigns the weights for the additive model. The keys to
      *  the map are the names of the responses. The values to the map are the weights.
-     *  Each weight must be greater than 0.0
+     *  Each weight must be finite and not negative, and the weights must have a positive total
+     *  (see [AdditiveMODAModel.weightProblem] and [AdditiveMODAModel.weightsProblem]). Everything is checked
+     *  before any weight changes, so a refusal leaves the weights as they were.
      */
     fun changeWeights(newWeights: Map<String, Double>) {
         require(newWeights.keys.size == weights.size) { "The supplied number of weights does not match the required number of weights!" }
+        // every name and weight, and the total, are checked before any weight changes
         for ((rn, w) in newWeights) {
-            require(w > 0.0) { "The supplied weight $w for response $rn was not > 0.0" }
             require(responseNames.contains(rn)) { "The supplied response $rn is not a valid response name" }
-            val m = responseMetrics[rn]!!
-            weights[m] = w
+            val problem = AdditiveMODAModel.weightProblem(w)
+            require(problem == null) { "The weight of response $rn is refused: $problem" }
+        }
+        val totalProblem = AdditiveMODAModel.weightsProblem(newWeights.values)
+        require(totalProblem == null) { "The weights are refused: $totalProblem" }
+        for ((rn, w) in newWeights) {
+            weights[responseMetrics[rn]!!] = w
         }
     }
 
@@ -394,8 +382,8 @@ class MODAAnalyzer(
             for ((responseName, value) in responseMap) {
                 // look up the metric for the response
                 val m = responseMetrics[responseName]!!
-                // use the metric to create the score
-                val s = if (value.isNaN()) m.badScore() else Score(m, value)
+                // use the metric to create the score; a missing or non-finite value is the worst score
+                val s = if (!value.isFinite()) m.badScore() else Score(m, value)
                 scoreList.add(s)
             }
         }
@@ -731,7 +719,8 @@ class MODAAnalyzer(
 
         /**
          *  Provides recommended domain intervals for each response based on all observed simulated data
-         *  across all experiments.
+         *  across all experiments, by [recommendDomainInterval]. A response with no finite value is left out of the
+         *  returned map, so that a caller can report it by name.
          */
         fun recommendMetricDomainIntervals(
             responseNames: Set<String>,
@@ -739,8 +728,8 @@ class MODAAnalyzer(
         ): Map<String, Interval> {
             val map = mutableMapOf<String, Interval>()
             for (responseName in responseNames) {
-                val data = responseData.filter { it.stat_name == responseName }.map { it.rep_value ?: Double.NaN }
-                map[responseName] = recommendDomainInterval(data)
+                val data = valuesOf(responseName, responseData)
+                if (canRecommendDomainInterval(data)) map[responseName] = recommendDomainInterval(data)
             }
             return map
         }
@@ -749,30 +738,137 @@ class MODAAnalyzer(
          *  Determines a range (interval of values) that likely bound the supplied
          *  data. This function can be useful for providing a domain for metrics
          *  for a scaling process.
+         *
+         *  The rule is the one [MODAModel] uses to fit a metric's domain. Non-finite values are left out. When all
+         *  the values tie (their spread is at most [MODAModel.tiedScoreRelativeTolerance] times their largest
+         *  magnitude), the interval is centred on the common value with half-width [MODAModel.tiedScoreHalfWidth],
+         *  or that value's magnitude times the tolerance if larger. Otherwise it is the realized range widened at
+         *  each end by the smaller of 1/(n - 1) and [MODAModel.maximumDomainMarginFraction] of its spread, for n
+         *  finite values. The ends are not rounded, so the interval keeps the data's own scale.
+         *
+         *  @throws IllegalArgumentException if the data has no finite value; see [canRecommendDomainInterval]
          */
         fun recommendDomainInterval(data: DoubleArray): Interval {
-            val statWork = Statistic()
-            statWork.collect(data)
-            val tmp = if (statWork.count > 2) {
-                val interval = PDFModeler.rangeEstimate(statWork.min, statWork.max, statWork.count.toInt())
-                // round to integers
-                Interval(floor(interval.lowerLimit), ceil(interval.upperLimit))
-            } else {
-                // this may not be a very good interval but with 1 or 2 data points what else can be done/
-                // take the floor and ceil in case min = max
-                Interval(floor(statWork.min), ceil(statWork.max))
-            }
-            // round to nearest integers
-            return Interval(floor(tmp.lowerLimit), ceil(tmp.upperLimit))
+            val recommendation = recommendDomain(data)
+            require(recommendation != null) { "A domain cannot be recommended from data with no finite value" }
+            return recommendation.interval
         }
 
         /**
          *  Determines a range (interval of values) that likely bound the supplied
-         *  data. This function can be useful for providing a domain for metrics
-         *  for a scaling process.
+         *  data, as the [DoubleArray] overload does.
+         *
+         *  @throws IllegalArgumentException if the data has no finite value; see [canRecommendDomainInterval]
          */
         fun recommendDomainInterval(data: Collection<Double>): Interval {
             return recommendDomainInterval(data.toDoubleArray())
+        }
+
+        /** Whether [recommendDomainInterval] can recommend a domain from [data]: true when it has a finite value. */
+        fun canRecommendDomainInterval(data: DoubleArray): Boolean = data.any { it.isFinite() }
+
+        /** Whether [recommendDomainInterval] can recommend a domain from [data]: true when it has a finite value. */
+        fun canRecommendDomainInterval(data: Collection<Double>): Boolean = data.any { it.isFinite() }
+
+        /**
+         *  Whether [declared], with its open limits (infinite, or plus or minus [Double.MAX_VALUE]) filled from
+         *  [data] by [recommendDomainInterval], holds every finite value of [data], as the analyzer requires of
+         *  each response. Gives the reason in words when it does not: the data has no finite value to fill an open
+         *  limit from, or a value lies beyond a declared limit, naming the first such value and the limit. Gives
+         *  null when the domain can be completed and holds every finite value.
+         */
+        fun domainProblem(declared: Interval, data: Collection<Double>): String? {
+            val lowerOpen = isOpenLimit(declared.lowerLimit)
+            val upperOpen = isOpenLimit(declared.upperLimit)
+            if ((lowerOpen || upperOpen) && !canRecommendDomainInterval(data)) {
+                return "the data has no finite value to fill the domain's open limit from"
+            }
+            for (v in data) {
+                if (!v.isFinite()) continue
+                if (!lowerOpen && v < declared.lowerLimit) {
+                    return "the value $v is below the declared lower limit ${declared.lowerLimit}; declare the response's domain to hold its data"
+                }
+                if (!upperOpen && v > declared.upperLimit) {
+                    return "the value $v is above the declared upper limit ${declared.upperLimit}; declare the response's domain to hold its data"
+                }
+            }
+            return null
+        }
+
+        /**
+         *  The responses of [responseDefinitions] that the analyzer built from these arguments would refuse, each
+         *  with its reason from [domainProblem], judged on the data the analyzer would score: [responseData]
+         *  restricted to [alternativeNames], the defined responses, and the smallest replication count among the
+         *  data. Empty when the analyzer can be built.
+         */
+        fun domainProblems(
+            alternativeNames: Set<String>,
+            responseDefinitions: Set<MODAAnalyzerData>,
+            responseData: List<WithinRepViewData>
+        ): Map<String, String> {
+            val names = responseDefinitions.map { it.responseName }.toSet()
+            return domainProblemsOf(responseDefinitions, filterWithinRepViewData(alternativeNames, names, responseData))
+        }
+
+        private fun domainProblemsOf(
+            responseDefinitions: Set<MODAAnalyzerData>,
+            scoredData: List<WithinRepViewData>
+        ): Map<String, String> {
+            val problems = linkedMapOf<String, String>()
+            for (definition in responseDefinitions) {
+                val problem = domainProblem(definition.domain, valuesOf(definition.responseName, scoredData))
+                if (problem != null) problems[definition.responseName] = problem
+            }
+            return problems
+        }
+
+        private fun isOpenLimit(limit: Double): Boolean =
+            limit.isInfinite() || limit == Double.MAX_VALUE || limit == -Double.MAX_VALUE
+
+        /** [declared] with its open limits filled from [data], or null when [domainProblem] gives a reason. */
+        private fun completeDomain(declared: Interval, data: List<Double>): Interval? {
+            if (domainProblem(declared, data) != null) return null
+            val lowerOpen = isOpenLimit(declared.lowerLimit)
+            val upperOpen = isOpenLimit(declared.upperLimit)
+            if (!lowerOpen && !upperOpen) return declared.instance()
+            val recommended = recommendDomainInterval(data)
+            val lower = if (lowerOpen) recommended.lowerLimit else declared.lowerLimit
+            val upper = if (upperOpen) recommended.upperLimit else declared.upperLimit
+            return Interval(lower, upper)
+        }
+
+        private fun valuesOf(responseName: String, data: List<WithinRepViewData>): List<Double> =
+            data.filter { it.stat_name == responseName }.map { it.rep_value ?: Double.NaN }
+
+        /**
+         *  Filters the within replication view data to only the required experiments and responses, and among
+         *  them to the runs having the fewest replications, which must be 2 or more. Records of other
+         *  experiments or responses do not affect the result. An experiment run for more replications than the
+         *  fewest is left out.
+         */
+        private fun filterWithinRepViewData(
+            alternativeNames: Set<String>,
+            responseNames: Set<String>,
+            responseData: List<WithinRepViewData>
+        ): List<WithinRepViewData> {
+            if (responseData.isEmpty()) {
+                KSL.logger.info { "MODAAnalyzer: the supplied list of within replication view data was empty." }
+                return emptyList()
+            }
+            // the study's own records: its experiments and responses, whatever else was supplied
+            val studyData = responseData.filter { (it.exp_name in alternativeNames) && (it.stat_name in responseNames) }
+            if (studyData.isEmpty()) {
+                KSL.logger.info { "MODAAnalyzer: no within replication view records matched the experiment names and response names." }
+                return emptyList()
+            }
+            // find the minimum number replications among the study's records
+            val n = studyData.minOf { it.num_reps }
+            if (n <= 1) {
+                KSL.logger.info { "MODAAnalyzer: There was only 1 replication in the within replication view data" }
+                return emptyList()
+            }
+            // restrict analysis to those having the specified number of replications
+            return studyData.filter { it.num_reps == n }
         }
     }
 
