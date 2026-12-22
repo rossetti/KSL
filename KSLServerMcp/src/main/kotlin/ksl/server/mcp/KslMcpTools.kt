@@ -2379,11 +2379,11 @@ class KslMcpTools(
         return result(summary, structured)
     }
 
-    // External KSL databases opened via db_open_external: resultId -> the directory holding the
-    // database, so a foreign database (one the server did not produce) is analyzed by the same db_* tools.
-    private val externalDbDirs = ConcurrentHashMap<String, java.nio.file.Path>()
+    // External KSL databases opened via db_open_external: resultId -> the database's own path (a file,
+    // or a Derby directory), so a foreign database (one the server did not produce) is analyzed by the
+    // same db_* tools.
+    private val externalDbs = ConcurrentHashMap<String, java.nio.file.Path>()
 
-    /** The database directory for [resultId]: a registered external database, else the result's own output dir. */
     /**
      * The requested report formats, or an error naming a value that is not one.
      *
@@ -2410,8 +2410,10 @@ class KslMcpTools(
         return parsed.ifEmpty { setOf(ksl.app.config.ReportFormat.HTML) } to null
     }
 
-    private fun dbDirFor(resultId: String): java.nio.file.Path =
-        externalDbDirs[resultId] ?: artifactStore.outputDirFor(resultId)
+    /** Where the db_* tools find [resultId]'s database: a registered external database's own path, else the
+     *  result's output directory, which is searched for its database. */
+    private fun dbLocationFor(resultId: String): java.nio.file.Path =
+        externalDbs[resultId] ?: artifactStore.outputDirFor(resultId)
 
     /**
      * The "this result has no database" answer, distinguishing it from "there is no such result".
@@ -2429,7 +2431,7 @@ class KslMcpTools(
     private fun dbUnavailable(resultId: String, extra: JsonObject = JsonObject(emptyMap())): CallToolResult {
         // Looked up rather than listed: the listing is the current workspace's, and a result from an earlier one is
         // still known.
-        val known = externalDbDirs.containsKey(resultId) || resultStore.get(resultId) != null
+        val known = externalDbs.containsKey(resultId) || resultStore.get(resultId) != null
         val message = if (known) {
             ksl.service.capability.dbanalysis.NO_DATABASE_MESSAGE
         } else {
@@ -2447,11 +2449,13 @@ class KslMcpTools(
     }
 
     /**
-     * `db_open_external` — open a pre-existing KSL database the server did not produce (a SQLite
-     * `.db` file, or an embedded Derby directory) so the db_* tools can analyze it. Opening runs
-     * KSLDatabase's schema check, so a non-KSL file fails fast with a clear error. Returns a
-     * `resultId` (keyed by the path) plus the database's experiments; pass that resultId to
-     * db_status / db_experiments / db_summary / db_compare / db_view like any other result.
+     * `db_open_external` — open a pre-existing KSL database the server did not produce (a SQLite or
+     * H2 file, or an embedded Derby directory, given as the path itself; or a directory holding a
+     * SQLite or H2 file) so the db_* tools can analyze it. Opening runs KSLDatabase's schema check,
+     * so a non-KSL file fails fast with a clear error. Returns a `resultId` (keyed by the database's
+     * path) plus the database's experiments; pass that resultId to db_status / db_experiments /
+     * db_summary / db_compare / db_view like any other result. The database's own path is recorded,
+     * so every later call opens that database rather than searching a directory again.
      */
     fun dbOpenExternal(arguments: JsonObject?): CallToolResult {
         val pathStr = arguments.string("path") ?: return error("missing required argument 'path'")
@@ -2461,33 +2465,29 @@ class KslMcpTools(
             return error("invalid path '$pathStr': ${e.message}")
         }
         if (!java.nio.file.Files.exists(path)) return error("no database found at '$pathStr'")
-        // A Derby database is a directory; a SQLite database is a file located within its directory.
-        val dir = if (java.nio.file.Files.isDirectory(path)) path else path.parent
-            ?: return error("cannot resolve a directory for '$pathStr'")
-        if (!java.nio.file.Files.isDirectory(path)) {
-            val located = resultDb.locate(dir)
-            if (located != null && located.toAbsolutePath().normalize() != path) {
-                return error(
-                    "the directory of '$pathStr' holds a different database ('${located.fileName}'); " +
-                        "pass that database's directory, or isolate the file",
-                )
-            }
-        }
+        val database = resultDb.databaseAt(path)?.toAbsolutePath()?.normalize()
+            ?: return error(
+                "no KSL database found at '$pathStr'; pass a SQLite or H2 database file, a Derby database " +
+                    "directory, or a directory holding a SQLite or H2 file",
+            )
         // Opening validates the schema (KSLDatabase.init throws for a non-ksl_db file).
         val experiments = try {
-            resultDb.experiments(dir)
+            resultDb.experiments(database)
+        } catch (e: IllegalStateException) {
+            // an H2 file another program holds open, or a file the engine cannot open as it stands
+            return error("'$pathStr' could not be opened: ${e.message}")
         } catch (e: Exception) {
             return error("'$pathStr' is not a readable KSL database: ${e.message}")
         } ?: return error("no KSL database found at '$pathStr'")
-        val resultId = "external-" + ksl.service.store.ResultStore.sha256(path.toString()).take(16)
-        externalDbDirs[resultId] = dir
+        val resultId = "external-" + ksl.service.store.ResultStore.sha256(database.toString()).take(16)
+        externalDbs[resultId] = database
         val element = json.encodeToJsonElement(
             kotlinx.serialization.builtins.ListSerializer(ksl.service.capability.dbanalysis.ExperimentInfoDto.serializer()),
             experiments,
         )
         val structured = buildJsonObject {
             put("resultId", resultId)
-            put("path", path.toString())
+            put("path", database.toString())
             put("experiments", element)
         }
         val summary = buildString {
@@ -2501,7 +2501,7 @@ class KslMcpTools(
     /** `db_status` — whether a result has an analyzable KSL database, with guidance when not. */
     fun dbStatus(arguments: JsonObject?): CallToolResult {
         val resultId = arguments.string("resultId") ?: return error("missing required argument 'resultId'")
-        val status = resultDb.status(dbDirFor(resultId))
+        val status = resultDb.status(dbLocationFor(resultId))
         val structured = buildJsonObject {
             put("present", status.present)
             put("experimentCount", status.experimentCount)
@@ -2513,7 +2513,7 @@ class KslMcpTools(
     /** `db_experiments` — the experiments recorded in a result's database. */
     fun dbExperiments(arguments: JsonObject?): CallToolResult {
         val resultId = arguments.string("resultId") ?: return error("missing required argument 'resultId'")
-        val experiments = resultDb.experiments(dbDirFor(resultId))
+        val experiments = resultDb.experiments(dbLocationFor(resultId))
             ?: return dbUnavailable(resultId)
         val element = json.encodeToJsonElement(
             kotlinx.serialization.builtins.ListSerializer(ksl.service.capability.dbanalysis.ExperimentInfoDto.serializer()),
@@ -2528,7 +2528,7 @@ class KslMcpTools(
     fun dbSummary(arguments: JsonObject?): CallToolResult {
         val resultId = arguments.string("resultId") ?: return error("missing required argument 'resultId'")
         val experiment = arguments.string("experimentName") ?: return error("missing required argument 'experimentName'")
-        val dbOutcome = resultDb.summary(dbDirFor(resultId), experiment)
+        val dbOutcome = resultDb.summary(dbLocationFor(resultId), experiment)
         // With no database, project the retained batch item's across-replication statistics.
         val outcome = if (dbOutcome is ksl.service.capability.dbanalysis.DbQueryResult.NoDatabase) {
             inMemorySummary(resultId, experiment) ?: dbOutcome
@@ -2549,7 +2549,7 @@ class KslMcpTools(
         val level = arguments?.get("level")?.jsonPrimitive?.doubleOrNull ?: 0.95
         return dbJsonResult(
             resultDb.compare(
-                dbDirFor(resultId), response, experiments, delta, level,
+                dbLocationFor(resultId), response, experiments, delta, level,
                 // With no database (a headless batch), analyze the retained per-replication
                 // observations instead — same analyzer, same JSON, transparent to the caller.
                 fallbackSource = { inMemoryComparisonSource(resultId) },
@@ -2587,7 +2587,7 @@ class KslMcpTools(
     /** `db_views` — the statistical DataFrame views available for a result's database. */
     fun dbViews(arguments: JsonObject?): CallToolResult {
         val resultId = arguments.string("resultId") ?: return error("missing required argument 'resultId'")
-        val names = resultDb.viewNames(dbDirFor(resultId))
+        val names = resultDb.viewNames(dbLocationFor(resultId))
             ?: return dbUnavailable(resultId)
         val structured = buildJsonObject { putJsonArray("views") { names.forEach { add(it) } } }
         return result("${names.size} view(s): ${names.joinToString(", ")}", structured)
@@ -2599,7 +2599,7 @@ class KslMcpTools(
         val view = arguments.string("view") ?: return error("missing required argument 'view'")
         val experiment = arguments.string("experiment")
         val limit = arguments.string("limit")?.toIntOrNull() ?: ksl.service.capability.dbanalysis.DEFAULT_VIEW_ROW_LIMIT
-        return dbJsonResult(resultDb.viewJson(dbDirFor(resultId), view, experiment, limit), "view", resultId)
+        return dbJsonResult(resultDb.viewJson(dbLocationFor(resultId), view, experiment, limit), "view", resultId)
     }
 
     /** `db_compare_report` — render a comparison (MCB) report (with plots) as an artifact. */
@@ -2627,7 +2627,7 @@ class KslMcpTools(
             )
         }
         val outcome = resultDb.renderComparisonReport(
-            dbDirFor(resultId), artifactStore.dirFor(resultId),
+            dbLocationFor(resultId), artifactStore.dirFor(resultId),
             response, experiments, delta, level, formats, direction,
         )
         return dbReportResult(outcome, resultId)
@@ -2640,7 +2640,7 @@ class KslMcpTools(
         val format = ksl.service.capability.dbanalysis.DbExportFormat.entries
             .firstOrNull { it.name.equals(formatName, ignoreCase = true) }
             ?: return error("format must be CSV or EXCEL")
-        val outcome = resultDb.exportDatabase(dbDirFor(resultId), artifactStore.dirFor(resultId), format)
+        val outcome = resultDb.exportDatabase(dbLocationFor(resultId), artifactStore.dirFor(resultId), format)
         return dbReportResult(outcome, resultId)
     }
 
@@ -2654,7 +2654,7 @@ class KslMcpTools(
         if (formatError != null) return formatError
         formats!!
         val outcome = resultDb.renderExperimentSummaryReport(
-            dbDirFor(resultId), artifactStore.dirFor(resultId),
+            dbLocationFor(resultId), artifactStore.dirFor(resultId),
             experiment, level, showPlots, formats,
         )
         return dbReportResult(outcome, resultId)
@@ -2677,7 +2677,7 @@ class KslMcpTools(
         val coded = arguments.string("coded")?.toBooleanStrictOrNull() ?: true
         val level = arguments?.get("level")?.jsonPrimitive?.doubleOrNull ?: 0.95
         val outcome = resultDb.renderExperimentRegressionReport(
-            dbDirFor(resultId), artifactStore.dirFor(resultId),
+            dbLocationFor(resultId), artifactStore.dirFor(resultId),
             responseName, effects, interactions, coded, intercept = true, level,
         )
         return dbReportResult(outcome, resultId)

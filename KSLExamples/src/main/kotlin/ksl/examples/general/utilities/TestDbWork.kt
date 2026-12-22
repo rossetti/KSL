@@ -1,16 +1,14 @@
 package ksl.examples.general.utilities
 
-import ksl.utilities.io.dbutil.Database
-import ksl.utilities.io.dbutil.DerbyDb
+import ksl.utilities.io.dbutil.H2Db
 
 class TestDbWork {
 }
 
 fun main(){
-    val ds = DerbyDb.createDataSource("TestSPDb", create = true)
-    val db = Database(ds, "TestSPDb")
+    val db = H2Db.createDatabase("TestSPDb")
 
-    val list = db.tableNames("SQLJ")
+    val list = db.tableNames("PUBLIC")
     println(list.toString())
 
     println(db)

@@ -75,6 +75,59 @@ class KSLDatabase @JvmOverloads constructor(private val db: Database, clearDataO
     }
 
     /**
+     *  The URL of the database that holds the results.
+     */
+    val dbURL: String?
+        get() = db.dbURL
+
+    /**
+     *  True once the database has been closed; a closed database refuses new connections.
+     */
+    val isClosed: Boolean
+        get() = db.isClosed
+
+    /**
+     *  True when the database lives in memory; see `createInMemoryKSLDatabase`.
+     */
+    val isInMemory: Boolean
+        get() = db.isInMemory
+
+    /**
+     *  Whether the database is read-only now; see `Database.isReadOnly`.
+     */
+    val isReadOnly: Boolean
+        get() = db.isReadOnly
+
+    /**
+     *  True when [saveToFile] can save the database: an H2 database, in memory or on file.
+     */
+    val canSaveToFile: Boolean
+        get() = db.canSaveToFile
+
+    /**
+     *  Saves the results database to a new H2 file, which opens with `openH2KSLDatabase`.
+     *  See `Database.saveToFile`.
+     *
+     *  @param path the path of the file to write, with or without the `.mv.db` suffix; a relative path is
+     *  resolved against `KSL.dbDir`
+     *  @param replace if true, an existing H2 database at the path is replaced; otherwise it is refused
+     *  @return the path of the `.mv.db` file written
+     *  @throws IllegalArgumentException if the database cannot be saved; see [canSaveToFile]
+     */
+    @JvmOverloads
+    fun saveToFile(path: Path, replace: Boolean = false): Path = db.saveToFile(path, replace)
+
+    /**
+     *  Saves the results database to a new H2 file named [dbName] in `KSL.dbDir`; see the `Path` form.
+     *
+     *  @param dbName the name of the database, with or without the `.mv.db` suffix
+     *  @param replace if true, an existing H2 database with the name is replaced; otherwise it is refused
+     *  @return the path of the `.mv.db` file written
+     */
+    @JvmOverloads
+    fun saveToFile(dbName: String, replace: Boolean = false): Path = db.saveToFile(dbName, replace)
+
+    /**
      * Clears all data from user defined tables
      */
     fun clearAllData() {
@@ -1667,24 +1720,6 @@ class KSLDatabase @JvmOverloads constructor(private val db: Database, clearDataO
             return database
         }
 
-//        /** This method creates the database on disk and configures it to hold KSL simulation data.
-//         *
-//         * @param dbName the name of the database
-//         * @param dbDirectory the directory containing the database. By default, KSL.dbDir.
-//         * @return an empty embedded SQLite database configured to hold KSL simulation results
-//         */
-//        fun createDuckDbKSLDatabase(dbName: String, dbDirectory: Path = dbDir): Database {
-//            DatabaseIfc.logger.info { "Create DuckDb Database for KSLDatabase: $dbName at path $dbDirectory" }
-//            val database = DuckDb.createDatabase(dbName, dbDirectory)
-//            val executed = database.executeScript(dbScriptsDir.resolve("KSL_DuckDb.sql"))
-//            database.defaultSchemaName = SCHEMA_NAME
-//            if (!executed) {
-//                DatabaseIfc.logger.error { "Unable to execute KSL_DuckDb.sql creation script" }
-//                throw DataAccessException("The execution script KSL_DuckDb.sql did not fully execute")
-//            }
-//            return database
-//        }
-
         /** This method creates the database on disk and configures it to hold KSL simulation data.
          *
          * @param dbName the name of the database
@@ -1705,6 +1740,11 @@ class KSLDatabase @JvmOverloads constructor(private val db: Database, clearDataO
          * @param dbDirectory the directory containing the database. By default, KSL.dbDir.
          * @return an empty embedded Derby database configured to hold KSL simulation results
          */
+        @Deprecated(
+            "Derby is retired and will be removed in the next release; use createH2KSLDatabase",
+            ReplaceWith("createH2KSLDatabase(dbName, dbDirectory)")
+        )
+        @Suppress("DEPRECATION")
         @JvmStatic
         @JvmOverloads
         fun createEmbeddedDerbyKSLDatabase(dbName: String, dbDirectory: Path = dbDir): Database {
@@ -1713,6 +1753,131 @@ class KSLDatabase @JvmOverloads constructor(private val db: Database, clearDataO
             executeKSLDbCreationScriptOnDatabase(derbyDatabase)
             derbyDatabase.defaultSchemaName = SCHEMA_NAME
             return derbyDatabase
+        }
+
+        /** Creates a new H2 file database `dbDirectory/dbName.mv.db` holding the KSL schema, in schema
+         * `KSL_DB`, replacing one that exists.
+         *
+         * @param dbName the name of the database, with or without the `.mv.db` suffix
+         * @param dbDirectory the directory to hold the database. By default, KSL.dbDir.
+         * @return an empty H2 database configured to hold KSL simulation results
+         */
+        @JvmStatic
+        @JvmOverloads
+        fun createH2KSLDatabase(dbName: String, dbDirectory: Path = dbDir): KSLDatabase {
+            DatabaseIfc.logger.debug { "Create H2 Database for KSLDatabase: $dbName at path $dbDirectory" }
+            val db = H2Db.createDatabase(dbName, dbDirectory)
+            return configureNewH2(db)
+        }
+
+        /** Creates a new H2 database in memory holding the KSL schema. It lives until its `close()`, or until
+         * the JVM ends, and its data go with it; `saveToFile` keeps them in an H2 file. Two in-memory databases
+         * never share tables, whatever their labels.
+         *
+         * @param label the label of the database
+         * @return an empty in-memory database configured to hold KSL simulation results
+         */
+        @JvmStatic
+        @JvmOverloads
+        fun createInMemoryKSLDatabase(label: String = "ksl"): KSLDatabase {
+            DatabaseIfc.logger.debug { "Create in-memory H2 Database for KSLDatabase: $label" }
+            return configureNewH2(H2Db.createInMemoryDatabase(label))
+        }
+
+        private fun configureNewH2(db: H2Db): KSLDatabase {
+            try {
+                executeSchemaResource(db, "KSL_Db.sql")
+                db.defaultSchemaName = SCHEMA_NAME
+                return KSLDatabase(db)
+            } catch (e: RuntimeException) {
+                db.close()
+                throw e
+            }
+        }
+
+        /** Opens an existing H2 file database holding KSL results, for reading and writing, in schema `KSL_DB`.
+         *
+         * @param path the path to the database, with or without the `.mv.db` suffix
+         * @return the results database
+         * @throws IllegalStateException if the file is not an H2 database, or does not hold the KSL schema,
+         * naming the tables that are missing; see [hasKSLSchema]
+         */
+        @JvmStatic
+        fun openH2KSLDatabase(path: Path): KSLDatabase = wrapOpenedH2(H2Db.openDatabase(path))
+
+        /** Opens an existing H2 file database holding KSL results, read-only, in schema `KSL_DB`. H2 holds the
+         * read-only setting only when no other connection in this JVM has the file open.
+         *
+         * @param path the path to the database, with or without the `.mv.db` suffix
+         * @return the results database
+         * @throws IllegalStateException if the file is not an H2 database, or does not hold the KSL schema,
+         * naming the tables that are missing; see [hasKSLSchema]
+         */
+        @JvmStatic
+        fun openH2KSLDatabaseReadOnly(path: Path): KSLDatabase = wrapOpenedH2(H2Db.openDatabaseReadOnly(path))
+
+        private fun wrapOpenedH2(db: H2Db): KSLDatabase {
+            // the file is released whenever it cannot be wrapped
+            try {
+                db.defaultSchemaName = SCHEMA_NAME
+                val missing = missingKSLTables(db)
+                check(missing.isEmpty()) {
+                    "The H2 database ${db.label} does not hold the KSL schema; missing tables: ${missing.joinToString()}"
+                }
+                return KSLDatabase(db)
+            } catch (e: Exception) {
+                db.close()
+                throw e
+            }
+        }
+
+        /** The KSL tables that the database does not hold in its default schema, so that it cannot be wrapped as
+         * a [KSLDatabase]; empty when it can. A database made by an earlier release qualifies.
+         *
+         * @param db the database, with its default schema set to where the KSL tables would be
+         */
+        @JvmStatic
+        fun missingKSLTables(db: Database): List<String> {
+            val present = db.tableNames(db.defaultSchemaName).map { it.lowercase() }.toSet()
+            return TableNames.filter { it.lowercase() !in present }
+        }
+
+        /** True when the database holds the KSL tables in its default schema, so that it can be wrapped as a
+         * [KSLDatabase]; see [missingKSLTables].
+         *
+         * @param db the database, with its default schema set to where the KSL tables would be
+         */
+        @JvmStatic
+        fun hasKSLSchema(db: Database): Boolean = missingKSLTables(db).isEmpty()
+
+        /** True when [dropKSLSchema] can remove the KSL schema from the database: an H2 or Derby database that
+         * holds a `KSL_DB` schema with the KSL tables.
+         *
+         * @param db the database
+         */
+        @JvmStatic
+        @Suppress("DEPRECATION")
+        fun canDropKSLSchema(db: Database): Boolean {
+            val engine = db is H2Db || db.dataSource is org.apache.derby.jdbc.EmbeddedDataSource
+            if (!engine || db.isClosed || !db.containsSchema(SCHEMA_NAME)) return false
+            val present = db.tableNames(SCHEMA_NAME).map { it.lowercase() }.toSet()
+            return TableNames.all { it.lowercase() in present }
+        }
+
+        /** Removes the KSL schema, its views and its tables, from an H2 or Derby database, by running the
+         * resource script `KSL_DbDropScript.sql`. (PostgreSQL drops its schema with `DROP SCHEMA ... CASCADE`;
+         * SQLite has no schema to drop.)
+         *
+         * @param db the database
+         * @throws IllegalArgumentException if the database is not an H2 or Derby database holding the KSL schema;
+         * see [canDropKSLSchema]
+         */
+        @JvmStatic
+        fun dropKSLSchema(db: Database) {
+            require(canDropKSLSchema(db)) {
+                "The database ${db.label} is not an H2 or Derby database holding the $SCHEMA_NAME schema"
+            }
+            executeSchemaResource(db, "KSL_DbDropScript.sql")
         }
 
         /** Executes the KSL database creation script on the database if the database does not already

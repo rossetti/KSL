@@ -39,7 +39,9 @@ fun main() {
 
     // demonstrate capturing data to a database with an observer
     val kslDatabaseObserver = KSLDatabaseObserver(model)
-    val derby = KSLDatabaseObserver.createDerbyKSLDatabaseObserver(model)
+    // the same results also go to an H2 database file and to an in-memory database
+    val h2 = KSLDatabaseObserver.createH2KSLDatabaseObserver(model)
+    val inMemory = KSLDatabaseObserver.createInMemoryKSLDatabaseObserver(model)
 
     // simulate the model
     model.simulate()
@@ -77,7 +79,11 @@ fun main() {
     println("Exporting database to Excel")
     println(kslDatabaseObserver.db.outputDirectory)
     kslDatabaseObserver.db.exportToExcel()
-    derby.db.exportToExcel()
+    h2.db.exportToExcel()
+
+    // the in-memory database holds the same results until it is closed
+    println(inMemory.db.acrossReplicationViewStatistics)
+    inMemory.db.close()
 
     val mcb = expDataCollector.multipleComparisonAnalyzerFor(
         listOf("Two Workers", "Three Workers"), palletWorkCenter.totalProcessingTime.name)

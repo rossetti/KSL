@@ -31,6 +31,8 @@ import ksl.app.results.comparison.ComparisonReportRenderer
 import ksl.app.comparison.ExperimentRow
 import ksl.app.comparison.KSLDatabaseComparisonSource
 import ksl.app.comparison.ResponseRow
+import ksl.app.results.EmbeddedDbFiles
+import ksl.utilities.io.dbutil.Database
 import ksl.utilities.io.dbutil.DerbyDb
 import ksl.utilities.io.dbutil.KSLDatabase
 import ksl.utilities.io.dbutil.SQLiteDb
@@ -94,8 +96,8 @@ class DbHandle internal constructor(
  *
  * Unlike the run and fit capabilities, this one is **not** a submit-and-stream
  * job: it is *open-then-query*, so it sits beside the generic job spine rather
- * than on it. It opens a `KSLDatabase` (SQLite file or embedded Derby
- * directory) **read-only**, exposes its experiments / responses / per-replication
+ * than on it. It opens a `KSLDatabase` (a SQLite or H2 file, or an embedded Derby
+ * directory) **read-only** where the engine allows it, exposes its experiments / responses / per-replication
  * observations through the existing [ComparisonDataSourceIfc] seam, and never
  * mutates the database.
  *
@@ -108,15 +110,43 @@ class DatabaseAnalysisService : AutoCloseable {
     private val handles = ConcurrentHashMap<String, DbHandle>()
 
     /**
-     * Opens an embedded database at [path] read-only: a SQLite `.db` file, or an
-     * embedded Derby directory (detected by a `service.properties` entry).
+     * Opens the embedded KSL results database at [path], recognized by its content: a SQLite file and an H2 file
+     * open read-only, and an embedded Derby directory (which has no read-only open) opens in the `KSL_DB` schema
+     * KSL creates there. An H2 file still open in another program is refused as in use.
+     *
+     * @throws IllegalArgumentException when nothing is at [path] or it is not a database this service can open
+     * @throws IllegalStateException when an H2 file is in use elsewhere
      */
     fun open(path: Path): DbHandle {
         require(Files.exists(path)) { "No database found at $path" }
-        val derby = Files.isDirectory(path) && Files.exists(path.resolve("service.properties"))
-        val database =
-            if (derby) KSLDatabase(DerbyDb.openDatabase(path)) else KSLDatabase(SQLiteDb.openDatabase(path))
-        return attach(database, path.fileName.toString())
+        val database = when (EmbeddedDbFiles.kindOf(path)) {
+            EmbeddedDbFiles.Kind.SQLITE -> wrap(SQLiteDb.openDatabaseReadOnly(path))
+            EmbeddedDbFiles.Kind.H2 -> KSLDatabase.openH2KSLDatabaseReadOnly(path.toAbsolutePath())
+            EmbeddedDbFiles.Kind.DERBY -> openDerby(path)
+            EmbeddedDbFiles.Kind.NONE ->
+                throw IllegalArgumentException("$path is not a SQLite or H2 database file or a Derby database directory")
+        }
+        return try {
+            attach(database, path.fileName.toString())
+        } catch (e: Exception) {
+            database.close()
+            throw e
+        }
+    }
+
+    @Suppress("DEPRECATION") // Derby keeps working while it is deprecated
+    private fun openDerby(path: Path): KSLDatabase {
+        val db = DerbyDb.openDatabase(path)
+        db.defaultSchemaName = KSLDatabase.SCHEMA_NAME
+        return wrap(db)
+    }
+
+    /** The database as a [KSLDatabase], closed again when it does not hold the KSL schema. */
+    private fun wrap(db: Database): KSLDatabase = try {
+        KSLDatabase(db)
+    } catch (e: Exception) {
+        db.close()
+        throw e
     }
 
     /**

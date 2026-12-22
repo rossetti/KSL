@@ -27,6 +27,7 @@ import ksl.app.dist.config.FitSpec
 import ksl.app.dist.config.NamedFitConfiguration
 import ksl.utilities.random.rvariable.RVType
 import ksl.utilities.random.rvariable.parameters.RVData
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -323,5 +324,46 @@ class FitConfigurationValidatorTest {
         assertEquals(1, result.errors.size)
         assertEquals("fit.estimator.unknown", result.errors[0].code)
         assertTrue(result.errors[0].path.contains("bad"))
+    }
+
+    private fun databaseSpec(type: ksl.app.dist.config.DbType, location: String) = FitSpec.Single(
+        FitConfiguration(
+            dataSource = DataSourceReference.Database(
+                connection = ksl.app.dist.config.DatabaseConnectionRef(dbType = type, location = location),
+                source = ksl.app.dist.config.DbSource.Table("t")
+            ),
+            estimatorIds = setOf("normal-mle")
+        )
+    )
+
+    @Test
+    @DisplayName("An H2 database source is valid and draws no warning")
+    fun h2DatabaseSourcePasses() {
+        val result = FitConfigurationValidator.validate(databaseSpec(ksl.app.dist.config.DbType.H2, "/tmp/x.mv.db"))
+        assertTrue(result.isValid)
+        assertTrue(result.warnings.isEmpty())
+    }
+
+    @Test
+    @DisplayName("A Derby database source is valid but warned about as deprecated, naming H2")
+    fun derbyDatabaseSourceIsWarned() {
+        val result = FitConfigurationValidator.validate(databaseSpec(ksl.app.dist.config.DbType.DERBY, "/tmp/derbyDir"))
+        assertTrue(result.isValid)
+        assertEquals(1, result.warnings.size)
+        val warning = result.warnings[0]
+        assertEquals("fit.database.deprecatedType", warning.code)
+        assertEquals("config.dataSource.connection.dbType", warning.path)
+        assertTrue(warning.message.contains("H2"))
+    }
+
+    @Test
+    @DisplayName("A batch carries each entry's warnings")
+    fun batchCarriesWarnings() {
+        val derby = databaseSpec(ksl.app.dist.config.DbType.DERBY, "/tmp/derbyDir").config
+        val spec = FitSpec.Batch(listOf(named("a", derby), named("b", derby)))
+        val result = FitConfigurationValidator.validate(spec)
+        assertTrue(result.isValid)
+        assertEquals(listOf("batch[\"a\"].dataSource.connection.dbType", "batch[\"b\"].dataSource.connection.dbType"),
+            result.warnings.map { it.path })
     }
 }

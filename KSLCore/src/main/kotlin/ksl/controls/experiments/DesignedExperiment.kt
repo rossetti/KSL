@@ -67,7 +67,9 @@ data class DesignPointInfo(val point: Int, val exp_name: String, val rep_id: Int
  *  representing the name of the control or parameter to associate with the factor.
  *  @param design The design that will be simulated. The factors specified in the design must
  *  be contained in the factor settings.
- *  @param kslDb a KSLDatabase that will hold the data from the experiment.
+ *  @param kslDb a KSLDatabase that will hold the data from the experiment. By default, a new SQLite file named
+ *  for the experiment; pass `KSLDatabase.createInMemoryKSLDatabase()` to keep the results in memory, and close it
+ *  when done.
  */
 class DesignedExperiment @JvmOverloads constructor(
     name: String,
@@ -85,7 +87,9 @@ class DesignedExperiment @JvmOverloads constructor(
      *  representing the name of the control or parameter to associate with the factor.
      *  @param design The design that will be simulated. The factors specified in the design must
      *  be contained in the factor settings.
-     *  @param kslDb a KSLDatabase that will hold the data from the experiment.
+     *  @param kslDb a KSLDatabase that will hold the data from the experiment. By default, a new SQLite file named
+     *  for the experiment; pass `KSLDatabase.createInMemoryKSLDatabase()` to keep the results in memory, and close
+     *  it when done.
      */
     @Suppress("unused")
     constructor(

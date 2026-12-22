@@ -18,15 +18,19 @@
 
 package ksl.app.swing.results
 
+import ksl.utilities.io.dbutil.DerbyDb
 import ksl.utilities.io.dbutil.ExperimentTableData
 import ksl.utilities.io.dbutil.KSLDatabase
 import ksl.utilities.io.dbutil.SimulationRunTableData
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.nio.file.Path
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
@@ -43,6 +47,7 @@ import kotlin.test.assertTrue
  *  Embedded Derby permits multiple connections from the same JVM, so the
  *  creating connection and the controller's open connection coexist.
  */
+@Suppress("DEPRECATION") // Derby databases are what this test opens
 class ResultsAppControllerDerbyTest {
 
     @TempDir
@@ -78,5 +83,49 @@ class ResultsAppControllerDerbyTest {
 
         assertTrue(controller.isDatabaseOpen, "controller should have opened the Derby database")
         assertEquals(listOf("E"), controller.experiments().map { it.name })
+    }
+
+    @Test
+    @DisplayName("Reopening the open Derby directory leaves it readable")
+    fun reopensTheOpenDerbyDirectory() {
+        val dbName = "Reopened"
+        val created = KSLDatabase.createEmbeddedDerbyKSLDatabase(dbName, tempDir).also { openCloseables += it }
+        val expRecord = ExperimentTableData().apply {
+            sim_name = "Sim"; model_name = "Model"; exp_name = "E"
+        }
+        created.insertDbDataIntoTable(expRecord)
+        created.insertDbDataIntoTable(SimulationRunTableData().apply {
+            exp_id_fk = expRecord.exp_id; run_name = "E_run"; num_reps = 1
+            start_rep_id = 1; last_rep_id = 1
+        })
+        val dir = File(tempDir.toFile(), dbName)
+        val controller = ResultsAppController("test").also { openCloseables += it }
+        controller.openDatabase(dir)
+        controller.openDatabase(dir)
+        assertEquals(listOf("E"), controller.experiments().map { it.name })
+        assertEquals(listOf("E"), controller.database!!.experimentNames, "the reopened handle still reads the database")
+    }
+
+    @Test
+    @DisplayName("A Derby directory that is not a KSL database is shut down again and the open database stays in use")
+    fun refusedDerbyIsReleased() {
+        val dbName = "Kept"
+        val created = KSLDatabase.createEmbeddedDerbyKSLDatabase(dbName, tempDir).also { openCloseables += it }
+        val expRecord = ExperimentTableData().apply {
+            sim_name = "Sim"; model_name = "Model"; exp_name = "E"
+        }
+        created.insertDbDataIntoTable(expRecord)
+        created.insertDbDataIntoTable(SimulationRunTableData().apply {
+            exp_id_fk = expRecord.exp_id; run_name = "E_run"; num_reps = 1
+            start_rep_id = 1; last_rep_id = 1
+        })
+        DerbyDb.createDatabase("Plain", tempDir).close()
+        val plain = File(tempDir.toFile(), "Plain")
+        val controller = ResultsAppController("test").also { openCloseables += it }
+        controller.openDatabase(File(tempDir.toFile(), dbName))
+        assertFailsWith<Exception> { controller.openDatabase(plain) }
+        assertFalse(File(plain, "db.lck").exists(), "the refused database is shut down")
+        assertEquals("Kept", controller.databaseFile?.name)
+        assertEquals(listOf("E"), controller.database!!.experimentNames)
     }
 }

@@ -46,9 +46,74 @@ open class Database @JvmOverloads constructor(
     private var closed: Boolean = false
 
     /**
+     *  True once [close] has been called. A closed database refuses new connections.
+     */
+    val isClosed: Boolean
+        get() = closed
+
+    /**
+     *  True when the database lives in memory rather than in a file or on a server. Only an H2 database
+     *  made by `H2Db.createInMemoryDatabase` (or the factories built on it) lives in memory.
+     */
+    open val isInMemory: Boolean
+        get() = false
+
+    /**
+     *  Whether the database is read-only now, from its connection's metadata: true for a read-only open,
+     *  such as `SQLiteDb.openDatabaseReadOnly` or `H2Db.openDatabaseReadOnly`, and for a file that cannot be
+     *  written, which H2 opens read-only by itself.
+     *
+     *  @throws IllegalStateException if the database is closed; see [isClosed]
+     */
+    val isReadOnly: Boolean
+        get() = getConnection().use { it.isReadOnly || it.metaData.isReadOnly }
+
+    /**
+     *  True when [saveToFile] can save this database: an H2 database, in memory or on file. A SQLite or
+     *  Derby database is already a file, and a PostgreSQL database lives on its server.
+     */
+    open val canSaveToFile: Boolean
+        get() = false
+
+    /**
+     *  Saves the database to a new H2 file. The copy is exact: schema, rows, identity positions and views.
+     *  The saved file opens with `H2Db.openDatabase` and, for a KSL results database, with
+     *  `KSLDatabase.openH2KSLDatabase`.
+     *
+     *  @param path the path of the file to write, with or without the `.mv.db` suffix; a relative path is
+     *  resolved against `KSL.dbDir`
+     *  @param replace if true, an existing H2 database at the path is replaced; otherwise it is refused
+     *  @return the path of the `.mv.db` file written
+     *  @throws IllegalArgumentException if this database cannot be saved (see [canSaveToFile]), or if a
+     *  database exists at the path and [replace] is false
+     *  @throws IllegalStateException if the database is closed, or if the existing file is open
+     */
+    @JvmOverloads
+    open fun saveToFile(path: Path, replace: Boolean = false): Path {
+        require(canSaveToFile) { "Only an H2 database can be saved to a file; database $label is not an H2 database" }
+        error("saveToFile must be implemented by a database that can save itself")
+    }
+
+    /**
+     *  Saves the database to a new H2 file named [dbName] in `KSL.dbDir`; see the `Path` form.
+     *
+     *  @param dbName the name of the database, with or without the `.mv.db` suffix
+     *  @param replace if true, an existing H2 database with the name is replaced; otherwise it is refused
+     *  @return the path of the `.mv.db` file written
+     */
+    @JvmOverloads
+    fun saveToFile(dbName: String, replace: Boolean = false): Path = saveToFile(Path.of(dbName), replace)
+
+    /**
+     *  Called by [close] after the long-lasting connection has closed and before a closable data source
+     *  is closed, for an engine that must be told to stop. This one does nothing.
+     */
+    protected open fun shutDown() {}
+
+    /**
      * Releases the resources this database holds so its backing files can be deleted or replaced.
-     * Idempotent. After close the database is unusable: metadata and query operations route
-     * through [longLastingConnection], which is now closed.
+     * Idempotent. After close the database is unusable: [getConnection] throws, and metadata and query
+     * operations route through [longLastingConnection], which is now closed.
      *
      * - Closes the single long-lived JDBC connection ([longLastingConnection]) if it was ever
      *   opened. A held connection is what locks the SQLite `.db` file on Windows; closing it
@@ -56,6 +121,7 @@ open class Database @JvmOverloads constructor(
      * - For an embedded Derby database, additionally issues the engine shutdown, because Derby
      *   keeps the database booted — holding `db.lck` — after every connection is closed, until an
      *   explicit `;shutdown=true`.
+     * - Calls [shutDown], which frees an in-memory H2 database.
      * - If [dataSource] is a pool (a HikariCP `HikariDataSource`, used by the properties/Postgres
      *   path), closes it too. The plain embedded SQLite/Derby data sources are not `AutoCloseable`,
      *   so this is a no-op for them.
@@ -67,17 +133,29 @@ open class Database @JvmOverloads constructor(
             runCatching { lazyLongLastingConnection.value.close() }
                 .onFailure { DatabaseIfc.logger.warn(it) { "Failed to close the long-lasting connection for database $label" } }
         }
+        // Derby's shutdown stays here, keyed on its data source, so that every Derby database is shut down
+        // however it was made; it goes when Derby does.
+        @Suppress("DEPRECATION")
         (dataSource as? EmbeddedDataSource)?.let { eds ->
             runCatching { DerbyDb.shutDownDatabase(Path.of(eds.databaseName)) }
                 .onFailure { DatabaseIfc.logger.warn(it) { "Failed to shut down embedded Derby database ${eds.databaseName}" } }
         }
+        shutDown()
         (dataSource as? AutoCloseable)?.let { pool ->
             runCatching { pool.close() }
                 .onFailure { DatabaseIfc.logger.warn(it) { "Failed to close the data source for database $label" } }
         }
     }
 
-    final override fun getConnection(): Connection = super.getConnection()
+    /**
+     *  A new connection from the data source; the caller closes it.
+     *
+     *  @throws IllegalStateException if the database is closed; see [isClosed]
+     */
+    final override fun getConnection(): Connection {
+        check(!closed) { "The database $label is closed" }
+        return super.getConnection()
+    }
 
     final override val dbURL: String? = getConnection().use { it.metaData?.url }
 
@@ -103,11 +181,12 @@ open class Database @JvmOverloads constructor(
          * @param dbDirectory the directory containing the database. By default, KSL.dbDir.
          * @param deleteIfExists If true, an existing database in the supplied directory with
          * the same name will be deleted and an empty database will be constructed.
-         * @param dbType The type of database (SQLite, Derby. The default is SQLite.
+         * @param dbType The type of database (SQLite, H2 or Derby). The default is SQLite.
          * @return a database
          */
         @JvmOverloads
         @JvmStatic
+        @Suppress("DEPRECATION") // the Derby branch, which goes when Derby does
         fun createSimpleDb(
             tableDefinitions: Set<DbTableData>,
             dbName: String,
@@ -119,10 +198,42 @@ open class Database @JvmOverloads constructor(
                 EmbeddedDbType.SQLITE -> {
                     SQLiteDb(tableDefinitions, dbName, dbDirectory, deleteIfExists)
                 }
+                EmbeddedDbType.H2 -> {
+                    val exists = H2Db.databaseExists(dbName, dbDirectory)
+                    val db = if (exists && !deleteIfExists) H2Db.openDatabase(dbName, dbDirectory)
+                    else H2Db.createDatabase(dbName, dbDirectory)
+                    try {
+                        db.createSimpleDbTables(tableDefinitions)
+                    } catch (e: RuntimeException) {
+                        db.close()
+                        throw e
+                    }
+                    db
+                }
                 EmbeddedDbType.DERBY -> {
                     DerbyDb(tableDefinitions, dbName, dbDirectory, deleteIfExists)
                 }
             }
+        }
+
+        /** This constructs an H2 database in memory holding empty tables based on the table definitions.
+         * It lives until its `close()`, or until the JVM ends; `saveToFile` keeps it in an H2 file.
+         *
+         * @param tableDefinitions an example set of table definitions based on DbTableData specifications. A
+         * property named as an H2 keyword is refused; see `H2Db.reservedPropertyNames`.
+         * @param dbName the label of the database
+         * @return the database
+         */
+        @JvmStatic
+        fun createInMemorySimpleDb(tableDefinitions: Set<DbTableData>, dbName: String): Database {
+            val db = H2Db.createInMemoryDatabase(dbName)
+            try {
+                db.createSimpleDbTables(tableDefinitions)
+            } catch (e: RuntimeException) {
+                db.close()
+                throw e
+            }
+            return db
         }
 
         /** Helper method for making a database

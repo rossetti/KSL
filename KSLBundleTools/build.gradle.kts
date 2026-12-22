@@ -25,6 +25,7 @@ dependencies {
         exclude(group = "org.xerial")
         exclude(group = "org.postgresql")
         exclude(group = "org.apache.derby")
+        exclude(group = "com.h2database")
         exclude(group = "com.zaxxer")
 
         // Plotting: no graphical output from kslpkg
@@ -37,6 +38,7 @@ dependencies {
         exclude(group = "org.xerial")
         exclude(group = "org.postgresql")
         exclude(group = "org.apache.derby")
+        exclude(group = "com.h2database")
         exclude(group = "com.zaxxer")
         exclude(group = "org.jetbrains.lets-plot")
     }

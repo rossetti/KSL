@@ -5,6 +5,7 @@ import ksl.utilities.distributions.fitting.PDFModeler
 import ksl.utilities.io.KSL
 import ksl.utilities.io.dbutil.Database
 import ksl.utilities.io.dbutil.DatabaseIfc
+import ksl.utilities.io.dbutil.DbTableData
 import ksl.utilities.io.dbutil.WithinRepViewData
 import ksl.utilities.io.toDataFrame
 import ksl.utilities.collections.ObservationDataDb
@@ -618,14 +619,38 @@ class MODAAnalyzer(
 //        context: String? = this.name,
 //        subject: String? = null
     ): DatabaseIfc {
+        val db = Database.createSimpleDb(resultTables(), dbName, dir, deleteIfExists)
+        fillResultsDatabase(db)
+        return db
+    }
+
+    /**
+     *  Returns the results as an H2 database in memory, holding the same tables as [resultsAsDatabase].
+     *  The database lives until its `close()`; its `saveToFile` keeps it in an H2 file.
+     *  @param dbName the label of the database
+     */
+    fun resultsAsInMemoryDatabase(dbName: String): Database {
+        val db = Database.createInMemorySimpleDb(resultTables(), dbName)
+        try {
+            fillResultsDatabase(db)
+        } catch (e: RuntimeException) {
+            db.close()
+            throw e
+        }
+        return db
+    }
+
+    private fun resultTables(): Set<DbTableData> {
         val fr = FrequencyRecord()
         fr.tableName = "tblOverallRankFrequency"
-        val db = Database.createSimpleDb(
-            setOf(
-                MCBResultData(), MCBIntervalData(), MCBScreeningIntervalData(),
-                StatisticDataDb(), ObservationDataDb(), ScoreData(), ValueData(),
-                MetricData(), OverallValueData(), AlternativeRankFrequencyData(), fr
-            ), dbName, dir, deleteIfExists)
+        return setOf(
+            MCBResultData(), MCBIntervalData(), MCBScreeningIntervalData(),
+            StatisticDataDb(), ObservationDataDb(), ScoreData(), ValueData(),
+            MetricData(), OverallValueData(), AlternativeRankFrequencyData(), fr
+        )
+    }
+
+    private fun fillResultsDatabase(db: DatabaseIfc) {
         // save overall average moda to db
         saveMODADataToDb(db, averageMODA())
         // save overall value mcb to db
@@ -655,7 +680,6 @@ class MODAAnalyzer(
             val freqData = freq.frequencyData().map { it.asFrequencyRecord().apply { tableName = "tblOverallRankFrequency"  } }
             db.insertAllDbDataIntoTable(freqData, "tblOverallRankFrequency")
         }
-        return db
     }
 
     private fun saveMODADataToDb(db: DatabaseIfc, moda: AdditiveMODAModel) {

@@ -124,6 +124,14 @@ class AdditiveMODAModel(
         dbName, dir, deleteIfExists, modaName = this.label ?: this.name
     )
 
+    /**
+     *  Returns the results as an H2 database in memory, holding the same tables as [resultsAsDatabase].
+     *  The database lives until its `close()`; its `saveToFile` keeps it in an H2 file.
+     *  @param dbName the label of the database
+     */
+    fun resultsAsInMemoryDatabase(dbName: String): Database =
+        ModaSnapshot.of(this).resultsAsInMemoryDatabase(dbName, modaName = this.label ?: this.name)
+
     companion object {
 
         /**

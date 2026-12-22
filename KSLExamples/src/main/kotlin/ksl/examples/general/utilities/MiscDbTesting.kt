@@ -10,12 +10,10 @@ fun main() {
 //    testSimpleDb()
 
 //    testSQLiteDb()
-//    testDerbyDb()
+//    testH2Db()
 
 //    testPostgres()
 
-//    testDuckDbParquetFiles()
-//    testConvertToDuckDb()
 
 }
 
@@ -91,9 +89,9 @@ fun testSQLiteDb(){
     db.tableNames(null).forEach(::println)
 }
 
-fun testDerbyDb(){
+fun testH2Db(){
     val td = setOf(Person(), City())
-    val db = DerbyDb(td, "TestDerbyDb")
+    val db = Database.createSimpleDb(td, "TestH2Db", dbType = EmbeddedDbType.H2)
     db.userDefinedTables.forEach(::println)
     val p = Person(1, "manuel", age = 10)
     val c = City(1, "London", population = 1000)
@@ -101,7 +99,7 @@ fun testDerbyDb(){
     db.insertDbDataIntoTable(c)
     db.printAllTablesAsText()
     println()
-    db.tableNames("APP").forEach(::println)
+    db.tableNames("PUBLIC").forEach(::println)
 }
 
 fun testPostgres(){

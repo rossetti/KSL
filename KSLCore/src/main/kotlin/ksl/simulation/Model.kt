@@ -2030,6 +2030,27 @@ class Model @JvmOverloads constructor(
         return KSLDatabaseObserver(model, createDefaultDatabase(), clearDataBeforeExperimentOption)
     }
 
+    /**
+     *  Creates a results database in memory, labeled with the simulation's name. It lives until its `close()`,
+     *  or until the program ends, and its data go with it; its `saveToFile` keeps them in an H2 file. Pass it
+     *  to [createDatabaseObserver] to collect the model's results in it.
+     */
+    fun createInMemoryDatabase(): KSLDatabase {
+        return KSLDatabase.createInMemoryKSLDatabase(simulationName)
+    }
+
+    /**
+     *  Creates a KSLDatabaseObserver that collects the model's results in the given database, such as one made by
+     *  [createInMemoryDatabase] or [createDefaultDatabase].
+     *
+     *  @param db the database to hold the results
+     *  @param clearDataBeforeExperimentOption indicates whether data should be cleared before each experiment
+     */
+    @JvmOverloads
+    fun createDatabaseObserver(db: KSLDatabase, clearDataBeforeExperimentOption: Boolean = false): KSLDatabaseObserver {
+        return KSLDatabaseObserver(model, db, clearDataBeforeExperimentOption)
+    }
+
     companion object {
 
         /**

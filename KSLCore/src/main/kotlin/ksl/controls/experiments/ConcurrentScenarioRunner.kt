@@ -87,7 +87,10 @@ import java.nio.file.Path
  *  @param kslDb              Optional shared database that receives all scenario results. When
  *                            `null`, no database is opened or written; results still reach the
  *                            caller through the [simulate] callbacks (the DB is a persistence sink,
- *                            consistent with `ParallelDesignedExperiment`'s nullable `kslDb`).
+ *                            consistent with `ParallelDesignedExperiment`'s nullable `kslDb`). By default,
+ *                            a new SQLite file named for the runner; pass
+ *                            `KSLDatabase.createInMemoryKSLDatabase()` to keep a queryable results database
+ *                            in memory, and close it when done.
  *  @param useScenarioOutputDirs  When `true` (the default, preserving the original behaviour),
  *                            every scenario gets its own subdirectory under
  *                            [pathToOutputDirectory] named `<scenarioName>_OutputDir`; each

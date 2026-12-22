@@ -1,6 +1,6 @@
 package ksl.utilities.io
 
-import ksl.utilities.io.dbutil.DerbyDb
+import ksl.utilities.io.dbutil.H2Db
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -35,7 +35,7 @@ import java.util.zip.ZipFile
  * the OPC entry integrity that the bug corrupted. The round-trip test proves
  * sheet names and cell data via ExcelUtil's own import path.
  *
- * Derby is used (matching ExcelUtilDbRoundTripTest) because it honours
+ * H2 is used (matching ExcelUtilDbRoundTripTest) because it honours
  * declared column types on the round trip.
  */
 class ExcelUtilMultiSheetExportTest {
@@ -44,12 +44,12 @@ class ExcelUtilMultiSheetExportTest {
     lateinit var tmp: Path
 
     private lateinit var db: ksl.utilities.io.dbutil.Database
-    private val schema = "APP"
+    private val schema = "PUBLIC"
     private val tables = listOf("T1", "T2", "T3", "T4", "T5")
 
     @BeforeEach
     fun setUp() {
-        db = DerbyDb("ms_test_${System.nanoTime()}", dbDirectory = tmp, create = true)
+        db = H2Db.createDatabase("ms_test_${System.nanoTime()}", tmp)
         // Each table gets a distinct row count (table i -> i+1 rows) so the
         // round-trip test can verify rows land in the right sheet/table.
         for ((i, t) in tables.withIndex()) {
@@ -67,9 +67,7 @@ class ExcelUtilMultiSheetExportTest {
         for (t in tables) {
             try { db.executeCommand("DROP TABLE $schema.$t") } catch (_: Exception) {}
         }
-        // Close the database so the @TempDir can be deleted. Derby holds a lock on the
-        // database folder until the embedded engine is shut down, which db.close()
-        // performs (invisible on Unix, which tolerates deleting open files).
+        // Close the database so the @TempDir can be deleted; H2 holds a lock on its file while it is open.
         db.close()
     }
 

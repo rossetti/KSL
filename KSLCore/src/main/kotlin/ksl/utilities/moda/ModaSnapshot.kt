@@ -21,6 +21,7 @@ package ksl.utilities.moda
 import ksl.utilities.io.KSL
 import ksl.utilities.io.dbutil.Database
 import ksl.utilities.io.dbutil.DatabaseIfc
+import ksl.utilities.io.dbutil.DbTableData
 import ksl.utilities.statistic.IntegerFrequency
 import ksl.utilities.statistic.Statistic
 import java.nio.file.Path
@@ -305,18 +306,41 @@ data class ModaSnapshot(
         deleteIfExists: Boolean = true,
         modaName: String = name
     ): DatabaseIfc {
-        val db = Database.createSimpleDb(
-            setOf(
-                ScoreData(), ValueData(), MetricData(),
-                OverallValueData(), AlternativeRankFrequencyData()
-            ), dbName, dir, deleteIfExists
-        )
+        val db = Database.createSimpleDb(resultTables(), dbName, dir, deleteIfExists)
+        fillResultsDatabase(db, modaName)
+        return db
+    }
+
+    /**
+     *  Writes this result to an H2 database in memory, holding the same tables as [resultsAsDatabase].
+     *  The database lives until its `close()`; its `saveToFile` keeps it in an H2 file.
+     *
+     *  @param dbName the label of the database
+     *  @param modaName the name to record in every row, defaulting to this result's own
+     */
+    @JvmOverloads
+    fun resultsAsInMemoryDatabase(dbName: String, modaName: String = name): Database {
+        val db = Database.createInMemorySimpleDb(resultTables(), dbName)
+        try {
+            fillResultsDatabase(db, modaName)
+        } catch (e: RuntimeException) {
+            db.close()
+            throw e
+        }
+        return db
+    }
+
+    private fun resultTables(): Set<DbTableData> = setOf(
+        ScoreData(), ValueData(), MetricData(),
+        OverallValueData(), AlternativeRankFrequencyData()
+    )
+
+    private fun fillResultsDatabase(db: DatabaseIfc, modaName: String) {
         db.insertAllDbDataIntoTable(metricData(modaName), "tblMetrics")
         db.insertAllDbDataIntoTable(scoreData(modaName), "tblScores")
         db.insertAllDbDataIntoTable(valueData(modaName), "tblValues")
         db.insertAllDbDataIntoTable(overallValueData(modaName), "tblOverall")
         db.insertAllDbDataIntoTable(rankFrequencyData(modaName), "tblRankFrequency")
-        return db
     }
 
     companion object {

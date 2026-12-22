@@ -113,7 +113,7 @@ sealed class DataSourceReference {
      * dataset each, with `valueColumn` supplying the numeric values; both must
      * be set.
      *
-     * Embedded databases (SQLite, Derby) need no credentials; server databases
+     * Embedded databases (SQLite, H2, Derby) need no credentials; server databases
      * and credential resolution land in a later phase.
      */
     @Serializable

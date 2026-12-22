@@ -2,14 +2,12 @@ package ksl.utilities.io.dbutil
 
 import ksl.utilities.io.KSL
 import org.sqlite.SQLiteConfig
-import org.sqlite.SQLiteConnection
 import org.sqlite.SQLiteDataSource
 import org.sqlite.SQLiteOpenMode
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
-import java.sql.SQLException
 import javax.sql.DataSource
 
 /**
@@ -62,40 +60,28 @@ open class SQLiteDb @JvmOverloads constructor(
 
     companion object : EmbeddedDbIfc {
 
+        private val SQLITE_HEADER = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
+
         /**
-         * Checks if a file is a valid SQLite database
-         * Strategy:
-         * - path must reference a regular file
-         * - if file exists, check if it is larger than 100 bytes (SQLite header size)
-         * - then check if a database operation works
+         * Checks if a file is a SQLite database, by SQLite's file header. A zero-length file is accepted too:
+         * SQLite treats it as an empty database, and `createDatabase` leaves one until the first write.
          *
          * @param path the path to the database file, must not be null
-         * @return true if the path points to a valid SQLite database file
+         * @return true if the path points to a SQLite database file
          */
         @JvmStatic
         override fun isDatabase(path: Path): Boolean {
-            // the path itself must be a directory or a file, i.e. it must exist
-            if (!Files.exists(path)) {
-                return false
-            }
-            // now the thing exists, check if it is a regular file
             if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
-                // if it is not a regular file, then it cannot be an SQLite database
                 return false
             }
-            // it must be a regular file, need to check its size
-            // now try a database operation specific to SQLite
-            val ds = SQLiteDataSource()
-            ds.databaseName = path.toString()
-            ds.setReadOnly(true)
-            try {
-                val sqLiteConnection: SQLiteConnection = ds.getConnection("", "")
-                sqLiteConnection.libversion()
-                sqLiteConnection.close()
-            } catch (exception: SQLException) {
-                return false
+            return try {
+                if (Files.size(path) == 0L) return true
+                val bytes = ByteArray(SQLITE_HEADER.size)
+                val read = Files.newInputStream(path).use { it.readNBytes(bytes, 0, bytes.size) }
+                read == SQLITE_HEADER.size && bytes.contentEquals(SQLITE_HEADER)
+            } catch (e: IOException) {
+                false
             }
-            return true
         }
 
         /**

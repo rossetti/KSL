@@ -40,9 +40,13 @@ private const val CODE_BATCH_DUPLICATE_NAME = "fit.batch.duplicateName"
 private const val CODE_GENERATED_SAMPLE_SIZE = "fit.generated.sampleSize"
 private const val CODE_DATABASE_LONG_COLUMNS = "fit.database.longColumns"
 private const val CODE_DATABASE_EMPTY_SOURCE = "fit.database.emptySource"
+private const val CODE_DEPRECATED_DB_TYPE = "fit.database.deprecatedType"
 
 private fun error(path: String, message: String, code: String): FieldError =
     FieldError(path = path, message = message, severity = ValidationSeverity.ERROR, code = code)
+
+private fun warning(path: String, message: String, code: String): FieldError =
+    FieldError(path = path, message = message, severity = ValidationSeverity.WARNING, code = code)
 
 /**
  * Pure-data, pre-flight check of a fit spec. Surfaces problems as a
@@ -53,6 +57,7 @@ private fun error(path: String, message: String, code: String): FieldError =
  *  - Inline data sources must be non-empty and contain no empty series.
  *  - Every estimator and scoring model ID must resolve in the catalog.
  *  - Estimator kinds must match the configuration's `kind`.
+ *  - A database reference of the deprecated type `DERBY` is warned about, naming `H2`.
  *
  * Resolving file paths and database connections happens at run time and
  * surfaces as a separate runtime error, not as a validation error here.
@@ -67,6 +72,7 @@ object FitConfigurationValidator {
 
     private fun validateBatch(spec: FitSpec.Batch): ValidationResult {
         val errors = mutableListOf<FieldError>()
+        val warnings = mutableListOf<FieldError>()
         if (spec.configs.isEmpty()) {
             errors += error("batch", "batch contains no configurations", CODE_BATCH_EMPTY)
             return ValidationResult(errors = errors.toList())
@@ -80,25 +86,29 @@ object FitConfigurationValidator {
                     CODE_BATCH_DUPLICATE_NAME
                 )
             }
-            errors += validate(named.config, path = "batch[\"${named.name}\"]").errors
+            val result = validate(named.config, path = "batch[\"${named.name}\"]")
+            errors += result.errors
+            warnings += result.warnings
         }
-        return ValidationResult(errors = errors.toList())
+        return ValidationResult(errors = errors.toList(), warnings = warnings.toList())
     }
 
     private fun validate(config: FitConfiguration, path: String): ValidationResult {
         val errors = mutableListOf<FieldError>()
-        validateDataSource(config.dataSource, "$path.dataSource", errors)
+        val warnings = mutableListOf<FieldError>()
+        validateDataSource(config.dataSource, "$path.dataSource", errors, warnings)
         validateEstimatorIds(config, path, errors)
         validateScoringModelIds(config, path, errors)
         validateBootstrap(config, path, errors)
         validateDiscreteData(config, "$path.dataSource", errors)
-        return ValidationResult(errors = errors.toList())
+        return ValidationResult(errors = errors.toList(), warnings = warnings.toList())
     }
 
     private fun validateDataSource(
         ref: DataSourceReference,
         path: String,
-        errors: MutableList<FieldError>
+        errors: MutableList<FieldError>,
+        warnings: MutableList<FieldError>
     ) {
         when (ref) {
             is DataSourceReference.Inline -> {
@@ -128,6 +138,13 @@ object FitConfigurationValidator {
                 }
             }
             is DataSourceReference.Database -> {
+                if (ref.connection.dbType == ksl.app.dist.config.DbType.DERBY) {
+                    warnings += warning(
+                        "$path.connection.dbType",
+                        "database type DERBY is deprecated and will be removed in the next release; use H2",
+                        CODE_DEPRECATED_DB_TYPE
+                    )
+                }
                 if (ref.layout == ksl.app.dist.config.DatasetLayout.LONG &&
                     (ref.idColumn == null || ref.valueColumn == null)
                 ) {
@@ -181,9 +198,7 @@ object FitConfigurationValidator {
         path: String,
         errors: MutableList<FieldError>
     ) {
-        // Note: discrete fitting ignores scoring models, but supplying them is
-        // not (yet) flagged as a warning — the warnings channel will be wired
-        // through when the discrete path lands.
+        // Note: discrete fitting ignores scoring models; supplying them is not warned about.
         config.scoringModelIds.forEach { id ->
             if (FittingCatalog.scoringModelOrNull(id) == null) {
                 errors += error(

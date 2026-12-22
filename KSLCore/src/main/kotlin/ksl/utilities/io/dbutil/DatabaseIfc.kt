@@ -1308,9 +1308,16 @@ interface DatabaseIfc : DatabaseIOIfc {
         }
 
         /**
+         *  The schema in which H2 (and the SQL standard) keep the system tables. The metadata functions
+         *  leave it out, so that only a database's own tables and views are listed.
+         */
+        const val SYSTEM_SCHEMA = "INFORMATION_SCHEMA"
+
+        /**
          *  The connection should be open and is not closed during this function.
          *  It is the caller's responsibility to close the connection when appropriate.
-         *  Retrieves the table and schema information from the database meta-data.
+         *  Retrieves the table and schema information from the database meta-data,
+         *  leaving out the tables of [SYSTEM_SCHEMA].
          *  @param connection A valid and open connection to a database.
          */
         fun dbTablesFromMetaData(connection: Connection): List<DbSchemaInfo> {
@@ -1327,6 +1334,8 @@ interface DatabaseIfc : DatabaseIOIfc {
                     val c = rs.getString("TABLE_CAT")
                     val t = rs.getString("TABLE_NAME")
                     val s = rs.getString("TABLE_SCHEM")
+                    // H2 reports its own system tables as base tables, in INFORMATION_SCHEMA
+                    if (s.equals(SYSTEM_SCHEMA, ignoreCase = true)) continue
                     list.add(DbSchemaInfo(c, s, t))
                 }
                 rs.close()
@@ -1340,7 +1349,8 @@ interface DatabaseIfc : DatabaseIOIfc {
         /**
          *  The connection should be open and is not closed during this function.
          *  It is the caller's responsibility to close the connection when appropriate.
-         *  Retrieves the view information from the database meta-data.
+         *  Retrieves the view information from the database meta-data, leaving out the views
+         *  of [SYSTEM_SCHEMA].
          *  @param connection A valid and open connection to a database.
          */
         fun dbViewsFromMetaData(connection: Connection): List<DbSchemaInfo> {
@@ -1356,6 +1366,8 @@ interface DatabaseIfc : DatabaseIOIfc {
                     val c = rs.getString("TABLE_CAT")
                     val t = rs.getString("TABLE_NAME")
                     val s = rs.getString("TABLE_SCHEM")
+                    // H2 reports its own system tables as base tables, in INFORMATION_SCHEMA
+                    if (s.equals(SYSTEM_SCHEMA, ignoreCase = true)) continue
                     list.add(DbSchemaInfo(c, s, t))
                 }
                 rs.close()

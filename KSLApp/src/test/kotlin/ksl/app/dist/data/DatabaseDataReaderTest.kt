@@ -23,13 +23,17 @@ import ksl.app.dist.config.DatabaseConnectionRef
 import ksl.app.dist.config.DatasetLayout
 import ksl.app.dist.config.DbSource
 import ksl.app.dist.config.DbType
+import ksl.app.dist.config.CredentialSource
+import ksl.utilities.io.dbutil.H2Db
 import ksl.utilities.io.dbutil.SQLiteDb
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DatabaseDataReaderTest {
@@ -179,5 +183,116 @@ class DatabaseDataReaderTest {
         )
         val result = importer.import(ref) // must not throw — resolver never consulted
         assertTrue(result.isNotEmpty())
+    }
+
+    /** Creates an H2 file with the WIDE table, made under [user] when given; returns the `.mv.db` path. */
+    private fun createH2Db(user: String? = null, password: String = ""): Path {
+        val dir = Files.createTempDirectory("dbreaderh2")
+        val base = dir.resolve("t")
+        val url = "jdbc:h2:$base"
+        java.sql.DriverManager.getConnection(url, user ?: "sa", password).use { con ->
+            con.createStatement().use { st ->
+                st.execute("CREATE TABLE wide (a DOUBLE PRECISION, b INTEGER, label VARCHAR(10))")
+                st.execute("INSERT INTO wide VALUES (1.5, 10, 'x'), (2.5, 20, 'y'), (3.5, 30, 'z')")
+            }
+        }
+        return dir.resolve("t.mv.db")
+    }
+
+    @Test
+    @DisplayName("An H2 table is read, and the file is released afterwards")
+    fun h2TableIsReadAndReleased() {
+        val file = createH2Db()
+        val ref = DataSourceReference.Database(
+            connection = DatabaseConnectionRef(dbType = DbType.H2, location = file.toString()),
+            source = DbSource.Table("wide")
+        )
+        val result = DefaultDatasetImporter(CredentialResolver { throw ResolverCalled() }).import(ref)
+        assertEquals(listOf("A", "B"), result.map { it.name })
+        assertContentEquals(doubleArrayOf(1.5, 2.5, 3.5), result[0].data)
+        assertFalse(H2Db.isOpen(file), "the reader closes the database it opened")
+    }
+
+    @Test
+    @DisplayName("An H2 file made under another user is read with the reference's credentials")
+    fun h2CredentialsAreUsed() {
+        val file = createH2Db(user = "analyst", password = "secret")
+        val ref = DataSourceReference.Database(
+            connection = DatabaseConnectionRef(
+                dbType = DbType.H2, location = file.toString(),
+                credentials = CredentialSource.Environment("U", "P")
+            ),
+            source = DbSource.Table("wide")
+        )
+        val result = DefaultDatasetImporter(CredentialResolver { DbCredentials("analyst", "secret") }).import(ref)
+        assertEquals(2, result.size)
+        assertFalse(H2Db.isOpen(file))
+    }
+
+    @Test
+    @DisplayName("A table is found whatever its case and schema: a quoted mixed-case name, and SCHEMA.TABLE")
+    fun h2TableNamesAreResolved() {
+        val dir = Files.createTempDirectory("dbreadernames")
+        val base = dir.resolve("n")
+        java.sql.DriverManager.getConnection("jdbc:h2:$base", "sa", "").use { con ->
+            con.createStatement().use { st ->
+                st.execute("CREATE TABLE \"tblValue\" (\"x\" DOUBLE PRECISION)")
+                st.execute("INSERT INTO \"tblValue\" VALUES (1.0), (2.0)")
+                st.execute("CREATE SCHEMA RESULTS")
+                st.execute("CREATE TABLE RESULTS.OBS (Y DOUBLE PRECISION)")
+                st.execute("INSERT INTO RESULTS.OBS VALUES (3.0), (4.0), (5.0)")
+            }
+        }
+        val file = dir.resolve("n.mv.db")
+        val importer = DefaultDatasetImporter(CredentialResolver { throw ResolverCalled() })
+        fun read(table: String) = importer.import(
+            DataSourceReference.Database(
+                connection = DatabaseConnectionRef(dbType = DbType.H2, location = file.toString()),
+                source = DbSource.Table(table)
+            )
+        )
+        assertContentEquals(doubleArrayOf(1.0, 2.0), read("tblValue").single().data)
+        assertContentEquals(doubleArrayOf(1.0, 2.0), read("TBLVALUE").single().data)
+        assertContentEquals(doubleArrayOf(3.0, 4.0, 5.0), read("results.obs").single().data)
+        assertFalse(H2Db.isOpen(file))
+    }
+
+    @Test
+    @DisplayName("A relative H2 location is read from the working directory, as for SQLite")
+    fun relativeH2LocationIsTheWorkingDirectory() {
+        val dir = Path.of("build", "tmp", "dbreader_rel_${System.nanoTime()}")
+        Files.createDirectories(dir)
+        try {
+            java.sql.DriverManager.getConnection("jdbc:h2:${dir.toAbsolutePath().resolve("r")}", "sa", "").use { con ->
+                con.createStatement().use { st ->
+                    st.execute("CREATE TABLE wide (a DOUBLE PRECISION)")
+                    st.execute("INSERT INTO wide VALUES (7.0)")
+                }
+            }
+            val ref = DataSourceReference.Database(
+                connection = DatabaseConnectionRef(dbType = DbType.H2, location = dir.resolve("r.mv.db").toString()),
+                source = DbSource.Table("wide")
+            )
+            val result = DefaultDatasetImporter(CredentialResolver { throw ResolverCalled() }).import(ref)
+            assertContentEquals(doubleArrayOf(7.0), result.single().data)
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    @DisplayName("H2 credentials that cannot be resolved are reported, not replaced by the default user")
+    fun unresolvedH2CredentialsAreReported() {
+        val file = createH2Db(user = "analyst", password = "secret")
+        val ref = DataSourceReference.Database(
+            connection = DatabaseConnectionRef(
+                dbType = DbType.H2, location = file.toString(),
+                credentials = CredentialSource.Environment("U", "P")
+            ),
+            source = DbSource.Table("wide")
+        )
+        val e = assertThrows<ImportException> { DefaultDatasetImporter(CredentialResolver { null }).import(ref) }
+        assertTrue(e.message!!.contains("could not be resolved"), e.message)
+        assertFalse(H2Db.isOpen(file))
     }
 }

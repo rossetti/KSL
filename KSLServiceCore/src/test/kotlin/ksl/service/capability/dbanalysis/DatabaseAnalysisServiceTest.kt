@@ -22,8 +22,12 @@ import ksl.examples.book.appendixD.GIGcQueue
 import ksl.simulation.Model
 import ksl.utilities.io.dbutil.KSLDatabase
 import ksl.utilities.io.dbutil.KSLDatabaseObserver
+import org.junit.jupiter.api.DisplayName
 import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -69,6 +73,68 @@ class DatabaseAnalysisServiceTest {
             assertEquals(reps, observations.size)
 
             service.close(handle)
+        }
+    }
+
+    /** Runs a small queue into [db] and closes it. */
+    private fun fill(db: KSLDatabase, reps: Int = 3) {
+        val model = Model("DbAnalysisKinds", autoCSVReports = false)
+        GIGcQueue(model, numServers = 1, name = "Q")
+        model.numberOfReplications = reps
+        model.lengthOfReplication = 100.0
+        KSLDatabaseObserver(model, db)
+        model.simulate()
+        db.close()
+    }
+
+    private fun assertQueryable(path: Path, reps: Int = 3) {
+        DatabaseAnalysisService().use { service ->
+            val handle = service.open(path)
+            val experiment = service.listExperiments(handle).single()
+            assertEquals(reps, experiment.numReplications)
+            service.close(handle)
+        }
+    }
+
+    @Test
+    @DisplayName("Opens an H2 results file read-only and releases it")
+    fun opensAnH2File() {
+        val tmp = Files.createTempDirectory("kslsvc-h2")
+        fill(KSLDatabase.createH2KSLDatabase("results", tmp))
+        val file = tmp.resolve("results.mv.db")
+        val before = Files.getLastModifiedTime(file)
+        assertQueryable(file)
+        assertFalse(ksl.utilities.io.dbutil.H2Db.isOpen(file), "closing the handle releases the file")
+        assertEquals(before, Files.getLastModifiedTime(file), "a read-only open writes nothing")
+    }
+
+    @Test
+    @DisplayName("Opens a Derby results directory, whose tables are in the KSL_DB schema")
+    @Suppress("DEPRECATION")
+    fun opensADerbyDirectory() {
+        val tmp = Files.createTempDirectory("kslsvc-derby")
+        fill(KSLDatabase(KSLDatabase.createEmbeddedDerbyKSLDatabase("results", tmp)))
+        assertQueryable(tmp.resolve("results"))
+    }
+
+    @Test
+    @DisplayName("Opens a SQLite results file without writing to it")
+    fun opensSQLiteReadOnly() {
+        val tmp = Files.createTempDirectory("kslsvc-sqlite")
+        fill(KSLDatabase.createKSLDatabase("results.db", tmp))
+        val file = tmp.resolve("results.db")
+        val before = Files.readAllBytes(file)
+        assertQueryable(file)
+        assertTrue(before.contentEquals(Files.readAllBytes(file)), "a read-only open writes nothing")
+    }
+
+    @Test
+    @DisplayName("A path that is not a database is refused")
+    fun refusesOtherFiles() {
+        val tmp = Files.createTempDirectory("kslsvc-text")
+        val text = Files.writeString(tmp.resolve("notes.db"), "not a database")
+        DatabaseAnalysisService().use { service ->
+            assertFailsWith<IllegalArgumentException> { service.open(text) }
         }
     }
 }

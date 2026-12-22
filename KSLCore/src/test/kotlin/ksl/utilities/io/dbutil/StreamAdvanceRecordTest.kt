@@ -34,6 +34,7 @@ import kotlin.test.assertTrue
  * The number of sub-streams a run advances before it starts is recorded with its experiment,
  * including counts beyond the Int range, in both the Derby and the SQLite schema.
  */
+@Suppress("DEPRECATION") // an earlier release's Derby results file is the fixture
 class StreamAdvanceRecordTest {
 
     @Test

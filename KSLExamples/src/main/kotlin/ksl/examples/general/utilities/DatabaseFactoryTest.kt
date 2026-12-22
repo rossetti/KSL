@@ -14,9 +14,8 @@ var pathToDbExamples: Path = pathToWorkingDir.resolve("dbExamples")
 
 fun main() {
 //   testSQLite()
-//    testDuckDb()
 //    testSQLite2()
-//    testCreateDerbyDbCreation()
+//    testCreateH2DbCreation()
 
 //    testDatabaseCreation()
 
@@ -39,24 +38,6 @@ fun testPGConnection() {
     val df = kslDb.acrossReplicationStatistics
     print(df)
 }
-
-//fun testDuckDb() {
-//    val database = DatabaseFactory.createDuckDbDatabase("someDB.db")
-//    val b = database.executeCommand("drop table if exists person")
-//    database.executeCommand("create table person (id integer, name string)")
-//    println(database)
-//    val allTableNames: List<String> = database.userDefinedTables
-//    for (s in allTableNames) {
-//        println("Table: $s")
-//    }
-//    database.executeCommand("insert into person values(1, 'PersonA')")
-//    database.executeCommand("insert into person values(2, 'PersonB')")
-//    database.printTableAsText(tableName = "person")
-//    println()
-//    database.printTableAsMarkdown(tableName = "person")
-//    database.exportToExcel(tableNames = listOf("person"))
-//    database.printInsertQueries(tableName = "person")
-//}
 
 fun testSQLite() {
     val database = SQLiteDb.createDatabase("someDB.db")
@@ -83,14 +64,13 @@ fun testSQLite2() {
 }
 
 fun testDatabaseCreation() {
-    val path = Paths.get("/Users/rossetti/Documents/Development/Temp")
-    val name = "manuel"
-    val database = DerbyDb.createDatabase(name, path)
+    val name = "TestH2Db"
+    val database = H2Db.createDatabase(name, KSL.dbDir)
     println(database)
 }
 
-fun testCreateDerbyDbCreation(){
-    val db = DerbyDb.createDatabase("TestSPDb")
+fun testCreateH2DbCreation(){
+    val db = H2Db.createDatabase("TestSPDb")
     println(db)
 }
 
@@ -117,9 +97,9 @@ fun testPostgresLocalHostKSLDb() {
     // make the database
     val db = Database(dataSource, dbName)
     db.executeCommand("DROP SCHEMA IF EXISTS ksl_db CASCADE")
-    // builder the creation task
-    val pathToCreationScript: Path = pathToDbExamples.resolve("KSL_Db.sql")
-    val task = db.create().withCreationScript(pathToCreationScript).execute()
+    // build the creation task from the script KSL ships as a resource
+    val creationScript = KSLDatabase::class.java.classLoader.getResource("KSL_Db.sql")!!
+    val task = db.create().withCreationScript(Path.of(creationScript.toURI())).execute()
     System.out.println(task)
     task.creationScriptCommands.forEach(System.out::println)
     db.printTableAsText("simulation_run", "ksl_db")

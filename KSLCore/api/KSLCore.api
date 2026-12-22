@@ -28242,10 +28242,14 @@ public final class ksl/simulation/Model : ksl/simulation/ModelElement, ksl/simul
 	public final fun containsModelElement (Ljava/lang/String;)Z
 	public final fun controls ()Lksl/controls/Controls;
 	public final fun counter (Ljava/lang/String;)Lksl/modeling/variable/Counter;
+	public final fun createDatabaseObserver (Lksl/utilities/io/dbutil/KSLDatabase;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
+	public final fun createDatabaseObserver (Lksl/utilities/io/dbutil/KSLDatabase;Z)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
+	public static synthetic fun createDatabaseObserver$default (Lksl/simulation/Model;Lksl/utilities/io/dbutil/KSLDatabase;ZILjava/lang/Object;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
 	public final fun createDefaultDatabase ()Lksl/utilities/io/dbutil/KSLDatabase;
 	public final fun createDefaultDatabaseObserver ()Lksl/utilities/io/dbutil/KSLDatabaseObserver;
 	public final fun createDefaultDatabaseObserver (Z)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
 	public static synthetic fun createDefaultDatabaseObserver$default (Lksl/simulation/Model;ZILjava/lang/Object;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
+	public final fun createInMemoryDatabase ()Lksl/utilities/io/dbutil/KSLDatabase;
 	public final fun curateCatalog (Lkotlin/jvm/functions/Function1;)V
 	public final fun endAfterCurrentReplication ()V
 	public final fun endAfterCurrentReplication (Ljava/lang/String;)V
@@ -35042,6 +35046,7 @@ public class ksl/utilities/io/dbutil/Database : ksl/utilities/io/dbutil/Database
 	public fun containsView (Ljava/lang/String;Ljava/lang/String;)Z
 	public fun create ()Lksl/utilities/io/dbutil/DbCreateTask$DbCreateTaskFirstStepIfc;
 	public static final fun createDatabaseFromProperties (Ljava/util/Properties;)Lksl/utilities/io/dbutil/Database;
+	public static final fun createInMemorySimpleDb (Ljava/util/Set;Ljava/lang/String;)Lksl/utilities/io/dbutil/Database;
 	public static final fun createSimpleDb (Ljava/util/Set;Ljava/lang/String;)Lksl/utilities/io/dbutil/Database;
 	public static final fun createSimpleDb (Ljava/util/Set;Ljava/lang/String;Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/Database;
 	public static final fun createSimpleDb (Ljava/util/Set;Ljava/lang/String;Ljava/nio/file/Path;Z)Lksl/utilities/io/dbutil/Database;
@@ -35066,6 +35071,7 @@ public class ksl/utilities/io/dbutil/Database : ksl/utilities/io/dbutil/Database
 	public fun exportToExcel (Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/nio/file/Path;)V
 	public fun fetchCachedRowSet (Ljava/lang/String;)Ljavax/sql/rowset/CachedRowSet;
 	public fun fetchOpenResultSet (Ljava/lang/String;)Ljava/sql/ResultSet;
+	public fun getCanSaveToFile ()Z
 	public final fun getConnection ()Ljava/sql/Connection;
 	public final fun getDataSource ()Ljavax/sql/DataSource;
 	public final fun getDbURL ()Ljava/lang/String;
@@ -35081,6 +35087,9 @@ public class ksl/utilities/io/dbutil/Database : ksl/utilities/io/dbutil/Database
 	public fun importWorkbookToSchema (Ljava/nio/file/Path;Ljava/util/List;Ljava/lang/String;Z)V
 	public fun insertAllDbDataIntoTable (Ljava/util/List;Ljava/lang/String;Ljava/lang/String;)I
 	public fun insertDbDataIntoTable (Lksl/utilities/io/dbutil/DbTableData;Ljava/lang/String;Ljava/lang/String;)I
+	public final fun isClosed ()Z
+	public fun isInMemory ()Z
+	public final fun isReadOnly ()Z
 	public fun isTableEmpty (Ljava/lang/String;Ljava/lang/String;)Z
 	public fun numRows (Ljava/lang/String;Ljava/lang/String;)J
 	public fun printAllTablesAsInsertQueries (Ljava/lang/String;)V
@@ -35090,12 +35099,19 @@ public class ksl/utilities/io/dbutil/Database : ksl/utilities/io/dbutil/Database
 	public fun printTableAsCSV (Ljava/lang/String;Ljava/lang/String;Z)V
 	public fun printTableAsMarkdown (Ljava/lang/String;Ljava/lang/String;)V
 	public fun printTableAsText (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun saveToFile (Ljava/lang/String;)Ljava/nio/file/Path;
+	public final fun saveToFile (Ljava/lang/String;Z)Ljava/nio/file/Path;
+	public final fun saveToFile (Ljava/nio/file/Path;)Ljava/nio/file/Path;
+	public fun saveToFile (Ljava/nio/file/Path;Z)Ljava/nio/file/Path;
+	public static synthetic fun saveToFile$default (Lksl/utilities/io/dbutil/Database;Ljava/lang/String;ZILjava/lang/Object;)Ljava/nio/file/Path;
+	public static synthetic fun saveToFile$default (Lksl/utilities/io/dbutil/Database;Ljava/nio/file/Path;ZILjava/lang/Object;)Ljava/nio/file/Path;
 	public fun selectAll (Ljava/lang/String;Ljava/lang/String;)Ljavax/sql/rowset/CachedRowSet;
 	public fun selectAllIntoOpenResultSet (Ljava/lang/String;Ljava/lang/String;)Ljava/sql/ResultSet;
 	public fun selectTableDataIntoDbData (Lkotlin/jvm/functions/Function0;)Ljava/util/List;
 	public final fun setDefaultSchemaName (Ljava/lang/String;)V
 	public final fun setLabel (Ljava/lang/String;)V
 	public final fun setOutputDirectory (Lksl/utilities/io/OutputDirectory;)V
+	protected fun shutDown ()V
 	public fun tableMetaData (Ljava/lang/String;Ljava/lang/String;)Ljava/util/List;
 	public fun tableNames (Ljava/lang/String;)Ljava/util/List;
 	public fun toString ()Ljava/lang/String;
@@ -35111,6 +35127,7 @@ public class ksl/utilities/io/dbutil/Database : ksl/utilities/io/dbutil/Database
 
 public final class ksl/utilities/io/dbutil/Database$Companion {
 	public final fun createDatabaseFromProperties (Ljava/util/Properties;)Lksl/utilities/io/dbutil/Database;
+	public final fun createInMemorySimpleDb (Ljava/util/Set;Ljava/lang/String;)Lksl/utilities/io/dbutil/Database;
 	public final fun createSimpleDb (Ljava/util/Set;Ljava/lang/String;)Lksl/utilities/io/dbutil/Database;
 	public final fun createSimpleDb (Ljava/util/Set;Ljava/lang/String;Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/Database;
 	public final fun createSimpleDb (Ljava/util/Set;Ljava/lang/String;Ljava/nio/file/Path;Z)Lksl/utilities/io/dbutil/Database;
@@ -35210,6 +35227,7 @@ public final class ksl/utilities/io/dbutil/DatabaseIOIfc$DefaultImpls {
 public abstract interface class ksl/utilities/io/dbutil/DatabaseIfc : ksl/utilities/io/dbutil/DatabaseIOIfc {
 	public static final field Companion Lksl/utilities/io/dbutil/DatabaseIfc$Companion;
 	public static final field DEFAULT_DELIMITER Ljava/lang/String;
+	public static final field SYSTEM_SCHEMA Ljava/lang/String;
 	public fun areAllTablesEmpty (Ljava/lang/String;)Z
 	public static synthetic fun areAllTablesEmpty$default (Lksl/utilities/io/dbutil/DatabaseIfc;Ljava/lang/String;ILjava/lang/Object;)Z
 	public fun asString ()Ljava/lang/String;
@@ -35291,6 +35309,7 @@ public abstract interface class ksl/utilities/io/dbutil/DatabaseIfc : ksl/utilit
 
 public final class ksl/utilities/io/dbutil/DatabaseIfc$Companion {
 	public static final field DEFAULT_DELIMITER Ljava/lang/String;
+	public static final field SYSTEM_SCHEMA Ljava/lang/String;
 	public final fun addBatch (Ljava/util/List;ILjava/sql/PreparedStatement;)Z
 	public final fun addBatch ([Ljava/lang/Object;ILjava/sql/PreparedStatement;)Z
 	public final fun columnMetaData (Ljava/sql/ResultSet;)Ljava/util/List;
@@ -35693,6 +35712,7 @@ public final class ksl/utilities/io/dbutil/EmbeddedDbIfc$DefaultImpls {
 
 public final class ksl/utilities/io/dbutil/EmbeddedDbType : java/lang/Enum {
 	public static final field DERBY Lksl/utilities/io/dbutil/EmbeddedDbType;
+	public static final field H2 Lksl/utilities/io/dbutil/EmbeddedDbType;
 	public static final field SQLITE Lksl/utilities/io/dbutil/EmbeddedDbType;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lksl/utilities/io/dbutil/EmbeddedDbType;
@@ -35816,6 +35836,65 @@ public final class ksl/utilities/io/dbutil/FrequencyTableData : ksl/utilities/io
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ksl/utilities/io/dbutil/H2Db : ksl/utilities/io/dbutil/Database {
+	public static final field Companion Lksl/utilities/io/dbutil/H2Db$Companion;
+	public static final field FILE_SUFFIX Ljava/lang/String;
+	public static final field TRACE_SUFFIX Ljava/lang/String;
+	public static fun createDataSource (Ljava/nio/file/Path;)Ljavax/sql/DataSource;
+	public static fun createDatabase (Ljava/lang/String;Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/H2Db;
+	public static final fun createDatabase$default (Ljava/lang/String;Ljava/nio/file/Path;ILjava/lang/Object;)Lksl/utilities/io/dbutil/H2Db;
+	public static final fun createInMemoryDatabase ()Lksl/utilities/io/dbutil/H2Db;
+	public static final fun createInMemoryDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/H2Db;
+	public fun createSimpleDbTables (Ljava/util/Set;Z)V
+	public static final fun databaseExists (Ljava/lang/String;)Z
+	public static final fun databaseExists (Ljava/lang/String;Ljava/nio/file/Path;)Z
+	public static final fun deleteDatabase (Ljava/lang/String;)V
+	public static final fun deleteDatabase (Ljava/lang/String;Ljava/nio/file/Path;)V
+	public static fun deleteDatabase (Ljava/nio/file/Path;)V
+	public fun getCanSaveToFile ()Z
+	public final fun getPathToDbFile ()Ljava/nio/file/Path;
+	public static fun isDatabase (Ljava/io/File;)Z
+	public static fun isDatabase (Ljava/nio/file/Path;)Z
+	public fun isInMemory ()Z
+	public static final fun isOpen (Ljava/nio/file/Path;)Z
+	public static final fun isValidPath (Ljava/nio/file/Path;)Z
+	public static fun openDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/H2Db;
+	public static final fun openDatabase (Ljava/lang/String;Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/H2Db;
+	public static fun openDatabase (Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/H2Db;
+	public static final fun openDatabase (Ljava/nio/file/Path;Ljava/lang/String;Ljava/lang/String;)Lksl/utilities/io/dbutil/H2Db;
+	public static final fun openDatabaseReadOnly (Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/H2Db;
+	public static final fun reservedPropertyNames (Ljava/util/Set;)Ljava/util/Map;
+	public fun saveToFile (Ljava/nio/file/Path;Z)Ljava/nio/file/Path;
+}
+
+public final class ksl/utilities/io/dbutil/H2Db$Companion : ksl/utilities/io/dbutil/EmbeddedDbIfc {
+	public fun createDataSource (Ljava/nio/file/Path;)Ljavax/sql/DataSource;
+	public synthetic fun createDatabase (Ljava/lang/String;Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/Database;
+	public fun createDatabase (Ljava/lang/String;Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/H2Db;
+	public final fun createInMemoryDatabase ()Lksl/utilities/io/dbutil/H2Db;
+	public final fun createInMemoryDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/H2Db;
+	public static synthetic fun createInMemoryDatabase$default (Lksl/utilities/io/dbutil/H2Db$Companion;Ljava/lang/String;ILjava/lang/Object;)Lksl/utilities/io/dbutil/H2Db;
+	public final fun databaseExists (Ljava/lang/String;)Z
+	public final fun databaseExists (Ljava/lang/String;Ljava/nio/file/Path;)Z
+	public static synthetic fun databaseExists$default (Lksl/utilities/io/dbutil/H2Db$Companion;Ljava/lang/String;Ljava/nio/file/Path;ILjava/lang/Object;)Z
+	public final fun deleteDatabase (Ljava/lang/String;)V
+	public final fun deleteDatabase (Ljava/lang/String;Ljava/nio/file/Path;)V
+	public fun deleteDatabase (Ljava/nio/file/Path;)V
+	public static synthetic fun deleteDatabase$default (Lksl/utilities/io/dbutil/H2Db$Companion;Ljava/lang/String;Ljava/nio/file/Path;ILjava/lang/Object;)V
+	public fun isDatabase (Ljava/io/File;)Z
+	public fun isDatabase (Ljava/nio/file/Path;)Z
+	public final fun isOpen (Ljava/nio/file/Path;)Z
+	public final fun isValidPath (Ljava/nio/file/Path;)Z
+	public synthetic fun openDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/Database;
+	public fun openDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/H2Db;
+	public final fun openDatabase (Ljava/lang/String;Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/H2Db;
+	public synthetic fun openDatabase (Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/Database;
+	public fun openDatabase (Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/H2Db;
+	public final fun openDatabase (Ljava/nio/file/Path;Ljava/lang/String;Ljava/lang/String;)Lksl/utilities/io/dbutil/H2Db;
+	public final fun openDatabaseReadOnly (Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/H2Db;
+	public final fun reservedPropertyNames (Ljava/util/Set;)Ljava/util/Map;
+}
+
 public final class ksl/utilities/io/dbutil/HistogramTableData : ksl/utilities/io/dbutil/DbTableData {
 	public fun <init> ()V
 	public fun <init> (IIIILjava/lang/String;Ljava/lang/String;ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)V
@@ -35878,6 +35957,7 @@ public final class ksl/utilities/io/dbutil/KSLDatabase : ksl/utilities/io/dbutil
 	public synthetic fun <init> (Lksl/utilities/io/dbutil/Database;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun acrossRepStatDataFor (Ljava/lang/String;)Ljava/util/List;
 	public final fun batchStatDataFor (Ljava/lang/String;)Ljava/util/List;
+	public static final fun canDropKSLSchema (Lksl/utilities/io/dbutil/Database;)Z
 	public final fun clearAllData ()V
 	public final fun clearSimulationData (Lksl/simulation/Model;)V
 	public fun close ()V
@@ -35891,6 +35971,10 @@ public final class ksl/utilities/io/dbutil/KSLDatabase : ksl/utilities/io/dbutil
 	public final fun controlDataFor (Ljava/lang/String;)Ljava/util/List;
 	public static final fun createEmbeddedDerbyKSLDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/Database;
 	public static final fun createEmbeddedDerbyKSLDatabase (Ljava/lang/String;Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/Database;
+	public static final fun createH2KSLDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/KSLDatabase;
+	public static final fun createH2KSLDatabase (Ljava/lang/String;Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/KSLDatabase;
+	public static final fun createInMemoryKSLDatabase ()Lksl/utilities/io/dbutil/KSLDatabase;
+	public static final fun createInMemoryKSLDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/KSLDatabase;
 	public static final fun createKSLDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/KSLDatabase;
 	public static final fun createKSLDatabase (Ljava/lang/String;Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/KSLDatabase;
 	public static final fun createPostgresSQLKSLDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/KSLDatabase;
@@ -35902,6 +35986,7 @@ public final class ksl/utilities/io/dbutil/KSLDatabase : ksl/utilities/io/dbutil
 	public final fun deleteExperimentWithName (Ljava/lang/String;)V
 	public final fun deleteExperimentWithNameCascading (Ljava/lang/String;)V
 	public final fun doesExperimentRecordExist (Ljava/lang/String;)Z
+	public static final fun dropKSLSchema (Lksl/utilities/io/dbutil/Database;)V
 	public static final fun executeKSLDbCreationScriptOnDatabase (Lksl/utilities/io/dbutil/Database;)V
 	public fun exportAllTablesAsCSV (Ljava/lang/String;Ljava/nio/file/Path;Z)V
 	public fun exportAllTablesAsInsertQueries (Ljava/lang/String;Ljava/io/PrintWriter;)V
@@ -35916,9 +36001,11 @@ public final class ksl/utilities/io/dbutil/KSLDatabase : ksl/utilities/io/dbutil
 	public final fun getAcrossReplicationViewStatistics ()Lorg/jetbrains/kotlinx/dataframe/DataFrame;
 	public final fun getBatchStatViewStatistics ()Lorg/jetbrains/kotlinx/dataframe/DataFrame;
 	public final fun getBatchingStatistics ()Lorg/jetbrains/kotlinx/dataframe/DataFrame;
+	public final fun getCanSaveToFile ()Z
 	public final fun getConfigured ()Z
 	public static final fun getDbDir ()Ljava/nio/file/Path;
 	public static final fun getDbScriptsDir ()Ljava/nio/file/Path;
+	public final fun getDbURL ()Ljava/lang/String;
 	public fun getDefaultSchemaName ()Ljava/lang/String;
 	public final fun getExpStatRepViewStatistics ()Lorg/jetbrains/kotlinx/dataframe/DataFrame;
 	public final fun getExperimentNames ()Ljava/util/List;
@@ -35938,10 +36025,17 @@ public final class ksl/utilities/io/dbutil/KSLDatabase : ksl/utilities/io/dbutil
 	public final fun getWithinRepViewStatistics ()Lorg/jetbrains/kotlinx/dataframe/DataFrame;
 	public final fun getWithinReplicationCounterStatistics ()Lorg/jetbrains/kotlinx/dataframe/DataFrame;
 	public final fun getWithinReplicationResponseStatistics ()Lorg/jetbrains/kotlinx/dataframe/DataFrame;
+	public static final fun hasKSLSchema (Lksl/utilities/io/dbutil/Database;)Z
 	public final fun histogramDataFor (Ljava/lang/String;)Ljava/util/List;
 	public fun importWorkbookToSchema (Ljava/nio/file/Path;Ljava/util/List;Ljava/lang/String;Z)V
+	public final fun isClosed ()Z
+	public final fun isInMemory ()Z
+	public final fun isReadOnly ()Z
+	public static final fun missingKSLTables (Lksl/utilities/io/dbutil/Database;)Ljava/util/List;
 	public final fun modelElementDataFor (Ljava/lang/String;)Ljava/util/List;
 	public final fun multipleComparisonAnalyzerFor (Ljava/util/List;Ljava/lang/String;)Lksl/utilities/statistic/MultipleComparisonAnalyzer;
+	public static final fun openH2KSLDatabase (Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/KSLDatabase;
+	public static final fun openH2KSLDatabaseReadOnly (Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/KSLDatabase;
 	public fun printAllTablesAsInsertQueries (Ljava/lang/String;)V
 	public fun printAllTablesAsMarkdown (Ljava/lang/String;)V
 	public fun printAllTablesAsText (Ljava/lang/String;)V
@@ -35952,6 +36046,12 @@ public final class ksl/utilities/io/dbutil/KSLDatabase : ksl/utilities/io/dbutil
 	public final fun replicationDataArraysByExperimentAndResponse ()Ljava/util/Map;
 	public final fun replicationDataByExperimentAndResponse ()Ljava/util/Map;
 	public final fun rvParameterDataFor (Ljava/lang/String;)Ljava/util/List;
+	public final fun saveToFile (Ljava/lang/String;)Ljava/nio/file/Path;
+	public final fun saveToFile (Ljava/lang/String;Z)Ljava/nio/file/Path;
+	public final fun saveToFile (Ljava/nio/file/Path;)Ljava/nio/file/Path;
+	public final fun saveToFile (Ljava/nio/file/Path;Z)Ljava/nio/file/Path;
+	public static synthetic fun saveToFile$default (Lksl/utilities/io/dbutil/KSLDatabase;Ljava/lang/String;ZILjava/lang/Object;)Ljava/nio/file/Path;
+	public static synthetic fun saveToFile$default (Lksl/utilities/io/dbutil/KSLDatabase;Ljava/nio/file/Path;ZILjava/lang/Object;)Ljava/nio/file/Path;
 	public fun setDefaultSchemaName (Ljava/lang/String;)V
 	public fun setLabel (Ljava/lang/String;)V
 	public fun setOutputDirectory (Lksl/utilities/io/OutputDirectory;)V
@@ -35971,6 +36071,7 @@ public final class ksl/utilities/io/dbutil/KSLDatabase : ksl/utilities/io/dbutil
 }
 
 public final class ksl/utilities/io/dbutil/KSLDatabase$Companion {
+	public final fun canDropKSLSchema (Lksl/utilities/io/dbutil/Database;)Z
 	public final fun connectKSLDatabase (Ljava/util/Properties;)Lksl/utilities/io/dbutil/KSLDatabase;
 	public final fun connectKSLDatabase (ZLjava/util/Properties;)Lksl/utilities/io/dbutil/KSLDatabase;
 	public static synthetic fun connectKSLDatabase$default (Lksl/utilities/io/dbutil/KSLDatabase$Companion;ZLjava/util/Properties;ILjava/lang/Object;)Lksl/utilities/io/dbutil/KSLDatabase;
@@ -35983,6 +36084,12 @@ public final class ksl/utilities/io/dbutil/KSLDatabase$Companion {
 	public final fun createEmbeddedDerbyKSLDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/Database;
 	public final fun createEmbeddedDerbyKSLDatabase (Ljava/lang/String;Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/Database;
 	public static synthetic fun createEmbeddedDerbyKSLDatabase$default (Lksl/utilities/io/dbutil/KSLDatabase$Companion;Ljava/lang/String;Ljava/nio/file/Path;ILjava/lang/Object;)Lksl/utilities/io/dbutil/Database;
+	public final fun createH2KSLDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/KSLDatabase;
+	public final fun createH2KSLDatabase (Ljava/lang/String;Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/KSLDatabase;
+	public static synthetic fun createH2KSLDatabase$default (Lksl/utilities/io/dbutil/KSLDatabase$Companion;Ljava/lang/String;Ljava/nio/file/Path;ILjava/lang/Object;)Lksl/utilities/io/dbutil/KSLDatabase;
+	public final fun createInMemoryKSLDatabase ()Lksl/utilities/io/dbutil/KSLDatabase;
+	public final fun createInMemoryKSLDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/KSLDatabase;
+	public static synthetic fun createInMemoryKSLDatabase$default (Lksl/utilities/io/dbutil/KSLDatabase$Companion;Ljava/lang/String;ILjava/lang/Object;)Lksl/utilities/io/dbutil/KSLDatabase;
 	public final fun createKSLDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/KSLDatabase;
 	public final fun createKSLDatabase (Ljava/lang/String;Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/KSLDatabase;
 	public static synthetic fun createKSLDatabase$default (Lksl/utilities/io/dbutil/KSLDatabase$Companion;Ljava/lang/String;Ljava/nio/file/Path;ILjava/lang/Object;)Lksl/utilities/io/dbutil/KSLDatabase;
@@ -35994,11 +36101,16 @@ public final class ksl/utilities/io/dbutil/KSLDatabase$Companion {
 	public final fun createSQLiteKSLDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/Database;
 	public final fun createSQLiteKSLDatabase (Ljava/lang/String;Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/Database;
 	public static synthetic fun createSQLiteKSLDatabase$default (Lksl/utilities/io/dbutil/KSLDatabase$Companion;Ljava/lang/String;Ljava/nio/file/Path;ILjava/lang/Object;)Lksl/utilities/io/dbutil/Database;
+	public final fun dropKSLSchema (Lksl/utilities/io/dbutil/Database;)V
 	public final fun executeKSLDbCreationScriptOnDatabase (Lksl/utilities/io/dbutil/Database;)V
 	public final fun getDbDir ()Ljava/nio/file/Path;
 	public final fun getDbScriptsDir ()Ljava/nio/file/Path;
 	public final fun getTableNames ()Ljava/util/List;
 	public final fun getViewNames ()Ljava/util/List;
+	public final fun hasKSLSchema (Lksl/utilities/io/dbutil/Database;)Z
+	public final fun missingKSLTables (Lksl/utilities/io/dbutil/Database;)Ljava/util/List;
+	public final fun openH2KSLDatabase (Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/KSLDatabase;
+	public final fun openH2KSLDatabaseReadOnly (Ljava/nio/file/Path;)Lksl/utilities/io/dbutil/KSLDatabase;
 }
 
 public final class ksl/utilities/io/dbutil/KSLDatabaseNotConfigured : java/lang/RuntimeException {
@@ -36009,8 +36121,19 @@ public final class ksl/utilities/io/dbutil/KSLDatabaseNotConfigured : java/lang/
 
 public final class ksl/utilities/io/dbutil/KSLDatabaseObserver {
 	public static final field Companion Lksl/utilities/io/dbutil/KSLDatabaseObserver$Companion;
+	public fun <init> (Lksl/simulation/Model;)V
+	public fun <init> (Lksl/simulation/Model;Lksl/utilities/io/dbutil/KSLDatabase;)V
 	public fun <init> (Lksl/simulation/Model;Lksl/utilities/io/dbutil/KSLDatabase;Z)V
 	public synthetic fun <init> (Lksl/simulation/Model;Lksl/utilities/io/dbutil/KSLDatabase;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public static final fun createDerbyKSLDatabaseObserver (Lksl/simulation/Model;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
+	public static final fun createH2KSLDatabaseObserver (Lksl/simulation/Model;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
+	public static final fun createH2KSLDatabaseObserver (Lksl/simulation/Model;Ljava/lang/String;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
+	public static final fun createInMemoryKSLDatabaseObserver (Lksl/simulation/Model;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
+	public static final fun createPostgresKSLDatabaseObserver (Lksl/simulation/Model;Ljava/lang/String;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
+	public static final fun createPostgresKSLDatabaseObserver (Lksl/simulation/Model;Ljava/lang/String;Ljava/lang/String;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
+	public static final fun createPostgresKSLDatabaseObserver (Lksl/simulation/Model;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
+	public static final fun createPostgresKSLDatabaseObserver (Lksl/simulation/Model;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
+	public static final fun createSQLiteKSLDatabaseObserver (Lksl/simulation/Model;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
 	public final fun getClearDataBeforeExperimentOption ()Z
 	public final fun getDb ()Lksl/utilities/io/dbutil/KSLDatabase;
 	public final fun setClearDataBeforeExperimentOption (Z)V
@@ -36020,6 +36143,13 @@ public final class ksl/utilities/io/dbutil/KSLDatabaseObserver {
 
 public final class ksl/utilities/io/dbutil/KSLDatabaseObserver$Companion {
 	public final fun createDerbyKSLDatabaseObserver (Lksl/simulation/Model;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
+	public final fun createH2KSLDatabaseObserver (Lksl/simulation/Model;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
+	public final fun createH2KSLDatabaseObserver (Lksl/simulation/Model;Ljava/lang/String;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
+	public static synthetic fun createH2KSLDatabaseObserver$default (Lksl/utilities/io/dbutil/KSLDatabaseObserver$Companion;Lksl/simulation/Model;Ljava/lang/String;ILjava/lang/Object;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
+	public final fun createInMemoryKSLDatabaseObserver (Lksl/simulation/Model;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
+	public final fun createPostgresKSLDatabaseObserver (Lksl/simulation/Model;Ljava/lang/String;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
+	public final fun createPostgresKSLDatabaseObserver (Lksl/simulation/Model;Ljava/lang/String;Ljava/lang/String;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
+	public final fun createPostgresKSLDatabaseObserver (Lksl/simulation/Model;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
 	public final fun createPostgresKSLDatabaseObserver (Lksl/simulation/Model;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
 	public static synthetic fun createPostgresKSLDatabaseObserver$default (Lksl/utilities/io/dbutil/KSLDatabaseObserver$Companion;Lksl/simulation/Model;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
 	public final fun createSQLiteKSLDatabaseObserver (Lksl/simulation/Model;)Lksl/utilities/io/dbutil/KSLDatabaseObserver;
@@ -38487,6 +38617,7 @@ public final class ksl/utilities/moda/AdditiveMODAModel : ksl/utilities/moda/MOD
 	public fun multiObjectiveValue (Ljava/lang/String;)D
 	public final fun resultsAsDatabase (Ljava/lang/String;Ljava/nio/file/Path;Z)Lksl/utilities/io/dbutil/DatabaseIfc;
 	public static synthetic fun resultsAsDatabase$default (Lksl/utilities/moda/AdditiveMODAModel;Ljava/lang/String;Ljava/nio/file/Path;ZILjava/lang/Object;)Lksl/utilities/io/dbutil/DatabaseIfc;
+	public final fun resultsAsInMemoryDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/Database;
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -38703,6 +38834,7 @@ public final class ksl/utilities/moda/MODAAnalyzer {
 	public final fun replicationPerformance ()Ljava/util/Map;
 	public final fun resultsAsDatabase (Ljava/lang/String;Ljava/nio/file/Path;Z)Lksl/utilities/io/dbutil/DatabaseIfc;
 	public static synthetic fun resultsAsDatabase$default (Lksl/utilities/moda/MODAAnalyzer;Ljava/lang/String;Ljava/nio/file/Path;ZILjava/lang/Object;)Lksl/utilities/io/dbutil/DatabaseIfc;
+	public final fun resultsAsInMemoryDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/Database;
 	public fun toString ()Ljava/lang/String;
 	public final fun write (Ljava/io/PrintWriter;ZZZZ)V
 	public final fun write (Ljava/lang/String;ZZZZ)V
@@ -39048,6 +39180,9 @@ public final class ksl/utilities/moda/ModaSnapshot {
 	public final fun ranksByMetric ()Ljava/util/Map;
 	public final fun resultsAsDatabase (Ljava/lang/String;Ljava/nio/file/Path;ZLjava/lang/String;)Lksl/utilities/io/dbutil/DatabaseIfc;
 	public static synthetic fun resultsAsDatabase$default (Lksl/utilities/moda/ModaSnapshot;Ljava/lang/String;Ljava/nio/file/Path;ZLjava/lang/String;ILjava/lang/Object;)Lksl/utilities/io/dbutil/DatabaseIfc;
+	public final fun resultsAsInMemoryDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/Database;
+	public final fun resultsAsInMemoryDatabase (Ljava/lang/String;Ljava/lang/String;)Lksl/utilities/io/dbutil/Database;
+	public static synthetic fun resultsAsInMemoryDatabase$default (Lksl/utilities/moda/ModaSnapshot;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lksl/utilities/io/dbutil/Database;
 	public final fun scoreData (Ljava/lang/String;)Ljava/util/List;
 	public static synthetic fun scoreData$default (Lksl/utilities/moda/ModaSnapshot;Ljava/lang/String;ILjava/lang/Object;)Ljava/util/List;
 	public fun toString ()Ljava/lang/String;
@@ -44966,6 +45101,13 @@ public final class ksl/utilities/statistic/MultipleComparisonAnalyzer : ksl/util
 	public final fun print ()V
 	public final fun resultsAsDatabase (Ljava/lang/String;Ljava/nio/file/Path;ZDDDLjava/lang/String;Ljava/lang/String;)Lksl/utilities/io/dbutil/DatabaseIfc;
 	public static synthetic fun resultsAsDatabase$default (Lksl/utilities/statistic/MultipleComparisonAnalyzer;Ljava/lang/String;Ljava/nio/file/Path;ZDDDLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lksl/utilities/io/dbutil/DatabaseIfc;
+	public final fun resultsAsInMemoryDatabase (Ljava/lang/String;)Lksl/utilities/io/dbutil/Database;
+	public final fun resultsAsInMemoryDatabase (Ljava/lang/String;D)Lksl/utilities/io/dbutil/Database;
+	public final fun resultsAsInMemoryDatabase (Ljava/lang/String;DD)Lksl/utilities/io/dbutil/Database;
+	public final fun resultsAsInMemoryDatabase (Ljava/lang/String;DDD)Lksl/utilities/io/dbutil/Database;
+	public final fun resultsAsInMemoryDatabase (Ljava/lang/String;DDDLjava/lang/String;)Lksl/utilities/io/dbutil/Database;
+	public final fun resultsAsInMemoryDatabase (Ljava/lang/String;DDDLjava/lang/String;Ljava/lang/String;)Lksl/utilities/io/dbutil/Database;
+	public static synthetic fun resultsAsInMemoryDatabase$default (Lksl/utilities/statistic/MultipleComparisonAnalyzer;Ljava/lang/String;DDDLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lksl/utilities/io/dbutil/Database;
 	public final fun screenForMaximum (D)Ljava/util/Set;
 	public static synthetic fun screenForMaximum$default (Lksl/utilities/statistic/MultipleComparisonAnalyzer;DILjava/lang/Object;)Ljava/util/Set;
 	public final fun screenForMinimum (D)Ljava/util/Set;

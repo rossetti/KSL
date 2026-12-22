@@ -43,21 +43,22 @@ class SchemaQualifiedSelectTest {
     @BeforeTest
     fun setUp() {
         dir = Files.createTempDirectory("ksl_schema_select")
-        db = DerbyDb.createDatabase("schemas", dir)
+        db = H2Db.createDatabase("schemas", dir)
         db.executeCommand("CREATE SCHEMA PLANT")
         db.executeCommand("CREATE TABLE PLANT.MACHINE (ID INT, NAME VARCHAR(20))")
         db.executeCommand("INSERT INTO PLANT.MACHINE VALUES (1, 'lathe')")
-        db.executeCommand("CREATE TABLE APP.TOOL (ID INT)")
+        db.executeCommand("CREATE TABLE PUBLIC.TOOL (ID INT)")
     }
 
     @AfterTest
     fun tearDown() {
+        db.close()
         dir.toFile().deleteRecursively()
     }
 
     @Test
     fun aTableInTheNamedSchemaIsFound() {
-        assertEquals("APP", db.defaultSchemaName)
+        assertEquals("PUBLIC", db.defaultSchemaName)
         assertNotNull(db.selectAll("MACHINE", "PLANT"), "selectAll finds the table in PLANT")
         db.selectAllIntoOpenResultSet("MACHINE", "PLANT").use { assertNotNull(it, "the open result set too") }
         assertFalse(db.isTableEmpty("MACHINE", "PLANT"), "the table has a row")

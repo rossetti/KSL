@@ -1,6 +1,6 @@
 package ksl.utilities.io
 
-import ksl.utilities.io.dbutil.DerbyDb
+import ksl.utilities.io.dbutil.H2Db
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -18,15 +18,14 @@ import java.sql.Timestamp
 /**
  * Phase 4 — End-to-end DB round trip via [ExcelUtil].
  *
- * Creates a Derby table with one column of each SQL type KSL supports,
+ * Creates an H2 table with one column of each SQL type KSL supports,
  * inserts a known row, exports the table to xlsx via
  * `ExcelUtil.exportTablesToExcel`, truncates the table, re-imports the
  * sheet via `ExcelUtil.importWorkbookToSchema`, then verifies that every
  * column survived the trip.
  *
- * Derby is used (rather than SQLite) because Derby honours declared
- * column types and returns the proper `java.sql.*` value classes from
- * `ResultSet.getObject`, which is what the export path consumes.
+ * H2 is used (rather than SQLite) because H2 honours declared
+ * column types, which the export path reads from the result set.
  */
 class ExcelUtilDbRoundTripTest {
 
@@ -34,12 +33,12 @@ class ExcelUtilDbRoundTripTest {
     lateinit var tmp: Path
 
     private lateinit var db: ksl.utilities.io.dbutil.Database
-    private val schema = "APP"
+    private val schema = "PUBLIC"
     private val table = "ROUNDTRIP"
 
     @BeforeEach
     fun setUp() {
-        db = DerbyDb("rt_test_${System.nanoTime()}", dbDirectory = tmp, create = true)
+        db = H2Db.createDatabase("rt_test_${System.nanoTime()}", tmp)
         val ddl = """
             CREATE TABLE $schema.$table (
                 C_VARCHAR   VARCHAR(64),
@@ -59,11 +58,7 @@ class ExcelUtilDbRoundTripTest {
     @AfterEach
     fun tearDown() {
         try { db.executeCommand("DROP TABLE $schema.$table") } catch (_: Exception) {}
-        // Close the database so the @TempDir can be deleted. Derby's embedded driver
-        // holds a lock on the database folder until the engine is shut down; db.close()
-        // performs that shutdown (and closes the long-lived connection). Without it the
-        // folder stays locked and @TempDir cleanup fails on Windows — Unix silently
-        // tolerates deleting open files, which is why this was invisible there.
+        // Close the database so the @TempDir can be deleted; H2 holds a lock on its file while it is open.
         db.close()
     }
 
@@ -83,9 +78,9 @@ class ExcelUtilDbRoundTripTest {
                 3.14159,
                 12345.678,
                 TRUE,
-                DATE('2024-02-29'),
-                TIME('13:45:30'),
-                TIMESTAMP('2025-05-23 09:15:42')
+                DATE '2024-02-29',
+                TIME '13:45:30',
+                TIMESTAMP '2025-05-23 09:15:42'
             )
         """.trimIndent())
 
@@ -181,10 +176,10 @@ class ExcelUtilDbRoundTripTest {
     @Test
     fun `boundary times - midnight and end of day - round trip`() {
         db.executeCommand("""
-            INSERT INTO $schema.$table (C_VARCHAR, C_TIME) VALUES ('midnight', TIME('00:00:00'))
+            INSERT INTO $schema.$table (C_VARCHAR, C_TIME) VALUES ('midnight', TIME '00:00:00')
         """.trimIndent())
         db.executeCommand("""
-            INSERT INTO $schema.$table (C_VARCHAR, C_TIME) VALUES ('eod', TIME('23:59:59'))
+            INSERT INTO $schema.$table (C_VARCHAR, C_TIME) VALUES ('eod', TIME '23:59:59')
         """.trimIndent())
 
         val wbPath = tmp.resolve("times.xlsx")

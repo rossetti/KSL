@@ -67,7 +67,8 @@ import java.nio.file.Path
  * @param design the design whose points will be simulated
  * @param modelConfiguration optional model configuration forwarded to the builder
  * @param pathToOutputDirectory output directory for design-point runs and database files
- * @param kslDb database that will hold all design-point results
+ * @param kslDb database that will hold all design-point results. By default, a new SQLite file named for the
+ * experiment; pass `KSLDatabase.createInMemoryKSLDatabase()` to keep the results in memory, and close it when done.
  */
 /**
  *  @param experimentName  Optional override for the base experiment
