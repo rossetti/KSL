@@ -151,7 +151,7 @@ class AgentStateNames : TraceAccumulator<List<String>> {
  * plus the agent types that actually draw — i.e. agents that report a position via `AgentPositionChanged`. A
  * registered-but-static control agent (e.g. a dispatcher / order-generator that never moves) is excluded,
  * since it never appears on screen. These are the keys the renderer styles glyphs by, so auto-layout seeds
- * and the editor lists only genuinely animatable types (C1 / G4).
+ * and the editor lists only genuinely animatable types.
  */
 class ObjectTypeNames : TraceAccumulator<Set<String>> {
     private val entityTypes = LinkedHashSet<String>()
@@ -256,7 +256,7 @@ class ConveyorAnchors : TraceAccumulator<Map<String, List<Pair<String, Int>>>> {
 }
 
 /**
- * Storage keys to auto-place from the trace's delays (D1): every named delay (`DelayStarted.suspensionName`),
+ * Storage keys to auto-place from the trace's delays: every named delay (`DelayStarted.suspensionName`),
  * plus every entity type that shows a *bare* (unnamed) delay — EXCEPT types whose entities are ever seized,
  * whose bare delays are the service phase of a seize-delay-release and are already drawn inside the resource
  * glyph (a type-storage there would double-draw them). The keys match `ReplayModel`'s storage keying

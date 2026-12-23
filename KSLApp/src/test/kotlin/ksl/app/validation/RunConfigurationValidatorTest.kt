@@ -20,8 +20,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Acceptance tests for Phase 3 validation, reshaped for the Phase 6B
- * substrate-prep: validation now runs per scenario.  The Van model
+ * Acceptance tests for run-configuration validation, which runs per
+ * scenario.  The Van model
  * (an `@KSLControl`-rich example with string and numeric control
  * keys) is the test vehicle.
  */

@@ -406,7 +406,7 @@ object RunConfigurationValidator {
      * The type's fields are total (two booleans plus a self-deduping
      * `Set<ReportFormat>`), so this is a structural pass-through hook
      * where future field-level checks (e.g. report-output-directory
-     * conflicts surfaced in Phase 6D) land in one spot.
+     * conflicts) land in one spot.
      */
     @Suppress("UNUSED_PARAMETER")
     private fun validateOutputConfig(

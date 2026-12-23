@@ -33,7 +33,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Phase-1 guard for the headless auto-layout builder extracted from the desktop app's
+ * Guard for the headless auto-layout builder extracted from the desktop app's
  * `AnimationAppController.buildAutoLayout`. The scaffold path + the model-derived overlays are unit-tested
  * here; the trace path and the DistancesModel source-selection guard are covered by the app suite
  * (AutoLayoutTest / AutoLayoutSourceTest / ScaffoldMoverHomeTest), which delegates to this same builder.

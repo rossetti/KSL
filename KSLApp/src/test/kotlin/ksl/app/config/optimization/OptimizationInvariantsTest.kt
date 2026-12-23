@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
 /**
- * Phase 5.85 Step 3.5 acceptance: domain invariants in [init] blocks.
+ * Domain invariants in `init` blocks.
  *
  * Each test asserts that constructing a `@Serializable` data class with a
  * domain-violating value throws [IllegalArgumentException].  These tests

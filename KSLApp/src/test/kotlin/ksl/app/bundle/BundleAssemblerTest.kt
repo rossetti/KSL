@@ -17,7 +17,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Phase 4 pipeline test: discover builders in a plain builders JAR, assemble a
+ * Pipeline test: discover builders in a plain builders JAR, assemble a
  * bundle JAR from authored content, and load it back through [BundleLoader].
  */
 class BundleAssemblerTest {
@@ -29,7 +29,7 @@ class BundleAssemblerTest {
     private fun buildersJar(name: String): Path {
         val target = tmp.resolve(name)
         JarOutputStream(Files.newOutputStream(target), Manifest()).use { jar ->
-            for (cls in listOf(Phase1TestBuilder::class.java, Phase1ObjectBuilder::class.java)) {
+            for (cls in listOf(FixtureTestBuilder::class.java, FixtureObjectBuilder::class.java)) {
                 val entry = cls.name.replace('.', '/') + ".class"
                 jar.putNextEntry(JarEntry(entry).apply { time = 0L })
                 cls.classLoader.getResourceAsStream(entry)!!.use { it.copyTo(jar) }
@@ -52,7 +52,7 @@ class BundleAssemblerTest {
         assertEquals(2, discovered.size, "expected both fixture builders")
         assertTrue(discovered.all { it.isOk }, "all builders should build: ${discovered.map { it.builderClass to it.error }}")
 
-        val testBuilder = discovered.first { it.builderClass == Phase1TestBuilder::class.java.name }
+        val testBuilder = discovered.first { it.builderClass == FixtureTestBuilder::class.java.name }
         val spec = BundleAssembler.BundleSpec(
             bundleId = "test.assembled",
             displayName = "Assembled",
@@ -85,7 +85,7 @@ class BundleAssemblerTest {
             val descriptor = lb.descriptorFor("mm1")
             assertTrue("throughput" in descriptor.responseNames)
             // the assembled descriptor carries the model's inputs listing, as the model gives it
-            assertEquals(Phase1TestBuilder().build(null, null).modelInputs(), descriptor.inputs)
+            assertEquals(FixtureTestBuilder().build(null, null).modelInputs(), descriptor.inputs)
             assertNotNull(descriptor.conditionalResponses)
             // catalog.toml overlay applied at load:
             assertNotNull(descriptor.catalog)

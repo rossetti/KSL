@@ -3,14 +3,16 @@ package ksl.app.animation.replay
 import ksl.animation.AnimationEvent
 import ksl.animation.AnimationTraceHeader
 import ksl.app.animation.io.AnimationSource
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Verifies 8I.1b: a resource queue's members render as entity ids (typed), not the RequestQ's ids. */
+/** Verifies that a resource queue's members render as entity ids (typed), not the RequestQ's ids. */
 class ResourceQueueMembersTest {
 
     @Test
-    fun `resource-queue members come from the seize stream and shadow QObjectEnqueued (8I1b)`() {
+    @DisplayName("resource-queue members come from the seize stream and shadow QObjectEnqueued")
+    fun resourceQueueMembersComeFromSeizeStream() {
         val events = listOf(
             AnimationEvent.EntityCreated(0.0, 1L, "Part"),
             AnimationEvent.EntityCreated(0.0, 2L, "Part"),

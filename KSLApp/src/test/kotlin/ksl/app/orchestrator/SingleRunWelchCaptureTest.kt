@@ -43,7 +43,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- *  Phase-2 tests for Welch warm-up capture in `SingleRunOrchestrator`.
+ *  Tests for Welch warm-up capture in `SingleRunOrchestrator`.
  *
  *  When `OutputConfig.enableWelchAnalysis` is on, the orchestrator
  *  attaches a `WelchFileObserver` to each selected response before the
@@ -54,7 +54,7 @@ import kotlin.test.assertTrue
  *  defensively rather than failing the run.
  *
  *  The reload-from-disk assertion (`WelchDataFileAnalyzer.makeFromJSON`)
- *  also discharges the plan's Phase-0 round-trip check: a file written by
+ *  also checks the round trip: a file written by
  *  a run in this app is reconstructable from its JSON metadata alone.
  */
 class SingleRunWelchCaptureTest {
@@ -146,7 +146,7 @@ class SingleRunWelchCaptureTest {
             assertTrue(files.any { it.endsWith(".wdf") },
                 "Expected a .wdf data file in $dir; got: $files")
 
-            // Reload the analyzer from the JSON alone — Phase-0 round-trip.
+            // Reload the analyzer from the JSON alone (the round trip).
             val jsonPath = Files.list(dir).use { stream ->
                 stream.filter { it.fileName.toString().endsWith(".json") }.findFirst().orElseThrow()
             }

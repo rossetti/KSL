@@ -45,10 +45,10 @@ import kotlin.math.sqrt
  *  - a transporter is coloured loaded, blocked or halted from its layout entry, and when that entry gives no
  *    colour for the stillness it is in, a ring says so instead: red for blocked, grey for halted. The two
  *    stillnesses mean opposite things about a design and must not look alike;
- *  - a load is drawn on the cart carrying it, with a count when more than one is aboard (decision D2);
+ *  - a load is drawn on the cart carrying it, with a count when more than one is aboard;
  *  - an assigned fleet vehicle has a faint line to where its task sends it next: the pickup until its load
  *    is aboard, then the drop-off. An assignment has no position of its own, and without the line nothing
- *    on screen says why that vehicle, rather than a nearer one, is heading where it is (AGV decision 4).
+ *    on screen says why that vehicle, rather than a nearer one, is heading where it is.
  */
 class VehicleSceneParts(
     private val model: ReplayModel,

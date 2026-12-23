@@ -45,7 +45,7 @@ import java.nio.file.Path
  *  ## Relationship to other path objects
  *
  *  - `ksl.app.settings.WorkspaceLayout` covers the scenario
- *    workflow §2 runId-keyed layout
+ *    app's runId-keyed layout
  *    (`<workspace>/output/<runId>/`).  Different convention,
  *    different consumers.
  *  - `ksl.app.optimization.paths.OptimizationPaths` adds

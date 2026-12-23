@@ -20,7 +20,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * Acceptance tests for Phase 5: ExperimentOrchestrator.
+ * Acceptance tests for ExperimentOrchestrator.
  *
  * Model: LK Inventory with 2 factors (orderQuantity, reorderPoint) → 4 design points.
  * Reps kept very small (5) to ensure the test completes quickly.
@@ -104,7 +104,7 @@ class ExperimentOrchestratorTest {
         }
     }
 
-    // ── Sequential-variant tests (Phase E2) ────────────────────────────
+    // ── Sequential-variant tests ────────────────────────────
 
     /**
      *  Build a sequential [DesignedExperiment] with the same shape as

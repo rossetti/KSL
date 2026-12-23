@@ -43,8 +43,8 @@ import java.nio.file.Path
  *    app convention
  *    (`<workspace>/<sanitizeAppName(appName)>/output/<sanitizeAnalysisName(name)>/`).
  *    Different convention, different consumers.
- *  - `ksl.app.settings.WorkspaceLayout` covers the scenario workflow
- *    §2 runId-keyed layout (`<workspace>/output/<runId>/`).
+ *  - `ksl.app.settings.WorkspaceLayout` covers the scenario app's
+ *    runId-keyed layout (`<workspace>/output/<runId>/`).
  *  - `ksl.app.optimization.paths.OptimizationPaths` adds Simopt's
  *    `run-NNN` subdirectories and trace-file conventions on top of
  *    the multi-document layout.

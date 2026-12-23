@@ -93,7 +93,7 @@ object SingleRunOrchestrator {
         val spec = config.scenarios.single()
         val built = buildScenarioModel(spec, provider, config.outputConfig)
         // Append the config-requested animation trace attachment; caller attachments are preserved. The
-        // opening-frame snapshotter (9B) is installed by AnimationCapture itself when a capture window is set.
+        // opening-frame snapshotter is installed by AnimationCapture itself when a capture window is set.
         // The capture-cleanup attachment closes the per-run capture resources (KSLDatabase, Welch, trace)
         // after the run so their handles are released (an open handle blocks deleting the run output dir
         // on Windows).

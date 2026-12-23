@@ -44,7 +44,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- *  Phase-2 tests for response-trace capture in `SingleRunOrchestrator`.
+ *  Tests for response-trace capture in `SingleRunOrchestrator`.
  *
  *  When `OutputConfig.enableResponseTrace` is on, the orchestrator attaches a
  *  `ResponseTrace` to each selected response before the run, which streams

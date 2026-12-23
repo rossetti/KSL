@@ -33,7 +33,7 @@ import kotlin.time.Duration.Companion.seconds
  *   auto-dismissal.  `null` means *manual only* — the card stays
  *   until the user clicks it.  When omitted, defaults to
  *   `defaultDismissAfter(severity)` (INFO and WARNING 5 s,
- *   ERROR 8 s per scenario workflow §4 surface 5).
+ *   ERROR 8 s).
  */
 data class NotificationSpec(
     val message: String,

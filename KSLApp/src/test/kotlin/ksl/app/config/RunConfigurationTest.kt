@@ -9,8 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Round-trip tests for the reshaped [RunConfiguration] (Phase 6B
- * substrate-prep).  Document-orchestration behavior is covered by
+ * Round-trip tests for [RunConfiguration].  Document-orchestration behavior is covered by
  * `ScenarioOrchestratorTest` and `SingleRunOrchestratorTest`; this file
  * focuses on the data type and its codecs.
  *
@@ -111,7 +110,7 @@ class RunConfigurationTest {
 
     @Test
     fun `duplicate scenario names are rejected at construction`() {
-        // Substrate invariant carried over from the Phase-2 shape.
+        // Substrate invariant: scenario names are unique.
         try {
             RunConfiguration(
                 scenarios = listOf(

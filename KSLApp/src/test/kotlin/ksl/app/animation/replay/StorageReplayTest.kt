@@ -3,12 +3,13 @@ package ksl.app.animation.replay
 import ksl.animation.AnimationEvent
 import ksl.animation.AnimationTraceHeader
 import ksl.app.animation.io.AnimationSource
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Verifies 8K.4 storage membership: delays key by suspensionName, else by entity type, with progress. */
+/** Verifies storage membership: delays key by suspensionName, else by entity type, with progress. */
 class StorageReplayTest {
 
     private fun build(): ReplayModel {
@@ -26,7 +27,8 @@ class StorageReplayTest {
     }
 
     @Test
-    fun `delays populate storages keyed by name or type, and clear when they end (8K4)`() {
+    @DisplayName("delays populate storages keyed by name or type, and clear when they end")
+    fun delaysPopulateStoragesAndClearWhenTheyEnd() {
         val r = build()
 
         // Mid-delay (t=5): each entity is in its storage.

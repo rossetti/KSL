@@ -9,9 +9,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * V5a: the Replay Quick view places a conveyor's anchor locations as station anchors (from
- * `ConveyorDefined`), so the belt resolves on-canvas without an authored layout — the conveyor analogue
- * of the U3 movement work.
+ * The Replay Quick view places a conveyor's anchor locations as station anchors (from
+ * `ConveyorDefined`), so the belt resolves on-canvas without an authored layout: the conveyor analogue
+ * of showing movement in the Quick view.
  */
 class QuickViewConveyorTest {
 

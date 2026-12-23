@@ -22,7 +22,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * Typed view of `~/.ksl/settings.toml` — the per-user persistence file shared
- * by every Phase-6-era KSL app.  Scope is the OS user; one file per
+ * by every KSL desktop app.  Scope is the OS user; one file per
  * `$HOME`, hand-editable.
  *
  * The file is loaded eagerly at `UserSettingsStore` construction and written
@@ -38,8 +38,8 @@ data class UserSettings(
 )
 
 /**
- * Working-directory state.  One `currentDirectory` shared by all four apps
- * per scenario workflow §2 (per-user, not per-app).
+ * Working-directory state.  One `currentDirectory` shared by all the apps
+ * (per-user, not per-app).
  *
  * @property currentDirectory absolute path of the active workspace, or
  *   `null` when the user has not chosen one yet (fall back to `$HOME`).

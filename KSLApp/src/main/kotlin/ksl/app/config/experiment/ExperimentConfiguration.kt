@@ -28,13 +28,12 @@ import net.peanuuutz.tomlkt.TomlComment
 
 /**
  *  Serialisable experiment document — the input directive for a
- *  `ksl.app.RunSpec.Experiment` submission once the Experiment app
- *  is wired in Phase E4.
+ *  `ksl.app.RunSpec.Experiment` submission from the Experiment app.
  *
  *  The document binds ONE model (via [modelReference]) to a set of
  *  factors (see [factors]) and a design that enumerates points from
  *  those factors (see [designSpec]).  At submit time the engine glue
- *  (Phase E2) materialises a `ParallelDesignedExperiment` from this
+ *  materialises a `ParallelDesignedExperiment` from this
  *  shape and hands it to the existing `ExperimentOrchestrator`.
  *
  *  Compare with `ksl.app.config.RunConfiguration`, which represents
@@ -57,7 +56,7 @@ import net.peanuuutz.tomlkt.TomlComment
  *
  *  Semantic validation (control bindings resolve against the model,
  *  factor levels lie within control ranges, group-theoretic validity
- *  of fractional generators) happens at submit time in Phase E2.
+ *  of fractional generators) happens at submit time.
  *
  *  @property outputConfig    document-wide output settings — analysis
  *                            name, database toggle and policy, CSV

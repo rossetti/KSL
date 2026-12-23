@@ -34,7 +34,7 @@ import kotlin.test.assertTrue
  *  Substrate tests for [BundleLibraryController] — the shared
  *  bundle-library bookkeeping (loaded list, provider adapter,
  *  jar-load + de-duplication) that Scenario / Experiment / Simopt
- *  all compose after Phase E.5.8 decomposition.
+ *  all compose.
  *
  *  Light-weight test surface: `LoadedBundle` has an internal
  *  constructor, so the with-bundles paths (provider becomes non-null,

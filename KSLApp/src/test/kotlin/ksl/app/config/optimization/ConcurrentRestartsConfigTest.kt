@@ -27,7 +27,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Phase-5 acceptance for concurrent random restarts across the app layer:
+ * Acceptance tests for concurrent random restarts across the app layer:
  * spec TOML round-trip (including legacy documents without the new field),
  * validator rules (unsupported algorithms, parallel-evaluation conflict),
  * factory pass-through, per-restart trace files, and orchestrator

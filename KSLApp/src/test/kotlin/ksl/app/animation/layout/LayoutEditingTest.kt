@@ -1,6 +1,7 @@
 package ksl.app.animation.layout
 
 import ksl.animation.ElementKind
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -8,7 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Unit tests for the pure [AnimationLayout] editing transforms (9F.2). */
+/** Unit tests for the pure [AnimationLayout] editing transforms. */
 class LayoutEditingTest {
 
     @Test
@@ -46,7 +47,8 @@ class LayoutEditingTest {
     }
 
     @Test
-    fun `locations resolve by positionOf and count as placed only when positioned (L1)`() {
+    @DisplayName("locations resolve by positionOf and count as placed only when positioned")
+    fun locationsCountAsPlacedOnlyWhenPositioned() {
         val layout = AnimationLayout(
             locations = listOf(
                 LocationLayoutElement("Depot", LayoutPoint(5.0, 6.0)),
@@ -60,7 +62,8 @@ class LayoutEditingTest {
     }
 
     @Test
-    fun `locations add, move, and remove as a first-class editable kind (Phase 6)`() {
+    @DisplayName("locations add, move, and remove as a first-class editable kind")
+    fun locationsAreAFirstClassEditableKind() {
         assertTrue(ElementKind.LOCATION in SUPPORTED_LAYOUT_KINDS)
         var layout = AnimationLayout()
             .withElementAdded(ElementKind.LOCATION, "Dock", 10.0, 20.0)
@@ -105,7 +108,8 @@ class LayoutEditingTest {
     }
 
     @Test
-    fun `movable resources are placed with an editable home-rest position (P6b)`() {
+    @DisplayName("movable resources are placed with an editable home-rest position")
+    fun movableResourcesHaveAnEditableHomePosition() {
         var layout = AnimationLayout()
         layout = layout.withElementAdded(ElementKind.MOVABLE_RESOURCE, "AGV1", 12.0, 34.0)
         assertTrue(layout.isPlaced(ElementKind.MOVABLE_RESOURCE, "AGV1"))

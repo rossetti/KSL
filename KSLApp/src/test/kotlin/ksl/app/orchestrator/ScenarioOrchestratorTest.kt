@@ -20,7 +20,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * Acceptance tests for Phase 5: ScenarioOrchestrator.
+ * Acceptance tests for ScenarioOrchestrator.
  *
  * Model: GIGcQueue M/M/1 with two scenarios run concurrently.
  */

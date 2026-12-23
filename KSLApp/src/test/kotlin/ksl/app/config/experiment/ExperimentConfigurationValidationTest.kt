@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
 /**
  *  `init`-time validation checks for [ExperimentConfiguration].
  *  Validation that depends on the model's actual control / RV-parameter
- *  surface lives in Phase E2 (engine glue) and is not exercised here.
+ *  surface lives in the engine glue and is not exercised here.
  */
 class ExperimentConfigurationValidationTest {
 
@@ -73,7 +73,7 @@ class ExperimentConfigurationValidationTest {
 
     @Test
     fun `factor with duplicate level values is rejected at FactorSpec init time`() {
-        // Strictly-increasing precondition (added in E7.4) catches
+        // Strictly-increasing precondition catches
         // both duplicates and out-of-order entries with a single
         // message, before the spec ever reaches ExperimentConfiguration.
         val ex = assertFailsWith<IllegalArgumentException> {

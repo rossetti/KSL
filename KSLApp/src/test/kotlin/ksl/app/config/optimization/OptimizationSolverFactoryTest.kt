@@ -22,7 +22,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Phase 5.85 Step 6 acceptance: [OptimizationSolverFactory].
+ * Acceptance tests for [OptimizationSolverFactory].
  *
  * Tests verify that each [SolverSpec] variant translates to the correct
  * engine factory call, that random-restart wrapping is applied when

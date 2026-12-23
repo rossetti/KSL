@@ -30,11 +30,6 @@ import java.nio.file.Path
  * per-scenario) so that every scenario in a run shares one output-directory
  * layout under the active workspace.
  *
- * **Substrate-prep only.**  The field is stored on `RunConfiguration` and
- * round-trips through both codecs; the orchestrators / Single-framework
- * controller do not yet consult it.  Phase 6D wires the per-flag attachment
- * assembly and the post-run report materialization that these flags govern.
- *
  * Defaults: HTML report only; no database; no CSV.  An analyst running with
  * the defaults gets something openable without opting in to anything; a CI
  * or production user can suppress all output by passing

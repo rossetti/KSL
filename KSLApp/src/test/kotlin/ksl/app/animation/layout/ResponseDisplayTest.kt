@@ -1,11 +1,12 @@
 package ksl.app.animation.layout
 
 import ksl.animation.ElementKind
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** V5c: a response/counter can be shown as value / bar / plot / summary / histogram (one at a time). */
+/** A response/counter can be shown as value / bar / plot / summary / histogram (one at a time). */
 class ResponseDisplayTest {
 
     @Test
@@ -49,7 +50,8 @@ class ResponseDisplayTest {
     }
 
     @Test
-    fun `chart styling can be authored without changing the display form (P6)`() {
+    @DisplayName("chart styling can be authored without changing the display form")
+    fun chartStylingIsAuthoredWithoutChangingDisplayForm() {
         var layout = AnimationLayout().withElementAdded(ElementKind.RESPONSE, "WIP", 700.0, 80.0)
             .withResponseDisplay("WIP", ResponseDisplay.BAR, 700.0, 80.0)
         // A new bar carries no authored maximum, which the renderer reads as "fit this run" and scales to

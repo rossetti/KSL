@@ -24,9 +24,9 @@ import ksl.app.animation.layout.PathDefinition
 
 /**
  * Resolves layout anchor names to world positions and answers "is there an authored path between A and B?".
- * It holds separate network-station and location position maps — the typed split from the Station/Location/Path
- * disentanglement. [resolve] returns strictly the requested kind's position: a move endpoint is a *location* and
- * a network transit anchor is a *station* (legacy locations-saved-as-stations are upgraded at load — Phase 7 — so
+ * It holds separate network-station and location position maps — the typed split between stations and locations.
+ * [resolve] returns strictly the requested kind's position: a move endpoint is a *location* and
+ * a network transit anchor is a *station* (legacy locations-saved-as-stations are upgraded at load, so
  * no cross-map fallback is needed). [pathBetween] backs path-following motion (consumed by the position interpolator).
  */
 class AnchorResolver(

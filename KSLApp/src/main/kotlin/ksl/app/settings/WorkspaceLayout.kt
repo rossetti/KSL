@@ -30,8 +30,8 @@ import kotlin.io.path.isRegularFile
 import kotlin.io.path.isDirectory
 
 /**
- * Pure path-resolution helpers for the workspace layout described in
- * scenario workflow §2.  Subdirectories are created lazily — the
+ * Pure path-resolution helpers for the workspace layout of the
+ * desktop apps.  Subdirectories are created lazily — the
  * resolver methods accept a flag controlling whether to create on miss.
  *
  * The workspace is the outer layout under user control; the engine's
@@ -143,7 +143,7 @@ object WorkspaceLayout {
      * is non-null its stem (no extension) is prepended after sanitization;
      * any character outside `[A-Za-z0-9._-]` is replaced with `_`.
      *
-     * Per scenario §2 OQ 5: `<scenariosFileName>-<timestamp>` when a saved
+     * The result is `<scenariosFileName>-<timestamp>` when a saved
      * file is loaded, `<timestamp>` alone otherwise.
      */
     fun runId(scenariosFileName: String? = null, timestamp: Instant = Instant.now()): String {
@@ -188,7 +188,7 @@ object WorkspaceLayout {
      * before submitting it for execution.
      *
      * @param outFileName the engine's stdout-capture filename; defaults
-     *   to `"kslOutput.txt"` per scenario §2.
+     *   to `"kslOutput.txt"`.
      */
     fun bindOutputDirectory(
         model: Model,

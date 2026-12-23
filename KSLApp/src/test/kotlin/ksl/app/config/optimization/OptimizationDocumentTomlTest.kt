@@ -11,7 +11,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- * Phase O0 acceptance tests for the persistable additions to
+ * Acceptance tests for the persistable additions to
  * [OptimizationRunConfiguration]:
  *
  * - the new top-level [OptimizationOutputConfig] field on the document,
@@ -23,7 +23,7 @@ import kotlin.test.assertTrue
  *
  * Existing tests in `OptimizationRunConfigurationTest` already pin the
  * round-trip semantics of every other spec type; this file focuses on
- * the O0 deltas.
+ * these additions.
  */
 class OptimizationDocumentTomlTest {
 
