@@ -3,6 +3,7 @@ package ksl.simopt.solvers.concurrent
 import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -60,12 +61,19 @@ import kotlin.math.min
  * @param evaluatorFactory provisions each member's private evaluation resources
  * @param numWorkers the maximum number of members running at the same time; null uses
  * the smaller of the member count and the available processors
+ * @param dispatcher the dispatcher the members run on, limited to [numWorkers] members at a time; null uses a pool
+ * of the runner's own (an I/O dispatcher limited to the worker count). A server can give every run slices of one
+ * dispatcher this way. Awaiting members blocks the calling thread, so do not await on a thread of that dispatcher:
+ * runs waiting there would hold the threads their members need.
+ * @param memberListener hears each member start and finish, on the member's worker thread; null for none
  */
-class ConcurrentSolverRunner(
+class ConcurrentSolverRunner @JvmOverloads constructor(
     private val problemDefinition: ProblemDefinition,
     private val tasks: List<SolverMemberTask>,
     private val evaluatorFactory: MemberEvaluatorFactoryIfc,
-    numWorkers: Int? = null
+    numWorkers: Int? = null,
+    dispatcher: CoroutineDispatcher? = null,
+    private val memberListener: MemberListenerIfc? = null
 ) {
 
     init {
@@ -85,7 +93,7 @@ class ConcurrentSolverRunner(
     val numMembers: Int
         get() = tasks.size
 
-    private val myDispatcher = Dispatchers.IO.limitedParallelism(this.numWorkers)
+    private val myDispatcher = (dispatcher ?: Dispatchers.IO).limitedParallelism(this.numWorkers)
     private val myScope = CoroutineScope(SupervisorJob() + myDispatcher)
     private val myLiveSolvers = ConcurrentHashMap<Int, Solver>()
     private val myStopRequested = AtomicBoolean(false)
@@ -186,7 +194,26 @@ class ConcurrentSolverRunner(
         myScope.cancel()
     }
 
+    /** Runs the member and tells the listener how it finished. */
     private fun runMember(index: Int, task: SolverMemberTask): SolverMemberResult {
+        val result = runMemberSolver(index, task)
+        notifyListener("memberFinished") { memberFinished(index, task.label, result.status) }
+        return result
+    }
+
+    /** Calls the member listener, if any; a listener that throws is logged and the run goes on. */
+    private inline fun notifyListener(event: String, call: MemberListenerIfc.() -> Unit) {
+        val listener = memberListener ?: return
+        try {
+            listener.call()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn(e) { "ConcurrentSolverRunner: the member listener threw from $event; the run goes on" }
+        }
+    }
+
+    private fun runMemberSolver(index: Int, task: SolverMemberTask): SolverMemberResult {
         if (myStopRequested.get()) {
             logger.debug { "Member $index (${task.label}) skipped: stop requested before start" }
             return SolverMemberResult(
@@ -228,6 +255,7 @@ class ConcurrentSolverRunner(
                 )
             }
             logger.debug { "Member $index (${task.label}) starting" }
+            notifyListener("memberStarted") { memberStarted(index, task.label) }
             // Bracket only the solver's run, on this worker thread, so the measurement excludes
             // evaluator provisioning and matches what executionTimeMillis brackets in wall clock.
             val cpuStart = currentThreadCpuTimeNanos()
@@ -243,7 +271,8 @@ class ConcurrentSolverRunner(
                 numReplicationsRequested = solver.numReplicationsRequested,
                 solverResult = solver.solverResult,
                 status = MemberStatus.COMPLETED,
-                cpuTimeMillis = cpuMillis
+                cpuTimeMillis = cpuMillis,
+                recommendedSolution = solver.recommendedSolution
             )
         } catch (e: CancellationException) {
             throw e

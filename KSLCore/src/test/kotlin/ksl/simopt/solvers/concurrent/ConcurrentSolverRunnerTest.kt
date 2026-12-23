@@ -18,6 +18,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.asCoroutineDispatcher
 
 /**
  * Tests for the concurrent solver execution substrate: the runner's determinism,
@@ -435,5 +436,89 @@ class ConcurrentSolverRunnerTest {
         assertEquals(point, outcome.winner.inputMap)
         assertEquals(0, outcome.numOracleCalls)
         assertTrue(outcome.confirmedSolutions.isEmpty())
+    }
+
+    // ── Dispatcher and member events ─────────────────────────────────────────
+
+    @Test
+    @DisplayName("A dispatcher given to the runner runs its members, with the results of the runner's own pool")
+    fun aGivenDispatcherRunsTheMembers() {
+        val pd = makeLKInventoryModelProblemDefinition()
+        val threadNames = ConcurrentHashMap.newKeySet<String>()
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(4) { r -> Thread(r, "given-dispatcher") }
+        try {
+            val dispatcher = pool.asCoroutineDispatcher()
+            val factory = SolverFactoryIfc { evaluator, index, name ->
+                threadNames.add(Thread.currentThread().name)
+                shcFactory(pd).create(evaluator, index, name)
+            }
+            val runner = ConcurrentSolverRunner(pd, memberTasks(pd, 4, factory), StubMemberFactory(pd), 2, dispatcher)
+            runner.launchAll()
+            val results = runner.awaitAllMembers()
+            runner.shutdown()
+            assertTrue(results.all { it.status == MemberStatus.COMPLETED })
+            // coroutine debug mode appends the coroutine's name to the thread's
+            assertTrue(threadNames.all { it.startsWith("given-dispatcher") }) { threadNames.toString() }
+            // the same results as the runner's own pool
+            val own = runWithStub(numWorkers = 2).take(4)
+            assertEquals(own.map { it.bestSolution.inputMap }, results.map { it.bestSolution.inputMap })
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    @DisplayName("Each member starts and finishes once, on a worker thread; a failed or skipped member only finishes")
+    fun memberEvents() {
+        val pd = makeLKInventoryModelProblemDefinition()
+        val started = ConcurrentHashMap<Int, String>()
+        val finished = ConcurrentHashMap<Int, MemberStatus>()
+        val startCounts = ConcurrentHashMap<Int, Int>()
+        val finishCounts = ConcurrentHashMap<Int, Int>()
+        val callers = ConcurrentHashMap.newKeySet<Thread>()
+        val listener = object : MemberListenerIfc {
+            override fun memberStarted(memberIndex: Int, label: String) {
+                callers.add(Thread.currentThread())
+                startCounts.merge(memberIndex, 1, Int::plus)
+                started[memberIndex] = label
+            }
+
+            override fun memberFinished(memberIndex: Int, label: String, status: MemberStatus) {
+                callers.add(Thread.currentThread())
+                finishCounts.merge(memberIndex, 1, Int::plus)
+                finished[memberIndex] = status
+                // a listener that throws does not fail the run
+                if (memberIndex == 0) throw IllegalStateException("listener failure")
+            }
+        }
+        val runner = ConcurrentSolverRunner(
+            pd, memberTasks(pd, 4, shcFactory(pd)), StubMemberFactory(pd, failFor = setOf(2)), 2,
+            memberListener = listener
+        )
+        runner.launchAll()
+        val results = runner.awaitAllMembers()
+        runner.shutdown()
+        assertEquals(setOf(0, 1, 3), started.keys)
+        assertEquals(setOf(0, 1, 3).associateWith { 1 }, startCounts.toMap()) { "each member starts once" }
+        assertEquals((0 until 4).associateWith { 1 }, finishCounts.toMap()) { "each member finishes once" }
+        assertEquals((0 until 4).associateWith { results[it].status }, finished.toMap())
+        assertEquals(MemberStatus.FAILED, finished[2])
+        assertTrue(Thread.currentThread() !in callers) { "events come on worker threads" }
+        // members stopped before they start only finish
+        val stopped = ConcurrentHashMap<Int, MemberStatus>()
+        val stoppedStarts = ConcurrentHashMap.newKeySet<Int>()
+        val stoppedRunner = ConcurrentSolverRunner(
+            pd, memberTasks(pd, 3, shcFactory(pd)), StubMemberFactory(pd), 1,
+            memberListener = object : MemberListenerIfc {
+                override fun memberStarted(memberIndex: Int, label: String) { stoppedStarts.add(memberIndex) }
+                override fun memberFinished(memberIndex: Int, label: String, status: MemberStatus) { stopped[memberIndex] = status }
+            }
+        )
+        stoppedRunner.requestStop()
+        stoppedRunner.launchAll()
+        stoppedRunner.awaitAllMembers()
+        stoppedRunner.shutdown()
+        assertTrue(stoppedStarts.isEmpty())
+        assertEquals((0 until 3).associateWith { MemberStatus.STOPPED_BEFORE_START }, stopped.toMap())
     }
 }

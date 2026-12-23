@@ -1,5 +1,6 @@
 package ksl.simopt.solvers.algorithms
 
+import ksl.simopt.solvers.SolverAlgorithm
 import ksl.simopt.evaluator.EvaluatorIfc
 import ksl.simopt.evaluator.InputsAndConfidenceIntervalEquality
 import ksl.simopt.evaluator.Solution
@@ -69,6 +70,10 @@ class CrossEntropySolver @JvmOverloads constructor(
     replicationsPerEvaluation, streamNum,
     streamProvider, name
 ) {
+
+    /** [SolverAlgorithm.CROSS_ENTROPY] */
+    override val algorithm: SolverAlgorithm?
+        get() = SolverAlgorithm.CROSS_ENTROPY
 
     /**
      * Constructs an instance of CrossEntropySolver with specified parameters.

@@ -420,7 +420,8 @@ class Evaluator @JvmOverloads constructor(
             parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions()
         ): Evaluator {
             val model = modelBuilder.build(modelConfiguration, experimentRunParameters)
-            require(problemDefinition.validateProblemDefinition(model)) { "The problem definition and the model are not input/response compatible." }
+            // the message names the input keys and response names the model lacks
+            problemDefinition.modelCompatibilityProblem(model)?.let { throw IllegalArgumentException(it) }
             val oracle: SimulationOracleIfc = if (parallelOptions.enabled) {
                 val workers = parallelOptions.numWorkers ?: SimulationDispatcher.availableProcessors
                 // Reuse the just-built (validation) model as the template / single-point reuse model

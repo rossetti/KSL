@@ -67,6 +67,9 @@ enum class MemberStatus {
  * worker thread: any work the evaluator hands to other threads is not included, so on a
  * delegating evaluator this is below wall clock rather than above it. Null when the
  * member never ran or when the JVM does not support or has disabled per-thread CPU time.
+ * @param recommendedSolution the solution the member's solver recommends (`Solver.recommendedSolution`): its best
+ * solution, unless it selected a winner by a further procedure, as ISC's clean-up does. Read this to judge a member.
+ * Defaults to [bestSolution], as for a member that failed or never ran.
  */
 data class SolverMemberResult(
     val memberIndex: Int,
@@ -77,7 +80,8 @@ data class SolverMemberResult(
     val solverResult: SolverResult?,
     val status: MemberStatus,
     val error: Throwable? = null,
-    val cpuTimeMillis: Long? = null
+    val cpuTimeMillis: Long? = null,
+    val recommendedSolution: Solution = bestSolution
 ) {
     val isSuccess: Boolean
         get() = status == MemberStatus.COMPLETED

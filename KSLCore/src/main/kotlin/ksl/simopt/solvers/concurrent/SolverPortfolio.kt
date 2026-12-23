@@ -1,5 +1,6 @@
 package ksl.simopt.solvers.concurrent
 
+import ksl.simopt.evaluator.Solution
 import ksl.simopt.cache.MemorySolutionCache
 import ksl.simopt.cache.SimulationRunCacheIfc
 import ksl.simopt.cache.SolutionCacheIfc
@@ -107,6 +108,13 @@ class SolverPortfolio @JvmOverloads constructor(
     var confirmationOutcome: ConfirmationOutcome? = null
         private set
 
+    /**
+     *  The confirmed winner once the confirmation stage has run (see [confirmationOutcome]); otherwise the
+     *  [bestSolution]. A confirmation gives a winner, not an interval on it, so the interval stays null.
+     */
+    override val recommendedSolution: Solution
+        get() = confirmationOutcome?.winner ?: bestSolution
+
     // Prototype instances (never run) for configuration reporting; created lazily so
     // portfolios that never report pay nothing.
     private val myMemberPrototypes: List<Solver> by lazy {
@@ -154,8 +162,8 @@ class SolverPortfolio @JvmOverloads constructor(
         myMemberResults.add(result)
         numOracleCalls = numOracleCalls + result.numOracleCalls
         numReplicationsRequested = numReplicationsRequested + result.numReplicationsRequested
-        currentSolution = result.bestSolution
-        logger.debug { "Solver: $name : member ${result.label} reported best: ${result.bestSolution.asString()}" }
+        currentSolution = result.recommendedSolution
+        logger.debug { "Solver: $name : member ${result.label} reported best: ${result.recommendedSolution.asString()}" }
     }
 
     override fun mainIterationsEnded() {
@@ -171,7 +179,7 @@ class SolverPortfolio @JvmOverloads constructor(
             myMemberResults.addAll(results)
             val confirmation = concurrentOptions.confirmation
             if (confirmation != null && !runner.isStopRequested) {
-                val candidates = results.filter { it.isSuccess }.map { it.bestSolution }
+                val candidates = results.filter { it.isSuccess }.map { it.recommendedSolution }
                 if (candidates.isNotEmpty()) {
                     val outcome = unlessSubStreamsRunOut("confirmation") {
                         SolutionConfirmation.confirmBest(
@@ -215,7 +223,7 @@ class SolverPortfolio @JvmOverloads constructor(
         val completed = myMemberResults.count { it.isSuccess }
         val bestIndex = myMemberResults
             .filter { it.isSuccess }
-            .minByOrNull { it.bestSolution.recordedPenalizedObjFncValue }
+            .minByOrNull { it.recommendedSolution.recordedPenalizedObjFncValue }
             ?.memberIndex ?: -1
         return mapOf(
             "numMembers" to members.size.toDouble(),

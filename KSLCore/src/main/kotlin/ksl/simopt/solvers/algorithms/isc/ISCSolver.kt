@@ -1,5 +1,6 @@
 package ksl.simopt.solvers.algorithms.isc
 
+import ksl.simopt.solvers.SolverAlgorithm
 import ksl.simopt.evaluator.EvaluatorIfc
 import ksl.simopt.evaluator.Solution
 import ksl.simopt.problem.InputMap
@@ -91,6 +92,10 @@ class ISCSolver @JvmOverloads constructor(
     replicationsPerEvaluation, streamNum, streamProvider, name
 ) {
 
+    /** [SolverAlgorithm.ISC] */
+    override val algorithm: SolverAlgorithm?
+        get() = SolverAlgorithm.ISC
+
     /**
      *  Constructs an ISC solver using a fixed number of replications per evaluation.
      */
@@ -121,8 +126,8 @@ class ISCSolver @JvmOverloads constructor(
     )
 
     init {
-        require(problemDefinition.isIntegerOrdered) {
-            problemDefinition.integerOrderedRequirementMessage("ISC (its COMPASS local phase)")
+        require(SolverAlgorithm.ISC.canSolve(problemDefinition)) {
+            SolverAlgorithm.ISC.problemRequirementMessage(problemDefinition)!!
         }
         require(deltaC >= 0.0) { "deltaC must be >= 0" }
         require(deltaL >= 0.0) { "deltaL must be >= 0" }
@@ -172,6 +177,23 @@ class ISCSolver @JvmOverloads constructor(
     var confidenceInterval: Interval = Interval()
         private set
 
+    /** True once this run's clean-up phase has selected a winner from its local optima. */
+    private var myCleanUpRan = false
+
+    /**
+     *  The clean-up winner once the clean-up phase has run: the [currentSolution] it selected. Before that (a run
+     *  stopped in its global phase, or before any local search finished), the [bestSolution].
+     */
+    override val recommendedSolution: Solution
+        get() = if (myCleanUpRan) currentSolution else bestSolution
+
+    /**
+     *  The clean-up interval once the clean-up phase has run: the [confidenceInterval] on the winner. Null before
+     *  that, since the interval the run then reports is only a point at the incumbent's estimate.
+     */
+    override val recommendedSolutionInterval: Interval?
+        get() = if (myCleanUpRan) confidenceInterval else null
+
     private fun buildDefaultGlobalPhase(): NichingGeneticAlgorithmSolver {
         val rules = buildList {
             add(SingleNicheRule())
@@ -212,6 +234,7 @@ class ISCSolver @JvmOverloads constructor(
         // instance is reproducible (the base Solver contract, bypassed by this override).
         evaluator.resetEvaluationClock()
         phase = if (skipGlobalPhase) Phase.LOCAL else Phase.GLOBAL
+        myCleanUpRan = false
         seedQueue.clear()
         myLocalOptima.clear()
         confidenceInterval = Interval()
@@ -246,7 +269,7 @@ class ISCSolver @JvmOverloads constructor(
             phase = Phase.LOCAL
             return
         }
-        nga.runAllIterations()
+        runInnerSolver(nga)
         accumulateCounts(nga.numOracleCalls, nga.numReplicationsRequested)
         currentSolution = nga.bestSolution
         val seeds = nga.niches.map { it.center.inputMap }
@@ -265,7 +288,7 @@ class ISCSolver @JvmOverloads constructor(
         }
         val seed = seedQueue.removeFirst()
         val compass = makeCompass(seed)
-        compass.runAllIterations()
+        runInnerSolver(compass)
         accumulateCounts(compass.numOracleCalls, compass.numReplicationsRequested)
         val localOptimum = compass.bestSolution
         myLocalOptima.add(localOptimum)
@@ -282,6 +305,8 @@ class ISCSolver @JvmOverloads constructor(
             val result = cleanUp.cleanUp(myLocalOptima) { input, n -> requestEvaluation(input, n) }
             confidenceInterval = result.confidenceInterval
             currentSolution = result.best
+            // only once there is a winner: a clean-up that failed leaves the best solution as the recommendation
+            myCleanUpRan = true
         }
         phase = Phase.DONE
     }

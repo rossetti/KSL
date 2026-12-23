@@ -1,5 +1,6 @@
 package ksl.simopt.solvers.algorithms.pso
 
+import ksl.simopt.solvers.SolverAlgorithm
 import ksl.simopt.evaluator.EvaluatorIfc
 import ksl.simopt.evaluator.InputsAndConfidenceIntervalEquality
 import ksl.simopt.evaluator.Solution
@@ -85,6 +86,10 @@ class ParticleSwarmSolver @JvmOverloads constructor(
     problemDefinition, evaluator, maximumIterations,
     replicationsPerEvaluation, streamNum, streamProvider, name
 ) {
+
+    /** [SolverAlgorithm.PARTICLE_SWARM] */
+    override val algorithm: SolverAlgorithm?
+        get() = SolverAlgorithm.PARTICLE_SWARM
 
     /**
      *  Constructs a particle swarm solver using a fixed number of replications per evaluation.

@@ -15,7 +15,6 @@ import ksl.simulation.Model
 import ksl.simulation.ModelBuilderIfc
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The standard member-evaluator provisioner: each member gets its own sequential
@@ -41,8 +40,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  * The supplied model builder MUST return an independent, freshly built model on each
  * call (the same contract as `ParallelSimulationProvider`).
  *
- * @param problemDefinition the problem the member evaluators serve; validated for
- * input/response compatibility against the first built model
+ * @param problemDefinition the problem the member evaluators serve; checked for
+ * input/response compatibility against the first built model (or ahead of time by
+ * [checkModel]). A model that does not fit fails every member, with a message naming
+ * what is missing
  * @param modelBuilder builds a fresh model per call; must yield independent instances
  * @param modelConfiguration opaque configuration forwarded to the model builder
  * @param baseRunParameters run parameters applied when building models; when null the
@@ -84,11 +85,18 @@ class PooledMemberEvaluatorFactory(
         require(memberCount > 0) { "The member count must be positive; was $memberCount" }
         myMemberCount = memberCount
     }
-    private val myValidatedFirstModel = AtomicBoolean(false)
+    /** True once a built model has been checked against the problem; guarded by the build lock. */
+    private var myModelChecked = false
+
+    /** Why the checked model does not fit the problem, or null when it fits or none has been checked yet. */
+    @Volatile
+    private var myModelProblem: String? = null
 
     override fun createEvaluator(memberIndex: Int): EvaluatorIfc {
         // laid out before a model is borrowed, so a refused index holds nothing
         val tapePolicy = memberTapePolicy(memberIndex, substreamBlockSize, myMemberCount)
+        // a model that did not fit the problem fails every member, with the same message, without building another
+        myModelProblem?.let { throw IllegalArgumentException(it) }
         val model = myModelPool.poll() ?: buildFreshModel()
         myBorrowedModels[memberIndex] = model
         myTapePolicies[memberIndex] = tapePolicy
@@ -118,14 +126,37 @@ class PooledMemberEvaluatorFactory(
     private val myBuildLock = Any()
 
     private fun buildFreshModel(): Model = synchronized(myBuildLock) {
+        myModelProblem?.let { throw IllegalArgumentException(it) }
         val model = modelBuilder.build(modelConfiguration, baseRunParameters)
         silenceModelReporting(model)
-        if (myValidatedFirstModel.compareAndSet(false, true)) {
-            require(problemDefinition.validateProblemDefinition(model)) {
-                "The problem definition and the built model are not input/response compatible."
-            }
+        if (!myModelChecked) {
+            // the first model built is checked, and the answer kept for every later member
+            myModelProblem = problemDefinition.modelCompatibilityProblem(model)
+            myModelChecked = true
+            myModelProblem?.let { throw IllegalArgumentException(it) }
         }
         return model
+    }
+
+    /**
+     * Checks that the models this factory builds fit its problem, before any member runs: builds one model, checks it
+     * with `ProblemDefinition.modelCompatibilityProblem`, and remembers the answer. The model is kept in the pool, so
+     * the first member to run uses it. When the check fails, every member this factory serves fails with the message
+     * returned, as it would had the check happened when the first member built its model. A factory that has already
+     * checked a model returns the remembered answer without building another.
+     *
+     * @return null when the model fits the problem; otherwise a message naming the missing input keys and response
+     * names
+     */
+    fun checkModel(): String? = synchronized(myBuildLock) {
+        if (!myModelChecked) {
+            val model = modelBuilder.build(modelConfiguration, baseRunParameters)
+            silenceModelReporting(model)
+            myModelProblem = problemDefinition.modelCompatibilityProblem(model)
+            myModelChecked = true
+            if (myModelProblem == null) myModelPool.offer(model)
+        }
+        return myModelProblem
     }
 
     override fun substreamUsage(memberIndex: Int): SubstreamUsage? = mySubstreamUsage[memberIndex]

@@ -1,6 +1,7 @@
 package ksl.simopt.solvers
 
 import ksl.simopt.evaluator.Solution
+import ksl.utilities.Interval
 
 /**
  * Encapsulates the precise usage statistics of the evaluator during the optimization run.
@@ -100,6 +101,22 @@ sealed class SolverResult {
          * and a result made directly reports the criteria or a halt.
          */
         var terminationReason: String = if (isStoppingCriteriaMet) STOPPING_CRITERIA_SATISFIED else HALTED_BEFORE_COMPLETION
+            internal set
+
+        /**
+         * The solution the solver recommends (see `Solver.recommendedSolution`): the [bestSolution], unless the solver
+         * selected a winner by a further procedure, as ISC's clean-up and a confirmation stage do. A property of the
+         * body, set by the solver, so the constructor and `copy` keep their signatures; `copy` does not carry it, and a
+         * result made directly recommends its best solution, or its current solution when it has no best.
+         */
+        var recommendedSolution: Solution = bestSolution ?: currentSolution
+            internal set
+
+        /**
+         * A confidence interval on the [recommendedSolution]'s objective when the solver's procedure gives one, as
+         * ISC's clean-up does; otherwise null. Set by the solver, as [recommendedSolution] is.
+         */
+        var recommendedSolutionInterval: Interval? = null
             internal set
 
         override fun toString(): String {

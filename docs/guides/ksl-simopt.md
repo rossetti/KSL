@@ -18,13 +18,14 @@ This guide complements, rather than replaces:
   not re-derive that material — it answers *"how do I drive this package from
   Kotlin, and what does every knob actually do?"*
 
-> **Status *(evolving)*.** The core — `ProblemDefinition`, the evaluator/oracle
-> seam, `Solver`, and the classic solvers (hill climbing, simulated annealing,
-> cross-entropy, R-SPLINE) — tracks Chapter 11 and is stable. The **newer solver
-> families** (genetic, particle-swarm, Bayesian optimization, the ISC/COMPASS
-> stack), the **concurrent portfolio**, and the **caches** are actively growing;
-> signatures, defaults, and some behaviors are still settling (§9 documents the
-> current rough edges). Pin the version you build against.
+> **Status.** The core (`ProblemDefinition`, the evaluator/oracle seam, `Solver`,
+> and the classic solvers: hill climbing, simulated annealing, cross-entropy and
+> R-SPLINE) tracks Chapter 11 and is stable. The **newer solver families**
+> (the genetic algorithm, particle swarm, Bayesian optimization, and the
+> ISC/COMPASS stack) are committed too: their API changes only with a
+> deprecation. The **concurrent portfolio** and the **caches** are still
+> growing (§9 documents the current rough edges). The benchmarking package has
+> its own guide, and its own status.
 
 > **Scope.** Unlike most guides in this series, this one covers `ksl.simopt`
 > **and every one of its sub-packages**: `ksl.simopt.problem`,
@@ -194,8 +195,8 @@ orthogonal ways — don't conflate them:
    one that defaults it on. So GA and CE also batch their requests — they just
    evaluate the batch one point at a time unless you enable parallelism.
 2. **Concurrent restarts / a solver portfolio** — run several *whole solver runs*
-   at once: many restarts of one algorithm (`concurrentRestarts` on the SHC/SA
-   random-restart factories) or a `SolverPortfolio` racing different algorithms.
+   at once: many restarts of one algorithm (`concurrentRestarts` on every
+   random-restart factory) or a `SolverPortfolio` racing different algorithms.
    Controlled by `ConcurrentRunOptions`.
 
 Both are bounded by the available processors, and the two are **mutually
@@ -397,14 +398,57 @@ println(screened)
 println(solver.bestSolutions.toDataFrame())
 ```
 
-To assemble the stack by hand (e.g. to share one evaluator, or subclass a
-solver), build the evaluator yourself and pass it to a solver constructor:
+### ...choose an algorithm a problem allows
+
+`SolverAlgorithm` names the ten algorithms and says what each requires of a
+problem, so an application can offer only the algorithms that fit, and explain
+why the others do not. R-SPLINE, ISC and COMPASS need integer-ordered inputs;
+COMPASS and the niching genetic algorithm have no restart factory, so they
+cannot restart concurrently. Each solver reports its own algorithm, and a
+random restart reports the algorithm it restarts:
+
+```kotlin
+for (algorithm in SolverAlgorithm.entries) {
+    val reason = algorithm.problemRequirementMessage(problem)
+    println("${algorithm.displayName}: ${reason ?: "can solve this problem"}")
+}
+val allowed = SolverAlgorithm.entries.filter { it.canSolve(problem) }
+val restart = Solver.createRandomRestartStochasticHillClimberSolver(problem, BuildLKModel)
+println("${restart.innerAlgorithm} restarted, $allowed allowed")
+```
+
+The constructors of R-SPLINE, ISC and COMPASS refuse a problem that is not
+integer-ordered with the same message `problemRequirementMessage` returns.
+
+### ...build a solver on an evaluator you already have
+
+Every algorithm's factory has a second form that takes an `EvaluatorIfc` in
+place of the model builder. It takes the same algorithm parameters; the
+evaluator-side ones (`solutionCache`, `simulationRunCache`,
+`experimentRunParameters` and `parallelOptions`) belong to the evaluator you
+pass, so they are not parameters of this form. Both forms put the solver
+together in one place, so the same algorithm settings give the same solver.
+Use it to share one evaluator, and its cache, between solvers run one after
+another. An evaluator from `Evaluator.createProblemEvaluator` evaluates
+sequentially unless you give it parallel options, so the particle swarm below
+runs sequentially, unlike the model-builder form's default:
+
+```kotlin
+val shared = Evaluator.createProblemEvaluator(problemDefinition = problem, modelBuilder = BuildLKModel)
+val ga = Solver.createGeneticAlgorithmSolver(problem, shared, populationSize = 30)
+ga.runAllIterations()
+val pso = Solver.createParticleSwarmSolver(problem, shared, swarmSize = 20)
+pso.runAllIterations()
+```
+
+To assemble the stack by hand (e.g. to subclass a solver), build the evaluator
+yourself and pass it to a solver constructor:
 
 ```kotlin
 val evaluator = Evaluator.createProblemEvaluator(problem, BuildLKModel)
 val solver = StochasticHillClimber(
     problem, evaluator,
-    maxIterations = 100,
+    maximumIterations = 100,
     replicationsPerEvaluation = FixedReplicationsPerEvaluation(50)
 )
 ```
@@ -427,8 +471,42 @@ println(solver.bestSolution.asString())
 
 Every `create*Solver` factory has a `createRandomRestart*Solver` sibling. All of
 them additionally accept `concurrentRestarts` (> 1) to run restarts on a bounded
-worker pool instead of sequentially — see §5.9 and §6 for the tracking
-implications of that choice.
+worker pool instead of sequentially; see the next section, §5.9 and §6 for the
+tracking implications of that choice.
+
+### ...restart any algorithm concurrently
+
+Each of the eight restart factories takes `concurrentRestarts` and
+`concurrentOptions`. Concurrent restarts each run on their own solver, built on
+a worker thread. A strategy that holds the state of one run, the cross-entropy
+sampler or the Bayesian surrogate, must therefore be built once per restart:
+give a supplier (`ceSamplerFactory`, `surrogateFactory`) rather than an
+instance. An instance with `concurrentRestarts > 1` is refused, with a message
+naming the supplier to use. Simulated annealing copies the library's cooling
+schedules for each restart; `canCopy()` says whether a schedule can be copied.
+
+```kotlin
+val restarts = Solver.createRandomRestartCrossEntropySolver(
+    problemDefinition = problem,
+    modelBuilder = BuildLKModel,
+    maxNumRestarts = 8,
+    concurrentRestarts = 4,
+    ceSamplerFactory = { p -> CENormalSampler(p) }
+)
+restarts.runAllIterations()
+println(restarts.recommendedSolution.asString())
+```
+
+Parallel evaluation inside each solver and concurrent restarts spend the same
+workers, so every restart factory refuses both together;
+`ParallelEvaluationOptions.canCombineWithConcurrentRestarts(n)` is the check.
+The R-SPLINE restart factory refuses a `replicationsPerEvaluation` other than
+the default, because R-SPLINE sets its replications by its own growth schedule.
+
+A stop sent to a random restart (`stopIterations`) reaches every restart that is
+running, each of which ends after its current iteration, and no further restart
+starts; the same holds for ISC, whose stop reaches the niching genetic algorithm
+or COMPASS phase that is running.
 
 ### ...race several algorithms concurrently (a portfolio)
 
@@ -522,16 +600,45 @@ whenever it's set (§5, §9).
 
 | You want… | Use |
 |---|---|
-| the single best point | `solver.bestSolution` — the feasibility-first recommended solution (a `Solution`; `.asString()` / `.inputMap` / `.estimatedObjFncValue` / `.penalizedObjFncValue`) |
+| the answer the solver recommends | `solver.recommendedSolution` (a `Solution`), and `solver.recommendedSolutionInterval` when the solver gives one; see the next section |
+| the single best point seen | `solver.bestSolution`, the feasibility-first best solution (a `Solution`; `.asString()` / `.inputMap` / `.estimatedObjFncValue` / `.penalizedObjFncValue`) |
 | the retained near-best set | `solver.bestSolutions` (`SolutionsIfc`), `possiblyBest()`, `orderedSolutions`, `toDataFrame()` |
 | a formatted run report | `solver.printResults()` or `solver.solverResult` (a `SolverResult.Completed` with `evaluatorMetrics`, iterations, timing) |
 | per-iteration progress | a tracker — see §6 |
+
+### ...read the recommended answer
+
+`recommendedSolution` is the answer a solver stands behind, which is not always
+the best point it saw. For most solvers the two are the same. They differ for
+ISC, whose clean-up phase re-simulates the local optima it found and selects a
+winner, with a confidence interval, in `recommendedSolutionInterval`; and for a
+portfolio, or a random restart run concurrently, with confirmation, whose winner
+is the one confirmed under common random numbers. A sequential random restart
+recommends the best of its restarts' recommendations. The same answer is on each iteration
+snapshot and on the completed result:
+
+```kotlin
+val isc = Solver.createISCSolver(problemDefinition = problem, modelBuilder = BuildLKModel)
+isc.runAllIterations()
+println("best seen   = ${isc.bestSolution.asString()}")
+println("recommended = ${isc.recommendedSolution.asString()}")
+println("interval    = ${isc.recommendedSolutionInterval}")
+val completed = isc.solverResult as? SolverResult.Completed
+println(completed?.recommendedSolution?.inputMap)
+```
+
+ISC gives no interval when its clean-up did not run, for example when the run
+was stopped first; its recommendation is then its best solution.
 
 ### ...control randomness (CRN, streams)
 
 Each solver factory gives the solver its **own** `RNStreamProvider` by default
 (`streamProvider = RNStreamProvider()`), so independent solvers don't share
 streams. Pass an explicit `streamNum` / `streamProvider` to seed reproducibly.
+Concurrent restarts are independent too: restart k draws its solver-side streams
+from sub-stream k of them, so restarts of a population method (genetic algorithm,
+particle swarm, Bayesian optimization, ISC) do not repeat one another, and the
+first restart draws what a solver on a fresh provider draws.
 Inside the evaluator, common random numbers across compared points are requested
 per evaluation (the `crnOption` on an `EvaluationRequest`) and the oracle
 positions each point's sub-stream via a `StreamTapePolicy` so CRN and
@@ -993,6 +1100,8 @@ paper's actual guarantees.
 | `streamProvider` | `RNStreamProviderIfc` | `RNStreamProvider()` | — |
 | `name` | `String?` | `null` | — |
 | `parallelOptions` | `ParallelEvaluationOptions` | `ParallelEvaluationOptions()` | — |
+| `maxLocalPhaseReplications` | `Int` | `CompassSolver.defaultMaxReplications` (**50,000**) | Replication cap for each run of the default COMPASS local phase. |
+| `maxCleanUpReplicationsPerSystem` | `Int` | **20,000** | Rinott second-stage cap for each survivor of the default clean-up. |
 
 > **The `createISCSolver` factory accepts a `startingPoint` parameter** (and the
 > inherited `.startingPoint` var can still be set after construction). All
@@ -1069,8 +1178,12 @@ adds exactly:
 | Parameter | Default | Purpose |
 |---|---|---|
 | `maxNumRestarts` | `RandomRestartSolver.defaultMaxRestarts` = **5** | How many restarts to perform. |
-| `concurrentRestarts` | **1** | Restarts on one worker at a time (sequential) if 1; run up to this many restarts concurrently otherwise. Confirmed present on both the SHC and SA random-restart factories (and, by the same shared helper, every other one). |
+| `concurrentRestarts` | **1** | Restarts on one worker at a time (sequential) if 1; run up to this many restarts concurrently otherwise. On every restart factory. |
 | `concurrentOptions` | `ConcurrentRunOptions()` | Worker count, stream-block size, optional confirmation stage for concurrent restarts (see §7-adjacent `SolverPortfolio` machinery — the two share the same underlying `ConcurrentSolverRunner`). |
+
+The cross-entropy restart factory also takes `ceSamplerFactory`, and the
+Bayesian one `surrogateFactory`, a supplier that builds the stateful strategy
+once per restart (see "...restart any algorithm concurrently" in §4).
 
 `concurrentRestarts > 1` and a solver's own `parallelOptions.enabled = true`
 are mutually exclusive — the concurrency budget is spent at one level or the
@@ -1256,7 +1369,7 @@ For full member lists, see the Dokka API reference. This is the orientation map.
 | `SimulationProvider` / `ParallelSimulationProvider` | Oracles backed by one reused model / many fresh models (a `ModelBuilderIfc`). |
 | `ResponseFunctionOracle` / `MCReplicationOracle` | Analytic / Monte-Carlo oracles (no `Model`) through the same seam. |
 | `Solution` | An evaluated point: `inputMap`, `estimatedObjFnc`, `responseEstimates`, feasibility; `estimatedObjFncValue`, `penalizedObjFncValue`, `penaltyMemory`, `asString()`. `compareTo` orders by penalized objective (within-iteration search); cross-iteration selection uses `FeasibilityFirstComparator`. |
-| `FeasibilityFirstComparator` | Clock-independent ordering (validity → statistical response-feasibility → objective, then violation) that selects the recommended `Solver.bestSolution` — distinct from the iteration-relative penalized-objective search order. |
+| `FeasibilityFirstComparator` | Clock-independent ordering (validity → statistical response-feasibility → objective, then violation) that selects `Solver.bestSolution`, as distinct from the iteration-relative penalized-objective search order. |
 | `Solutions` / `SolutionsIfc` | Bounded (default capacity 10), penalized-objective-ordered set; `possiblyBest(…)`, `orderedSolutions`, `toDataFrame()`. |
 | `EstimatedResponse` | One response's `(name, average, variance, count)`; `merge`/`pooledVariance` combine independent samples. |
 | `ResponseMap` / `EvaluationRequest` / `ModelInputs` | Response estimates for a model / a batch request / one design point + replication count. |
@@ -1266,7 +1379,7 @@ For full member lists, see the Dokka API reference. This is the orientation map.
 
 | Type | Role |
 |---|---|
-| `Solver` | Abstract search base: `runAllIterations()`, `bestSolution` (feasibility-first recommended answer, screened at `recommendationCILevel`), `penalizedIncumbent` (protected within-iteration search incumbent), `bestSolutions`, `maximumNumberIterations`, `replicationsPerEvaluation`, `solutionQualityEvaluator`, `printResults()`, `solverResult`; `iterationEmitter`/`lifeCycleEmitter` for trackers. |
+| `Solver` | Abstract search base: `runAllIterations()`, `bestSolution` (feasibility-first best solution, screened at `recommendationCILevel`), `recommendedSolution` and `recommendedSolutionInterval` (the answer the solver stands behind), `penalizedIncumbent` (protected within-iteration search incumbent), `bestSolutions`, `maximumNumberIterations`, `replicationsPerEvaluation`, `solutionQualityEvaluator`, `printResults()`, `solverResult`; `iterationEmitter`/`lifeCycleEmitter` for trackers. |
 | `StochasticSolver` | Intermediate base adding RNG control + acceptance-sampled starting points. |
 | Concrete algorithms | `StochasticHillClimber`, `RandomWalkSolver`, `SimulatedAnnealing`, `CrossEntropySolver`, `RSplineSolver`, `GeneticAlgorithmSolver`, `ParticleSwarmSolver`, `BayesianOptimizationSolver`, `ISCSolver`, `NichingGeneticAlgorithmSolver`, `CompassSolver` — §5. |
 | `RandomRestartSolver` | Wraps an inner solver, restarting from random feasible points; optional concurrent restarts. |
@@ -1348,8 +1461,9 @@ For full member lists, see the Dokka API reference. This is the orientation map.
 - **`createISCSolver` accepts a `startingPoint` parameter** (or set the inherited
   `startingPoint` var after construction; §5.8). All three ISC classes consult it.
 
-- **`createParticleSwarmSolver` is the only factory that defaults to parallel
-  evaluation.** Every other solver defaults to sequential.
+- **`createParticleSwarmSolver` with a model builder is the only factory that
+  defaults to parallel evaluation.** Every other solver defaults to sequential,
+  and so does the evaluator form, whose evaluator decides.
 
 - **Caching is on for factory-built solvers, off for a hand-built
   `Evaluator`.** `Evaluator.createProblemEvaluator(...)` defaults
@@ -1360,7 +1474,9 @@ For full member lists, see the Dokka API reference. This is the orientation map.
 - **Input names are model input keys (a control *or* an RV parameter); response
   names are model responses.** A mismatch surfaces when the evaluator builds and
   validates the model (at solver *creation*, via `createProblemEvaluator`), not
-  mid-run — but only if you go through the factory. Name model elements explicitly
+  mid-run, but only if you go through the factory. The message names each input
+  key and response name the model lacks; `problemDefinition.modelCompatibilityProblem(model)`
+  gives the same message, or null when the model fits. Name model elements explicitly
   and pin the correspondence with a test
   (`problemDefinition.validateProblemDefinition(model)`), exactly as the benchmark
   cases do.
@@ -1368,7 +1484,8 @@ For full member lists, see the Dokka API reference. This is the orientation map.
 - **R-SPLINE, ISC, and COMPASS need integer-ordered problems.** Each one's
   constructor `require`s `problemDefinition.isIntegerOrdered` and throws an
   `IllegalArgumentException` if not, so a continuous problem is rejected at
-  construction rather than silently mis-searched. (`NichingGeneticAlgorithmSolver`
+  construction rather than silently mis-searched. `SolverAlgorithm.canSolve(problem)`
+  is the check, and `problemRequirementMessage(problem)` the message. (`NichingGeneticAlgorithmSolver`
   run standalone does not enforce it, but the `ISCSolver` orchestrator that builds
   it does.)
 

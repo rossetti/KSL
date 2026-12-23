@@ -15,6 +15,8 @@ import ksl.utilities.io.dbutil.ResultSetRowIterator
 import ksl.utilities.io.dbutil.SQLiteDb
 import ksl.utilities.statistic.MultipleComparisonAnalyzer
 import java.nio.file.Path
+import java.sql.Connection
+import java.sql.SQLException
 
 /**
  *  One point of performance-profile data: the fraction of a solver case's (problem,
@@ -175,13 +177,24 @@ class BenchmarkResultsDb @JvmOverloads constructor(
         traces: Map<String, List<IterationTracePoint>>
     ) {
         requireWritableSchema()
-        saveProblem(expId, result)
-        saveProblemConstraints(expId, result)
-        val runIdByCell = saveRuns(expId, result)
-        saveRunConstraintsAndResponses(runIdByCell, result)
-        saveConfirmation(expId, result)
-        saveVerification(expId, result)
-        saveTraces(runIdByCell, traces)
+        // One transaction for the whole problem: a failure part way rolls every row back, so
+        // completedProblems never lists a problem whose rows are partial, and a resumed run redoes it.
+        getConnection().use { con ->
+            con.autoCommit = false
+            try {
+                saveProblem(con, expId, result)
+                saveProblemConstraints(con, expId, result)
+                val runIdByCell = saveRuns(con, expId, result)
+                saveRunConstraintsAndResponses(con, runIdByCell, result)
+                saveConfirmation(con, expId, result)
+                saveVerification(con, expId, result)
+                saveTraces(con, runIdByCell, traces)
+                con.commit()
+            } catch (e: Throwable) {
+                runCatching { con.rollback() }.onFailure { e.addSuppressed(it) }
+                throw e
+            }
+        }
     }
 
     override fun endExperiment(
@@ -227,8 +240,9 @@ class BenchmarkResultsDb @JvmOverloads constructor(
 
     // ── Per-problem writers ──────────────────────────────────────────────────
 
-    private fun saveProblem(expId: Int, pr: ProblemBenchmarkResult) {
+    private fun saveProblem(con: Connection, expId: Int, pr: ProblemBenchmarkResult) {
         insertOneOrFail(
+            con,
             ProblemTableData(
                 expId = expId,
                 problemName = pr.problemName,
@@ -249,8 +263,9 @@ class BenchmarkResultsDb @JvmOverloads constructor(
         )
     }
 
-    private fun saveProblemConstraints(expId: Int, pr: ProblemBenchmarkResult) {
+    private fun saveProblemConstraints(con: Connection, expId: Int, pr: ProblemBenchmarkResult) {
         insertAllOrFail(
+            con,
             pr.responseConstraints.map { rc ->
                 ProblemConstraintTableData(
                     expId = expId,
@@ -266,8 +281,8 @@ class BenchmarkResultsDb @JvmOverloads constructor(
         )
     }
 
-    private fun saveRuns(expId: Int, pr: ProblemBenchmarkResult): Map<String, Int> {
-        var runId = nextId("tblRun", "runId")
+    private fun saveRuns(con: Connection, expId: Int, pr: ProblemBenchmarkResult): Map<String, Int> {
+        var runId = nextId(con, "tblRun", "runId")
         val runIdByCell = mutableMapOf<String, Int>()
         val rows = mutableListOf<RunTableData>()
         for (run in pr.runs) {
@@ -303,7 +318,7 @@ class BenchmarkResultsDb @JvmOverloads constructor(
             )
             runId++
         }
-        insertAllOrFail(rows, "tblRun")
+        insertAllOrFail(con, rows, "tblRun")
         return runIdByCell
     }
 
@@ -312,6 +327,7 @@ class BenchmarkResultsDb @JvmOverloads constructor(
      *  assigned by `saveRuns` and differ only in what they project from the same best solution.
      */
     private fun saveRunConstraintsAndResponses(
+        con: Connection,
         runIdByCell: Map<String, Int>,
         pr: ProblemBenchmarkResult
     ) {
@@ -343,15 +359,16 @@ class BenchmarkResultsDb @JvmOverloads constructor(
                 )
             }
         }
-        insertAllOrFail(constraintRows, "tblRunConstraint")
-        insertAllOrFail(responseRows, "tblRunResponse")
+        insertAllOrFail(con, constraintRows, "tblRunConstraint")
+        insertAllOrFail(con, responseRows, "tblRunResponse")
     }
 
-    private fun saveConfirmation(expId: Int, pr: ProblemBenchmarkResult) {
+    private fun saveConfirmation(con: Connection, expId: Int, pr: ProblemBenchmarkResult) {
         val outcome = pr.confirmation ?: return
         // Written for every problem whose confirmation stage ran, including one whose
         // finalists collapsed to a single point and produced no candidate rows below.
         insertOneOrFail(
+            con,
             ConfirmationSummaryTableData(
                 expId = expId,
                 problemName = pr.problemName,
@@ -364,6 +381,7 @@ class BenchmarkResultsDb @JvmOverloads constructor(
             )
         )
         insertAllOrFail(
+            con,
             outcome.confirmedSolutions.mapIndexed { index, solution ->
                 ConfirmationTableData(
                     expId = expId,
@@ -380,11 +398,12 @@ class BenchmarkResultsDb @JvmOverloads constructor(
         )
     }
 
-    private fun saveVerification(expId: Int, pr: ProblemBenchmarkResult) {
+    private fun saveVerification(con: Connection, expId: Int, pr: ProblemBenchmarkResult) {
         val verification = pr.verification ?: return
         val inputsJson = toJson(verification.inputMap.toMap())
         val estimates = listOf(verification.estimatedObjFnc) + verification.responseEstimates
         insertAllOrFail(
+            con,
             estimates.map { estimate ->
                 VerificationTableData(
                     expId = expId,
@@ -401,6 +420,7 @@ class BenchmarkResultsDb @JvmOverloads constructor(
     }
 
     private fun saveTraces(
+        con: Connection,
         runIdByCell: Map<String, Int>,
         traces: Map<String, List<IterationTracePoint>>
     ) {
@@ -432,8 +452,8 @@ class BenchmarkResultsDb @JvmOverloads constructor(
                 }
             }
         }
-        insertAllOrFail(rows, "tblIterationTrace")
-        insertAllOrFail(stateRows, "tblIterationTraceState")
+        insertAllOrFail(con, rows, "tblIterationTrace")
+        insertAllOrFail(con, stateRows, "tblIterationTraceState")
     }
 
     // ── Typed extraction, one per table ──────────────────────────────────────
@@ -784,6 +804,35 @@ class BenchmarkResultsDb @JvmOverloads constructor(
     }
 
     /**
+     *  As `insertAllOrFail`, within the transaction held on [con]: a refused batch throws, and the
+     *  caller rolls the transaction back, so nothing written on [con] is committed.
+     */
+    private fun <T : ksl.utilities.io.dbutil.DbTableData> insertAllOrFail(con: Connection, rows: List<T>, tableName: String) {
+        if (rows.isEmpty()) return
+        val inserted = try {
+            insertAllDbDataIntoTable(con, rows, tableName)
+        } catch (e: SQLException) {
+            throw IllegalStateException(
+                "Writing ${rows.size} rows to $tableName failed: ${e.message} Nothing of this problem was committed.", e
+            )
+        }
+        check(inserted == rows.size) {
+            "Writing ${rows.size} rows to $tableName inserted $inserted. Nothing of this problem was committed."
+        }
+    }
+
+    /** As `insertAllOrFail` on a connection, for a single row. */
+    private fun <T : ksl.utilities.io.dbutil.DbTableData> insertOneOrFail(con: Connection, row: T) {
+        try {
+            insertDbDataIntoTable(con, row)
+        } catch (e: SQLException) {
+            throw IllegalStateException(
+                "Writing a row to ${row.tableName} failed: ${e.message} Nothing of this problem was committed.", e
+            )
+        }
+    }
+
+    /**
      *  The columns of this file that R1.7 created NOT NULL although they must hold a NaN-derived
      *  null, listed as "table.column". Empty for a file created by this version.
      */
@@ -834,6 +883,15 @@ class BenchmarkResultsDb @JvmOverloads constructor(
     private fun nextId(tableName: String, columnName: String): Int {
         val rowSet = fetchCachedRowSet("SELECT MAX($columnName) FROM $tableName") ?: return 1
         return if (rowSet.next()) rowSet.getInt(1) + 1 else 1
+    }
+
+    /** As `nextId`, read on [con], so it counts the rows its transaction has written but not committed. */
+    private fun nextId(con: Connection, tableName: String, columnName: String): Int {
+        con.createStatement().use { stmt ->
+            stmt.executeQuery("SELECT MAX($columnName) FROM $tableName").use { rs ->
+                return if (rs.next()) rs.getInt(1) + 1 else 1
+            }
+        }
     }
 
     companion object {

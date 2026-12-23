@@ -176,13 +176,17 @@ data class ProblemBenchmarkResult(
  *  @param replicationBudgetPerRun the per-cell replication budget
  *  @param startTime when the experiment's run() began
  *  @param endTime when the experiment's run() completed
- *  @param problemResults the per-problem results, in the experiment's problem order
+ *  @param problemResults the per-problem results of this pass, in the experiment's problem
+ *  order; empty when the experiment does not retain results, which then are only in its sink
  *  @param solverCaseDescriptions solver case label to its description
  *  @param solverConfigurations solver case label to the configuration properties read
  *  from the first solver instance the case created — the configuration that actually
  *  ran, not what was assumed
- *  @param traces cell label to the cell's iteration trace; empty unless the experiment
- *  captured traces
+ *  @param traces cell label to the cell's iteration trace, for this pass's cells; empty unless
+ *  the experiment captured traces and retains results
+ *  @param wasStopped true when a stop ended the run before every problem was recorded; the
+ *  problem results then cover the problems this pass recorded, and a result sink's record of
+ *  the experiment stays unfinished so the next run resumes it
  */
 data class BenchmarkSummary(
     val experimentName: String,
@@ -195,7 +199,8 @@ data class BenchmarkSummary(
     val problemResults: List<ProblemBenchmarkResult>,
     val solverCaseDescriptions: Map<String, String>,
     val solverConfigurations: Map<String, Map<String, String>>,
-    val traces: Map<String, List<IterationTracePoint>>
+    val traces: Map<String, List<IterationTracePoint>>,
+    val wasStopped: Boolean = false
 ) {
     /** All cell-level run records across all problems, in deterministic order. */
     val allRuns: List<BenchmarkRunResult>

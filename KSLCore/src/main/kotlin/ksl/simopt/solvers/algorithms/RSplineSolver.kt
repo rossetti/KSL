@@ -1,5 +1,6 @@
 package ksl.simopt.solvers.algorithms
 
+import ksl.simopt.solvers.SolverAlgorithm
 import ksl.simopt.evaluator.EvaluatorIfc
 import ksl.simopt.evaluator.InputsAndConfidenceIntervalEquality
 import ksl.simopt.evaluator.Solution
@@ -69,9 +70,13 @@ class RSplineSolver @JvmOverloads constructor(
 ) : StochasticSolver(problemDefinition, evaluator, maximumIterations,
     replicationsPerEvaluation, streamNum, streamProvider, name) {
 
+    /** [SolverAlgorithm.R_SPLINE] */
+    override val algorithm: SolverAlgorithm?
+        get() = SolverAlgorithm.R_SPLINE
+
     init {
-        require(problemDefinition.isIntegerOrdered) {
-            problemDefinition.integerOrderedRequirementMessage("R-SPLINE")
+        require(SolverAlgorithm.R_SPLINE.canSolve(problemDefinition)) {
+            SolverAlgorithm.R_SPLINE.problemRequirementMessage(problemDefinition)!!
         }
     }
 

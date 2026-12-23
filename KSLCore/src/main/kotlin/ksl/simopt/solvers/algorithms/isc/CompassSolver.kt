@@ -1,5 +1,6 @@
 package ksl.simopt.solvers.algorithms.isc
 
+import ksl.simopt.solvers.SolverAlgorithm
 import ksl.simopt.evaluator.EstimatedResponse
 import ksl.simopt.evaluator.EvaluatorIfc
 import ksl.simopt.evaluator.Solution
@@ -95,6 +96,10 @@ class CompassSolver @JvmOverloads constructor(
     problemDefinition, evaluator, maximumIterations,
     replicationsPerEvaluation, streamNum, streamProvider, name
 ) {
+
+    /** [SolverAlgorithm.COMPASS] */
+    override val algorithm: SolverAlgorithm?
+        get() = SolverAlgorithm.COMPASS
 
     /**
      *  Constructs a COMPASS solver using a fixed number of replications per new-point evaluation.
@@ -206,8 +211,8 @@ class CompassSolver @JvmOverloads constructor(
         get() = sampleBest
 
     init {
-        require(problemDefinition.isIntegerOrdered) {
-            problemDefinition.integerOrderedRequirementMessage("COMPASS")
+        require(SolverAlgorithm.COMPASS.canSolve(problemDefinition)) {
+            SolverAlgorithm.COMPASS.problemRequirementMessage(problemDefinition)!!
         }
         require(sampleSize >= 1) { "The MPA sample size must be >= 1" }
         require(pruneEvery >= 1) { "pruneEvery must be >= 1" }

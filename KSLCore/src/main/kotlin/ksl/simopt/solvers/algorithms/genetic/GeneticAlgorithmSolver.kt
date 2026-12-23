@@ -1,5 +1,6 @@
 package ksl.simopt.solvers.algorithms.genetic
 
+import ksl.simopt.solvers.SolverAlgorithm
 import ksl.simopt.evaluator.EvaluatorIfc
 import ksl.simopt.evaluator.InputsAndConfidenceIntervalEquality
 import ksl.simopt.evaluator.Solution
@@ -78,6 +79,10 @@ class GeneticAlgorithmSolver @JvmOverloads constructor(
     problemDefinition, evaluator, maximumIterations,
     replicationsPerEvaluation, streamNum, streamProvider, name
 ) {
+
+    /** [SolverAlgorithm.GENETIC_ALGORITHM] */
+    override val algorithm: SolverAlgorithm?
+        get() = SolverAlgorithm.GENETIC_ALGORITHM
 
     /**
      *  Constructs a genetic algorithm solver using a fixed number of replications per evaluation.

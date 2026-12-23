@@ -1,5 +1,7 @@
 package ksl.simopt.solvers.algorithms
 
+import ksl.simopt.evaluator.Solution
+import ksl.simopt.solvers.SolverAlgorithm
 import ksl.simopt.evaluator.EvaluatorIfc
 import ksl.simopt.problem.ProblemDefinition
 import ksl.simopt.solvers.FixedReplicationsPerEvaluation
@@ -215,6 +217,21 @@ class RandomRestartSolver private constructor(
     var confirmationOutcome: ConfirmationOutcome? = null
         private set
 
+    /**
+     *  The confirmed winner once the confirmation stage has run (see [confirmationOutcome]); otherwise the
+     *  [bestSolution]. A confirmation gives a winner, not an interval on it, so the interval stays null.
+     */
+    override val recommendedSolution: Solution
+        get() = confirmationOutcome?.winner ?: bestSolution
+
+    /**
+     *  The algorithm of the inner solver this solver restarts, or null when the inner solver is
+     *  not one of the algorithms KSLCore provides. This solver's own [algorithm] is null, since a
+     *  random restart is a way of running an algorithm, not an algorithm itself.
+     */
+    val innerAlgorithm: SolverAlgorithm?
+        get() = restartingSolver.algorithm
+
     /** True when this solver runs its restarts concurrently. */
     val isConcurrentMode: Boolean
         get() = concurrentRestarts > 1
@@ -294,12 +311,12 @@ class RandomRestartSolver private constructor(
         }
         restartingSolver.startingPoint = startPoint
         logger.debug { "Starting a new randomized run at point: ${startPoint.inputValues.joinToString()}" }
-        // run the solver until it finds a solution
-        restartingSolver.runAllIterations()
+        // run the solver until it finds a solution; a stop sent to this solver reaches it
+        runInnerSolver(restartingSolver)
         numOracleCalls = numOracleCalls + restartingSolver.numOracleCalls
         numReplicationsRequested = numReplicationsRequested + restartingSolver.numReplicationsRequested
-        // get the best solution from the solver run
-        val bestSolution = restartingSolver.bestSolution
+        // get the solution the solver run recommends
+        val bestSolution = restartingSolver.recommendedSolution
         logger.debug { "Best solution found from the solver run: ${bestSolution.asString()}" }
         currentSolution = bestSolution
         logger.debug { "Current best: ${currentSolution.asString()}" }
@@ -317,8 +334,8 @@ class RandomRestartSolver private constructor(
         }
         numOracleCalls = numOracleCalls + result.numOracleCalls
         numReplicationsRequested = numReplicationsRequested + result.numReplicationsRequested
-        currentSolution = result.bestSolution
-        logger.debug { "Solver: $name : restart ${result.label} reported best: ${result.bestSolution.asString()}" }
+        currentSolution = result.recommendedSolution
+        logger.debug { "Solver: $name : restart ${result.label} reported best: ${result.recommendedSolution.asString()}" }
     }
 
     override fun mainIterationsEnded() {
@@ -332,7 +349,7 @@ class RandomRestartSolver private constructor(
             val results = runner.awaitAllMembers()
             val confirmation = concurrentOptions.confirmation
             if (confirmation != null && !runner.isStopRequested) {
-                val candidates = results.filter { it.isSuccess }.map { it.bestSolution }
+                val candidates = results.filter { it.isSuccess }.map { it.recommendedSolution }
                 if (candidates.isNotEmpty()) {
                     val outcome = unlessSubStreamsRunOut("confirmation") {
                         SolutionConfirmation.confirmBest(
