@@ -32,7 +32,8 @@ package ksl.utilities.distributions.fitting.mixture
  *
  *  The cache is bound to one sample. It holds no reference to the data and does not verify that
  *  successive calls pass the same array, because an index range is only meaningful relative to a
- *  fixed sample; create a new cache for a new sample.
+ *  fixed sample. `forNewSample` gives a new, empty cache around the wrapped fitter's own
+ *  `forNewSample`, and every modeler calls it, so a cache passed to a modeler, or to two, is safe.
  *
  *  This class is not safe for use from multiple threads. Each worker in a parallel experiment
  *  constructs its own fitter and cache, which is also required because KSL's scoring models and
@@ -45,6 +46,13 @@ class ComponentFitCache(
 ) : ComponentFitterIfc {
 
     private val myCache = HashMap<Long, GroupFitResult>()
+
+    /** "cached" followed by the description of the wrapped fitter. */
+    override val description: String
+        get() = "cached ${fitter.description}"
+
+    /** A new, empty cache around the wrapped fitter's `forNewSample`. */
+    override fun forNewSample(): ComponentFitterIfc = ComponentFitCache(fitter.forNewSample())
     private var myHits: Int = 0
     private var myMisses: Int = 0
 

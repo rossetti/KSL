@@ -17,10 +17,14 @@
  */
 package ksl.utilities.distributions.fitting.mixture
 
+import ksl.utilities.distributions.Gamma
 import ksl.utilities.distributions.Normal
 import ksl.utilities.random.rvariable.RVType
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import kotlin.math.abs
 import kotlin.math.ln
@@ -130,4 +134,33 @@ class SeparabilityBoundTest {
         )
     }
 
+
+    @Test
+    @DisplayName("A pair of skewed components is merged into the skewed family that absorbs it")
+    fun skewedPairMergesIntoAGamma() {
+        // Two gammas of shape 0.7 that differ a little in scale are almost one gamma. The merged
+        // gamma has a coefficient of variation above one, so its mass sits near zero; the grid must
+        // have points there or the gamma candidate is refused and the bound overstates the distance.
+        val bound = SeparabilityBound.boundFor(
+            "skewed pair",
+            doubleArrayOf(0.5, 0.5),
+            listOf(Gamma(0.7, 1.0), Gamma(0.7, 1.2)),
+            listOf(RVType.Gamma, RVType.Gamma)
+        )
+        assertNotNull(bound)
+        assertEquals(RVType.Gamma.toString(), bound!!.mergedFamily)
+        assertTrue(bound.hellinger < 0.02, "the bound was ${bound.hellinger}")
+    }
+
+    @Test
+    @DisplayName("A mixture the grid cannot represent has no bound")
+    fun unrepresentableMixtureHasNoBound() {
+        val bound = SeparabilityBound.boundFor(
+            "underflowing gamma",
+            doubleArrayOf(0.5, 0.5),
+            listOf(Gamma(0.01, 1.0), Normal(5.0, 1.0)),
+            listOf(RVType.Gamma, RVType.Normal)
+        )
+        assertNull(bound)
+    }
 }

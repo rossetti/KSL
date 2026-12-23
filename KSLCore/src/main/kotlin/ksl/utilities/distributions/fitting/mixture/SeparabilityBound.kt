@@ -187,6 +187,18 @@ object SeparabilityBound {
      *  effective range per component, and the search visits on the order of a quarter of a million
      *  candidates.
      *
+     *  **The grid follows the candidates as well as the mixture.** It is built from the mixture's
+     *  components and from each merge family's moment-matched starting candidate for every
+     *  adjacent pair, so a skewed merge (a gamma or lognormal with a coefficient of variation above
+     *  one) has points where its mass is. A candidate the grid still cannot represent is refused,
+     *  and a refused candidate can only make the bound larger, which makes the verdict read from it
+     *  optimistic. A starting candidate whose range cannot be found is left out of the grid.
+     *
+     *  **Every density is checked.** The mixture itself must be finite on the grid and integrate
+     *  to the mass its distribution function spans, within the tolerance the candidates are held
+     *  to; otherwise this returns null rather than a bound measured against a density the grid
+     *  cannot represent. A candidate whose distance is not a number is refused.
+     *
      *  @param label the design case's name
      *  @param weights the true mixture's weights
      *  @param components the true mixture's components
@@ -207,7 +219,17 @@ object SeparabilityBound {
         val case = Mixture(label, weights, components, types)
         val k = case.components.size
         if (k < 2) return null
-        val grid = DensityQuadrature.grid(case.components, numPoints)
+        val starts = (0 until k - 1).flatMap { j ->
+            val (mean, variance) = mergedMoments(
+                case.weights[j], case.components[j], case.weights[j + 1], case.components[j + 1]
+            )
+            if (variance > 0.0) {
+                mergeFamilies.mapNotNull { momentMatched(it, mean, variance) }
+                    .filter { DensityQuadrature.componentRange(it) != null }
+            } else emptyList()
+        }
+        val grid = DensityQuadrature.grid(case.components + starts, numPoints)
+        if (grid.size < 2) return null
         // each true component's density on the grid, so a candidate only has to evaluate the one
         // distribution that actually changed
         val componentDensity = Array(k) { j -> DoubleArray(grid.size) { case.components[j].pdf(grid[it]) } }
@@ -221,6 +243,12 @@ object SeparabilityBound {
             var sum = 0.0
             for (j in 0 until k) sum += case.weights[j] * case.components[j].cdf(grid[i])
             sum
+        }
+        if (truth.any { !it.isFinite() }) return null
+        var trueMass = 0.0
+        for (i in 1 until grid.size) trueMass += 0.5 * (truth[i - 1] + truth[i]) * (grid[i] - grid[i - 1])
+        if (!(abs(trueMass - (trueCdf.last() - trueCdf.first())) <= 10.0 * DensityQuadrature.maxQuadratureError)) {
+            return null
         }
 
         var best: Bound? = null
@@ -298,8 +326,9 @@ object SeparabilityBound {
      *  The Hellinger distance between the truth and a candidate, both already sampled on a shared
      *  grid, with only the merged component evaluated here.
      *
-     *  Returns null when the candidate cannot be represented on this grid — the same admissibility
-     *  rule the recovery measures apply, since the two use the same trapezoid.
+     *  Returns null when the candidate cannot be represented on this grid (the same admissibility
+     *  rule the recovery measures apply, since the two use the same trapezoid) or its distance is
+     *  not a number.
      */
     private fun hellingerOf(
         grid: DoubleArray,
@@ -332,8 +361,10 @@ object SeparabilityBound {
         }
         val expected = fixedSpanned +
                 mergedWeight * (merged.cdf(grid.last()) - merged.cdf(grid.first()))
-        if (abs(mass - expected) > 10.0 * DensityQuadrature.maxQuadratureError) return null
-        return sqrt((0.5 * integral).coerceAtLeast(0.0)).coerceIn(0.0, 1.0)
+        if (!(abs(mass - expected) <= 10.0 * DensityQuadrature.maxQuadratureError)) return null
+        val distance = sqrt((0.5 * integral).coerceAtLeast(0.0))
+        if (distance.isNaN()) return null
+        return distance.coerceIn(0.0, 1.0)
     }
 
     private fun mergedComponents(

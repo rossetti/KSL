@@ -17,6 +17,8 @@
  */
 package ksl.utilities.distributions.fitting.mixture
 
+import ksl.utilities.distributions.ContinuousDistributionIfc
+import ksl.utilities.distributions.fitting.mixture.partition.PartitionGeneratorIfc
 import ksl.utilities.distributions.fitting.mixture.refine.PartitionRefinerIfc
 import ksl.utilities.distributions.fitting.mixture.scoring.MixtureBICCriterion
 import ksl.utilities.distributions.fitting.mixture.scoring.MixtureCriterionIfc
@@ -28,12 +30,24 @@ import ksl.utilities.statistic.IntegerFrequency
 import ksl.utilities.statistic.Statistic
 
 /**
+ *  Why a resample of a component-count bootstrap produced no recommendation.
+ */
+enum class BootstrapFailure {
+    /** No count could be fitted to the resample under the procedure's minimums, found before fitting. */
+    INFEASIBLE,
+
+    /** The fit ran and every count was rejected, so no mixture was recommended. */
+    NO_MIXTURE
+}
+
+/**
  *  What repeated refitting on resampled data said about a recommendation.
  *
  *  @param componentCountFrequency how often each number of components was recommended
  *  @param familyByPosition for each component position, how often each family was chosen, counted
  *  only over resamples that recommended the modal number of components
- *  @param modalComponentCount the most frequently recommended number of components
+ *  @param modalComponentCount the most frequently recommended number of components; a tie goes to the
+ *  smaller count, the more conservative reading
  *  @param numSamples the resamples attempted
  *  @param numFitted the resamples that produced a recommendation
  *  @param distinctValues the number of distinct values in each resample, which matters here
@@ -42,6 +56,7 @@ import ksl.utilities.statistic.Statistic
  *  data
  *  @param originalDistinctValues how many distinct values the original data holds, so that the
  *  resamples' reduction can be seen rather than inferred
+ *  @param failuresByKind the resamples that produced no recommendation, by why
  */
 class MixtureBootstrapResults(
     val componentCountFrequency: IntegerFrequency,
@@ -51,8 +66,13 @@ class MixtureBootstrapResults(
     val numFitted: Int,
     val distinctValues: Statistic,
     val isParametric: Boolean,
-    val originalDistinctValues: Int = 0
+    val originalDistinctValues: Int = 0,
+    val failuresByKind: Map<BootstrapFailure, Int> = emptyMap()
 ) {
+
+    /** The resamples that produced no recommendation: those attempted less those fitted. */
+    val numFailedResamples: Int
+        get() = numSamples - numFitted
 
     /**
      *  The share of successful resamples that recommended the modal number of components.
@@ -72,6 +92,13 @@ class MixtureBootstrapResults(
         appendLine("-".repeat(60))
         appendLine("  resampling      : ${if (isParametric) "parametric (from the fitted mixture)" else "nonparametric (from the data)"}")
         appendLine("  resamples       : $numSamples, of which $numFitted produced a recommendation")
+        if (numFailedResamples > 0) {
+            appendLine(
+                "  no recommendation: " + BootstrapFailure.entries.joinToString(", ") {
+                    "${failuresByKind[it] ?: 0} ${if (it == BootstrapFailure.INFEASIBLE) "infeasible" else "with no mixture"}"
+                }
+            )
+        }
         if (!isParametric) {
             appendLine(
                 "  distinct values : ${"%.0f".format(distinctValues.average)} per resample on " +
@@ -117,6 +144,16 @@ class MixtureBootstrapResults(
  *  recovers the true number of components on well under half of attempts. Refitting on resampled
  *  data turns that general warning into a measurement on the data actually in hand.
  *
+ *  **Bootstrap a fit from its modeler.** `MixtureModeler.bootstrapComponentCount` and
+ *  `MixtureModeler.parametricBootstrapComponentCount` repeat the fit's own procedure. The functions
+ *  here are for callers with no modeler: they build a procedure from their own parameters, or take
+ *  one, and search all its counts.
+ *
+ *  Each resample ends one of three ways: fitted; infeasible (no count can be fitted to it, found
+ *  before fitting); or with no mixture (the fit ran and every count was rejected). The failures are
+ *  counted by kind in the results. A resample is not otherwise guarded: anything a fit throws is a
+ *  defect and surfaces.
+ *
  *  This is deliberately not part of `fit`. It costs a full fit per resample and a user should
  *  choose to pay that.
  *
@@ -125,7 +162,7 @@ class MixtureBootstrapResults(
  *  That matters more here than it does when fitting a single distribution, because a cut may not
  *  split tied observations and each group must contain a minimum number of distinct values. The
  *  distinct-value count is therefore reported alongside the frequencies, and a parametric
- *  alternative is offered which produces no ties at all — at the cost of assuming the fitted
+ *  alternative is offered which produces no ties at all, at the cost of assuming the fitted
  *  mixture is correct, which is the very thing being questioned. Neither is right on its own;
  *  disagreement between them is itself informative.
  */
@@ -138,20 +175,36 @@ object MixtureBootstrap {
             field = value
         }
 
+    private fun procedureOf(
+        numComponentsRange: IntRange,
+        fitter: () -> ComponentFitterIfc,
+        criterion: MixtureCriterionIfc,
+        generators: List<PartitionGeneratorIfc>,
+        refiner: () -> PartitionRefinerIfc,
+        selector: () -> FamilySelectorIfc
+    ): MixtureFitProcedure {
+        require(!numComponentsRange.isEmpty()) { MixtureModeler.emptyRangeMessage }
+        return MixtureFitProcedure(
+            fitter(), criterion, AdmissibilityCertificate.defaultMinimumGroupSize,
+            AdmissibilityCertificate.defaultMinimumDistinctValues, generators, refiner(), selector(),
+            numComponentsRange.toList(), isSpecified = false
+        )
+    }
+
     /**
-     *  Refits the mixture on resamples of the data and tabulates what was recommended.
+     *  Refits the mixture on resamples of the data and tabulates what was recommended, by a single-start
+     *  search built from the parameters with the default minimums.
      *
      *  @param data the observations
      *  @param numBootstrapSamples how many resamples to draw
-     *  @param numComponentsRange the numbers of components each refit considers
-     *  @param fitter a factory for the component fitter; a fresh one per resample, since the
-     *  fitter is wrapped in a cache keyed by group range and a cache carried across resamples
-     *  would answer with another sample's fits
+     *  @param numComponentsRange the numbers of components each refit considers; must not be empty
+     *  @param fitter makes the component fitter; each resample fits with its `forNewSample`
      *  @param criterion the criterion each refit ranks by
-     *  @param refiner a factory for the refiner, fresh per resample for the same reason
-     *  @param selector a factory for the family selector
+     *  @param refiner makes the refiner; by default the modeler's default refiner for the criterion
+     *  @param selector makes the family selector
      *  @param streamNum the stream to resample with
      *  @param streamProvider the stream provider
+     *  @param monitor the monitor for progress (one event per resample) and stop, or null
      */
     fun componentCountFrequency(
         data: DoubleArray,
@@ -159,21 +212,50 @@ object MixtureBootstrap {
         numComponentsRange: IntRange = MixtureModeler.defaultNumComponentsRange,
         fitter: () -> ComponentFitterIfc = { PDFComponentFitter() },
         criterion: MixtureCriterionIfc = MixtureBICCriterion(),
-        refiner: () -> PartitionRefinerIfc = MixtureModeler.defaultRefiner,
+        refiner: () -> PartitionRefinerIfc = { MixtureModeler.defaultRefiner(criterion) },
         selector: () -> FamilySelectorIfc = MixtureModeler.defaultSelector,
         streamNum: Int = 0,
-        streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider
+        streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider,
+        monitor: MixtureFitMonitor? = null
+    ): MixtureBootstrapResults = componentCountFrequency(
+        data,
+        procedureOf(numComponentsRange, fitter, criterion, listOf(MixtureModeler.defaultGenerator()), refiner, selector),
+        numBootstrapSamples, streamNum, streamProvider, monitor
+    )
+
+    /**
+     *  Repeats a procedure on resamples of the data and tabulates what was recommended. Each resample
+     *  searches the procedure's counts that are feasible on it.
+     *
+     *  @param data the observations
+     *  @param procedure the procedure to repeat; a search, not forced counts
+     *  @param numBootstrapSamples how many resamples to draw
+     *  @param streamNum the stream to resample with
+     *  @param streamProvider the stream provider
+     *  @param monitor the monitor for progress (one event per resample) and stop, or null
+     *  @throws IllegalArgumentException when the procedure forces its counts, since every resample would
+     *  then report the forced count
+     */
+    fun componentCountFrequency(
+        data: DoubleArray,
+        procedure: MixtureFitProcedure,
+        numBootstrapSamples: Int = defaultNumBootstrapSamples,
+        streamNum: Int = 0,
+        streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider,
+        monitor: MixtureFitMonitor? = null
     ): MixtureBootstrapResults {
         require(data.size >= 2) { "There must be at least two observations" }
+        requireSearch(procedure)
         val population = DPopulation(data, streamNum, streamProvider)
         return tabulate(
-            numBootstrapSamples, numComponentsRange, fitter, criterion, refiner, selector,
-            isParametric = false, originalDistinctValues = data.distinct().size
+            procedure, numBootstrapSamples, isParametric = false, originalDistinctValues = data.distinct().size,
+            monitor = monitor
         ) { population.sample(data.size) }
     }
 
     /**
-     *  Refits the mixture on samples drawn from a fitted mixture rather than from the data.
+     *  Refits the mixture on samples drawn from a fitted mixture rather than from the data, by a
+     *  single-start search built from the parameters with the default minimums.
      *
      *  Produces no repeated values, so the tie interaction described above does not arise. In
      *  exchange it assumes the supplied mixture is the truth, so it measures how well the
@@ -182,73 +264,110 @@ object MixtureBootstrap {
      *
      *  @param fitted the mixture to draw from, usually a previous recommendation
      *  @param sampleSize the size of each drawn sample, usually the original sample size
+     *  @param numBootstrapSamples how many samples to draw
+     *  @param numComponentsRange the numbers of components each refit considers; must not be empty
+     *  @param fitter makes the component fitter
+     *  @param criterion the criterion each refit ranks by; it must score the fitted data
+     *  @param refiner makes the refiner; by default the modeler's default refiner for the criterion
+     *  @param selector makes the family selector
+     *  @param streamNum the stream to draw with
+     *  @param streamProvider the stream provider
+     *  @param monitor the monitor for progress (one event per sample) and stop, or null
      */
     fun parametricComponentCountFrequency(
-        fitted: ksl.utilities.distributions.ContinuousDistributionIfc,
+        fitted: ContinuousDistributionIfc,
         sampleSize: Int,
         numBootstrapSamples: Int = defaultNumBootstrapSamples,
         numComponentsRange: IntRange = MixtureModeler.defaultNumComponentsRange,
         fitter: () -> ComponentFitterIfc = { PDFComponentFitter() },
         criterion: MixtureCriterionIfc = MixtureBICCriterion(),
-        refiner: () -> PartitionRefinerIfc = MixtureModeler.defaultRefiner,
+        refiner: () -> PartitionRefinerIfc = { MixtureModeler.defaultRefiner(criterion) },
         selector: () -> FamilySelectorIfc = MixtureModeler.defaultSelector,
         streamNum: Int = 0,
-        streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider
+        streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider,
+        monitor: MixtureFitMonitor? = null
+    ): MixtureBootstrapResults = parametricComponentCountFrequency(
+        fitted, sampleSize,
+        procedureOf(numComponentsRange, fitter, criterion, listOf(MixtureModeler.defaultGenerator()), refiner, selector),
+        numBootstrapSamples, streamNum, streamProvider, monitor
+    )
+
+    /**
+     *  Repeats a procedure on samples drawn from a fitted mixture and tabulates what was recommended.
+     *
+     *  @param fitted the mixture to draw from
+     *  @param sampleSize the size of each drawn sample
+     *  @param procedure the procedure to repeat; a search, with a criterion that scores the fitted data
+     *  @param numBootstrapSamples how many samples to draw
+     *  @param streamNum the stream to draw with
+     *  @param streamProvider the stream provider
+     *  @param monitor the monitor for progress (one event per sample) and stop, or null
+     *  @throws IllegalArgumentException when the procedure forces its counts, or its criterion does not
+     *  score the fitted data (`MixtureFitProcedure.canRepeatOnSimulatedData`)
+     */
+    fun parametricComponentCountFrequency(
+        fitted: ContinuousDistributionIfc,
+        sampleSize: Int,
+        procedure: MixtureFitProcedure,
+        numBootstrapSamples: Int = defaultNumBootstrapSamples,
+        streamNum: Int = 0,
+        streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider,
+        monitor: MixtureFitMonitor? = null
     ): MixtureBootstrapResults {
         require(sampleSize >= 2) { "The sample size must be at least two" }
+        requireSearch(procedure)
+        require(procedure.canRepeatOnSimulatedData) {
+            "The criterion ${procedure.criterion.name} does not score the fitted data, so the fit cannot be " +
+                    "repeated on simulated data"
+        }
         val rv = fitted.randomVariable(streamNum, streamProvider)
-        return tabulate(
-            numBootstrapSamples, numComponentsRange, fitter, criterion, refiner, selector,
-            isParametric = true
-        ) { rv.sample(sampleSize) }
+        return tabulate(procedure, numBootstrapSamples, isParametric = true, monitor = monitor) { rv.sample(sampleSize) }
+    }
+
+    private fun requireSearch(procedure: MixtureFitProcedure) {
+        require(!procedure.isSpecified) {
+            "The procedure forces its counts, so every resample would report the forced count; bootstrap a search"
+        }
     }
 
     private fun tabulate(
+        procedure: MixtureFitProcedure,
         numBootstrapSamples: Int,
-        numComponentsRange: IntRange,
-        fitter: () -> ComponentFitterIfc,
-        criterion: MixtureCriterionIfc,
-        refiner: () -> PartitionRefinerIfc,
-        selector: () -> FamilySelectorIfc,
         isParametric: Boolean,
         originalDistinctValues: Int = 0,
+        monitor: MixtureFitMonitor?,
         draw: () -> DoubleArray
     ): MixtureBootstrapResults {
         require(numBootstrapSamples >= 2) { "There must be at least two resamples" }
+        val m = monitor?.forCall(MixtureFitStage.BOOTSTRAP)
+        val inner = m?.stopOnly(m.stage)
         val counts = IntegerFrequency(name = "recommended number of components")
         val distinct = Statistic("distinct values per resample")
+        val failures = mutableMapOf<BootstrapFailure, Int>()
         // families are recorded per resample and summarised afterwards, because which resamples
         // count is decided by the modal component count and that is not known until the end
         val recommendations = mutableListOf<Pair<Int, List<String>>>()
 
         for (b in 1..numBootstrapSamples) {
+            m?.checkStop()
             val sample = draw()
             distinct.collect(sample.distinct().size.toDouble())
-            val results = try {
-                MixtureModeler(sample, fitter(), criterion).fit(
-                    numComponentsRange = numComponentsRange,
-                    refiner = refiner(),
-                    selector = selector()
-                )
-            } catch (e: Exception) {
-                // A resample can be structurally unfittable — too few distinct values, for
-                // instance. That is information about the data, not an error to propagate.
-                //
-                // Broad because this wraps a whole fit, not one call, so the exception set is not
-                // enumerable from here. Unlike the group fitter above, this one IS silent: the
-                // skipped replication leaves no trace, so a bootstrap in which most resamples
-                // failed reads the same as one in which none did. Narrowing would not fix that;
-                // recording the count would, and that is a change to what this class reports.
-                continue
+            val (best, beforeFitting) = repeatProcedureOn(procedure, sample, inner)
+            if (best == null) {
+                val kind = if (beforeFitting) BootstrapFailure.INFEASIBLE else BootstrapFailure.NO_MIXTURE
+                failures[kind] = (failures[kind] ?: 0) + 1
+            } else {
+                val k = best.candidate.numComponents
+                counts.collect(k)
+                recommendations.add(k to best.candidate.components.map { it.rvType.toString() })
             }
-            val best = results.best ?: continue
-            val k = best.candidate.numComponents
-            counts.collect(k)
-            recommendations.add(k to best.candidate.components.map { it.rvType.toString() })
+            m?.emit { MixtureFitProgress(m.stage, null, null, b, numBootstrapSamples, b, numBootstrapSamples, null) }
         }
 
-        val modal = recommendations.groupingBy { it.first }.eachCount()
-            .maxByOrNull { it.value }?.key
+        // a tie for the modal count goes to the smaller count, the more conservative reading
+        val modal = recommendations.groupingBy { it.first }.eachCount().entries
+            .sortedWith(compareByDescending<Map.Entry<Int, Int>> { it.value }.thenBy { it.key })
+            .firstOrNull()?.key
         val byPosition = mutableMapOf<Int, MutableMap<String, Int>>()
         if (modal != null) {
             for ((k, families) in recommendations) {
@@ -267,7 +386,8 @@ object MixtureBootstrap {
             numFitted = recommendations.size,
             distinctValues = distinct,
             isParametric = isParametric,
-            originalDistinctValues = originalDistinctValues
+            originalDistinctValues = originalDistinctValues,
+            failuresByKind = failures
         )
     }
 }

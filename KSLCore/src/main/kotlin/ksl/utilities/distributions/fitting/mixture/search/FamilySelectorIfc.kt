@@ -20,6 +20,7 @@ package ksl.utilities.distributions.fitting.mixture.search
 import ksl.utilities.distributions.fitting.mixture.DataPartition
 import ksl.utilities.distributions.fitting.mixture.GroupFitResult
 import ksl.utilities.distributions.fitting.mixture.MixtureCandidate
+import ksl.utilities.distributions.fitting.mixture.MixtureFitMonitor
 import ksl.utilities.distributions.fitting.mixture.scoring.MixtureCriterionIfc
 
 /**
@@ -56,6 +57,11 @@ data class FamilySelectionResult(
  *
  *  The two implementations here make that difference measurable rather than argued: run both on
  *  the same fits and compare what they choose, what it scores, and what it cost.
+ *
+ *  **Used again on other data.** A fit records the parts it used so that a diagnostic can repeat the fit on
+ *  simulated or resampled data. So a result may depend only on the arguments of the call, on the part's own
+ *  configuration (including companion settings read at call time), and on random streams the part was given;
+ *  it must hold nothing of one sample between calls.
  */
 interface FamilySelectorIfc {
 
@@ -78,6 +84,27 @@ interface FamilySelectorIfc {
         groupFits: List<GroupFitResult>,
         criterion: MixtureCriterionIfc
     ): FamilySelectionResult
+
+    /**
+     *  Chooses a mixture as the other form does, honoring a stop request inside the work.
+     *
+     *  The default calls the other form, which cannot be stopped from inside; an implementation
+     *  that loops overrides this and calls `MixtureFitMonitor.checkStop` in its loop. The modeler
+     *  always calls this form.
+     *
+     *  @param sortedData the observations in non-decreasing order
+     *  @param partition the partition the groups belong to
+     *  @param groupFits the fitted candidates per group, in group order
+     *  @param criterion the criterion by which an assembled mixture is judged
+     *  @param monitor the monitor to check for a stop, or null
+     */
+    fun select(
+        sortedData: DoubleArray,
+        partition: DataPartition,
+        groupFits: List<GroupFitResult>,
+        criterion: MixtureCriterionIfc,
+        monitor: MixtureFitMonitor?
+    ): FamilySelectionResult = select(sortedData, partition, groupFits, criterion)
 
     /**
      *  Orients a criterion value so that smaller is always better, so that selectors can be

@@ -19,7 +19,9 @@ package ksl.utilities.distributions.fitting.mixture
 
 import ksl.utilities.distributions.Normal
 import ksl.utilities.random.rvariable.RVType
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
@@ -33,7 +35,7 @@ import kotlin.test.assertTrue
  *  count was recovered on 4.4% of those this rates INSUFFICIENT, 39.3% of those it rates MARGINAL
  *  and 69.7% of those it rates AMPLE. What is pinned here is that the thresholds still read that
  *  curve, that separating the components moves the verdict the right way, and that the caveats
- *  the plan requires are actually carried rather than assumed.
+ *  every display must carry are actually carried rather than assumed.
  */
 class CountAdequacyTest {
 
@@ -129,7 +131,7 @@ class CountAdequacyTest {
 
     @Test
     fun `every verdict carries the four caveats and never overclaims`() {
-        // The plan requires four statements wherever this is displayed. The one that matters most
+        // Four statements must accompany the verdict wherever it is displayed. The one that matters most
         // is that AMPLE is not a guarantee, so it is checked in the prose and not only in the list.
         for (a in listOf(pair(0.5, 50)!!, pair(2.0, 300)!!, pair(4.0, 2000)!!)) {
             assertEquals(4, a.caveats().size, "all four caveats must be present")
@@ -175,5 +177,15 @@ class CountAdequacyTest {
             results.countAdequacy(),
             "there is no component count to settle when one component was fitted"
         )
+    }
+
+    @Test
+    @DisplayName("A ratio that is not a number, or is negative, is refused rather than read as ample")
+    fun invalidRatioIsRefused() {
+        assertFalse(CountAdequacy.isValidRatio(Double.NaN))
+        assertFalse(CountAdequacy.isValidRatio(-1.0))
+        assertTrue(CountAdequacy.isValidRatio(0.0))
+        assertFailsWith<IllegalArgumentException> { CountAdequacy.verdictFor(Double.NaN) }
+        assertFailsWith<IllegalArgumentException> { CountAdequacy.verdictFor(-0.5) }
     }
 }

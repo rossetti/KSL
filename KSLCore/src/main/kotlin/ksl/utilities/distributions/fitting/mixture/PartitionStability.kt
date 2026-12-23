@@ -275,7 +275,8 @@ class PartitionStability(
          */
         var defaultGapShare: Double = 0.02
             set(value) {
-                require(value >= 0.0) { "The gap share must be >= 0" }
+                val problem = sharesProblem(value, defaultFollowsShare)
+                require(problem == null) { problem!! }
                 field = value
             }
 
@@ -305,14 +306,47 @@ class PartitionStability(
          */
         var defaultFollowsShare: Double = 0.15
             set(value) {
-                require(value > 0.0) { "The follows share must be > 0" }
+                val problem = sharesProblem(defaultGapShare, value)
+                require(problem == null) { problem!! }
                 field = value
             }
 
         /**
+         *  Why the default shares would be refused, or null when they are consistent: the gap
+         *  share at least zero and below the follows share, which every stability check requires.
+         *
+         *  @param gapShare the share that may change group and still count as none
+         *  @param followsShare the share above which the density follows the cuts
+         */
+        @JvmStatic
+        fun sharesProblem(gapShare: Double, followsShare: Double): String? = when {
+            !(gapShare >= 0.0) -> "The gap share must be >= 0, but was $gapShare"
+            !(followsShare > 0.0) -> "The follows share must be > 0, but was $followsShare"
+            !(followsShare > gapShare) -> "The follows share ($followsShare) must exceed the gap share ($gapShare)"
+            else -> null
+        }
+
+        /**
+         *  Sets both default shares at once, so that a pair inconsistent with the current values
+         *  can be reached.
+         *
+         *  @param gapShare the share that may change group and still count as none
+         *  @param followsShare the share above which the density follows the cuts
+         *  @throws IllegalArgumentException when `sharesProblem` gives a reason
+         */
+        @JvmStatic
+        fun setShares(gapShare: Double, followsShare: Double) {
+            val problem = sharesProblem(gapShare, followsShare)
+            require(problem == null) { problem!! }
+            defaultGapShare = minOf(defaultGapShare, gapShare)
+            defaultFollowsShare = followsShare
+            defaultGapShare = gapShare
+        }
+
+        /**
          *  Whether the thresholds have been calibrated against the designed experiment.
          *
-         *  True since Phase G. What that calibration achieved, and on what, is in `caveat`, which
+         *  True. What that calibration achieved, and on what, is in `caveat`, which
          *  any report showing a reading must carry with it.
          */
         const val thresholdsAreCalibrated: Boolean = true

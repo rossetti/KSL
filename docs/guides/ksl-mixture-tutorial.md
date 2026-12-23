@@ -293,6 +293,11 @@ guarantee, moves a cut, refits, and discovers the move was worth it.
 Whichever wins on your data, one dataset settles nothing: these two trade places depending on the
 shape of the data.
 
+The facade uses `BreakShiftRefiner`, and it refines by the modeler's own criterion
+(`MixtureModeler.defaultRefiner`), so a fit ranked by AIC also places its cuts by AIC. The one
+exception is a criterion scored on held-out data, which cannot judge a partition of the data being
+fitted; with that criterion the cuts are placed by BIC.
+
 ---
 
 ## Part V — Judging the answer against a known truth
@@ -457,15 +462,13 @@ held-out coverage line is the honest check.
 A fit reports one number of components. It does not say whether a slightly different sample would
 have produced the same answer — and for this method, very often it would not.
 
-Refitting on resampled data answers that directly:
+Refitting on resampled data answers that directly. The modeler repeats the fit you made (its
+counts, generator, refiner, fitter, criterion and minimums) on each resample:
 
 ```kotlin
-val data = receptionDeskData()
-val boot = MixtureBootstrap.componentCountFrequency(
-    data,
-    numBootstrapSamples = 100,
-    numComponentsRange = 1..6
-)
+val modeler = MixtureModeler(receptionDeskData())
+val results = modeler.fit(numComponentsRange = 1..6)
+val boot = modeler.bootstrapComponentCount(results, numBootstrapSamples = 100)
 println(boot)
 ```
 
@@ -501,8 +504,13 @@ Run it again and the numbers move, because each run draws fresh resamples:
 
 61% and 55% from two runs of the same procedure on the same data. The conclusion is unchanged and
 the second decimal place was never meaningful — worth knowing before you quote one of these
-percentages in a report. Pass `streamNum` to `componentCountFrequency` if you need a run you can
+percentages in a report. Pass `streamNum` to `bootstrapComponentCount` if you need a run you can
 reproduce exactly.
+
+A resample that produces no recommendation is counted, by why: no count could be fitted to it, or
+every count was rejected. The output adds a line for them when there are any. A fit whose count
+you forced cannot be bootstrapped this way, since every resample would report the forced count;
+`canBootstrapComponentCount` says so before you ask.
 
 That is the most useful thing in this tutorial. **A bootstrap measures how much the data pin down
 the procedure's answer, not whether the answer is right.** A tight distribution means you would get
@@ -517,14 +525,9 @@ times. Those are three names for very nearly the same fitted density.
 There is a second version, which samples from the fitted mixture itself rather than from the data:
 
 ```kotlin
-val data = receptionDeskData()
-val results = MixtureModeler(data).fit(numComponentsRange = 1..6)
-val parametric = MixtureBootstrap.parametricComponentCountFrequency(
-    results.best!!.distribution,
-    sampleSize = data.size,
-    numBootstrapSamples = 100,
-    numComponentsRange = 1..6
-)
+val modeler = MixtureModeler(receptionDeskData())
+val results = modeler.fit(numComponentsRange = 1..6)
+val parametric = modeler.parametricBootstrapComponentCount(results, numBootstrapSamples = 100)
 println(parametric)
 ```
 
@@ -555,7 +558,7 @@ val report = results.showHTMLInBrowser(
     description = modeler.describe(),
     stability = modeler.partitionStability(results),
     adequacy = modeler.assessFitAdequacy(results),
-    bootstrap = MixtureBootstrap.componentCountFrequency(data, numBootstrapSamples = 100),
+    bootstrap = modeler.bootstrapComponentCount(results, numBootstrapSamples = 100),
     variableName = "service time (minutes)"
 )
 println(report.absolutePath)
@@ -563,8 +566,9 @@ println(report.absolutePath)
 
 Each optional argument adds its own section, and leaving one out simply omits that section — so
 start with `heldOut` alone and add the others as you decide you want them. They are not free:
-`assessFitAdequacy` refits on simulated replicates and `componentCountFrequency` refits once per
-resample, which is where the time goes.
+`assessFitAdequacy` refits on simulated replicates and `bootstrapComponentCount` refits once per
+resample, which is where the time goes. Every report also says how the fit was made: the criterion,
+the counts and whether they were forced, the generators, refiner, selector, minimums and fitter.
 
 To keep a report rather than open one:
 

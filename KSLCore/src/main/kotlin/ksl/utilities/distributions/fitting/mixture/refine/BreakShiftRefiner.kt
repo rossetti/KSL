@@ -20,6 +20,7 @@ package ksl.utilities.distributions.fitting.mixture.refine
 import ksl.utilities.distributions.fitting.mixture.AdmissibilityCertificate
 import ksl.utilities.distributions.fitting.mixture.ComponentFitterIfc
 import ksl.utilities.distributions.fitting.mixture.DataPartition
+import ksl.utilities.distributions.fitting.mixture.MixtureFitMonitor
 import ksl.utilities.distributions.fitting.mixture.scoring.MixtureBICCriterion
 import ksl.utilities.distributions.fitting.mixture.scoring.MixtureCriterionIfc
 import ksl.utilities.distributions.fitting.mixture.search.FamilySelectorIfc
@@ -34,11 +35,11 @@ import ksl.utilities.distributions.fitting.mixture.search.SeparableCMLSelector
  *  at a time and evaluated the result once; this repeats until no single move helps, which is
  *  the least that can be called a search.
  *
- *  It is retained as a comparison tier rather than as a recommendation. The quantity it searches
- *  for has an exact solution: with the components fitted, the best contiguous assignment is
- *  computable directly, which is what the classification refiner does. The value of keeping this
- *  is that the difference between a local neighborhood search and an exact one can be measured
- *  rather than asserted.
+ *  It is the modeler's default refiner because the designed experiment measured it best across its
+ *  cases. The classification refiner solves the classification likelihood exactly, given the fitted
+ *  components, and on some data it does better: the two trade places with the shape of the data.
+ *  `MixtureModeler.defaultRefiner` builds this refiner with the modeler's criterion when that
+ *  criterion scores the fitted data, so a fit refines its cuts by the criterion it ranks by.
  *
  *  Scoring a proposed partition means choosing families for its groups, and that choice is made
  *  separably. It has to be: a move is proposed for every admissible shift of every cut on every
@@ -73,12 +74,29 @@ class BreakShiftRefiner(
         initial: DataPartition,
         certificate: AdmissibilityCertificate,
         fitter: ComponentFitterIfc
+    ): RefinementResult = refine(sortedData, initial, certificate, fitter, null)
+
+    /**
+     *  Refines the partition, checking the monitor for a stop before each proposed move.
+     *
+     *  @param sortedData the observations in non-decreasing order
+     *  @param initial the partition to improve
+     *  @param certificate the structural constraints any partition must satisfy
+     *  @param fitter the component fitter used to evaluate a partition
+     *  @param monitor the monitor to check for a stop, or null
+     */
+    override fun refine(
+        sortedData: DoubleArray,
+        initial: DataPartition,
+        certificate: AdmissibilityCertificate,
+        fitter: ComponentFitterIfc,
+        monitor: MixtureFitMonitor?
     ): RefinementResult {
         if (initial.numGroups == 1) {
             return RefinementResult(initial, RefinementOutcome.CONVERGED, 0, emptyList())
         }
         var current = initial
-        var currentValue = evaluate(sortedData, current, fitter)
+        var currentValue = evaluate(sortedData, current, fitter, monitor)
             ?: return RefinementResult(
                 initial, RefinementOutcome.OBJECTIVE_UNAVAILABLE, 0, emptyList()
             )
@@ -92,6 +110,7 @@ class BreakShiftRefiner(
                 var bestValue = currentValue
                 for (delta in -maxShift..maxShift) {
                     if (delta == 0) continue
+                    monitor?.checkStop()
                     val moved = origin + delta
                     if (moved <= 0 || moved >= current.numObservations) continue
                     if (!certificate.isAdmissibleCut(moved)) continue
@@ -101,7 +120,7 @@ class BreakShiftRefiner(
                         continue      // the move would break the ordering of the cuts
                     }
                     if (!isValid(proposed, certificate)) continue
-                    val value = evaluate(sortedData, proposed, fitter) ?: continue
+                    val value = evaluate(sortedData, proposed, fitter, monitor) ?: continue
                     if (isBetter(value, bestValue)) {
                         bestValue = value
                         bestPartition = proposed
@@ -145,11 +164,12 @@ class BreakShiftRefiner(
     private fun evaluate(
         sortedData: DoubleArray,
         partition: DataPartition,
-        fitter: ComponentFitterIfc
+        fitter: ComponentFitterIfc,
+        monitor: MixtureFitMonitor?
     ): Double? {
         val fits = fitter.fitAll(sortedData, partition)
         if (fits.any { !it.hasCandidates }) return null
-        val selection = selector.select(sortedData, partition, fits, criterion)
+        val selection = selector.select(sortedData, partition, fits, criterion, monitor)
         if (selection.candidate == null) return null
         return if (criterion.smallerIsBetter) selection.criterionValue else -selection.criterionValue
     }

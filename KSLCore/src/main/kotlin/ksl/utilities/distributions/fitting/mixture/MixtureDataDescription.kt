@@ -56,8 +56,8 @@ enum class EntryGuidance {
  *  counted move with the bin width before being asked to defend the count. Both facts are cheap;
  *  neither is available from the fit.
  *
- *  **Adequacy is deliberately absent.** The plan expected the data-adequacy verdict to join this
- *  object, and it cannot: adequacy is governed by how far the *fitted* mixture sits from the
+ *  **Adequacy is deliberately absent.** The data-adequacy verdict cannot be part of this object:
+ *  adequacy is governed by how far the *fitted* mixture sits from the
  *  nearest mixture with one component fewer, so it requires a fit that by definition does not exist
  *  yet. It lives on the results instead. What belongs here is the structural ceiling — the largest
  *  number of components this sample can support at all — which is available before fitting and

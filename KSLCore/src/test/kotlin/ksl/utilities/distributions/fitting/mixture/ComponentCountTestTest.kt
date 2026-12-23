@@ -29,7 +29,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- *  Gate 1 of the hypothesise-and-test plan.
+ *  The count test: its statistic, its null, and its reproducibility.
  *
  *  The reproducibility pair is deliberate. A test that only asserts two runs agree can pass while
  *  the stream is never repositioned — that is exactly how the `ModalityAnalyzer` stream defect

@@ -19,6 +19,7 @@ package ksl.utilities.distributions.fitting.mixture.partition
 
 import ksl.utilities.distributions.fitting.mixture.AdmissibilityCertificate
 import ksl.utilities.distributions.fitting.mixture.DataPartition
+import ksl.utilities.distributions.fitting.mixture.MixtureFitMonitor
 
 /**
  *  Produces an initial contiguous partition of sorted data into a requested number of groups.
@@ -42,9 +43,17 @@ import ksl.utilities.distributions.fitting.mixture.DataPartition
  *    unbiased rather than shape-aware.
  *  - `HistogramValleyPartitionGenerator` bins at equally spaced ranks and compares densities by
  *    ratio, so it is scale-free in both, and it looks for gaps in density.
+ *  - `LogJenksPartitionGenerator` runs the Jenks program on the logarithms, so on positive data
+ *    spanning orders of magnitude it places its cuts by relative rather than absolute spread.
  *
- *  Because they fail in different places, `MixtureModeler.fitMultiStart` runs several and keeps the
- *  best by criterion at each count.
+ *  Because they fail in different places, `MixtureModeler.fitMultiStart` runs several (by default
+ *  all four, from `MixtureModeler.defaultMultiStartGenerators`) and keeps the best by criterion at
+ *  each count.
+ *
+ *  **Used again on other data.** A fit records the parts it used so that a diagnostic can repeat the fit on
+ *  simulated or resampled data. So a result may depend only on the arguments of the call, on the part's own
+ *  configuration (including companion settings read at call time), and on random streams the part was given;
+ *  it must hold nothing of one sample between calls.
  */
 interface PartitionGeneratorIfc {
 
@@ -68,6 +77,33 @@ interface PartitionGeneratorIfc {
         numGroups: Int,
         certificate: AdmissibilityCertificate
     ): DataPartition?
+
+    /**
+     *  Generates a partition as the other form does, honoring a stop request inside the work.
+     *
+     *  The default calls the other form, which cannot be stopped from inside; an implementation
+     *  that loops overrides this and calls `MixtureFitMonitor.checkStop` in its loop. The modeler
+     *  always calls this form.
+     *
+     *  @param sortedData the observations in non-decreasing order
+     *  @param numGroups the requested number of groups, must be positive
+     *  @param certificate the structural constraints the partition must satisfy
+     *  @param monitor the monitor to check for a stop, or null
+     */
+    fun generate(
+        sortedData: DoubleArray,
+        numGroups: Int,
+        certificate: AdmissibilityCertificate,
+        monitor: MixtureFitMonitor?
+    ): DataPartition? = generate(sortedData, numGroups, certificate)
+
+    /**
+     *  Whether this generator can partition the supplied data at all. A fit skips a generator that
+     *  cannot, and notes why, rather than failing. True unless an implementation says otherwise.
+     *
+     *  @param sortedData the observations in non-decreasing order
+     */
+    fun isApplicable(sortedData: DoubleArray): Boolean = true
 
     /**
      *  Verifies that every group of the supplied partition satisfies the certificate. Provided

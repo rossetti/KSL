@@ -21,6 +21,7 @@ import ksl.utilities.distributions.fitting.mixture.ComponentCandidate
 import ksl.utilities.distributions.fitting.mixture.DataPartition
 import ksl.utilities.distributions.fitting.mixture.GroupFitResult
 import ksl.utilities.distributions.fitting.mixture.MixtureCandidate
+import ksl.utilities.distributions.fitting.mixture.MixtureFitMonitor
 import ksl.utilities.distributions.fitting.mixture.MixtureLogLikelihood
 import ksl.utilities.distributions.fitting.mixture.scoring.MixtureCriterionIfc
 import kotlin.math.ln
@@ -133,6 +134,23 @@ class ExhaustiveProductSelector(
         partition: DataPartition,
         groupFits: List<GroupFitResult>,
         criterion: MixtureCriterionIfc
+    ): FamilySelectionResult = select(sortedData, partition, groupFits, criterion, null)
+
+    /**
+     *  Scores the combinations, checking the monitor for a stop every 256 mixtures scored.
+     *
+     *  @param sortedData the observations in non-decreasing order
+     *  @param partition the partition the groups belong to
+     *  @param groupFits the fitted candidates per group, in group order
+     *  @param criterion the criterion by which an assembled mixture is judged
+     *  @param monitor the monitor to check for a stop, or null
+     */
+    override fun select(
+        sortedData: DoubleArray,
+        partition: DataPartition,
+        groupFits: List<GroupFitResult>,
+        criterion: MixtureCriterionIfc,
+        monitor: MixtureFitMonitor?
     ): FamilySelectionResult {
         require(groupFits.size == partition.numGroups) {
             "The number of group fits (${groupFits.size}) must equal the number of groups " +
@@ -148,6 +166,7 @@ class ExhaustiveProductSelector(
                 capped = true
                 break
             }
+            if (evaluated % 256 == 0) monitor?.checkStop()
             evaluated++
             val value = criterion.evaluate(candidate, sortedData)
             if (!value.isComparable) continue

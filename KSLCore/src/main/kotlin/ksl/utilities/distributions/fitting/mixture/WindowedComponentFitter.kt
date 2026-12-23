@@ -62,6 +62,13 @@ class WindowedComponentFitter(
         require(delta.isFinite()) { "The window fraction must be finite" }
     }
 
+    /** The window fraction followed by the description of the wrapped fitter. */
+    override val description: String
+        get() = "windowed (delta $delta) ${fitter.description}"
+
+    /** A windowed fitter with the same fraction around the wrapped fitter's `forNewSample`. */
+    override fun forNewSample(): ComponentFitterIfc = WindowedComponentFitter(fitter.forNewSample(), delta)
+
     /**
      *  Fits the component for a group, estimating from the group's window.
      *
@@ -106,7 +113,7 @@ class WindowedComponentFitter(
          *  Zero, so that constructing this class without a deliberate choice cannot silently
          *  change what the method does.
          *
-         *  Where a fraction is wanted, the pilot puts it near one fifth. That is a compromise
+         *  Where a fraction is wanted, one near one fifth measured best overall. That is a compromise
          *  rather than an optimum: one tenth minimises the distance to the truth at poor
          *  separation but is the *worst* fraction for recovering the number of components,
          *  and one fifth is the only value that is good on distance, coverage and count at

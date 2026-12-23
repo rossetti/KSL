@@ -20,6 +20,7 @@ package ksl.utilities.distributions.fitting.mixture.refine
 import ksl.utilities.distributions.fitting.mixture.AdmissibilityCertificate
 import ksl.utilities.distributions.fitting.mixture.ComponentFitterIfc
 import ksl.utilities.distributions.fitting.mixture.DataPartition
+import ksl.utilities.distributions.fitting.mixture.MixtureFitMonitor
 
 /**
  *  Why a refinement stopped.
@@ -51,12 +52,16 @@ enum class RefinementOutcome {
  *  @param objectiveTrace the objective after each accepted iteration, beginning with the value
  *  of the initial partition. Retained because a refinement that claims to improve an objective
  *  monotonically should be able to show that it did.
+ *  @param guardRejections how many proposed steps this refinement's guard refused, because the
+ *  proposal's objective could not be computed (a group failed the certificate or could not be
+ *  fitted) or did not improve; zero for refiners that have no such guard
  */
 data class RefinementResult(
     val partition: DataPartition,
     val outcome: RefinementOutcome,
     val numIterations: Int,
-    val objectiveTrace: List<Double>
+    val objectiveTrace: List<Double>,
+    val guardRejections: Int = 0
 ) {
     /**
      *  Indicates whether the recorded objective never decreased between accepted iterations.
@@ -74,6 +79,11 @@ data class RefinementResult(
  *  Implementations range from doing nothing to running a full classification expectation
  *  maximization. They are interchangeable so that the contribution of refinement can be measured
  *  rather than assumed, which is the point of having more than one.
+ *
+ *  **Used again on other data.** A fit records the parts it used so that a diagnostic can repeat the fit on
+ *  simulated or resampled data. So a result may depend only on the arguments of the call, on the part's own
+ *  configuration (including companion settings read at call time), and on random streams the part was given;
+ *  it must hold nothing of one sample between calls.
  */
 interface PartitionRefinerIfc {
 
@@ -100,6 +110,27 @@ interface PartitionRefinerIfc {
         certificate: AdmissibilityCertificate,
         fitter: ComponentFitterIfc
     ): RefinementResult
+
+    /**
+     *  Refines the partition as the other form does, honoring a stop request inside the work.
+     *
+     *  The default calls the other form, which cannot be stopped from inside; an implementation
+     *  that loops overrides this and calls `MixtureFitMonitor.checkStop` in its loop. The modeler
+     *  always calls this form.
+     *
+     *  @param sortedData the observations in non-decreasing order
+     *  @param initial the partition to improve
+     *  @param certificate the structural constraints any partition must satisfy
+     *  @param fitter the component fitter used to evaluate a partition
+     *  @param monitor the monitor to check for a stop, or null
+     */
+    fun refine(
+        sortedData: DoubleArray,
+        initial: DataPartition,
+        certificate: AdmissibilityCertificate,
+        fitter: ComponentFitterIfc,
+        monitor: MixtureFitMonitor?
+    ): RefinementResult = refine(sortedData, initial, certificate, fitter)
 }
 
 /**

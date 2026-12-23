@@ -37,7 +37,14 @@ import kotlin.math.sqrt
  *  @param matching for each true component, the index of the fitted component matched to it
  *  @param quadratureError the larger of how far the true and the fitted density integrated from
  *  the mass the grid spans; the measure's own admissibility check, since a grid that cannot
- *  represent both densities cannot measure the distance between them
+ *  represent both densities cannot measure the distance between them. Infinite, with every
+ *  distance NaN, when some component is unmeasurable and there is no grid at all.
+ *  @param numUnmeasuredComponentPairs how many matched pairs of components had a distance that could
+ *  not be measured; the matching treats such a pair as the largest distance, one, so a matching
+ *  made through one is visible here
+ *
+ *  Two results are equal when every field is: doubles compare as a data class compares them (NaN
+ *  equals NaN), and the matchings by content.
  */
 data class RecoveryResult(
     val hellinger: Double,
@@ -47,15 +54,35 @@ data class RecoveryResult(
     val familyAccuracy: Double?,
     val weightMeanAbsoluteError: Double?,
     val matching: IntArray?,
-    val quadratureError: Double = 0.0
+    val quadratureError: Double = 0.0,
+    val numUnmeasuredComponentPairs: Int = 0
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is RecoveryResult) return false
-        return hellinger == other.hellinger && l1Distance == other.l1Distance
+        return hellinger.equals(other.hellinger) && l1Distance.equals(other.l1Distance) &&
+                kolmogorov.equals(other.kolmogorov) && numComponentsCorrect == other.numComponentsCorrect &&
+                sameBoxed(familyAccuracy, other.familyAccuracy) &&
+                sameBoxed(weightMeanAbsoluteError, other.weightMeanAbsoluteError) &&
+                matching.contentEquals(other.matching) && quadratureError.equals(other.quadratureError) &&
+                numUnmeasuredComponentPairs == other.numUnmeasuredComponentPairs
     }
 
-    override fun hashCode(): Int = hellinger.hashCode() * 31 + l1Distance.hashCode()
+    /** Compares as `Double.equals` does, so that NaN equals NaN and the comparison agrees with `hashCode`. */
+    private fun sameBoxed(a: Double?, b: Double?): Boolean = if (a == null) b == null else b != null && a.equals(b)
+
+    override fun hashCode(): Int {
+        var h = hellinger.hashCode()
+        h = 31 * h + l1Distance.hashCode()
+        h = 31 * h + kolmogorov.hashCode()
+        h = 31 * h + numComponentsCorrect.hashCode()
+        h = 31 * h + (familyAccuracy?.hashCode() ?: 0)
+        h = 31 * h + (weightMeanAbsoluteError?.hashCode() ?: 0)
+        h = 31 * h + matching.contentHashCode()
+        h = 31 * h + quadratureError.hashCode()
+        h = 31 * h + numUnmeasuredComponentPairs
+        return h
+    }
 }
 
 /**
@@ -137,6 +164,13 @@ object RecoveryMeasures {
         numPoints: Int = DensityQuadrature.defaultNumQuadraturePoints
     ): RecoveryResult {
         val grid = quadratureGrid(trueComponents + fittedComponents, numPoints)
+        if (grid.size < 2) {
+            // some component is unmeasurable: no distance means anything, and the infinite error says why
+            return RecoveryResult(
+                Double.NaN, Double.NaN, Double.NaN, trueComponents.size == fittedComponents.size,
+                null, null, null, Double.POSITIVE_INFINITY
+            )
+        }
 
         var hellingerIntegral = 0.0
         var l1Integral = 0.0
@@ -195,9 +229,12 @@ object RecoveryMeasures {
         var familyAccuracy: Double? = null
         var weightError: Double? = null
         var matching: IntArray? = null
+        var unmeasured = 0
         if (countsAgree) {
-            val assignment = matchComponents(trueComponents, fittedComponents, numPoints)
+            val cost = costs(trueComponents, fittedComponents, numPoints)
+            val assignment = assign(cost.first)
             matching = assignment
+            unmeasured = trueComponents.indices.count { cost.second[it][assignment[it]] }
             var correct = 0
             var weightSum = 0.0
             for (t in trueComponents.indices) {
@@ -210,7 +247,7 @@ object RecoveryMeasures {
         }
         return RecoveryResult(
             hellinger, l1Integral, maxCdfGap, countsAgree, familyAccuracy, weightError, matching,
-            quadratureError
+            quadratureError, unmeasured
         )
     }
 
@@ -255,10 +292,34 @@ object RecoveryMeasures {
         require(trueComponents.size == fittedComponents.size) {
             "Matching requires an equal number of components"
         }
+        return assign(costs(trueComponents, fittedComponents, numPoints).first)
+    }
+
+    /**
+     *  The component-wise distances, with an unmeasured pair costed as the largest distance, one,
+     *  and which pairs were unmeasured.
+     */
+    private fun costs(
+        trueComponents: List<ContinuousDistributionIfc>,
+        fittedComponents: List<ContinuousDistributionIfc>,
+        numPoints: Int
+    ): Pair<Array<DoubleArray>, Array<BooleanArray>> {
         val k = trueComponents.size
+        val unmeasured = Array(k) { BooleanArray(k) }
         val cost = Array(k) { t ->
-            DoubleArray(k) { f -> componentHellinger(trueComponents[t], fittedComponents[f], numPoints) }
+            DoubleArray(k) { f ->
+                val d = componentHellinger(trueComponents[t], fittedComponents[f], numPoints)
+                if (d.isNaN()) {
+                    unmeasured[t][f] = true
+                    1.0
+                } else d
+            }
         }
+        return cost to unmeasured
+    }
+
+    private fun assign(cost: Array<DoubleArray>): IntArray {
+        val k = cost.size
         if (k <= exactMatchingLimit) {
             val order = IntArray(k) { it }
             val used = BooleanArray(k)
@@ -303,6 +364,10 @@ object RecoveryMeasures {
      *  On the same scale-aware grid as `compare`, and for the same reason: this drives the
      *  component matching, so a grid that cannot resolve a narrow component pairs the wrong
      *  components with each other and every family and weight result downstream is then wrong.
+     *
+     *  NaN when the distance cannot be measured: a component is unmeasurable, or either density
+     *  fails the mass check on the grid (see `maxQuadratureError`). The matching costs such a pair
+     *  as the largest distance.
      */
     fun componentHellinger(
         a: ContinuousDistributionIfc,
@@ -310,16 +375,9 @@ object RecoveryMeasures {
         numPoints: Int = 2001
     ): Double {
         val grid = quadratureGrid(listOf(a, b), numPoints)
-        if (grid.size < 2) return 0.0
-        var integral = 0.0
-        var previous = run { val d = sqrt(a.pdf(grid[0])) - sqrt(b.pdf(grid[0])); d * d }
-        for (i in 1 until grid.size) {
-            val x = grid[i]
-            val current = run { val d = sqrt(a.pdf(x)) - sqrt(b.pdf(x)); d * d }
-            integral += 0.5 * (previous + current) * (x - grid[i - 1])
-            previous = current
-        }
-        return sqrt((0.5 * integral).coerceAtLeast(0.0)).coerceIn(0.0, 1.0)
+        if (grid.size < 2) return Double.NaN
+        val weight = doubleArrayOf(1.0)
+        return DensityQuadrature.hellingerOn(grid, weight, listOf(a), weight, listOf(b)) ?: Double.NaN
     }
 
     private fun density(

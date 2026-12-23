@@ -18,7 +18,6 @@
 
 package ksl.examples.general.utilities.fitting.mixture
 
-import ksl.utilities.distributions.fitting.mixture.MixtureBootstrap
 import ksl.utilities.distributions.fitting.mixture.MixtureModeler
 
 /**
@@ -42,7 +41,8 @@ fun main() {
     val data = receptionDeskData()
 
     // The ordinary fit first, so we have something to be sceptical about.
-    val results = MixtureModeler(data).fit(numComponentsRange = 1..6)
+    val modeler = MixtureModeler(data)
+    val results = modeler.fit(numComponentsRange = 1..6)
     val best = results.best
     if (best == null) {
         println("No mixture could be fitted.")
@@ -52,13 +52,10 @@ fun main() {
     println("The data really came from ${receptionDeskComponents.size} components.")
     println()
 
-    // Resample the data. Keep this modest at first: each resample is a full refit.
+    // Resample the data and repeat the fit on each resample: the same counts, generator, refiner,
+    // fitter, criterion and minimums. Keep this modest at first: each resample is a full refit.
     val started = System.nanoTime()
-    val boot = MixtureBootstrap.componentCountFrequency(
-        data,
-        numBootstrapSamples = 100,
-        numComponentsRange = 1..6
-    )
+    val boot = modeler.bootstrapComponentCount(results, numBootstrapSamples = 100)
     val seconds = (System.nanoTime() - started) / 1e9
 
     println(boot)
@@ -80,12 +77,7 @@ fun main() {
 
     // The optimistic bound: sample from the fitted mixture itself. No ties, but it assumes the
     // fit is right — which is the thing being questioned.
-    val parametric = MixtureBootstrap.parametricComponentCountFrequency(
-        best.distribution,
-        sampleSize = data.size,
-        numBootstrapSamples = 100,
-        numComponentsRange = 1..6
-    )
+    val parametric = modeler.parametricBootstrapComponentCount(results, numBootstrapSamples = 100)
     println(parametric)
     println()
     println("The two disagree in an informative way. The parametric version asks how well the")

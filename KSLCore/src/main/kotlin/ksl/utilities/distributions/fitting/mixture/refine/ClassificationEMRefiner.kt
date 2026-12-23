@@ -21,6 +21,7 @@ import ksl.utilities.distributions.ContinuousDistributionIfc
 import ksl.utilities.distributions.fitting.mixture.AdmissibilityCertificate
 import ksl.utilities.distributions.fitting.mixture.ComponentFitterIfc
 import ksl.utilities.distributions.fitting.mixture.DataPartition
+import ksl.utilities.distributions.fitting.mixture.MixtureFitMonitor
 import ksl.utilities.distributions.fitting.mixture.MixtureLogLikelihood
 import ksl.utilities.io.KSL
 import kotlin.math.abs
@@ -73,26 +74,38 @@ class ClassificationEMRefiner(
 
     override val name: String = "CEM"
 
-    /**
-     *  The number of times the guard rejected a proposed step across the most recent run.
-     *
-     *  This is not a debugging statistic. It measures how far the estimator catalog departs from
-     *  the exact maximum likelihood estimates the monotonicity theorem assumes, so it belongs in
-     *  the experimental record.
-     */
-    var guardRejections: Int = 0
-        private set
-
     override fun refine(
         sortedData: DoubleArray,
         initial: DataPartition,
         certificate: AdmissibilityCertificate,
         fitter: ComponentFitterIfc
+    ): RefinementResult = refine(sortedData, initial, certificate, fitter, null)
+
+    /**
+     *  Refines the partition, checking the monitor for a stop before each iteration.
+     *
+     *  The result's `guardRejections` counts the steps the guard refused in this call. It is not a
+     *  debugging statistic: it measures how far the estimator catalog departs from the exact maximum
+     *  likelihood estimates the monotonicity theorem assumes. The refiner keeps nothing between
+     *  calls, so one refiner shared across counts and generators reports each call's own count.
+     *
+     *  @param sortedData the observations in non-decreasing order
+     *  @param initial the partition to improve
+     *  @param certificate the structural constraints any partition must satisfy
+     *  @param fitter the component fitter used to evaluate a partition
+     *  @param monitor the monitor to check for a stop, or null
+     */
+    override fun refine(
+        sortedData: DoubleArray,
+        initial: DataPartition,
+        certificate: AdmissibilityCertificate,
+        fitter: ComponentFitterIfc,
+        monitor: MixtureFitMonitor?
     ): RefinementResult {
-        guardRejections = 0
+        var guardRejections = 0
         val k = initial.numGroups
         if (k == 1) {
-            return RefinementResult(initial, RefinementOutcome.CONVERGED, 0, emptyList())
+            return RefinementResult(initial, RefinementOutcome.CONVERGED, 0, emptyList(), guardRejections = guardRejections)
         }
         val segmentation = SegmentationDP(certificate)
         var current = initial
@@ -100,39 +113,30 @@ class ClassificationEMRefiner(
 
         // The families chosen for the initial partition are held for the whole run.
         val families = selectFamilies(sortedData, current, fitter)
-            ?: return RefinementResult(
-                initial, RefinementOutcome.OBJECTIVE_UNAVAILABLE, 0, emptyList()
-            )
+            ?: return RefinementResult(initial, RefinementOutcome.OBJECTIVE_UNAVAILABLE, 0, emptyList(), guardRejections = guardRejections)
 
         var currentObjective = objectiveOf(sortedData, current, families, fitter)
-            ?: return RefinementResult(
-                initial, RefinementOutcome.OBJECTIVE_UNAVAILABLE, 0, emptyList()
-            )
+            ?: return RefinementResult(initial, RefinementOutcome.OBJECTIVE_UNAVAILABLE, 0, emptyList(), guardRejections = guardRejections)
         trace.add(currentObjective)
 
         for (iteration in 1..maxIterations) {
+            monitor?.checkStop()
             val scores = scoreMatrix(sortedData, current, families, fitter)
-                ?: return RefinementResult(
-                    current, RefinementOutcome.OBJECTIVE_UNAVAILABLE, iteration - 1, trace
-                )
+                ?: return RefinementResult(current, RefinementOutcome.OBJECTIVE_UNAVAILABLE, iteration - 1, trace, guardRejections = guardRejections)
             // The incumbent is supplied so that an equally good partition is never swapped for
             // another, which is what stops the iteration cycling between ties.
             val result = segmentation.maximize(scores, k, incumbent = current)
             val proposed = result.partition
             if (proposed == null || !result.isFinite) {
-                return RefinementResult(
-                    current, RefinementOutcome.OBJECTIVE_UNAVAILABLE, iteration - 1, trace
-                )
+                return RefinementResult(current, RefinementOutcome.OBJECTIVE_UNAVAILABLE, iteration - 1, trace, guardRejections = guardRejections)
             }
             if (proposed == current) {
-                return RefinementResult(current, RefinementOutcome.CONVERGED, iteration, trace)
+                return RefinementResult(current, RefinementOutcome.CONVERGED, iteration, trace, guardRejections = guardRejections)
             }
             val proposedObjective = objectiveOf(sortedData, proposed, families, fitter)
             if (proposedObjective == null) {
                 guardRejections++
-                return RefinementResult(
-                    current, RefinementOutcome.OBJECTIVE_UNAVAILABLE, iteration, trace
-                )
+                return RefinementResult(current, RefinementOutcome.OBJECTIVE_UNAVAILABLE, iteration, trace, guardRejections = guardRejections)
             }
             // The guard. Accept only a strict improvement, measured against the current
             // magnitude so that the test means the same thing at every scale.
@@ -143,14 +147,14 @@ class ClassificationEMRefiner(
                     "$name: step rejected at iteration $iteration; objective would move from " +
                             "$currentObjective to $proposedObjective"
                 }
-                return RefinementResult(current, RefinementOutcome.NO_IMPROVEMENT, iteration, trace)
+                return RefinementResult(current, RefinementOutcome.NO_IMPROVEMENT, iteration, trace, guardRejections = guardRejections)
             }
             current = proposed
             currentObjective = proposedObjective
             trace.add(currentObjective)
         }
         KSL.logger.warn { "$name: the iteration cap of $maxIterations was reached" }
-        return RefinementResult(current, RefinementOutcome.ITERATION_LIMIT, maxIterations, trace)
+        return RefinementResult(current, RefinementOutcome.ITERATION_LIMIT, maxIterations, trace, guardRejections = guardRejections)
     }
 
     /**

@@ -3,6 +3,7 @@ package ksl.utilities.io.report.extensions
 import ksl.utilities.distributions.fitting.mixture.receptionDeskData
 import ksl.utilities.distributions.fitting.mixture.receptionDeskHoldOut
 import ksl.utilities.distributions.fitting.mixture.AdequacyVerdict
+import ksl.utilities.distributions.fitting.mixture.BootstrapFailure
 import ksl.utilities.distributions.fitting.mixture.FitAdequacy
 import ksl.utilities.distributions.fitting.mixture.FitVerdict
 import ksl.utilities.distributions.fitting.mixture.GainVersusPenaltyPlot
@@ -16,6 +17,7 @@ import ksl.utilities.io.report.ast.ReportNode
 import ksl.utilities.io.report.dsl.report
 import ksl.utilities.io.report.toHtml
 import ksl.utilities.io.report.toMarkdown
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -365,6 +367,59 @@ class MixtureModelerReportExtensionsTest {
             doc.sections().any { it.title?.contains("resampling", ignoreCase = true) == true },
             "no bootstrap was supplied, so no reliability section may appear"
         )
+    }
+
+    @Test
+    @DisplayName("The bootstrap section counts the failed resamples by kind")
+    fun theBootstrapSectionCountsFailedResamplesByKind() {
+        val small = data.copyOf(150)
+        val modeler = MixtureModeler(small)
+        val baseline = modeler.fit(1..2)
+        val bootstrap = modeler.bootstrapComponentCount(baseline, 3, streamNum = 11)
+        val table = baseline.toReport(includePlots = false, bootstrap = bootstrap).tableWithCaption("Resampling summary")
+        assertNotNull(table)
+        val byLabel = table.rows.associate { it[0] to it[1] }
+        assertEquals(
+            "${bootstrap.failuresByKind[BootstrapFailure.INFEASIBLE] ?: 0}",
+            byLabel["Resamples with no count feasible"]
+        )
+        assertEquals(
+            "${bootstrap.failuresByKind[BootstrapFailure.NO_MIXTURE] ?: 0}",
+            byLabel["Resamples fitted to no mixture"]
+        )
+        assertEquals("${bootstrap.numFitted}", byLabel["Resamples that fitted"])
+        // every resample is either fitted or counted as a failure
+        assertEquals(bootstrap.numSamples, bootstrap.numFitted + bootstrap.failuresByKind.values.sum())
+    }
+
+    // -------------------------------------------------------------- the procedure
+
+    @Test
+    @DisplayName("The report says how the fit was made")
+    fun theReportSaysHowTheFitWasMade() {
+        val doc = searched.toReport(includePlots = false)
+        assertTrue(doc.sections().any { it.title == "How this was fitted" }, doc.sections().map { it.title }.toString())
+        val table = doc.tableWithCaption("The fit procedure")
+        assertNotNull(table)
+        val byLabel = table.rows.associate { it[0] to it[1] }
+        assertEquals(searched.criterion.name, byLabel["Ranking criterion"])
+        assertEquals("1, 2, 3, 4", byLabel["Component counts (searched)"])
+        assertEquals("Jenks", byLabel["Partition generators"])
+        assertEquals(searched.procedure.fitter.description, byLabel["Component fitter"])
+    }
+
+    @Test
+    @DisplayName("The report gives the reason a generator was skipped")
+    fun theReportGivesTheReasonAGeneratorWasSkipped() {
+        // shifted so that some values are negative, where the log-scale generator does not apply
+        val shifted = DoubleArray(200) { data[it] - 3.0 }
+        val results = MixtureModeler(shifted).fitMultiStart(1..2)
+        val doc = results.toReport(includePlots = false)
+        val table = doc.tableWithCaption("The fit procedure")!!
+        assertTrue(table.rows.any { it[0] == "Winning generator by count" })
+        val notes = doc.paragraphs().filter { it.startsWith("At k = ") }
+        assertEquals(2, notes.size, notes.toString())
+        assertTrue(notes.all { it.contains("LogJenks does not apply") }, notes.toString())
     }
 
     // -------------------------------------------------------------- rendering
