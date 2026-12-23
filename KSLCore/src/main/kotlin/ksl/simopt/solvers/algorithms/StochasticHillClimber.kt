@@ -7,6 +7,7 @@ import ksl.simopt.evaluator.SolutionEqualityIfc
 import ksl.simopt.problem.ProblemDefinition
 import ksl.simopt.solvers.FixedReplicationsPerEvaluation
 import ksl.simopt.solvers.ReplicationPerEvaluationIfc
+import ksl.simopt.solvers.SolverAlgorithm
 import ksl.utilities.random.rng.RNStreamProvider
 import ksl.utilities.random.rng.RNStreamProviderIfc
 
@@ -40,6 +41,10 @@ open class StochasticHillClimber @JvmOverloads constructor(
     streamProvider: RNStreamProviderIfc = RNStreamProvider(),
     name: String? = null
 ) : StochasticSolver(problemDefinition, evaluator, maximumIterations, replicationsPerEvaluation, streamNum, streamProvider, name) {
+
+    /** [SolverAlgorithm.STOCHASTIC_HILL_CLIMBING] */
+    override val algorithm: SolverAlgorithm?
+        get() = SolverAlgorithm.STOCHASTIC_HILL_CLIMBING
 
     /**
      * Constructs an instance of StochasticHillClimber with specified parameters.

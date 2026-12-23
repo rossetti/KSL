@@ -20,6 +20,7 @@ import ksl.simopt.solvers.concurrent.SubstreamUsage
 import ksl.simopt.solvers.concurrent.ConcurrentSolverRunner
 import ksl.simopt.solvers.concurrent.ConfirmationOptions
 import ksl.simopt.solvers.concurrent.ConfirmationOutcome
+import ksl.simopt.solvers.concurrent.MemberListenerIfc
 import ksl.simopt.solvers.concurrent.MemberStatus
 import ksl.simopt.solvers.concurrent.SolutionConfirmation
 import ksl.simopt.solvers.concurrent.SolverFactoryIfc
@@ -28,6 +29,9 @@ import ksl.simopt.solvers.concurrent.MemberEvaluatorFactoryIfc
 import ksl.simopt.solvers.concurrent.SolverMemberTask
 import ksl.utilities.random.rng.RNStreamProvider
 import ksl.utilities.random.rng.RNStreamProviderIfc
+import kotlinx.coroutines.CoroutineDispatcher
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  *  The benchmark grid: problems × solver configurations × macro-replications, run under
@@ -105,14 +109,24 @@ import ksl.utilities.random.rng.RNStreamProviderIfc
  *  configured experiments reproduce each other exactly
  *  @param resultSink when supplied, receives each problem's result as it completes rather
  *  than only at the end, so a long study is checkpointed per problem instead of holding
- *  everything in heap and writing once. A sink also enables resume: a re-run attaches to an
- *  unfinished record of the same name and skips the problems already in it. `run()` still
- *  returns a `BenchmarkSummary`, so existing callers are unaffected — but note that on a
- *  resumed run the summary covers only the problems THIS pass ran; the skipped ones are in
- *  the sink, not in the returned value.
+ *  everything in heap and writing once. A sink also enables resume: a run attaches to an
+ *  unfinished record of the same name and skips the problems already in it. A record stays
+ *  unfinished when a run is stopped or fails. The summary `run()` returns covers only the
+ *  problems that pass ran; the skipped ones are in the sink, not in the returned value.
  *  @param cellSolverDecorator invoked with each freshly created cell solver before it
  *  runs, on the cell's worker thread — the attachment hook for per-cell trackers and
  *  instrumentation; anything it touches must be safe to use from worker threads
+ *  @param progressListener hears the run, each problem and each cell start and finish; null
+ *  for none. See `BenchmarkProgressListenerIfc` for the threads its events come on.
+ *  @param retainResults when false, the summary `run()` returns holds no problem results and
+ *  no traces, and each problem's results and traces are dropped once the sink has them, so a
+ *  study larger than the heap can run. False requires a [resultSink]; `canOmitResults` in the
+ *  companion is its check.
+ *  @param dispatcher the dispatcher every problem's cells run on, limited to [numWorkers]
+ *  cells at a time; null gives each problem a pool of its own, as an I/O dispatcher limited
+ *  to the worker count. A server can give every study slices of one dispatcher this way.
+ *  `run()` blocks its calling thread while cells run, so it must not itself be called on a
+ *  thread of that dispatcher: studies waiting there would hold the threads their cells need.
  */
 class BenchmarkExperiment(
     val name: String,
@@ -128,37 +142,77 @@ class BenchmarkExperiment(
     val numWorkers: Int? = null,
     val resultSink: BenchmarkResultSink? = null,
     experimentStreamProvider: RNStreamProviderIfc = RNStreamProvider(),
-    private val cellSolverDecorator: ((solver: Solver, problemName: String, solverLabel: String, repNum: Int) -> Unit)? = null
+    private val cellSolverDecorator: ((solver: Solver, problemName: String, solverLabel: String, repNum: Int) -> Unit)? = null,
+    private val progressListener: BenchmarkProgressListenerIfc? = null,
+    val retainResults: Boolean = true,
+    private val dispatcher: CoroutineDispatcher? = null
 ) {
 
     init {
-        require(name.isNotBlank()) { "The experiment name must not be blank" }
-        require(problems.isNotEmpty()) { "At least one problem case must be supplied" }
-        require(solverCases.isNotEmpty()) { "At least one solver case must be supplied" }
-        val problemNames = problems.map { it.name }
-        require(problemNames.toSet().size == problemNames.size) {
-            "Problem case names must be unique; got $problemNames"
+        val refusals = configurationProblems(
+            name, problems, solverCases, macroReplications, macroReplicationRange, replicationBudgetPerRun,
+            verificationReplications, numWorkers, captureIterationTraces, captureSolverState, resultSink, retainResults
+        )
+        require(refusals.isEmpty()) { refusals.joinToString(" ") }
+    }
+
+    /** True while [run] is executing; `run()` refuses to start again until it returns. */
+    val isRunning: Boolean
+        get() = myRunning.get()
+
+    /** True from a call to [stop] until the run it stopped returns. */
+    val isStopRequested: Boolean
+        get() = myStopRequested.get()
+
+    private val myRunning = AtomicBoolean(false)
+    private val myStopRequested = AtomicBoolean(false)
+
+    @Volatile
+    private var myStopMessage: String? = null
+
+    /** The runner of the problem whose cells are running, so a stop can reach them; null between problems. */
+    @Volatile
+    private var myCurrentRunner: ConcurrentSolverRunner? = null
+
+    /**
+     *  Asks the run in progress, or the next run, to stop. The run stops the cells of the problem
+     *  running (each running cell ends after its current iteration, and cells not yet started do
+     *  not start), waits for them, records nothing of that problem and runs no later one. It leaves
+     *  the result sink's record unfinished, so the next `run()` of this experiment resumes from the
+     *  interrupted problem, and returns a summary of the problems it recorded, with `wasStopped`
+     *  true. A stop during a problem's confirmation or verification lets that stage finish, then
+     *  does the same: the problem is not recorded. A stop made before `run()` is kept, and that run returns at once having done nothing.
+     *  A stop arriving after the last problem was recorded changes nothing.
+     *
+     *  Safe to call from any thread, including a cell's worker thread; repeated calls do nothing
+     *  more.
+     *
+     *  @param msg an optional message saying why the study is stopping, passed to the cells' solvers
+     */
+    @JvmOverloads
+    fun stop(msg: String? = null) {
+        if (myStopRequested.compareAndSet(false, true)) {
+            myStopMessage = msg
+            logger.info { "Benchmark experiment '$name': stop requested${msg?.let { " ($it)" } ?: ""}" }
         }
-        val labels = solverCases.map { it.label }
-        require(labels.toSet().size == labels.size) {
-            "Solver case labels must be unique; got $labels"
-        }
-        require(macroReplications >= 1) { "macroReplications must be >= 1" }
-        require(!macroReplicationRange.isEmpty()) { "macroReplicationRange must not be empty" }
-        require(macroReplicationRange.first >= 1 && macroReplicationRange.last <= macroReplications) {
-            "macroReplicationRange $macroReplicationRange must lie within 1..$macroReplications"
-        }
-        require(replicationBudgetPerRun >= 1) { "replicationBudgetPerRun must be >= 1" }
-        require(verificationReplications == null || verificationReplications >= 1) {
-            "verificationReplications must be >= 1 when specified"
-        }
-        require(numWorkers == null || numWorkers > 0) { "numWorkers must be > 0 when specified" }
-        // Solver state is carried on trace points, so asking for it without traces would record
-        // nothing and say nothing about why. Refuse the combination rather than no-op quietly.
-        require(!captureSolverState || captureIterationTraces) {
-            "captureSolverState requires captureIterationTraces; solver state is recorded on trace points"
+        val runner = myCurrentRunner
+        // read again after the runner: a stop whose run ended meanwhile (and cleared the flag) must not
+        // reach the runner of the next run
+        if (myStopRequested.get()) runner?.requestStop(myStopMessage)
+    }
+
+    /** Calls the progress listener, if any; a listener that throws is logged and the study goes on. */
+    private inline fun notifyProgress(event: String, call: BenchmarkProgressListenerIfc.() -> Unit) {
+        val listener = progressListener ?: return
+        try {
+            listener.call()
+        } catch (e: Exception) {
+            logger.warn(e) { "Benchmark experiment '$name': the progress listener threw from $event; the study goes on" }
         }
     }
+
+    /** The cells of this pass that ran to an end; counted on worker threads. */
+    private val myCompletedCells = AtomicInteger(0)
 
     private val myExperimentStreamProvider: RNStreamProviderIfc = experimentStreamProvider
 
@@ -173,55 +227,116 @@ class BenchmarkExperiment(
      *  computes gaps, and records everything.
      *
      *  Repeatable: starting points are addressed absolutely by (problem, macro-replication)
-     *  rather than drawn in sequence, so a second call reproduces the first.
+     *  rather than drawn in sequence, so a second call reproduces the first. Each call's summary
+     *  covers only that call's pass: the traces of an earlier call are cleared first, and the
+     *  problems a sink already holds for an unfinished run are skipped. A [stop] ends the run
+     *  early, as its KDoc says. When a run ends by throwing (an interrupt, a failing sink), its
+     *  running cells are stopped and waited for first, and the sink's record stays unfinished.
+     *
+     *  @throws IllegalStateException when this experiment is already running; [isRunning] is the
+     *  check
      */
     fun run(): BenchmarkSummary {
-        logger.info { "Benchmark experiment '$name': ${problems.size} problems x ${solverCases.size} solver cases x macro-replications $macroReplicationRange of $macroReplications, budget $replicationBudgetPerRun" }
+        check(myRunning.compareAndSet(false, true)) {
+            "Benchmark experiment '$name' is already running; run() cannot start until the running call returns"
+        }
+        try {
+            return runPass()
+        } finally {
+            myCurrentRunner = null
+            myStopMessage = null
+            myStopRequested.set(false)
+            myRunning.set(false)
+        }
+    }
+
+    private fun runPass(): BenchmarkSummary {
         val startTime = Clock.System.now()
+        myTraces.clear()
+        myCompletedCells.set(0)
+        if (myStopRequested.get()) {
+            logger.info { "Benchmark experiment '$name': stopped before it began" }
+            return summary(startTime, emptyList(), wasStopped = true)
+        }
+        logger.info { "Benchmark experiment '$name': ${problems.size} problems x ${solverCases.size} solver cases x macro-replications $macroReplicationRange of $macroReplications, budget $replicationBudgetPerRun" }
         // A problem is skipped only because a sink says it is already recorded under an unfinished
         // experiment of this name. With no sink the set is empty and nothing is ever skipped.
         val alreadyDone = resultSink?.completedProblems(name) ?: emptySet()
         if (alreadyDone.isNotEmpty()) {
             logger.info { "Benchmark experiment '$name': resuming, skipping ${alreadyDone.size} already-recorded problems $alreadyDone" }
         }
+        val cellsPerProblem = solverCases.size * myRepNumbers.size
+        val skipped = problems.map { it.name }.filter { it in alreadyDone }.toSet()
+        notifyProgress("runStarted") {
+            runStarted(name, (problems.size - skipped.size) * cellsPerProblem, skipped)
+        }
         val expId = resultSink?.beginExperiment(summaryHeader(startTime), resume = true)
         val problemResults = mutableListOf<ProblemBenchmarkResult>()
+        var wasStopped = false
         for ((problemIndex, problemCase) in problems.withIndex()) {
             if (problemCase.name in alreadyDone) {
                 continue
             }
+            if (myStopRequested.get()) {
+                wasStopped = true
+                break
+            }
+            notifyProgress("problemStarted") { problemStarted(problemCase.name, cellsPerProblem) }
             // The problem's index within the full problem list, not within this pass, so a resumed
             // run addresses starting points exactly as an uninterrupted one does.
             val result = runProblem(problemIndex, problemCase)
-            problemResults.add(result)
+            if (result == null) {
+                // a stop interrupted the problem: nothing of it is recorded, its traces included, and a
+                // resumed run redoes it
+                myTraces.keys.removeAll(cellLabels(problemCase).toSet())
+                notifyProgress("problemFinished") { problemFinished(problemCase.name, false) }
+                wasStopped = true
+                break
+            }
+            val cellLabels = result.runs.map { it.cellLabel }.toSet()
             if (resultSink != null && expId != null) {
-                val cellLabels = result.runs.map { it.cellLabel }.toSet()
                 resultSink.problemCompleted(
                     expId,
                     result,
                     myTraces.filterKeys { it in cellLabels }.mapValues { (_, points) -> points.toList() }
                 )
             }
+            if (retainResults) {
+                problemResults.add(result)
+            } else {
+                // the sink has the problem; holding it here too is what retainResults = false avoids
+                myTraces.keys.removeAll(cellLabels)
+            }
+            notifyProgress("problemFinished") { problemFinished(problemCase.name, true) }
         }
         val endTime = Clock.System.now()
-        if (resultSink != null && expId != null) {
+        if (!wasStopped && resultSink != null && expId != null) {
             resultSink.endExperiment(expId, endTime, mySolverConfigurations.toMap())
         }
-        logger.info { "Benchmark experiment '$name' complete" }
-        return BenchmarkSummary(
-            experimentName = name,
-            macroReplications = myRepNumbers.size,
-            replicationBudgetPerRun = replicationBudgetPerRun,
-            confirmation = confirmation,
-            verificationReplications = verificationReplications,
-            startTime = startTime,
-            endTime = endTime,
-            problemResults = problemResults,
-            solverCaseDescriptions = solverCases.associate { it.label to it.description },
-            solverConfigurations = mySolverConfigurations.toMap(),
-            traces = myTraces.mapValues { (_, points) -> points.toList() }
-        )
+        logger.info { "Benchmark experiment '$name' ${if (wasStopped) "stopped" else "complete"}" }
+        notifyProgress("runFinished") { runFinished(name, myCompletedCells.get(), wasStopped) }
+        return summary(startTime, problemResults, wasStopped, endTime)
     }
+
+    private fun summary(
+        startTime: Instant,
+        problemResults: List<ProblemBenchmarkResult>,
+        wasStopped: Boolean,
+        endTime: Instant = Clock.System.now()
+    ) = BenchmarkSummary(
+        experimentName = name,
+        macroReplications = myRepNumbers.size,
+        replicationBudgetPerRun = replicationBudgetPerRun,
+        confirmation = confirmation,
+        verificationReplications = verificationReplications,
+        startTime = startTime,
+        endTime = endTime,
+        problemResults = problemResults,
+        solverCaseDescriptions = solverCases.associate { it.label to it.description },
+        solverConfigurations = mySolverConfigurations.toMap(),
+        traces = if (retainResults) myTraces.mapValues { (_, points) -> points.toList() } else emptyMap(),
+        wasStopped = wasStopped
+    )
 
     /** What a sink needs before the first problem runs. */
     private fun summaryHeader(startTime: Instant): BenchmarkSummaryHeader = BenchmarkSummaryHeader(
@@ -258,7 +373,20 @@ class BenchmarkExperiment(
     private val assessmentCILevel: Double
         get() = confirmation?.recommendationCILevel ?: 0.99
 
-    private fun runProblem(problemIndex: Int, problemCase: ProblemCase): ProblemBenchmarkResult {
+    /** The label of the cell running [solverCase] on [problemCase] in macro-replication [repNum]. */
+    private fun cellLabel(problemCase: ProblemCase, solverCase: SolverCase, repNum: Int): String =
+        "${problemCase.name}_${solverCase.label}_r$repNum"
+
+    /** The labels of every cell of [problemCase] this experiment runs. */
+    private fun cellLabels(problemCase: ProblemCase): List<String> =
+        solverCases.flatMap { solverCase -> myRepNumbers.map { cellLabel(problemCase, solverCase, it) } }
+
+    /**
+     *  Runs one problem's cells, then its confirmation and verification, and returns its result;
+     *  null when a stop arrived before the result was complete (during the cells, the confirmation
+     *  or the verification), so that nothing of it is recorded.
+     */
+    private fun runProblem(problemIndex: Int, problemCase: ProblemCase): ProblemBenchmarkResult? {
         logger.info { "Benchmark '$name': running problem '${problemCase.name}'" }
         val problemDefinition = problemCase.problemDefinitionFactory()
         // A member's stream block is derived from the index it is created with, and the runner
@@ -288,7 +416,7 @@ class BenchmarkExperiment(
         val tasks = mutableListOf<SolverMemberTask>()
         for (solverCase in solverCases) {
             for (repNum in myRepNumbers) {
-                val cellLabel = "${problemCase.name}_${solverCase.label}_r$repNum"
+                val cellLabel = cellLabel(problemCase, solverCase, repNum)
                 tasks.add(
                     SolverMemberTask(
                         solverFactory = budgeted(problemDefinition, solverCase),
@@ -302,13 +430,39 @@ class BenchmarkExperiment(
                 )
             }
         }
-        val runner = ConcurrentSolverRunner(problemDefinition, tasks, evaluatorFactory, numWorkers)
+        val cellListener = object : MemberListenerIfc {
+            override fun memberStarted(memberIndex: Int, label: String) {
+                notifyProgress("cellStarted") { cellStarted(problemCase.name, label) }
+            }
+
+            override fun memberFinished(memberIndex: Int, label: String, status: MemberStatus) {
+                if (status != MemberStatus.STOPPED_BEFORE_START) myCompletedCells.incrementAndGet()
+                notifyProgress("cellFinished") { cellFinished(problemCase.name, label, status) }
+            }
+        }
+        val runner = ConcurrentSolverRunner(
+            problemDefinition, tasks, evaluatorFactory, numWorkers, dispatcher,
+            if (progressListener != null) cellListener else null
+        )
+        // published before the stop flag is read, so a stop either sees this runner or is seen here
+        myCurrentRunner = runner
+        if (myStopRequested.get()) runner.requestStop(myStopMessage)
         val memberResults: List<SolverMemberResult>
         try {
             runner.launchAll()
             memberResults = tasks.indices.map { runner.awaitMember(it) }
+        } catch (e: Throwable) {
+            // an interrupt, or a failure while awaiting: the cells still running on worker threads
+            // are stopped and waited for, so none outlives the call
+            runner.stopAwaitAndShutdown("Benchmark experiment '$name' ended by ${e::class.simpleName}")
+            throw e
         } finally {
-            runner.shutdown()
+            myCurrentRunner = null
+        }
+        runner.shutdown()
+        if (myStopRequested.get()) {
+            logger.info { "Benchmark '$name': problem '${problemCase.name}' was stopped and is not recorded" }
+            return null
         }
         // Every member has been released by now, so its consumption is known.
         val substreamUsage = tasks.indices.map { evaluatorFactory.substreamUsage(it) }
@@ -316,7 +470,7 @@ class BenchmarkExperiment(
         // extra member index so it gets its own stream block
         var confirmationOutcome: ConfirmationOutcome? = null
         var verification: Solution? = null
-        val candidates = memberResults.filter { it.isSuccess && it.bestSolution.isValid }.map { it.bestSolution }
+        val candidates = memberResults.filter { it.isSuccess && it.recommendedSolution.isValid }.map { it.recommendedSolution }
         if (candidates.isNotEmpty() && (confirmation != null || verificationReplications != null)) {
             val extraEvaluator = evaluatorFactory.createEvaluator(CONFIRMATION_MEMBER)
             try {
@@ -353,6 +507,11 @@ class BenchmarkExperiment(
             } finally {
                 evaluatorFactory.release(CONFIRMATION_MEMBER, extraEvaluator, true)
             }
+        }
+        if (myStopRequested.get()) {
+            // a stop during confirmation or verification: the problem is not recorded either
+            logger.info { "Benchmark '$name': problem '${problemCase.name}' was stopped and is not recorded" }
+            return null
         }
         return recordProblem(
             problemCase, problemDefinition, startingPoints, memberResults,
@@ -475,7 +634,7 @@ class BenchmarkExperiment(
         // orient objectives so that smaller is always better for basis/gap computations
         val orientation = problemDefinition.objFncFactor
         val reference = problemCase.referenceSolution
-        val validBests = memberResults.filter { it.isSuccess && it.bestSolution.isValid }
+        val validBests = memberResults.filter { it.isSuccess && it.recommendedSolution.isValid }
         val gapBasis: Double?
         val gapType: GapType?
         if (reference != null) {
@@ -485,14 +644,15 @@ class BenchmarkExperiment(
                 ReferenceType.BEST_KNOWN -> GapType.BEST_KNOWN
             }
         } else {
-            gapBasis = validBests.minOfOrNull { orientation * it.bestSolution.average }
+            gapBasis = validBests.minOfOrNull { orientation * it.recommendedSolution.average }
                 ?.let { it * orientation }
             gapType = if (gapBasis != null) GapType.BEST_FOUND else null
         }
         val runs = memberResults.mapIndexed { cellIndex, member ->
             val solverCase = solverCases[cellIndex / myRepNumbers.size]
             val repNum = myRepNumbers[cellIndex % myRepNumbers.size]
-            val best = member.bestSolution
+            // the answer the cell's solver recommends: for ISC its clean-up winner, not its lowest point estimate
+            val best = member.recommendedSolution
             val isBestValid = member.isSuccess && best.isValid
             val completed = member.solverResult as? SolverResult.Completed
             val gap = if (isBestValid && gapBasis != null) {
@@ -530,13 +690,13 @@ class BenchmarkExperiment(
             )
         }
         // With confirmation disabled this is where the REPORTED winner is chosen. The members it
-        // chooses between each already carry a feasibility-first Solver.bestSolution; select among
+        // chooses between each already carry the answer its solver recommends; select among
         // them by the same rule rather than by the penalized objective, whose multiplier is
         // iteration-relative and so is not comparable between members that finished at different
         // times. See SolutionConfirmation.confirmBest for the same rule on the confirmation path.
         val recommendationComparator = FeasibilityFirstComparator()
         val winner = confirmationOutcome?.winner
-            ?: validBests.map { it.bestSolution }.minWithOrNull(recommendationComparator)
+            ?: validBests.map { it.recommendedSolution }.minWithOrNull(recommendationComparator)
         return ProblemBenchmarkResult(
             problemName = problemCase.name,
             tags = problemCase.tags,
@@ -561,5 +721,82 @@ class BenchmarkExperiment(
         private const val CONFIRMATION_MEMBER: Int = -1
 
         val logger: KLogger = KotlinLogging.logger {}
+
+        /**
+         *  Whether an experiment may omit its results from the summary (`retainResults` false):
+         *  only with a result sink, which then holds them.
+         *
+         *  @param resultSink the sink the experiment would be given, or null
+         *  @return true when [resultSink] is given
+         */
+        @JvmStatic
+        fun canOmitResults(resultSink: BenchmarkResultSink?): Boolean = resultSink != null
+
+        /**
+         *  Every refusal the constructor would make for these values, each a message naming the
+         *  value at fault; empty when the constructor accepts them. The constructor calls this and
+         *  throws an `IllegalArgumentException` with the messages joined, so an application can check
+         *  a document's experiment section without constructing an experiment. The parameters are
+         *  the constructor's, with the same meanings.
+         *
+         *  @return the refusals, in the order of the parameters they concern
+         */
+        @JvmStatic
+        @JvmOverloads
+        fun configurationProblems(
+            name: String,
+            problems: List<ProblemCase>,
+            solverCases: List<SolverCase>,
+            macroReplications: Int,
+            macroReplicationRange: IntRange = 1..macroReplications,
+            replicationBudgetPerRun: Int,
+            verificationReplications: Int? = null,
+            numWorkers: Int? = null,
+            captureIterationTraces: Boolean = false,
+            captureSolverState: Boolean = false,
+            resultSink: BenchmarkResultSink? = null,
+            retainResults: Boolean = true
+        ): List<String> {
+            val refusals = mutableListOf<String>()
+            if (name.isBlank()) refusals.add("The experiment name must not be blank.")
+            if (problems.isEmpty()) refusals.add("At least one problem case must be supplied.")
+            val problemNames = problems.map { it.name }
+            if (problemNames.toSet().size != problemNames.size) {
+                val repeated = problemNames.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+                refusals.add("Problem case names must be unique; $repeated appear more than once in $problemNames.")
+            }
+            if (solverCases.isEmpty()) refusals.add("At least one solver case must be supplied.")
+            val labels = solverCases.map { it.label }
+            if (labels.toSet().size != labels.size) {
+                val repeated = labels.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+                refusals.add("Solver case labels must be unique; $repeated appear more than once in $labels.")
+            }
+            if (macroReplications < 1) refusals.add("macroReplications must be >= 1; was $macroReplications.")
+            if (macroReplications < 1) {
+                // no range can lie within an empty study; the macroReplications refusal says why
+            } else if (macroReplicationRange.isEmpty()) {
+                refusals.add("macroReplicationRange must not be empty; was $macroReplicationRange.")
+            } else if (macroReplicationRange.first < 1 || macroReplicationRange.last > macroReplications) {
+                refusals.add("macroReplicationRange $macroReplicationRange must lie within 1..$macroReplications.")
+            }
+            if (replicationBudgetPerRun < 1) {
+                refusals.add("replicationBudgetPerRun must be >= 1; was $replicationBudgetPerRun.")
+            }
+            if (verificationReplications != null && verificationReplications < 1) {
+                refusals.add("verificationReplications must be >= 1 when specified; was $verificationReplications.")
+            }
+            if (numWorkers != null && numWorkers <= 0) {
+                refusals.add("numWorkers must be > 0 when specified; was $numWorkers.")
+            }
+            // Solver state is carried on trace points, so asking for it without traces would record
+            // nothing and say nothing about why. Refuse the combination rather than no-op quietly.
+            if (captureSolverState && !captureIterationTraces) {
+                refusals.add("captureSolverState requires captureIterationTraces; solver state is recorded on trace points.")
+            }
+            if (!retainResults && !canOmitResults(resultSink)) {
+                refusals.add("retainResults = false requires a resultSink, which would then be the only place the results are kept.")
+            }
+            return refusals
+        }
     }
 }

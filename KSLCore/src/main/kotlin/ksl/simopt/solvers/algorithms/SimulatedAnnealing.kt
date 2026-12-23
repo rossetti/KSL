@@ -1,5 +1,6 @@
 package ksl.simopt.solvers.algorithms
 
+import ksl.simopt.solvers.SolverAlgorithm
 import ksl.simopt.evaluator.EvaluationRequest
 import ksl.simopt.evaluator.EvaluatorIfc
 import ksl.simopt.evaluator.SolutionScorer
@@ -54,6 +55,10 @@ class SimulatedAnnealing @JvmOverloads constructor(
     streamProvider: RNStreamProviderIfc = RNStreamProvider(),
     name: String? = null
 ) : StochasticSolver(problemDefinition, evaluator, maximumIterations, replicationsPerEvaluation, streamNum, streamProvider, name) {
+
+    /** [SolverAlgorithm.SIMULATED_ANNEALING] */
+    override val algorithm: SolverAlgorithm?
+        get() = SolverAlgorithm.SIMULATED_ANNEALING
 
     init {
         require(stoppingTemperature.isFinite()) {"The stopping temperature must be finite."}

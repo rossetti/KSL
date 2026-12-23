@@ -1472,14 +1472,39 @@ class ProblemDefinition @JvmOverloads constructor(
      *
      * @param model the model against which the problem definition will be validated
      * @return true if the input names, objective response name, and response-constraint
-     *         names in the problem definition all resolve on the model; false otherwise
+     *         names in the problem definition all resolve on the model; false otherwise.
+     *         [modelCompatibilityProblem] says what does not resolve.
      */
-    fun validateProblemDefinition(model: Model): Boolean {
-        val inputs = inputNames.toSet()
-        val responses = allResponseNames.toSet()
-        if (!model.validateInputKeys(inputs)) return false
-        if (!model.validateResponseNames(responses)) return false
-        return true
+    fun validateProblemDefinition(model: Model): Boolean = modelCompatibilityProblem(model) == null
+
+    /**
+     * Says why a model cannot serve this problem: the input names that are neither a control nor a
+     * single-valued random variable parameter of the model, and the response names (the objective's
+     * and the response constraints') that the model does not have.
+     *
+     * @param model the model to check against this problem
+     * @return null when every input name and response name resolves on the model, as
+     *         [validateProblemDefinition] requires; otherwise a message naming each one that does not
+     */
+    fun modelCompatibilityProblem(model: Model): String? {
+        val missingInputs = inputNames.filter { !model.validateInputKeys(setOf(it)) }
+        val modelResponses = model.responseNames.toSet()
+        val missingResponses = allResponseNames.filter { it !in modelResponses }
+        if (missingInputs.isEmpty() && missingResponses.isEmpty()) return null
+        return buildString {
+            append("The model '${model.name}' does not fit problem '$name'.")
+            if (missingInputs.isNotEmpty()) {
+                append(" It has no control or single-valued random variable parameter for the input")
+                append(if (missingInputs.size == 1) " " else "s ")
+                append(missingInputs.joinToString(", ") { "'$it'" })
+                append(".")
+            }
+            if (missingResponses.isNotEmpty()) {
+                append(" It has no response named ")
+                append(missingResponses.joinToString(", ") { "'$it'" })
+                append(".")
+            }
+        }
     }
 
     override fun toString(): String {

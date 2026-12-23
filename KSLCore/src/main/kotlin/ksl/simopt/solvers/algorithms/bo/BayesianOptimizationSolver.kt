@@ -1,5 +1,6 @@
 package ksl.simopt.solvers.algorithms.bo
 
+import ksl.simopt.solvers.SolverAlgorithm
 import ksl.simopt.evaluator.EvaluatorIfc
 import ksl.simopt.evaluator.InputsAndConfidenceIntervalEquality
 import ksl.simopt.evaluator.Solution
@@ -65,6 +66,10 @@ class BayesianOptimizationSolver @JvmOverloads constructor(
     problemDefinition, evaluator, maximumIterations,
     replicationsPerEvaluation, streamNum, streamProvider, name
 ) {
+
+    /** [SolverAlgorithm.BAYESIAN_OPTIMIZATION] */
+    override val algorithm: SolverAlgorithm?
+        get() = SolverAlgorithm.BAYESIAN_OPTIMIZATION
 
     /**
      *  Constructs a Bayesian optimization solver using a fixed number of replications per evaluation.

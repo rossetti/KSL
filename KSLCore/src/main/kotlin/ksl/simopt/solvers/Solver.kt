@@ -41,7 +41,23 @@ import ksl.simopt.solvers.algorithms.bo.ExpectedImprovement
 import ksl.simopt.solvers.algorithms.isc.ISCSolver
 import ksl.simopt.solvers.algorithms.TemperatureConfiguration
 import ksl.simopt.solvers.algorithms.freshCopy
+import ksl.simopt.solvers.algorithms.canCopy
+import ksl.simopt.solvers.algorithms.bo.AcquisitionOptimizerIfc
+import ksl.simopt.solvers.algorithms.bo.BestPosteriorMeanIncumbent
+import ksl.simopt.solvers.algorithms.bo.FixedHyperparameters
+import ksl.simopt.solvers.algorithms.bo.GaussianProcessModel
+import ksl.simopt.solvers.algorithms.bo.HyperparameterFitterIfc
+import ksl.simopt.solvers.algorithms.bo.IncumbentRuleIfc
+import ksl.simopt.solvers.algorithms.bo.InitialDesignIfc
+import ksl.simopt.solvers.algorithms.bo.LatinHyperCubeDesign
+import ksl.simopt.solvers.algorithms.bo.SampledAcquisitionOptimizer
+import ksl.simopt.solvers.algorithms.bo.SurrogateModelIfc
+import ksl.simopt.solvers.algorithms.isc.CleanUpProcedure
+import ksl.simopt.solvers.algorithms.isc.CompassSolver
+import ksl.simopt.solvers.algorithms.pso.VelocityInitializerIfc
+import ksl.simopt.solvers.algorithms.pso.ZeroVelocity
 import ksl.simopt.solvers.concurrent.ConcurrentRunOptions
+import ksl.simopt.solvers.concurrent.MemberStreamProvider
 import ksl.simopt.solvers.concurrent.PooledMemberEvaluatorFactory
 import ksl.simopt.solvers.concurrent.SolverFactoryIfc
 import ksl.simulation.ExperimentRunParametersIfc
@@ -50,6 +66,7 @@ import ksl.simulation.IterativeProcessIfc
 import ksl.simulation.IterativeProcessStatusIfc
 import ksl.simulation.ModelBuilderIfc
 import ksl.utilities.Identity
+import ksl.utilities.Interval
 import ksl.utilities.IdentityIfc
 import ksl.utilities.observers.Emitter
 import ksl.utilities.random.rng.RNStreamIfc
@@ -97,6 +114,10 @@ class LifeCycleEmitter : LifeCycleEmitterIfc {
  * @param currentSolution The latest solution found. It may not be the best due to algorithm trajectories.
  * @param solverSpecificState An optional map containing algorithm-specific metrics that do not apply generally to all solvers
  * (e.g., `mapOf("temperature" to 50.0)` for Simulated Annealing, or `"splineCalls"` for R-SPLINE). Defaults to `null`.
+ * @param recommendedSolution The solution the solver recommends at this point (see `Solver.recommendedSolution`): the
+ * [bestSolutionSoFar], unless the solver has selected a winner by a further procedure, as ISC's clean-up does.
+ * @param recommendedSolutionInterval A confidence interval on the recommended solution's objective when the solver's
+ * procedure gives one, as ISC's clean-up does; otherwise null.
  */
 data class SolverStateSnapshot(
     val iterationNumber: Int,
@@ -106,7 +127,9 @@ data class SolverStateSnapshot(
     val currentSolution: Solution,
     val estimatedObjFncValue: Double = bestSolutionSoFar.estimatedObjFncValue,
     val penalizedObjFncValue: Double = bestSolutionSoFar.recordedPenalizedObjFncValue,
-    val solverSpecificState: Map<String, Double>? = null
+    val solverSpecificState: Map<String, Double>? = null,
+    val recommendedSolution: Solution = bestSolutionSoFar,
+    val recommendedSolutionInterval: Interval? = null
 )
 
 /**
@@ -262,6 +285,31 @@ abstract class Solver(
     val bestSolution: Solution
         get() = myBestSolutions.minWithOrNull(FeasibilityFirstComparator(recommendationCILevel))
             ?: problemDefinition.badSolution()
+
+    /**
+     *  The solution this solver recommends: its [bestSolution], unless the solver selected a winner by a further
+     *  procedure. ISC recommends the winner of its clean-up phase once the clean-up has run; a concurrent random restart
+     *  or a portfolio with a confirmation stage recommends the confirmed winner once confirmation has run. Read this,
+     *  not [bestSolution], for the answer to report: [bestSolution] is the lowest point estimate among the solutions the
+     *  run made current, which for those solvers can be an unconfirmed estimate that their selection rejected.
+     */
+    open val recommendedSolution: Solution
+        get() = bestSolution
+
+    /**
+     *  A confidence interval on the objective of the [recommendedSolution] when the solver's selection procedure gives
+     *  one; otherwise null. ISC gives its clean-up interval once the clean-up has run. Every other solver gives null.
+     */
+    open val recommendedSolutionInterval: Interval?
+        get() = null
+
+    /**
+     *  The algorithm this solver runs, or null for a solver that is not one of the algorithms
+     *  KSLCore provides: a random restart (see `RandomRestartSolver.innerAlgorithm`), a portfolio,
+     *  a random walk, or a user's own subclass.
+     */
+    open val algorithm: SolverAlgorithm?
+        get() = null
 
     /**
      *  The penalized best-so-far — the archived solution with the smallest penalized objective.
@@ -668,10 +716,49 @@ abstract class Solver(
      */
     internal var stopRequestedByRunner: (() -> Boolean)? = null
 
+    /** True while a run is in progress and a stop has been requested for it. */
+    internal val isHaltRequested: Boolean
+        get() = (myRunState as? RunState.Running)?.haltRequested == true
+
+    /** Guards [myInnerSolver], so a stop is either forwarded to the inner solver or seen by it as its run starts. */
+    private val myInnerSolverLock = Any()
+
+    /** The solver this solver is running inside one of its own iterations, if any. */
+    private var myInnerSolver: Solver? = null
+
+    /**
+     *  Runs [inner] to its end inside one of this solver's iterations, so that a stop sent to this solver reaches it:
+     *  while [inner] runs, [stopIterations] forwards the stop to it, and a stop that arrives before [inner]'s run has
+     *  initialized (which clears any earlier stop) is seen by [inner] as its run starts. ISC runs its niching genetic
+     *  algorithm and COMPASS searches this way, and a sequential random restart its inner solver.
+     *
+     *  @param inner the solver to run; it must not be running already
+     */
+    internal fun runInnerSolver(inner: Solver) {
+        val previous = inner.stopRequestedByRunner
+        synchronized(myInnerSolverLock) {
+            // read under the lock that stopIterations forwards under, so a stop written on another thread is seen
+            inner.stopRequestedByRunner = {
+                synchronized(myInnerSolverLock) { isHaltRequested } || previous?.invoke() == true
+            }
+            myInnerSolver = inner
+        }
+        try {
+            inner.runAllIterations()
+        } finally {
+            synchronized(myInnerSolverLock) {
+                myInnerSolver = null
+                inner.stopRequestedByRunner = previous
+            }
+        }
+    }
+
     /**
      *  Causes a graceful stopping of the iterative processes for the solver.
      *  The inner process will complete its current iteration, and then
-     *  no more outer iterations will start. The run is recorded as halted only if it has not already finished: a
+     *  no more outer iterations will start. A solver this one is running inside its current iteration (ISC's niching
+     *  genetic algorithm or COMPASS search, a sequential random restart's inner solver) is stopped too, after its own
+     *  current iteration, so the stop does not wait for that solver to finish. The run is recorded as halted only if it has not already finished: a
      *  stepped run that has used every iteration, or reached its time limit, and is then stopped keeps that limit
      *  as its reason.
      *  @param msg a message can be captured concerning why the stoppage occurred.
@@ -681,6 +768,8 @@ abstract class Solver(
         // during an iteration, the last one included, the stop cuts the run short; once the process has finished by
         // itself, it does not
         if (!myMainIterativeProcess.isDone) (myRunState as? RunState.Running)?.haltRequested = true
+        // a solver running inside this one's iteration ends after its own current iteration
+        synchronized(myInnerSolverLock) { myInnerSolver?.stopIterations(msg) }
         onStopRequested(msg)
         myMainIterativeProcess.stop(msg)
     }
@@ -1012,7 +1101,9 @@ abstract class Solver(
             bestSolutionSoFar = bestSolution,
             currentSolution = currentSolution,
             // Delegate to the subclass hook to fetch algorithm-specific state
-            solverSpecificState = extractSolverSpecificState()
+            solverSpecificState = extractSolverSpecificState(),
+            recommendedSolution = recommendedSolution,
+            recommendedSolutionInterval = recommendedSolutionInterval
         )
     }
 
@@ -1324,7 +1415,11 @@ abstract class Solver(
                     else -> this.isStoppingCriteriaSatisfied()
                 },
                 executionTimeMillis = this.iterativeProcess.elapsedExecutionTime.inWholeMilliseconds
-            ).also { it.terminationReason = (myRunState as? RunState.Ended)?.reason ?: SolverResult.NOT_FINISHED }
+            ).also {
+                it.terminationReason = (myRunState as? RunState.Ended)?.reason ?: SolverResult.NOT_FINISHED
+                it.recommendedSolution = recommendedSolution
+                it.recommendedSolutionInterval = recommendedSolutionInterval
+            }
         }
 
     protected inner class MainIterativeProcess :
@@ -1543,6 +1638,51 @@ abstract class Solver(
                 simulationRunCache = simulationRunCache, experimentRunParameters = experimentRunParameters,
                 parallelOptions = parallelOptions
             )
+            return assembleStochasticHillClimber(
+                problemDefinition, evaluator, startingPoint, maxIterations, replicationsPerEvaluation,
+                streamNum, streamProvider, name
+            )
+        }
+
+        /**
+         * Creates a stochastic hill climber that evaluates with an evaluator the caller supplies, in place of one
+         * built from a model builder. This is the form a concurrent run uses for each member, with
+         * that member's private evaluator. Every other parameter means what it means in the
+         * model-builder form, `createStochasticHillClimberSolver(problemDefinition, modelBuilder, ...)`, and takes the same default, so both forms give
+         * the same solver for the same settings.
+         *
+         * @param problemDefinition the problem to solve; the same problem the evaluator serves
+         * @param evaluator the evaluator the solver uses for every evaluation
+         * @return a configured stochastic hill climber
+         */
+        @Suppress("unused")
+        @JvmStatic
+        @JvmOverloads
+        fun createStochasticHillClimberSolver(
+            problemDefinition: ProblemDefinition,
+            evaluator: EvaluatorIfc,
+            startingPoint: MutableMap<String, Double>? = null,
+            maxIterations: Int = StochasticHillClimber.shcDefaultMaxIterations,
+            replicationsPerEvaluation: Int = defaultReplicationsPerEvaluation,
+            streamNum: Int = 0,
+            streamProvider: RNStreamProviderIfc = RNStreamProvider(),
+            name: String? = null
+        ): StochasticHillClimber = assembleStochasticHillClimber(
+            problemDefinition, evaluator, startingPoint, maxIterations, replicationsPerEvaluation,
+            streamNum, streamProvider, name
+        )
+
+        /** The one place a stochastic hill climber is put together, for both factory forms and restarts. */
+        private fun assembleStochasticHillClimber(
+            problemDefinition: ProblemDefinition,
+            evaluator: EvaluatorIfc,
+            startingPoint: MutableMap<String, Double>?,
+            maxIterations: Int,
+            replicationsPerEvaluation: Int,
+            streamNum: Int,
+            streamProvider: RNStreamProviderIfc,
+            name: String?
+        ): StochasticHillClimber {
             val solver = StochasticHillClimber(
                 problemDefinition = problemDefinition,
                 evaluator = evaluator,
@@ -1552,7 +1692,6 @@ abstract class Solver(
                 streamProvider = streamProvider,
                 name = name
             )
-            // Inject the specific starting point if the user provided one
             if (startingPoint != null) {
                 solver.startingPoint = problemDefinition.toInputMap(startingPoint)
             }
@@ -1575,7 +1714,7 @@ abstract class Solver(
             problemDefinition: ProblemDefinition,
             modelBuilder: ModelBuilderIfc,
             evaluator: Evaluator,
-            innerSolverBuilder: (EvaluatorIfc, String?) -> Solver,
+            innerSolverBuilder: (EvaluatorIfc, RNStreamProviderIfc?, String?) -> Solver,
             maxNumRestarts: Int,
             concurrentRestarts: Int,
             concurrentOptions: ConcurrentRunOptions,
@@ -1589,7 +1728,7 @@ abstract class Solver(
         ): RandomRestartSolver {
             require(concurrentRestarts >= 1) { "concurrentRestarts must be >= 1" }
             val restartSolver = if (concurrentRestarts > 1) {
-                require(!parallelOptions.enabled) {
+                require(parallelOptions.canCombineWithConcurrentRestarts(concurrentRestarts)) {
                     "Parallel evaluation (parallelOptions.enabled) and concurrent restarts are mutually " +
                             "exclusive: the concurrency budget is spent at the restart level and inner solvers " +
                             "evaluate sequentially. Disable one of them."
@@ -1597,8 +1736,9 @@ abstract class Solver(
                 RandomRestartSolver(
                     problemDefinition = problemDefinition,
                     evaluator = evaluator,
-                    solverFactory = SolverFactoryIfc { memberEvaluator, _, memberName ->
-                        innerSolverBuilder(memberEvaluator, memberName)
+                    // each restart draws its solver-side streams from its own sub-stream of them
+                    solverFactory = SolverFactoryIfc { memberEvaluator, memberIndex, memberName ->
+                        innerSolverBuilder(memberEvaluator, MemberStreamProvider.forMember(memberIndex), memberName)
                     },
                     memberEvaluatorFactory = PooledMemberEvaluatorFactory(
                         problemDefinition = problemDefinition,
@@ -1618,7 +1758,7 @@ abstract class Solver(
                 // Sequential: one reused inner instance bound to the (shared) evaluator —
                 // the historical construction, byte-for-byte.
                 RandomRestartSolver(
-                    restartingSolver = innerSolverBuilder(evaluator, name),
+                    restartingSolver = innerSolverBuilder(evaluator, null, name),
                     maxNumRestarts = maxNumRestarts,
                     streamNum = streamNum,
                     streamProvider = streamProvider,
@@ -1653,7 +1793,9 @@ abstract class Solver(
          * @param parallelOptions selects and configures parallel evaluation of multi-point requests;
          * mutually exclusive with concurrentRestarts greater than 1
          * @param concurrentRestarts the number of restarts allowed to run at the same time, each on its own
-         * worker with private evaluation resources; 1 (the default) preserves the sequential behavior
+         * worker with private evaluation resources (a fresh solution cache of its own and no
+         * simulation run cache: `solutionCache` and `simulationRunCache` serve sequential restarts only;
+         * restart k draws its solver-side streams from sub-stream k of them, so restarts are independent); 1 (the default) preserves the sequential behavior
          * @param concurrentOptions stream-block size and optional confirmation stage for concurrent restarts
          * @return An instance of RandomRestartSolver that encapsulates the optimization process and results.
          */
@@ -1682,15 +1824,12 @@ abstract class Solver(
                 simulationRunCache = simulationRunCache, experimentRunParameters = experimentRunParameters,
                 parallelOptions = parallelOptions
             )
-            // A hill climber's collaborators are all instance-private (it takes a fresh
-            // stream provider by default), so the builder is trivially safe per restart.
-            val innerSolverBuilder = { innerEvaluator: EvaluatorIfc, innerName: String? ->
-                StochasticHillClimber(
-                    problemDefinition = problemDefinition,
-                    evaluator = innerEvaluator,
-                    maximumIterations = maxIterations,
-                    replicationsPerEvaluation = replicationsPerEvaluation,
-                    name = innerName
+            // A hill climber's collaborators are all instance-private: a fresh provider sequentially,
+            // and concurrently one positioned at its restart's sub-stream.
+            val innerSolverBuilder = { innerEvaluator: EvaluatorIfc, memberStreams: RNStreamProviderIfc?, innerName: String? ->
+                assembleStochasticHillClimber(
+                    problemDefinition, innerEvaluator, null, maxIterations, replicationsPerEvaluation,
+                    0, memberStreams ?: RNStreamProvider(), innerName
                 )
             }
             // streamNum/streamProvider configure the outer random-restart driver (the returned solver);
@@ -1761,13 +1900,62 @@ abstract class Solver(
             parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions()
         ): SimulatedAnnealing {
             val evaluator = Evaluator.createProblemEvaluator(
-                problemDefinition = problemDefinition,
-                modelBuilder = modelBuilder,
-                solutionCache = solutionCache,
-                simulationRunCache = simulationRunCache,
-                experimentRunParameters = experimentRunParameters,
+                problemDefinition = problemDefinition, modelBuilder = modelBuilder, solutionCache = solutionCache,
+                simulationRunCache = simulationRunCache, experimentRunParameters = experimentRunParameters,
                 parallelOptions = parallelOptions
             )
+            return assembleSimulatedAnnealing(
+                problemDefinition, evaluator, startingPoint, temperatureConfiguration, coolingSchedule,
+                stoppingTemperature, maxIterations, replicationsPerEvaluation, streamNum, streamProvider, name
+            )
+        }
+
+        /**
+         * Creates a simulated annealing solver that evaluates with an evaluator the caller supplies, in place of one
+         * built from a model builder. This is the form a concurrent run uses for each member, with
+         * that member's private evaluator. Every other parameter means what it means in the
+         * model-builder form, `createSimulatedAnnealingSolver(problemDefinition, modelBuilder, ...)`, and takes the same default, so both forms give
+         * the same solver for the same settings. As there, the temperature configuration defaults to
+         * [TemperatureConfiguration.AutoCalibrate].
+         *
+         * @param problemDefinition the problem to solve; the same problem the evaluator serves
+         * @param evaluator the evaluator the solver uses for every evaluation
+         * @return a configured simulated annealing solver
+         */
+        @Suppress("unused")
+        @JvmStatic
+        @JvmOverloads
+        fun createSimulatedAnnealingSolver(
+            problemDefinition: ProblemDefinition,
+            evaluator: EvaluatorIfc,
+            startingPoint: MutableMap<String, Double>? = null,
+            temperatureConfiguration: TemperatureConfiguration = TemperatureConfiguration.AutoCalibrate(),
+            coolingSchedule: CoolingScheduleIfc = ExponentialCoolingSchedule(defaultInitialTemperature),
+            stoppingTemperature: Double = SimulatedAnnealing.defaultStoppingTemperature,
+            maxIterations: Int = SimulatedAnnealing.saDefaultMaxIterations,
+            replicationsPerEvaluation: Int = defaultReplicationsPerEvaluation,
+            streamNum: Int = 0,
+            streamProvider: RNStreamProviderIfc = RNStreamProvider(),
+            name: String? = null
+        ): SimulatedAnnealing = assembleSimulatedAnnealing(
+            problemDefinition, evaluator, startingPoint, temperatureConfiguration, coolingSchedule,
+            stoppingTemperature, maxIterations, replicationsPerEvaluation, streamNum, streamProvider, name
+        )
+
+        /** The one place a simulated annealing solver is put together, for both factory forms and restarts. */
+        private fun assembleSimulatedAnnealing(
+            problemDefinition: ProblemDefinition,
+            evaluator: EvaluatorIfc,
+            startingPoint: MutableMap<String, Double>?,
+            temperatureConfiguration: TemperatureConfiguration,
+            coolingSchedule: CoolingScheduleIfc,
+            stoppingTemperature: Double,
+            maxIterations: Int,
+            replicationsPerEvaluation: Int,
+            streamNum: Int,
+            streamProvider: RNStreamProviderIfc,
+            name: String?
+        ): SimulatedAnnealing {
             val solver = SimulatedAnnealing(
                 problemDefinition = problemDefinition,
                 evaluator = evaluator,
@@ -1780,7 +1968,6 @@ abstract class Solver(
                 streamProvider = streamProvider,
                 name = name
             )
-            // Inject the specific starting point if the user provided one
             if (startingPoint != null) {
                 solver.startingPoint = problemDefinition.toInputMap(startingPoint)
             }
@@ -1812,7 +1999,9 @@ abstract class Solver(
          * @param parallelOptions selects and configures parallel evaluation of multi-point requests;
          * mutually exclusive with concurrentRestarts greater than 1
          * @param concurrentRestarts the number of restarts allowed to run at the same time, each on its own
-         * worker with private evaluation resources (and its own copy of the cooling schedule);
+         * worker with private evaluation resources (a fresh solution cache of its own and no
+         * simulation run cache: `solutionCache` and `simulationRunCache` serve sequential restarts only;
+         * restart k draws its solver-side streams from sub-stream k of them, so restarts are independent) (and its own copy of the cooling schedule);
          * 1 (the default) preserves the sequential behavior
          * @param concurrentOptions stream-block size and optional confirmation stage for concurrent restarts
          * @return A [RandomRestartSolver] wrapping a dynamically configuring [SimulatedAnnealing] inner solver.
@@ -1857,26 +2046,20 @@ abstract class Solver(
             // Sequentially, the user's schedule instance is used as-is (historical behavior).
             val scheduleForInnerSolver: () -> CoolingScheduleIfc
             if (concurrentRestarts > 1) {
-                requireNotNull(coolingSchedule.freshCopy()) {
+                require(coolingSchedule.canCopy()) {
                     "Concurrent restarts require a library-provided cooling schedule " +
-                            "(exponential, linear, or logarithmic) so each restart can receive its own copy. " +
-                            "Supply one of those, or use concurrentRestarts = 1 with the custom schedule " +
-                            "${coolingSchedule::class.simpleName}."
+                            "(exponential, linear, or logarithmic) so each restart can receive its own copy " +
+                            "(CoolingScheduleIfc.canCopy). Supply one of those, or use concurrentRestarts = 1 " +
+                            "with the custom schedule ${coolingSchedule::class.simpleName}."
                 }
                 scheduleForInnerSolver = { coolingSchedule.freshCopy()!! }
             } else {
                 scheduleForInnerSolver = { coolingSchedule }
             }
-            val innerSolverBuilder = { innerEvaluator: EvaluatorIfc, innerName: String? ->
-                SimulatedAnnealing(
-                    problemDefinition = problemDefinition,
-                    evaluator = innerEvaluator,
-                    temperatureConfiguration = temperatureConfiguration,
-                    coolingSchedule = scheduleForInnerSolver(),
-                    stoppingTemperature = stoppingTemperature,
-                    maxIterations = maxIterations,
-                    replicationsPerEvaluation = replicationsPerEvaluation,
-                    name = innerName
+            val innerSolverBuilder = { innerEvaluator: EvaluatorIfc, memberStreams: RNStreamProviderIfc?, innerName: String? ->
+                assembleSimulatedAnnealing(
+                    problemDefinition, innerEvaluator, null, temperatureConfiguration, scheduleForInnerSolver(),
+                    stoppingTemperature, maxIterations, replicationsPerEvaluation, 0, memberStreams ?: RNStreamProvider(), innerName
                 )
             }
 
@@ -1917,6 +2100,7 @@ abstract class Solver(
          * @param experimentRunParameters the run parameters to apply to the model during the building process
          * @param streamNum the random number stream number for the solver; 0 (the default) means the next available stream
          * @param streamProvider the provider of random number streams; the cross-entropy sampler draws its stream from this same provider, so the solver and sampler share one provider (distinct streams)
+         * @param solutionEqualityChecker decides when two solutions are the same; defaults to [InputsAndConfidenceIntervalEquality]
          * @return An instance of CrossEntropySolver that encapsulates the optimization process and results.
          */
         @Suppress("unused")
@@ -1935,13 +2119,63 @@ abstract class Solver(
             streamNum: Int = 0,
             streamProvider: RNStreamProviderIfc = RNStreamProvider(),
             name: String? = null,
-            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions()
+            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions(),
+            solutionEqualityChecker: SolutionEqualityIfc = InputsAndConfidenceIntervalEquality()
         ): CrossEntropySolver {
             val evaluator = Evaluator.createProblemEvaluator(
                 problemDefinition = problemDefinition, modelBuilder = modelBuilder, solutionCache = solutionCache,
                 simulationRunCache = simulationRunCache, experimentRunParameters = experimentRunParameters,
                 parallelOptions = parallelOptions
             )
+            return assembleCrossEntropySolver(
+                problemDefinition, evaluator, ceSampler, startingPoint, maxIterations, replicationsPerEvaluation,
+                streamNum, streamProvider, name, solutionEqualityChecker
+            )
+        }
+
+        /**
+         * Creates a cross-entropy solver that evaluates with an evaluator the caller supplies, in place of one
+         * built from a model builder. This is the form a concurrent run uses for each member, with
+         * that member's private evaluator. Every other parameter means what it means in the
+         * model-builder form, `createCrossEntropySolver(problemDefinition, modelBuilder, ...)`, and takes the same default, so both forms give
+         * the same solver for the same settings.
+         *
+         * @param problemDefinition the problem to solve; the same problem the evaluator serves
+         * @param evaluator the evaluator the solver uses for every evaluation
+         * @return a configured cross-entropy solver
+         */
+        @Suppress("unused")
+        @JvmStatic
+        @JvmOverloads
+        fun createCrossEntropySolver(
+            problemDefinition: ProblemDefinition,
+            evaluator: EvaluatorIfc,
+            ceSampler: CESampler? = null,
+            startingPoint: MutableMap<String, Double>? = null,
+            maxIterations: Int = CrossEntropySolver.ceDefaultMaxIterations,
+            replicationsPerEvaluation: Int = defaultReplicationsPerEvaluation,
+            streamNum: Int = 0,
+            streamProvider: RNStreamProviderIfc = RNStreamProvider(),
+            name: String? = null,
+            solutionEqualityChecker: SolutionEqualityIfc = InputsAndConfidenceIntervalEquality()
+        ): CrossEntropySolver = assembleCrossEntropySolver(
+            problemDefinition, evaluator, ceSampler, startingPoint, maxIterations, replicationsPerEvaluation,
+            streamNum, streamProvider, name, solutionEqualityChecker
+        )
+
+        /** The one place a cross-entropy solver is put together, for both factory forms and restarts. */
+        private fun assembleCrossEntropySolver(
+            problemDefinition: ProblemDefinition,
+            evaluator: EvaluatorIfc,
+            ceSampler: CESampler?,
+            startingPoint: MutableMap<String, Double>?,
+            maxIterations: Int,
+            replicationsPerEvaluation: Int,
+            streamNum: Int,
+            streamProvider: RNStreamProviderIfc,
+            name: String?,
+            solutionEqualityChecker: SolutionEqualityIfc
+        ): CrossEntropySolver {
             // The default sampler owns its own provider; CrossEntropySolver attaches whatever sampler it
             // is given onto the solver's provider (on a stream distinct from the solver's base stream).
             val sampler = ceSampler ?: CENormalSampler(problemDefinition)
@@ -1953,6 +2187,7 @@ abstract class Solver(
                 ceSampler = sampler,
                 maximumIterations = maxIterations,
                 replicationsPerEvaluation = replicationsPerEvaluation,
+                solutionEqualityChecker = solutionEqualityChecker,
                 name = name
             )
             if (startingPoint != null) {
@@ -1980,6 +2215,16 @@ abstract class Solver(
          * @param experimentRunParameters the run parameters to apply to the model during the building process
          * @param streamNum the random number stream number for the outer random-restart driver (the returned solver); 0 (the default) means the next available stream. The inner Cross-Entropy solver and its sampler take distinct streams from the same provider.
          * @param streamProvider the provider of random number streams shared by the inner Cross-Entropy solver, its sampler, and the outer driver; defaults to a fresh RNStreamProvider
+         * @param concurrentRestarts the number of restarts allowed to run at the same time, each on its own
+         * worker with private evaluation resources (a fresh solution cache of its own and no
+         * simulation run cache: `solutionCache` and `simulationRunCache` serve sequential restarts only;
+         * restart k draws its solver-side streams from sub-stream k of them, so restarts are independent) and its own inner solver; 1 (the default) preserves the
+         * sequential behavior. Must be 1 when [parallelOptions] enables parallel evaluation
+         * (see `ParallelEvaluationOptions.canCombineWithConcurrentRestarts`)
+         * @param concurrentOptions stream-block size and optional confirmation stage for concurrent restarts
+         * @param solutionEqualityChecker decides when two solutions are the same; defaults to [InputsAndConfidenceIntervalEquality]
+         * @param ceSamplerFactory builds a sampler for each restart; required in place of [ceSampler] to
+         * give concurrent restarts a sampler other than the default, since a sampler holds the state of one run
          * @return An instance of RandomRestartSolver that encapsulates the optimization process and results.
          */
         @Suppress("unused")
@@ -1999,40 +2244,53 @@ abstract class Solver(
             streamNum: Int = 0,
             streamProvider: RNStreamProviderIfc = RNStreamProvider(),
             name: String? = null,
-            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions()
+            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions(),
+            concurrentRestarts: Int = 1,
+            concurrentOptions: ConcurrentRunOptions = ConcurrentRunOptions(),
+            solutionEqualityChecker: SolutionEqualityIfc = InputsAndConfidenceIntervalEquality(),
+            ceSamplerFactory: ((ProblemDefinition) -> CESampler)? = null
         ): RandomRestartSolver {
+            require(ceSampler == null || ceSamplerFactory == null) {
+                "Give either ceSampler or ceSamplerFactory, not both."
+            }
+            require(ceSampler == null || concurrentRestarts <= 1) {
+                "A cross-entropy sampler holds the state of one run, so $concurrentRestarts concurrent restarts " +
+                        "cannot share the ceSampler instance given. Supply ceSamplerFactory instead, which " +
+                        "builds one sampler for each restart."
+            }
             val evaluator = Evaluator.createProblemEvaluator(
-                problemDefinition = problemDefinition,
-                modelBuilder = modelBuilder,
-                solutionCache = solutionCache,
-                simulationRunCache = simulationRunCache,
-                experimentRunParameters = experimentRunParameters,
+                problemDefinition = problemDefinition, modelBuilder = modelBuilder, solutionCache = solutionCache,
+                simulationRunCache = simulationRunCache, experimentRunParameters = experimentRunParameters,
                 parallelOptions = parallelOptions
             )
-            // The inner Cross-Entropy solver attaches its sampler onto streamProvider (a distinct stream);
-            // the outer random-restart driver (the returned solver) takes the user's streamNum from the
-            // same provider.
-            val sampler = ceSampler ?: CENormalSampler(problemDefinition)
-            val ce = CrossEntropySolver(
+            // Sequential restarts reuse one inner instance, which takes a distinct stream from the shared
+            // provider, and the outer driver takes streamNum from the same provider (the historical
+            // construction). Each concurrent restart gets its own provider (memberStreams), as
+            // SolverFactoryIfc requires since members run on different threads, positioned at the
+            // restart's own sub-stream so that restarts draw independent solver streams.
+            val innerSolverBuilder = { innerEvaluator: EvaluatorIfc, memberStreams: RNStreamProviderIfc?, innerName: String? ->
+                assembleCrossEntropySolver(
+                    problemDefinition, innerEvaluator, ceSampler ?: ceSamplerFactory?.invoke(problemDefinition),
+                    null, maxIterations, replicationsPerEvaluation,
+                    0, memberStreams ?: streamProvider, innerName, solutionEqualityChecker
+                )
+            }
+            return assembleRandomRestartSolver(
                 problemDefinition = problemDefinition,
+                modelBuilder = modelBuilder,
                 evaluator = evaluator,
-                streamNum = 0,
-                streamProvider = streamProvider,
-                ceSampler = sampler,
-                maximumIterations = maxIterations,
+                innerSolverBuilder = innerSolverBuilder,
+                maxNumRestarts = maxNumRestarts,
+                concurrentRestarts = concurrentRestarts,
+                concurrentOptions = concurrentOptions,
+                parallelOptions = parallelOptions,
                 replicationsPerEvaluation = replicationsPerEvaluation,
+                experimentRunParameters = experimentRunParameters,
+                startingPoint = startingPoint,
+                streamNum = streamNum,
+                streamProvider = streamProvider,
                 name = name
             )
-            val restartSolver = RandomRestartSolver(
-                restartingSolver = ce, maxNumRestarts = maxNumRestarts,
-                streamNum = streamNum, streamProvider = streamProvider, name = name
-            )
-            // The random restart solver orchestrates the starting points. We pass the user's
-            // specific point to the macro-solver, which feeds it to the SA solver on run #1.
-            if (startingPoint != null) {
-                restartSolver.startingPoint = problemDefinition.toInputMap(startingPoint)
-            }
-            return restartSolver
         }
 
         /**
@@ -2055,6 +2313,7 @@ abstract class Solver(
          * @param experimentRunParameters the run parameters to apply to the model during the building process
          * @param streamNum the random number stream number; 0 (the default) means the next available stream
          * @param streamProvider the provider of random number streams; defaults to a fresh RNStreamProvider, so each solver has its own streams
+         * @param solutionEqualityChecker decides when two solutions are the same; defaults to [InputsAndConfidenceIntervalEquality]
          * @return An instance of GeneticAlgorithmSolver that encapsulates the optimization process and results.
          */
         @Suppress("unused")
@@ -2076,13 +2335,72 @@ abstract class Solver(
             streamNum: Int = 0,
             streamProvider: RNStreamProviderIfc = RNStreamProvider(),
             name: String? = null,
-            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions()
+            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions(),
+            solutionEqualityChecker: SolutionEqualityIfc = InputsAndConfidenceIntervalEquality()
         ): GeneticAlgorithmSolver {
             val evaluator = Evaluator.createProblemEvaluator(
                 problemDefinition = problemDefinition, modelBuilder = modelBuilder, solutionCache = solutionCache,
                 simulationRunCache = simulationRunCache, experimentRunParameters = experimentRunParameters,
                 parallelOptions = parallelOptions
             )
+            return assembleGeneticAlgorithmSolver(
+                problemDefinition, evaluator, populationSize, selectionOperator, crossoverOperator, mutationOperator,
+                startingPoint, maxIterations, replicationsPerEvaluation, streamNum, streamProvider, name,
+                solutionEqualityChecker
+            )
+        }
+
+        /**
+         * Creates a genetic algorithm solver that evaluates with an evaluator the caller supplies, in place of one
+         * built from a model builder. This is the form a concurrent run uses for each member, with
+         * that member's private evaluator. Every other parameter means what it means in the
+         * model-builder form, `createGeneticAlgorithmSolver(problemDefinition, modelBuilder, ...)`, and takes the same default, so both forms give
+         * the same solver for the same settings. As there, a null mutation operator gives a
+         * [GaussianMutation] for the problem.
+         *
+         * @param problemDefinition the problem to solve; the same problem the evaluator serves
+         * @param evaluator the evaluator the solver uses for every evaluation
+         * @return a configured genetic algorithm solver
+         */
+        @Suppress("unused")
+        @JvmStatic
+        @JvmOverloads
+        fun createGeneticAlgorithmSolver(
+            problemDefinition: ProblemDefinition,
+            evaluator: EvaluatorIfc,
+            populationSize: Int = GeneticAlgorithmSolver.defaultPopulationSize,
+            selectionOperator: SelectionOperatorIfc = TournamentSelection(),
+            crossoverOperator: CrossoverOperatorIfc = BlendCrossover(),
+            mutationOperator: MutationOperatorIfc? = null,
+            startingPoint: MutableMap<String, Double>? = null,
+            maxIterations: Int = GeneticAlgorithmSolver.gaDefaultMaxIterations,
+            replicationsPerEvaluation: Int = defaultReplicationsPerEvaluation,
+            streamNum: Int = 0,
+            streamProvider: RNStreamProviderIfc = RNStreamProvider(),
+            name: String? = null,
+            solutionEqualityChecker: SolutionEqualityIfc = InputsAndConfidenceIntervalEquality()
+        ): GeneticAlgorithmSolver = assembleGeneticAlgorithmSolver(
+            problemDefinition, evaluator, populationSize, selectionOperator, crossoverOperator, mutationOperator,
+            startingPoint, maxIterations, replicationsPerEvaluation, streamNum, streamProvider, name,
+            solutionEqualityChecker
+        )
+
+        /** The one place a genetic algorithm solver is put together, for both factory forms and restarts. */
+        private fun assembleGeneticAlgorithmSolver(
+            problemDefinition: ProblemDefinition,
+            evaluator: EvaluatorIfc,
+            populationSize: Int,
+            selectionOperator: SelectionOperatorIfc,
+            crossoverOperator: CrossoverOperatorIfc,
+            mutationOperator: MutationOperatorIfc?,
+            startingPoint: MutableMap<String, Double>?,
+            maxIterations: Int,
+            replicationsPerEvaluation: Int,
+            streamNum: Int,
+            streamProvider: RNStreamProviderIfc,
+            name: String?,
+            solutionEqualityChecker: SolutionEqualityIfc
+        ): GeneticAlgorithmSolver {
             val solver = GeneticAlgorithmSolver(
                 problemDefinition = problemDefinition,
                 evaluator = evaluator,
@@ -2094,6 +2412,7 @@ abstract class Solver(
                 mutationOperator = mutationOperator ?: GaussianMutation(problemDefinition),
                 maximumIterations = maxIterations,
                 replicationsPerEvaluation = replicationsPerEvaluation,
+                solutionEqualityChecker = solutionEqualityChecker,
                 name = name
             )
             if (startingPoint != null) {
@@ -2124,6 +2443,14 @@ abstract class Solver(
          * @param experimentRunParameters the run parameters to apply to the model during the building process
          * @param streamNum the random number stream number for the outer random-restart driver; 0 (the default) means the next available stream
          * @param streamProvider the provider of random number streams shared by the inner genetic algorithm solver and the outer driver; defaults to a fresh RNStreamProvider
+         * @param concurrentRestarts the number of restarts allowed to run at the same time, each on its own
+         * worker with private evaluation resources (a fresh solution cache of its own and no
+         * simulation run cache: `solutionCache` and `simulationRunCache` serve sequential restarts only;
+         * restart k draws its solver-side streams from sub-stream k of them, so restarts are independent) and its own inner solver; 1 (the default) preserves the
+         * sequential behavior. Must be 1 when [parallelOptions] enables parallel evaluation
+         * (see `ParallelEvaluationOptions.canCombineWithConcurrentRestarts`)
+         * @param concurrentOptions stream-block size and optional confirmation stage for concurrent restarts
+         * @param solutionEqualityChecker decides when two solutions are the same; defaults to [InputsAndConfidenceIntervalEquality]
          * @return An instance of RandomRestartSolver that encapsulates the optimization process and results.
          */
         @Suppress("unused")
@@ -2146,41 +2473,44 @@ abstract class Solver(
             streamNum: Int = 0,
             streamProvider: RNStreamProviderIfc = RNStreamProvider(),
             name: String? = null,
-            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions()
+            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions(),
+            concurrentRestarts: Int = 1,
+            concurrentOptions: ConcurrentRunOptions = ConcurrentRunOptions(),
+            solutionEqualityChecker: SolutionEqualityIfc = InputsAndConfidenceIntervalEquality()
         ): RandomRestartSolver {
             val evaluator = Evaluator.createProblemEvaluator(
-                problemDefinition = problemDefinition,
-                modelBuilder = modelBuilder,
-                solutionCache = solutionCache,
-                simulationRunCache = simulationRunCache,
-                experimentRunParameters = experimentRunParameters,
+                problemDefinition = problemDefinition, modelBuilder = modelBuilder, solutionCache = solutionCache,
+                simulationRunCache = simulationRunCache, experimentRunParameters = experimentRunParameters,
                 parallelOptions = parallelOptions
             )
-            // The inner genetic algorithm solver keeps its own stream from the shared provider;
-            // the outer random-restart driver (the returned solver) takes the user's streamNum.
-            val ga = GeneticAlgorithmSolver(
+            // Sequential restarts reuse one inner instance, which takes a distinct stream from the shared
+            // provider, and the outer driver takes streamNum from the same provider (the historical
+            // construction). Each concurrent restart gets its own provider (memberStreams), as
+            // SolverFactoryIfc requires since members run on different threads, positioned at the
+            // restart's own sub-stream so that restarts draw independent solver streams.
+            val innerSolverBuilder = { innerEvaluator: EvaluatorIfc, memberStreams: RNStreamProviderIfc?, innerName: String? ->
+                assembleGeneticAlgorithmSolver(
+                    problemDefinition, innerEvaluator, populationSize, selectionOperator, crossoverOperator,
+                    mutationOperator, null, maxIterations, replicationsPerEvaluation,
+                    0, memberStreams ?: streamProvider, innerName, solutionEqualityChecker
+                )
+            }
+            return assembleRandomRestartSolver(
                 problemDefinition = problemDefinition,
+                modelBuilder = modelBuilder,
                 evaluator = evaluator,
-                streamNum = 0,
-                streamProvider = streamProvider,
-                populationSize = populationSize,
-                selectionOperator = selectionOperator,
-                crossoverOperator = crossoverOperator,
-                mutationOperator = mutationOperator ?: GaussianMutation(problemDefinition),
-                maximumIterations = maxIterations,
+                innerSolverBuilder = innerSolverBuilder,
+                maxNumRestarts = maxNumRestarts,
+                concurrentRestarts = concurrentRestarts,
+                concurrentOptions = concurrentOptions,
+                parallelOptions = parallelOptions,
                 replicationsPerEvaluation = replicationsPerEvaluation,
+                experimentRunParameters = experimentRunParameters,
+                startingPoint = startingPoint,
+                streamNum = streamNum,
+                streamProvider = streamProvider,
                 name = name
             )
-            val restartSolver = RandomRestartSolver(
-                restartingSolver = ga, maxNumRestarts = maxNumRestarts,
-                streamNum = streamNum, streamProvider = streamProvider, name = name
-            )
-            // The random restart solver orchestrates the starting points. We pass the user's
-            // specific point to the macro-solver, which feeds it to the inner solver on run #1.
-            if (startingPoint != null) {
-                restartSolver.startingPoint = problemDefinition.toInputMap(startingPoint)
-            }
-            return restartSolver
         }
 
         /**
@@ -2213,6 +2543,8 @@ abstract class Solver(
          * @param experimentRunParameters the run parameters to apply to the model during the building process
          * @param streamNum the random number stream number; 0 (the default) means the next available stream
          * @param streamProvider the provider of random number streams; defaults to a fresh RNStreamProvider, so each solver has its own streams
+         * @param velocityInitializer how each particle's first velocity is set; defaults to [ZeroVelocity]
+         * @param solutionEqualityChecker decides when two solutions are the same; defaults to [InputsAndConfidenceIntervalEquality]
          * @return An instance of ParticleSwarmSolver that encapsulates the optimization process and results.
          */
         @Suppress("unused")
@@ -2235,13 +2567,77 @@ abstract class Solver(
             streamNum: Int = 0,
             streamProvider: RNStreamProviderIfc = RNStreamProvider(),
             name: String? = null,
-            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions(enabled = true)
+            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions(enabled = true),
+            velocityInitializer: VelocityInitializerIfc = ZeroVelocity(),
+            solutionEqualityChecker: SolutionEqualityIfc = InputsAndConfidenceIntervalEquality()
         ): ParticleSwarmSolver {
             val evaluator = Evaluator.createProblemEvaluator(
                 problemDefinition = problemDefinition, modelBuilder = modelBuilder, solutionCache = solutionCache,
                 simulationRunCache = simulationRunCache, experimentRunParameters = experimentRunParameters,
                 parallelOptions = parallelOptions
             )
+            return assembleParticleSwarmSolver(
+                problemDefinition, evaluator, swarmSize, inertiaSchedule, cognitiveCoefficient, socialCoefficient,
+                boundaryHandler, startingPoint, maxIterations, replicationsPerEvaluation, streamNum, streamProvider,
+                name, velocityInitializer, solutionEqualityChecker
+            )
+        }
+
+        /**
+         * Creates a particle swarm solver that evaluates with an evaluator the caller supplies, in place of one
+         * built from a model builder. This is the form a concurrent run uses for each member, with
+         * that member's private evaluator. Every other parameter means what it means in the
+         * model-builder form, `createParticleSwarmSolver(problemDefinition, modelBuilder, ...)`, and takes the same default, so both forms give
+         * the same solver for the same settings. Parallel evaluation belongs to the evaluator: this form
+         * evaluates with the evaluator it is given.
+         *
+         * @param problemDefinition the problem to solve; the same problem the evaluator serves
+         * @param evaluator the evaluator the solver uses for every evaluation
+         * @return a configured particle swarm solver
+         */
+        @Suppress("unused")
+        @JvmStatic
+        @JvmOverloads
+        fun createParticleSwarmSolver(
+            problemDefinition: ProblemDefinition,
+            evaluator: EvaluatorIfc,
+            swarmSize: Int = ParticleSwarmSolver.defaultSwarmSize,
+            inertiaSchedule: InertiaWeightScheduleIfc? = null,
+            cognitiveCoefficient: Double = ParticleSwarmSolver.defaultCognitiveCoefficient,
+            socialCoefficient: Double = ParticleSwarmSolver.defaultSocialCoefficient,
+            boundaryHandler: BoundaryHandlerIfc = ClampToBounds(),
+            startingPoint: MutableMap<String, Double>? = null,
+            maxIterations: Int = ParticleSwarmSolver.psoDefaultMaxIterations,
+            replicationsPerEvaluation: Int = defaultReplicationsPerEvaluation,
+            streamNum: Int = 0,
+            streamProvider: RNStreamProviderIfc = RNStreamProvider(),
+            name: String? = null,
+            velocityInitializer: VelocityInitializerIfc = ZeroVelocity(),
+            solutionEqualityChecker: SolutionEqualityIfc = InputsAndConfidenceIntervalEquality()
+        ): ParticleSwarmSolver = assembleParticleSwarmSolver(
+            problemDefinition, evaluator, swarmSize, inertiaSchedule, cognitiveCoefficient, socialCoefficient,
+            boundaryHandler, startingPoint, maxIterations, replicationsPerEvaluation, streamNum, streamProvider,
+            name, velocityInitializer, solutionEqualityChecker
+        )
+
+        /** The one place a particle swarm solver is put together, for both factory forms and restarts. */
+        private fun assembleParticleSwarmSolver(
+            problemDefinition: ProblemDefinition,
+            evaluator: EvaluatorIfc,
+            swarmSize: Int,
+            inertiaSchedule: InertiaWeightScheduleIfc?,
+            cognitiveCoefficient: Double,
+            socialCoefficient: Double,
+            boundaryHandler: BoundaryHandlerIfc,
+            startingPoint: MutableMap<String, Double>?,
+            maxIterations: Int,
+            replicationsPerEvaluation: Int,
+            streamNum: Int,
+            streamProvider: RNStreamProviderIfc,
+            name: String?,
+            velocityInitializer: VelocityInitializerIfc,
+            solutionEqualityChecker: SolutionEqualityIfc
+        ): ParticleSwarmSolver {
             val solver = ParticleSwarmSolver(
                 problemDefinition = problemDefinition,
                 evaluator = evaluator,
@@ -2252,8 +2648,10 @@ abstract class Solver(
                 cognitiveCoefficient = cognitiveCoefficient,
                 socialCoefficient = socialCoefficient,
                 boundaryHandler = boundaryHandler,
+                velocityInitializer = velocityInitializer,
                 maximumIterations = maxIterations,
                 replicationsPerEvaluation = replicationsPerEvaluation,
+                solutionEqualityChecker = solutionEqualityChecker,
                 name = name
             )
             if (startingPoint != null) {
@@ -2289,6 +2687,16 @@ abstract class Solver(
          * @param experimentRunParameters the run parameters to apply to the model during the building process
          * @param streamNum the random number stream number for the outer random-restart driver; 0 (the default) means the next available stream
          * @param streamProvider the provider of random number streams shared by the inner particle swarm solver and the outer driver; defaults to a fresh RNStreamProvider
+         * @param concurrentRestarts the number of restarts allowed to run at the same time, each on its own
+         * worker with private evaluation resources (a fresh solution cache of its own and no
+         * simulation run cache: `solutionCache` and `simulationRunCache` serve sequential restarts only;
+         * restart k draws its solver-side streams from sub-stream k of them, so restarts are independent) and its own inner solver; 1 (the default) preserves the
+         * sequential behavior. Must be 1 when [parallelOptions] enables parallel evaluation
+         * (see `ParallelEvaluationOptions.canCombineWithConcurrentRestarts`)
+         * @param concurrentOptions stream-block size and optional confirmation stage for concurrent restarts
+         * (parallel evaluation is on by default here, so turn it off to run restarts concurrently)
+         * @param velocityInitializer how each particle's first velocity is set; defaults to [ZeroVelocity]
+         * @param solutionEqualityChecker decides when two solutions are the same; defaults to [InputsAndConfidenceIntervalEquality]
          * @return An instance of RandomRestartSolver that encapsulates the optimization process and results.
          */
         @Suppress("unused")
@@ -2312,42 +2720,46 @@ abstract class Solver(
             streamNum: Int = 0,
             streamProvider: RNStreamProviderIfc = RNStreamProvider(),
             name: String? = null,
-            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions(enabled = true)
+            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions(enabled = true),
+            concurrentRestarts: Int = 1,
+            concurrentOptions: ConcurrentRunOptions = ConcurrentRunOptions(),
+            velocityInitializer: VelocityInitializerIfc = ZeroVelocity(),
+            solutionEqualityChecker: SolutionEqualityIfc = InputsAndConfidenceIntervalEquality()
         ): RandomRestartSolver {
             val evaluator = Evaluator.createProblemEvaluator(
-                problemDefinition = problemDefinition,
-                modelBuilder = modelBuilder,
-                solutionCache = solutionCache,
-                simulationRunCache = simulationRunCache,
-                experimentRunParameters = experimentRunParameters,
+                problemDefinition = problemDefinition, modelBuilder = modelBuilder, solutionCache = solutionCache,
+                simulationRunCache = simulationRunCache, experimentRunParameters = experimentRunParameters,
                 parallelOptions = parallelOptions
             )
-            // The inner particle swarm solver keeps its own stream from the shared provider;
-            // the outer random-restart driver (the returned solver) takes the user's streamNum.
-            val pso = ParticleSwarmSolver(
+            // Sequential restarts reuse one inner instance, which takes a distinct stream from the shared
+            // provider, and the outer driver takes streamNum from the same provider (the historical
+            // construction). Each concurrent restart gets its own provider (memberStreams), as
+            // SolverFactoryIfc requires since members run on different threads, positioned at the
+            // restart's own sub-stream so that restarts draw independent solver streams.
+            val innerSolverBuilder = { innerEvaluator: EvaluatorIfc, memberStreams: RNStreamProviderIfc?, innerName: String? ->
+                assembleParticleSwarmSolver(
+                    problemDefinition, innerEvaluator, swarmSize, inertiaSchedule, cognitiveCoefficient,
+                    socialCoefficient, boundaryHandler, null, maxIterations, replicationsPerEvaluation,
+                    0, memberStreams ?: streamProvider, innerName, velocityInitializer,
+                    solutionEqualityChecker
+                )
+            }
+            return assembleRandomRestartSolver(
                 problemDefinition = problemDefinition,
+                modelBuilder = modelBuilder,
                 evaluator = evaluator,
-                streamNum = 0,
-                streamProvider = streamProvider,
-                swarmSize = swarmSize,
-                inertiaSchedule = inertiaSchedule,
-                cognitiveCoefficient = cognitiveCoefficient,
-                socialCoefficient = socialCoefficient,
-                boundaryHandler = boundaryHandler,
-                maximumIterations = maxIterations,
+                innerSolverBuilder = innerSolverBuilder,
+                maxNumRestarts = maxNumRestarts,
+                concurrentRestarts = concurrentRestarts,
+                concurrentOptions = concurrentOptions,
+                parallelOptions = parallelOptions,
                 replicationsPerEvaluation = replicationsPerEvaluation,
+                experimentRunParameters = experimentRunParameters,
+                startingPoint = startingPoint,
+                streamNum = streamNum,
+                streamProvider = streamProvider,
                 name = name
             )
-            val restartSolver = RandomRestartSolver(
-                restartingSolver = pso, maxNumRestarts = maxNumRestarts,
-                streamNum = streamNum, streamProvider = streamProvider, name = name
-            )
-            // The random restart solver orchestrates the starting points. We pass the user's
-            // specific point to the macro-solver, which feeds it to the inner solver on run #1.
-            if (startingPoint != null) {
-                restartSolver.startingPoint = problemDefinition.toInputMap(startingPoint)
-            }
-            return restartSolver
         }
 
         /**
@@ -2373,6 +2785,11 @@ abstract class Solver(
          * @param experimentRunParameters the run parameters to apply to the model during the building process
          * @param streamNum the random number stream number; 0 (the default) means the next available stream
          * @param streamProvider the provider of random number streams; defaults to a fresh RNStreamProvider, so each solver has its own streams
+         * @param surrogate the surrogate model; when null (the default), a [GaussianProcessModel] for the problem
+         * @param acquisitionOptimizer how the acquisition function is maximized; defaults to [SampledAcquisitionOptimizer]
+         * @param hyperparameterFitter how the surrogate's hyperparameters are fitted; defaults to [FixedHyperparameters]
+         * @param initialDesign how the initial design points are chosen; defaults to [LatinHyperCubeDesign]
+         * @param incumbentRule how the incumbent is chosen; defaults to [BestPosteriorMeanIncumbent]
          * @return An instance of BayesianOptimizationSolver that encapsulates the optimization process and results.
          */
         @Suppress("unused")
@@ -2392,19 +2809,90 @@ abstract class Solver(
             streamNum: Int = 0,
             streamProvider: RNStreamProviderIfc = RNStreamProvider(),
             name: String? = null,
-            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions()
+            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions(),
+            surrogate: SurrogateModelIfc? = null,
+            acquisitionOptimizer: AcquisitionOptimizerIfc = SampledAcquisitionOptimizer(),
+            hyperparameterFitter: HyperparameterFitterIfc = FixedHyperparameters(),
+            initialDesign: InitialDesignIfc = LatinHyperCubeDesign(),
+            incumbentRule: IncumbentRuleIfc = BestPosteriorMeanIncumbent()
         ): BayesianOptimizationSolver {
             val evaluator = Evaluator.createProblemEvaluator(
                 problemDefinition = problemDefinition, modelBuilder = modelBuilder, solutionCache = solutionCache,
                 simulationRunCache = simulationRunCache, experimentRunParameters = experimentRunParameters,
                 parallelOptions = parallelOptions
             )
+            return assembleBayesianOptimizationSolver(
+                problemDefinition, evaluator, initialDesignSize, acquisition, startingPoint, maxIterations,
+                replicationsPerEvaluation, streamNum, streamProvider, name, surrogate, acquisitionOptimizer,
+                hyperparameterFitter, initialDesign, incumbentRule
+            )
+        }
+
+        /**
+         * Creates a Bayesian optimization solver that evaluates with an evaluator the caller supplies, in place of one
+         * built from a model builder. This is the form a concurrent run uses for each member, with
+         * that member's private evaluator. Every other parameter means what it means in the
+         * model-builder form, `createBayesianOptimizationSolver(problemDefinition, modelBuilder, ...)`, and takes the same default, so both forms give
+         * the same solver for the same settings.
+         *
+         * @param problemDefinition the problem to solve; the same problem the evaluator serves
+         * @param evaluator the evaluator the solver uses for every evaluation
+         * @return a configured Bayesian optimization solver
+         */
+        @Suppress("unused")
+        @JvmStatic
+        @JvmOverloads
+        fun createBayesianOptimizationSolver(
+            problemDefinition: ProblemDefinition,
+            evaluator: EvaluatorIfc,
+            initialDesignSize: Int = BayesianOptimizationSolver.defaultInitialDesignSize,
+            acquisition: AcquisitionFunctionIfc = ExpectedImprovement(),
+            startingPoint: MutableMap<String, Double>? = null,
+            maxIterations: Int = BayesianOptimizationSolver.boDefaultMaxIterations,
+            replicationsPerEvaluation: Int = defaultReplicationsPerEvaluation,
+            streamNum: Int = 0,
+            streamProvider: RNStreamProviderIfc = RNStreamProvider(),
+            name: String? = null,
+            surrogate: SurrogateModelIfc? = null,
+            acquisitionOptimizer: AcquisitionOptimizerIfc = SampledAcquisitionOptimizer(),
+            hyperparameterFitter: HyperparameterFitterIfc = FixedHyperparameters(),
+            initialDesign: InitialDesignIfc = LatinHyperCubeDesign(),
+            incumbentRule: IncumbentRuleIfc = BestPosteriorMeanIncumbent()
+        ): BayesianOptimizationSolver = assembleBayesianOptimizationSolver(
+            problemDefinition, evaluator, initialDesignSize, acquisition, startingPoint, maxIterations,
+            replicationsPerEvaluation, streamNum, streamProvider, name, surrogate, acquisitionOptimizer,
+            hyperparameterFitter, initialDesign, incumbentRule
+        )
+
+        /** The one place a Bayesian optimization solver is put together, for both factory forms and restarts. */
+        private fun assembleBayesianOptimizationSolver(
+            problemDefinition: ProblemDefinition,
+            evaluator: EvaluatorIfc,
+            initialDesignSize: Int,
+            acquisition: AcquisitionFunctionIfc,
+            startingPoint: MutableMap<String, Double>?,
+            maxIterations: Int,
+            replicationsPerEvaluation: Int,
+            streamNum: Int,
+            streamProvider: RNStreamProviderIfc,
+            name: String?,
+            surrogate: SurrogateModelIfc?,
+            acquisitionOptimizer: AcquisitionOptimizerIfc,
+            hyperparameterFitter: HyperparameterFitterIfc,
+            initialDesign: InitialDesignIfc,
+            incumbentRule: IncumbentRuleIfc
+        ): BayesianOptimizationSolver {
             val solver = BayesianOptimizationSolver(
                 problemDefinition = problemDefinition,
                 evaluator = evaluator,
                 streamNum = streamNum,
                 streamProvider = streamProvider,
+                surrogate = surrogate ?: GaussianProcessModel(problemDefinition),
                 acquisition = acquisition,
+                acquisitionOptimizer = acquisitionOptimizer,
+                hyperparameterFitter = hyperparameterFitter,
+                initialDesign = initialDesign,
+                incumbentRule = incumbentRule,
                 initialDesignSize = initialDesignSize,
                 maximumIterations = maxIterations,
                 replicationsPerEvaluation = replicationsPerEvaluation,
@@ -2436,6 +2924,20 @@ abstract class Solver(
          * @param experimentRunParameters the run parameters to apply to the model during the building process
          * @param streamNum the random number stream number for the outer random-restart driver; 0 (the default) means the next available stream
          * @param streamProvider the provider of random number streams shared by the inner Bayesian optimization solver and the outer driver; defaults to a fresh RNStreamProvider
+         * @param concurrentRestarts the number of restarts allowed to run at the same time, each on its own
+         * worker with private evaluation resources (a fresh solution cache of its own and no
+         * simulation run cache: `solutionCache` and `simulationRunCache` serve sequential restarts only;
+         * restart k draws its solver-side streams from sub-stream k of them, so restarts are independent) and its own inner solver; 1 (the default) preserves the
+         * sequential behavior. Must be 1 when [parallelOptions] enables parallel evaluation
+         * (see `ParallelEvaluationOptions.canCombineWithConcurrentRestarts`)
+         * @param concurrentOptions stream-block size and optional confirmation stage for concurrent restarts
+         * @param surrogate the surrogate model; when null (the default), a [GaussianProcessModel] for the problem
+         * @param acquisitionOptimizer how the acquisition function is maximized; defaults to [SampledAcquisitionOptimizer]
+         * @param hyperparameterFitter how the surrogate's hyperparameters are fitted; defaults to [FixedHyperparameters]
+         * @param initialDesign how the initial design points are chosen; defaults to [LatinHyperCubeDesign]
+         * @param incumbentRule how the incumbent is chosen; defaults to [BestPosteriorMeanIncumbent]
+         * @param surrogateFactory builds a surrogate for each restart; required in place of [surrogate] to give
+         * concurrent restarts a surrogate other than the default, since a surrogate holds the state of one run
          * @return An instance of RandomRestartSolver that encapsulates the optimization process and results.
          */
         @Suppress("unused")
@@ -2456,39 +2958,58 @@ abstract class Solver(
             streamNum: Int = 0,
             streamProvider: RNStreamProviderIfc = RNStreamProvider(),
             name: String? = null,
-            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions()
+            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions(),
+            concurrentRestarts: Int = 1,
+            concurrentOptions: ConcurrentRunOptions = ConcurrentRunOptions(),
+            surrogate: SurrogateModelIfc? = null,
+            acquisitionOptimizer: AcquisitionOptimizerIfc = SampledAcquisitionOptimizer(),
+            hyperparameterFitter: HyperparameterFitterIfc = FixedHyperparameters(),
+            initialDesign: InitialDesignIfc = LatinHyperCubeDesign(),
+            incumbentRule: IncumbentRuleIfc = BestPosteriorMeanIncumbent(),
+            surrogateFactory: ((ProblemDefinition) -> SurrogateModelIfc)? = null
         ): RandomRestartSolver {
+            require(surrogate == null || surrogateFactory == null) {
+                "Give either surrogate or surrogateFactory, not both."
+            }
+            require(surrogate == null || concurrentRestarts <= 1) {
+                "A surrogate model holds the training data and fitted hyperparameters of one run, so " +
+                        "$concurrentRestarts concurrent restarts cannot share the surrogate instance given. " +
+                        "Supply surrogateFactory instead, which builds one surrogate for each restart."
+            }
             val evaluator = Evaluator.createProblemEvaluator(
-                problemDefinition = problemDefinition,
-                modelBuilder = modelBuilder,
-                solutionCache = solutionCache,
-                simulationRunCache = simulationRunCache,
-                experimentRunParameters = experimentRunParameters,
+                problemDefinition = problemDefinition, modelBuilder = modelBuilder, solutionCache = solutionCache,
+                simulationRunCache = simulationRunCache, experimentRunParameters = experimentRunParameters,
                 parallelOptions = parallelOptions
             )
-            // The inner Bayesian optimization solver keeps its own stream from the shared provider;
-            // the outer random-restart driver (the returned solver) takes the user's streamNum.
-            val bo = BayesianOptimizationSolver(
+            // Sequential restarts reuse one inner instance, which takes a distinct stream from the shared
+            // provider, and the outer driver takes streamNum from the same provider (the historical
+            // construction). Each concurrent restart gets its own provider (memberStreams), as
+            // SolverFactoryIfc requires since members run on different threads, positioned at the
+            // restart's own sub-stream so that restarts draw independent solver streams.
+            val innerSolverBuilder = { innerEvaluator: EvaluatorIfc, memberStreams: RNStreamProviderIfc?, innerName: String? ->
+                assembleBayesianOptimizationSolver(
+                    problemDefinition, innerEvaluator, initialDesignSize, acquisition, null, maxIterations,
+                    replicationsPerEvaluation, 0, memberStreams ?: streamProvider, innerName,
+                    surrogate ?: surrogateFactory?.invoke(problemDefinition), acquisitionOptimizer,
+                    hyperparameterFitter, initialDesign, incumbentRule
+                )
+            }
+            return assembleRandomRestartSolver(
                 problemDefinition = problemDefinition,
+                modelBuilder = modelBuilder,
                 evaluator = evaluator,
-                streamNum = 0,
-                streamProvider = streamProvider,
-                acquisition = acquisition,
-                initialDesignSize = initialDesignSize,
-                maximumIterations = maxIterations,
+                innerSolverBuilder = innerSolverBuilder,
+                maxNumRestarts = maxNumRestarts,
+                concurrentRestarts = concurrentRestarts,
+                concurrentOptions = concurrentOptions,
+                parallelOptions = parallelOptions,
                 replicationsPerEvaluation = replicationsPerEvaluation,
+                experimentRunParameters = experimentRunParameters,
+                startingPoint = startingPoint,
+                streamNum = streamNum,
+                streamProvider = streamProvider,
                 name = name
             )
-            val restartSolver = RandomRestartSolver(
-                restartingSolver = bo, maxNumRestarts = maxNumRestarts,
-                streamNum = streamNum, streamProvider = streamProvider, name = name
-            )
-            // The random restart solver orchestrates the starting points. We pass the user's
-            // specific point to the macro-solver, which feeds it to the inner solver on run #1.
-            if (startingPoint != null) {
-                restartSolver.startingPoint = problemDefinition.toInputMap(startingPoint)
-            }
-            return restartSolver
         }
 
         /**
@@ -2521,6 +3042,10 @@ abstract class Solver(
          * @param experimentRunParameters the run parameters to apply to the model during the building process
          * @param streamNum the random number stream number; 0 (the default) means the next available stream
          * @param streamProvider the provider of random number streams shared by the ISC sub-solvers; defaults to a fresh RNStreamProvider
+         * @param maxLocalPhaseReplications the most replications one COMPASS local search may use; defaults to
+         * `CompassSolver.defaultMaxReplications`
+         * @param maxCleanUpReplicationsPerSystem the most replications the clean-up phase may give one candidate;
+         * defaults to `CleanUpProcedure.DEFAULT_MAX_REPLICATIONS_PER_SYSTEM`
          * @return An instance of [ISCSolver].
          */
         @Suppress("unused")
@@ -2542,13 +3067,74 @@ abstract class Solver(
             streamNum: Int = 0,
             streamProvider: RNStreamProviderIfc = RNStreamProvider(),
             name: String? = null,
-            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions()
+            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions(),
+            maxLocalPhaseReplications: Int = CompassSolver.defaultMaxReplications,
+            maxCleanUpReplicationsPerSystem: Int = CleanUpProcedure.DEFAULT_MAX_REPLICATIONS_PER_SYSTEM
         ): ISCSolver {
             val evaluator = Evaluator.createProblemEvaluator(
                 problemDefinition = problemDefinition, modelBuilder = modelBuilder, solutionCache = solutionCache,
                 simulationRunCache = simulationRunCache, experimentRunParameters = experimentRunParameters,
                 parallelOptions = parallelOptions
             )
+            return assembleISCSolver(
+                problemDefinition, evaluator, deltaC, deltaL, skipGlobalPhase, globalBudget, startingPoint,
+                maxIterations, replicationsPerEvaluation, streamNum, streamProvider, name,
+                maxLocalPhaseReplications, maxCleanUpReplicationsPerSystem
+            )
+        }
+
+        /**
+         * Creates an ISC solver that evaluates with an evaluator the caller supplies, in place of one
+         * built from a model builder. This is the form a concurrent run uses for each member, with
+         * that member's private evaluator. Every other parameter means what it means in the
+         * model-builder form, `createISCSolver(problemDefinition, modelBuilder, ...)`, and takes the same default, so both forms give
+         * the same solver for the same settings.
+         *
+         * @param problemDefinition the problem to solve; the same problem the evaluator serves
+         * @param evaluator the evaluator the solver uses for every evaluation
+         * @return a configured ISC solver
+         */
+        @Suppress("unused")
+        @JvmStatic
+        @JvmOverloads
+        fun createISCSolver(
+            problemDefinition: ProblemDefinition,
+            evaluator: EvaluatorIfc,
+            deltaC: Double = problemDefinition.indifferenceZoneParameter,
+            deltaL: Double = deltaC,
+            skipGlobalPhase: Boolean = false,
+            globalBudget: Int? = null,
+            startingPoint: MutableMap<String, Double>? = null,
+            maxIterations: Int = ISCSolver.iscDefaultMaxIterations,
+            replicationsPerEvaluation: Int = defaultReplicationsPerEvaluation,
+            streamNum: Int = 0,
+            streamProvider: RNStreamProviderIfc = RNStreamProvider(),
+            name: String? = null,
+            maxLocalPhaseReplications: Int = CompassSolver.defaultMaxReplications,
+            maxCleanUpReplicationsPerSystem: Int = CleanUpProcedure.DEFAULT_MAX_REPLICATIONS_PER_SYSTEM
+        ): ISCSolver = assembleISCSolver(
+            problemDefinition, evaluator, deltaC, deltaL, skipGlobalPhase, globalBudget, startingPoint,
+            maxIterations, replicationsPerEvaluation, streamNum, streamProvider, name,
+            maxLocalPhaseReplications, maxCleanUpReplicationsPerSystem
+        )
+
+        /** The one place an ISC solver is put together, for both factory forms and restarts. */
+        private fun assembleISCSolver(
+            problemDefinition: ProblemDefinition,
+            evaluator: EvaluatorIfc,
+            deltaC: Double,
+            deltaL: Double,
+            skipGlobalPhase: Boolean,
+            globalBudget: Int?,
+            startingPoint: MutableMap<String, Double>?,
+            maxIterations: Int,
+            replicationsPerEvaluation: Int,
+            streamNum: Int,
+            streamProvider: RNStreamProviderIfc,
+            name: String?,
+            maxLocalPhaseReplications: Int,
+            maxCleanUpReplicationsPerSystem: Int
+        ): ISCSolver {
             val solver = ISCSolver(
                 problemDefinition = problemDefinition,
                 evaluator = evaluator,
@@ -2560,6 +3146,8 @@ abstract class Solver(
                 skipGlobalPhase = skipGlobalPhase,
                 globalBudget = globalBudget,
                 maximumIterations = maxIterations,
+                maxLocalPhaseReplications = maxLocalPhaseReplications,
+                maxCleanUpReplicationsPerSystem = maxCleanUpReplicationsPerSystem,
                 name = name
             )
             if (startingPoint != null) {
@@ -2589,6 +3177,17 @@ abstract class Solver(
          * @param experimentRunParameters the run parameters to apply to the model during the building process
          * @param streamNum the random number stream number for the outer random-restart driver; 0 (the default) means the next available stream
          * @param streamProvider the provider of random number streams shared by the inner ISC solver and the outer driver; defaults to a fresh RNStreamProvider
+         * @param concurrentRestarts the number of restarts allowed to run at the same time, each on its own
+         * worker with private evaluation resources (a fresh solution cache of its own and no
+         * simulation run cache: `solutionCache` and `simulationRunCache` serve sequential restarts only;
+         * restart k draws its solver-side streams from sub-stream k of them, so restarts are independent) and its own inner solver; 1 (the default) preserves the
+         * sequential behavior. Must be 1 when [parallelOptions] enables parallel evaluation
+         * (see `ParallelEvaluationOptions.canCombineWithConcurrentRestarts`)
+         * @param concurrentOptions stream-block size and optional confirmation stage for concurrent restarts
+         * @param maxLocalPhaseReplications the most replications one COMPASS local search may use; defaults to
+         * `CompassSolver.defaultMaxReplications`
+         * @param maxCleanUpReplicationsPerSystem the most replications the clean-up phase may give one candidate;
+         * defaults to `CleanUpProcedure.DEFAULT_MAX_REPLICATIONS_PER_SYSTEM`
          * @return An instance of [RandomRestartSolver] wrapping an [ISCSolver].
          */
         @Suppress("unused")
@@ -2611,38 +3210,45 @@ abstract class Solver(
             streamNum: Int = 0,
             streamProvider: RNStreamProviderIfc = RNStreamProvider(),
             name: String? = null,
-            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions()
+            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions(),
+            concurrentRestarts: Int = 1,
+            concurrentOptions: ConcurrentRunOptions = ConcurrentRunOptions(),
+            maxLocalPhaseReplications: Int = CompassSolver.defaultMaxReplications,
+            maxCleanUpReplicationsPerSystem: Int = CleanUpProcedure.DEFAULT_MAX_REPLICATIONS_PER_SYSTEM
         ): RandomRestartSolver {
             val evaluator = Evaluator.createProblemEvaluator(
                 problemDefinition = problemDefinition, modelBuilder = modelBuilder, solutionCache = solutionCache,
                 simulationRunCache = simulationRunCache, experimentRunParameters = experimentRunParameters,
                 parallelOptions = parallelOptions
             )
-            // The inner ISC solver keeps its own streams from the shared provider; the outer
-            // random-restart driver (the returned solver) takes the user's streamNum.
-            val isc = ISCSolver(
+            // Sequential restarts reuse one inner instance, which takes a distinct stream from the shared
+            // provider, and the outer driver takes streamNum from the same provider (the historical
+            // construction). Each concurrent restart gets its own provider (memberStreams), as
+            // SolverFactoryIfc requires since members run on different threads, positioned at the
+            // restart's own sub-stream so that restarts draw independent solver streams.
+            val innerSolverBuilder = { innerEvaluator: EvaluatorIfc, memberStreams: RNStreamProviderIfc?, innerName: String? ->
+                assembleISCSolver(
+                    problemDefinition, innerEvaluator, deltaC, deltaL, skipGlobalPhase, globalBudget, null,
+                    maxIterations, replicationsPerEvaluation, 0, memberStreams ?: streamProvider,
+                    innerName, maxLocalPhaseReplications, maxCleanUpReplicationsPerSystem
+                )
+            }
+            return assembleRandomRestartSolver(
                 problemDefinition = problemDefinition,
+                modelBuilder = modelBuilder,
                 evaluator = evaluator,
-                streamNum = 0,
-                streamProvider = streamProvider,
+                innerSolverBuilder = innerSolverBuilder,
+                maxNumRestarts = maxNumRestarts,
+                concurrentRestarts = concurrentRestarts,
+                concurrentOptions = concurrentOptions,
+                parallelOptions = parallelOptions,
                 replicationsPerEvaluation = replicationsPerEvaluation,
-                deltaC = deltaC,
-                deltaL = deltaL,
-                skipGlobalPhase = skipGlobalPhase,
-                globalBudget = globalBudget,
-                maximumIterations = maxIterations,
+                experimentRunParameters = experimentRunParameters,
+                startingPoint = startingPoint,
+                streamNum = streamNum,
+                streamProvider = streamProvider,
                 name = name
             )
-            val restartSolver = RandomRestartSolver(
-                restartingSolver = isc, maxNumRestarts = maxNumRestarts,
-                streamNum = streamNum, streamProvider = streamProvider, name = name
-            )
-            // The random-restart driver orchestrates the starting points: the user's specific point is
-            // fed to the inner solver on run #1; subsequent restarts begin at random feasible points.
-            if (startingPoint != null) {
-                restartSolver.startingPoint = problemDefinition.toInputMap(startingPoint)
-            }
-            return restartSolver
         }
 
         /**
@@ -2662,6 +3268,7 @@ abstract class Solver(
          * @param experimentRunParameters the run parameters to apply to the model during the building process
          * @param streamNum the random number stream number; 0 (the default) means the next available stream
          * @param streamProvider the provider of random number streams; defaults to a fresh RNStreamProvider, so each solver has its own streams
+         * @param solutionEqualityChecker decides when two solutions are the same; defaults to [InputsAndConfidenceIntervalEquality]
          * @return An instance of RSplineSolver that encapsulates the optimization process and results.
          */
         @Suppress("unused")
@@ -2681,13 +3288,65 @@ abstract class Solver(
             streamNum: Int = 0,
             streamProvider: RNStreamProviderIfc = RNStreamProvider(),
             name: String? = null,
-            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions()
+            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions(),
+            solutionEqualityChecker: SolutionEqualityIfc = InputsAndConfidenceIntervalEquality()
         ): RSplineSolver {
             val evaluator = Evaluator.createProblemEvaluator(
                 problemDefinition = problemDefinition, modelBuilder = modelBuilder, solutionCache = solutionCache,
                 simulationRunCache = simulationRunCache, experimentRunParameters = experimentRunParameters,
                 parallelOptions = parallelOptions
             )
+            return assembleRSplineSolver(
+                problemDefinition, evaluator, initialNumReps, sampleSizeGrowthRate, maxNumReplications, startingPoint,
+                maxIterations, streamNum, streamProvider, name, solutionEqualityChecker
+            )
+        }
+
+        /**
+         * Creates an R-SPLINE solver that evaluates with an evaluator the caller supplies, in place of one
+         * built from a model builder. This is the form a concurrent run uses for each member, with
+         * that member's private evaluator. Every other parameter means what it means in the
+         * model-builder form, `createRSplineSolver(problemDefinition, modelBuilder, ...)`, and takes the same default, so both forms give
+         * the same solver for the same settings.
+         *
+         * @param problemDefinition the problem to solve; the same problem the evaluator serves
+         * @param evaluator the evaluator the solver uses for every evaluation
+         * @return a configured R-SPLINE solver
+         */
+        @Suppress("unused")
+        @JvmStatic
+        @JvmOverloads
+        fun createRSplineSolver(
+            problemDefinition: ProblemDefinition,
+            evaluator: EvaluatorIfc,
+            initialNumReps: Int = defaultInitialSampleSize,
+            sampleSizeGrowthRate: Double = defaultReplicationGrowthRate,
+            maxNumReplications: Int = defaultMaxNumReplications,
+            startingPoint: MutableMap<String, Double>? = null,
+            maxIterations: Int = RSplineSolver.rSplineDefaultMaxIterations,
+            streamNum: Int = 0,
+            streamProvider: RNStreamProviderIfc = RNStreamProvider(),
+            name: String? = null,
+            solutionEqualityChecker: SolutionEqualityIfc = InputsAndConfidenceIntervalEquality()
+        ): RSplineSolver = assembleRSplineSolver(
+            problemDefinition, evaluator, initialNumReps, sampleSizeGrowthRate, maxNumReplications, startingPoint,
+            maxIterations, streamNum, streamProvider, name, solutionEqualityChecker
+        )
+
+        /** The one place an R-SPLINE solver is put together, for both factory forms and restarts. */
+        private fun assembleRSplineSolver(
+            problemDefinition: ProblemDefinition,
+            evaluator: EvaluatorIfc,
+            initialNumReps: Int,
+            sampleSizeGrowthRate: Double,
+            maxNumReplications: Int,
+            startingPoint: MutableMap<String, Double>?,
+            maxIterations: Int,
+            streamNum: Int,
+            streamProvider: RNStreamProviderIfc,
+            name: String?,
+            solutionEqualityChecker: SolutionEqualityIfc
+        ): RSplineSolver {
             val solver = RSplineSolver(
                 problemDefinition = problemDefinition,
                 evaluator = evaluator,
@@ -2695,6 +3354,7 @@ abstract class Solver(
                 initialNumReps = initialNumReps,
                 sampleSizeGrowthRate = sampleSizeGrowthRate,
                 maxNumReplications = maxNumReplications,
+                solutionEqualityChecker = solutionEqualityChecker,
                 streamNum = streamNum,
                 streamProvider = streamProvider,
                 name = name
@@ -2718,14 +3378,22 @@ abstract class Solver(
          * @param sampleSizeGrowthRate The growth rate of the sample size as the solver progresses. Defaults to defaultSampleSizeGrowthRate.
          * @param maxNumReplications The maximum number of replications by growth rate. Defaults to defaultMaxNumReplications.
          * @param maxIterations The maximum number of iterations the algorithm will run. Defaults to 100.
-         * @param replicationsPerEvaluation The number of replications to use during each evaluation to reduce
-         * stochastic noise. Defaults to 30.
+         * @param replicationsPerEvaluation not used: R-SPLINE takes its replications from its growth schedule
+         * (initialNumReps, sampleSizeGrowthRate and maxNumReplications). Any value but the default is refused.
          * @param solutionCache Specifies if the evaluator uses a solution cache. By default, this is [MemorySolutionCache].
          * @param simulationRunCache Specifies if the simulation oracle will use a SimulationRunCache. The default
          * is null (no cache).
          * @param experimentRunParameters the run parameters to apply to the model during the building process
          * @param streamNum the random number stream number for the outer random-restart driver; 0 (the default) means the next available stream
          * @param streamProvider the provider of random number streams for the outer driver; defaults to a fresh RNStreamProvider
+         * @param concurrentRestarts the number of restarts allowed to run at the same time, each on its own
+         * worker with private evaluation resources (a fresh solution cache of its own and no
+         * simulation run cache: `solutionCache` and `simulationRunCache` serve sequential restarts only;
+         * restart k draws its solver-side streams from sub-stream k of them, so restarts are independent) and its own inner solver; 1 (the default) preserves the
+         * sequential behavior. Must be 1 when [parallelOptions] enables parallel evaluation
+         * (see `ParallelEvaluationOptions.canCombineWithConcurrentRestarts`)
+         * @param concurrentOptions stream-block size and optional confirmation stage for concurrent restarts
+         * @param solutionEqualityChecker decides when two solutions are the same; defaults to [InputsAndConfidenceIntervalEquality]
          * @return An instance of RandomRestartSolver that encapsulates the optimization process and results.
          */
         @Suppress("unused")
@@ -2747,34 +3415,46 @@ abstract class Solver(
             streamNum: Int = 0,
             streamProvider: RNStreamProviderIfc = RNStreamProvider(),
             name: String? = null,
-            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions()
+            parallelOptions: ParallelEvaluationOptions = ParallelEvaluationOptions(),
+            concurrentRestarts: Int = 1,
+            concurrentOptions: ConcurrentRunOptions = ConcurrentRunOptions(),
+            solutionEqualityChecker: SolutionEqualityIfc = InputsAndConfidenceIntervalEquality()
         ): RandomRestartSolver {
+            require(replicationsPerEvaluation == defaultReplicationsPerEvaluation) {
+                "R-SPLINE takes its replications from its growth schedule (initialNumReps, sampleSizeGrowthRate " +
+                        "and maxNumReplications), so replicationsPerEvaluation must be left at its default " +
+                        "($defaultReplicationsPerEvaluation); it was $replicationsPerEvaluation."
+            }
             val evaluator = Evaluator.createProblemEvaluator(
                 problemDefinition = problemDefinition, modelBuilder = modelBuilder, solutionCache = solutionCache,
                 simulationRunCache = simulationRunCache, experimentRunParameters = experimentRunParameters,
                 parallelOptions = parallelOptions
             )
-            val solver = RSplineSolver(
+            // The inner solver has a provider of its own: a fresh one sequentially, and concurrently one
+            // positioned at its restart's sub-stream; streamNum and streamProvider configure the outer
+            // random-restart driver (the returned solver).
+            val innerSolverBuilder = { innerEvaluator: EvaluatorIfc, memberStreams: RNStreamProviderIfc?, innerName: String? ->
+                assembleRSplineSolver(
+                    problemDefinition, innerEvaluator, initialNumReps, sampleSizeGrowthRate, maxNumReplications, null,
+                    maxIterations, 0, memberStreams ?: RNStreamProvider(), innerName, solutionEqualityChecker
+                )
+            }
+            return assembleRandomRestartSolver(
                 problemDefinition = problemDefinition,
+                modelBuilder = modelBuilder,
                 evaluator = evaluator,
-                maximumIterations = maxIterations,
-                initialNumReps = initialNumReps,
-                sampleSizeGrowthRate = sampleSizeGrowthRate,
-                maxNumReplications = maxNumReplications,
+                innerSolverBuilder = innerSolverBuilder,
+                maxNumRestarts = maxNumRestarts,
+                concurrentRestarts = concurrentRestarts,
+                concurrentOptions = concurrentOptions,
+                parallelOptions = parallelOptions,
+                replicationsPerEvaluation = replicationsPerEvaluation,
+                experimentRunParameters = experimentRunParameters,
+                startingPoint = startingPoint,
+                streamNum = streamNum,
+                streamProvider = streamProvider,
                 name = name
             )
-            // streamNum/streamProvider configure the outer random-restart driver (the returned solver);
-            // the inner solver keeps its own provider.
-            val restartSolver = RandomRestartSolver(
-                restartingSolver = solver, maxNumRestarts = maxNumRestarts,
-                streamNum = streamNum, streamProvider = streamProvider, name = name
-            )
-            // The random restart solver orchestrates the starting points. We pass the user's
-            // specific point to the macro-solver, which feeds it to the SA solver on run #1.
-            if (startingPoint != null) {
-                restartSolver.startingPoint = problemDefinition.toInputMap(startingPoint)
-            }
-            return restartSolver
         }
     }
 

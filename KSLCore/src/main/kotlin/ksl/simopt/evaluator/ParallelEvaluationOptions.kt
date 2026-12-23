@@ -25,4 +25,16 @@ data class ParallelEvaluationOptions(
             "numWorkers must be > 0 when specified; was $numWorkers"
         }
     }
+
+    /**
+     *  True when these options can be used by a random restart factory running
+     *  [concurrentRestarts] restarts at a time. Parallel evaluation and concurrent restarts
+     *  exclude each other: the concurrency budget is spent at the restart level, and each
+     *  restart evaluates sequentially. So this is false only when [enabled] is true and
+     *  [concurrentRestarts] is greater than 1. The restart factories refuse exactly that case.
+     *
+     *  @param concurrentRestarts the number of restarts to run at the same time
+     */
+    fun canCombineWithConcurrentRestarts(concurrentRestarts: Int): Boolean =
+        !(enabled && concurrentRestarts > 1)
 }

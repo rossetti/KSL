@@ -954,39 +954,77 @@ interface DatabaseIfc : DatabaseIOIfc {
             )
         ) { "Database $label does not contain table $tableName for inserting data!" }
         data.schemaName = schemaName // needed to make the insert statement correctly
-        val sql = data.insertDataSQLStatement()
-        //e.g. insert into main.Persons (id, name, age) values (?, ?, ?)
         try {
             getConnection().use { con ->
                 con.autoCommit = false
-                val stmt = if (data.autoIncField) {
-                    con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)
-                } else {
-                    con.prepareStatement(sql)
-                }
-                val dataMap = data.extractNonAutoIncPropertyValuesByName()
-                val insertFields = data.extractUpdatableFieldNames()
-                for ((i, field) in insertFields.withIndex()) {
-                    stmt.setObject(i + 1, dataMap[field])
-                }
-                stmt.executeUpdate()
+                executeInsert(con, data)
                 con.commit()
-                // if necessary, this updates the in-memory data item with the assigned generated key
-                if (data.autoIncField) {
-                    val rs = stmt.generatedKeys
-                    if (rs.next()) {
-                        val autoId = rs.getInt(1)
-                        data.setAutoIncField(autoId)
-                    }
-                }
                 return 1
             }
         } catch (e: SQLException) {
             logger.warn { "There was an SQLException when trying insert DbData data into : $tableName" }
-            logger.warn { "INSERT STATEMENT: $sql" }
+            logger.warn { "INSERT STATEMENT: ${data.insertDataSQLStatement()}" }
             logger.warn { "SQLException: $e" }
             return 0
         }
+    }
+
+    /**
+     *  Inserts the data from the DbData instance into the supplied table [tableName] and schema [schemaName]
+     *  on the given [connection], as part of whatever transaction the caller holds on it. It neither commits
+     *  nor rolls back, and it does not close the connection: the caller decides, so several inserts can be
+     *  committed, or rolled back, together. When the table has an auto-increment field, the in-memory [data]
+     *  is updated with the key the database assigned.
+     *
+     *  The DbData instance must be designed for the table.
+     *
+     *  @param connection a connection to this database, held by the caller
+     *  @return the number of rows inserted, 1
+     *  @throws SQLException when the database refuses the insert; nothing is logged, so the caller can roll back
+     */
+    fun <T : DbTableData> insertDbDataIntoTable(
+        connection: Connection,
+        data: T,
+        tableName: String = data.tableName,
+        schemaName: String? = defaultSchemaName
+    ): Int {
+        require(data.tableName == tableName) { "The supplied data was not from table $tableName" }
+        // checked on the caller's connection: one holding a write lock blocks a read on any other
+        require(containsTable(connection, tableName, schemaName))
+            { "Database $label does not contain table $tableName for inserting data!" }
+        data.schemaName = schemaName // needed to make the insert statement correctly
+        return executeInsert(connection, data)
+    }
+
+    /**
+     *  The statement work of the single-row inserts, on [connection]: prepares the insert, sets the values, runs it,
+     *  and copies a generated key into [data]. The caller has checked the table and set the schema name, and owns the
+     *  transaction.
+     */
+    private fun <T : DbTableData> executeInsert(connection: Connection, data: T): Int {
+        val sql = data.insertDataSQLStatement()
+        //e.g. insert into main.Persons (id, name, age) values (?, ?, ?)
+        val stmt = if (data.autoIncField) {
+            connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)
+        } else {
+            connection.prepareStatement(sql)
+        }
+        stmt.use {
+            val dataMap = data.extractNonAutoIncPropertyValuesByName()
+            val insertFields = data.extractUpdatableFieldNames()
+            for ((i, field) in insertFields.withIndex()) {
+                stmt.setObject(i + 1, dataMap[field])
+            }
+            stmt.executeUpdate()
+            // if necessary, this updates the in-memory data item with the assigned generated key
+            if (data.autoIncField) {
+                val rs = stmt.generatedKeys
+                if (rs.next()) {
+                    data.setAutoIncField(rs.getInt(1))
+                }
+            }
+        }
+        return 1
     }
 
     /**
@@ -1009,32 +1047,71 @@ interface DatabaseIfc : DatabaseIOIfc {
         // data should come from the table
         val first = data.first()
         require(first.tableName == tableName) { "The supplied data was not from table $tableName" }
-        // use first to set up the prepared statement
-        // assumes the first is representative of the rest in the list
-        first.schemaName = schemaName // needed to make the insert statement correctly
-        val sql = first.insertDataSQLStatement()
         try {
             // use new connection because of batch processing and auto commit
             getConnection().use { con ->
                 con.autoCommit = false
-                val stmt = con.prepareStatement(sql)
-                for (d in data) {
-                    val dataMap = d.extractNonAutoIncPropertyValuesByName()
-                    val insertFields = d.extractUpdatableFieldNames()
-                    for ((i, field) in insertFields.withIndex()) {
-                        stmt.setObject(i + 1, dataMap[field])
-                    }
-                    stmt.addBatch()
-                }
-                val ni = stmt.executeBatch()
+                first.schemaName = schemaName // needed to make the insert statement correctly
+                val n = executeBatchInsert(con, data, tableName)
                 con.commit()
-                logger.trace { "Inserted ${ni.size} data objects out of ${data.size} to table $tableName" }
-                return ni.size
+                return n
             }
         } catch (e: SQLException) {
             logger.warn { "There was an SQLException when trying insert DbData data into : $tableName" }
             logger.warn { "SQLException: $e" }
             return 0
+        }
+    }
+
+    /**
+     *  Inserts the [data] from the list into the supplied table [tableName] and schema [schemaName] on the
+     *  given [connection], as one batch within whatever transaction the caller holds on it. It neither commits
+     *  nor rolls back, and it does not close the connection: the caller decides, so several inserts can be
+     *  committed, or rolled back, together. The DbData instances must be designed for the same table. They are
+     *  not updated to reflect any changes imposed by the database such as generated primary keys.
+     *
+     *  @param connection a connection to this database, held by the caller
+     *  @return the number of rows inserted
+     *  @throws SQLException when the database refuses the batch; nothing is logged, so the caller can roll back
+     */
+    fun <T : DbTableData> insertAllDbDataIntoTable(
+        connection: Connection,
+        data: List<T>,
+        tableName: String,
+        schemaName: String? = defaultSchemaName
+    ): Int {
+        if (data.isEmpty()) {
+            return 0
+        }
+        // checked on the caller's connection: one holding a write lock blocks a read on any other
+        require(containsTable(connection, tableName, schemaName))
+            { "Database $label does not contain table $tableName for inserting data!" }
+        // data should come from the table
+        val first = data.first()
+        require(first.tableName == tableName) { "The supplied data was not from table $tableName" }
+        first.schemaName = schemaName // needed to make the insert statement correctly
+        return executeBatchInsert(connection, data, tableName)
+    }
+
+    /**
+     *  The statement work of the batch inserts, on [connection]: prepares the insert from the first row, which is
+     *  assumed representative of the rest, adds every row to the batch and runs it. The caller has checked the table
+     *  and set the first row's schema name, and owns the transaction.
+     */
+    private fun <T : DbTableData> executeBatchInsert(connection: Connection, data: List<T>, tableName: String): Int {
+        val sql = data.first().insertDataSQLStatement()
+        connection.prepareStatement(sql).use { stmt ->
+            for (d in data) {
+                val dataMap = d.extractNonAutoIncPropertyValuesByName()
+                val insertFields = d.extractUpdatableFieldNames()
+                for ((i, field) in insertFields.withIndex()) {
+                    stmt.setObject(i + 1, dataMap[field])
+                }
+                stmt.addBatch()
+            }
+            val ni = stmt.executeBatch()
+            logger.trace { "Inserted ${ni.size} data objects out of ${data.size} to table $tableName" }
+            return ni.size
         }
     }
 

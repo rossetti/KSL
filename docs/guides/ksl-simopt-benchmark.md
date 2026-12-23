@@ -1,5 +1,9 @@
 # Guide: Benchmarking Simulation-Optimization Solvers (`ksl.simopt.benchmark`)
 
+> **Status: experimental.** `ksl.simopt.benchmark` and `ksl.simopt.benchmark.io` are released
+> as experimental. Their public API may change in future releases without notice. Pin your KSL
+> version if you build against them for production use.
+
 A guide for **researchers and students** who want to set up, run, and compare
 KSL's simulation-optimization solvers across sets of problems, with results
 captured to a database for statistically defensible analysis. It covers the
@@ -350,7 +354,11 @@ BenchmarkExperiment(
     verificationReplications = null,         // when set: re-simulate each winner at this many reps
     numWorkers = null,                       // default: min(cells, available processors)
     experimentStreamProvider = RNStreamProvider(),  // the experiment-level seed carrier
-    resultSink = null                        // when set: checkpoint per problem, and resume (§7.1)
+    resultSink = null,                       // when set: checkpoint per problem, and resume (§7.1)
+    cellSolverDecorator = null,              // per-cell hook, on the cell's worker thread
+    progressListener = null,                 // run, problem and cell events (§7.3)
+    retainResults = true,                    // false: the sink alone keeps the results (§7.4)
+    dispatcher = null                        // default: each problem a pool of its own (§7.5)
 ).run(): BenchmarkSummary
 ```
 
@@ -361,9 +369,12 @@ measurement of premature convergence — a swarm's diameter, a population's dive
 reference distribution's coefficient of variation — which otherwise has to be inferred
 from identical results across a ninefold budget increase.
 
-`run()` may be called once per instance (the experiment stream advances as
-starting points are drawn). The returned `BenchmarkSummary` is a complete
-in-memory record: per-problem results (each with cell-level
+`run()` may be called more than once on an instance, one call at a time: starting
+points are addressed absolutely, so a second call reproduces the first, and each
+call's summary covers only that call's pass. A call while another is running is
+refused; `isRunning` is the check. The returned `BenchmarkSummary` is an
+in-memory record of the pass (complete unless it was stopped, resumed, or run
+with `retainResults = false`, §7.2 to §7.4): per-problem results (each with cell-level
 `BenchmarkRunResult`s, the confirmation outcome, the winner, the verification
 estimates, and the gap basis), the captured solver configurations, timestamps,
 and — when enabled — the iteration traces keyed by cell label.
@@ -449,6 +460,152 @@ that cannot answer never causes a problem to be skipped. Silence has to mean "ru
 > `BenchmarkSummary`, but on a resume it holds the problems this pass ran and not the
 > skipped ones, which are in the sink. Read a resumed study back from the database rather
 > than from the value `run()` handed you.
+
+A problem is written to `BenchmarkResultsDb` in one transaction: its rows are committed
+together, or, when a write fails part way, none of them is. A resumed run therefore never
+finds a problem half written; it finds the problem absent and runs it again.
+
+### 7.2 Stopping a study and resuming it
+
+`stop()` ends a study early from any thread, a Stop button's for example. The cells of the
+problem running are stopped (each running cell ends after its current iteration, and cells
+not yet started do not start) and waited for; nothing of that problem is recorded, and no
+later problem runs. A stop during a problem's confirmation or verification lets that stage
+finish, and the problem is not recorded either. The sink's record is left unfinished, so running the same experiment
+again resumes from the interrupted problem, exactly as after a crash. `run()` returns the
+problems it recorded, with `wasStopped` true:
+
+```kotlin
+val experiment = BenchmarkExperiment(
+    name = "study",
+    problems = problems,
+    solverCases = solverCases,
+    macroReplications = 10,
+    replicationBudgetPerRun = 2000,
+    resultSink = db
+)
+// a Stop button's handler, called on another thread while run() works
+val onStopClicked = { experiment.stop("stopped by the user") }
+val summary = experiment.run()
+if (summary.wasStopped) {
+    println("stopped after ${summary.problemResults.size} problems; run it again to resume")
+}
+```
+
+A stop made before `run()` is kept, and that run returns at once having done nothing.
+`isStopRequested` is true from the stop until the run it stopped returns. A run that ends
+by throwing, an interrupt of the calling thread for example, also stops and waits for its
+running cells first, so no cell outlives the call.
+
+### 7.3 Following progress
+
+A `BenchmarkProgressListenerIfc` hears the run start and finish, each problem start and
+finish, and each cell start and finish. Every method does nothing by default. Run and
+problem events come on the thread that called `run()`; cell events come on the cells'
+worker threads, so a listener that handles them must be safe to call from several threads.
+A listener that throws is logged, and the study goes on.
+
+```kotlin
+val done = AtomicInteger(0)
+val progress = object : BenchmarkProgressListenerIfc {
+    override fun runStarted(experimentName: String, totalCells: Int, skippedProblems: Set<String>) {
+        println("$experimentName: $totalCells cells to run, skipping $skippedProblems")
+    }
+
+    override fun cellFinished(problemName: String, cellLabel: String, status: MemberStatus) {
+        println("${done.incrementAndGet()} cells done; $cellLabel $status")
+    }
+}
+val observed = BenchmarkExperiment(
+    name = "observed",
+    problems = problems,
+    solverCases = solverCases,
+    macroReplications = 10,
+    replicationBudgetPerRun = 2000,
+    progressListener = progress
+)
+```
+
+A cell running when a stop arrives finishes `COMPLETED`, since it ran; one not yet started
+finishes `STOPPED_BEFORE_START`, without a start event. `problemFinished` says whether the
+problem was recorded, and `runFinished` whether the run was stopped.
+
+### 7.4 A summary that need not hold the whole study
+
+With `retainResults = false`, the summary `run()` returns holds no problem results and no
+traces: each problem's results and traces are dropped once the sink has them, so a study
+whose traces would not fit in memory can still run. It requires a sink, which is then the
+only place the results are kept; `BenchmarkExperiment.canOmitResults(sink)` is the check.
+
+```kotlin
+check(BenchmarkExperiment.canOmitResults(db))
+val lean = BenchmarkExperiment(
+    name = "lean",
+    problems = problems,
+    solverCases = solverCases,
+    macroReplications = 10,
+    replicationBudgetPerRun = 2000,
+    captureIterationTraces = true,
+    resultSink = db,
+    retainResults = false
+)
+```
+
+### 7.5 Running on a shared dispatcher
+
+Each problem's cells run on a pool of their own (an I/O dispatcher limited to `numWorkers`)
+unless a `dispatcher` is given; a dispatcher given is limited to `numWorkers` cells at a time.
+`run()` blocks its calling thread while cells run, so do not call it on a thread of the
+dispatcher you give: studies waiting there would hold the threads their cells need. A server running several
+studies can give each one slices of one dispatcher, such as `SimulationDispatcher.default`:
+
+```kotlin
+val shared = BenchmarkExperiment(
+    name = "shared",
+    problems = problems,
+    solverCases = solverCases,
+    macroReplications = 10,
+    replicationBudgetPerRun = 2000,
+    numWorkers = 4,
+    dispatcher = SimulationDispatcher.default
+)
+```
+
+`ConcurrentSolverRunner` takes the same `dispatcher` parameter, and a `memberListener`
+that hears each member start and finish.
+
+### 7.6 Checking a configuration and a model before running
+
+`BenchmarkExperiment.configurationProblems(...)` takes the constructor's values and
+returns every refusal the constructor would make, each a message naming the value at
+fault, so an application can check a document's settings without constructing an
+experiment:
+
+```kotlin
+val refusals = BenchmarkExperiment.configurationProblems(
+    name = "study",
+    problems = problems,
+    solverCases = solverCases,
+    macroReplications = 10,
+    replicationBudgetPerRun = 0
+)
+refusals.forEach { println(it) }
+```
+
+A model that does not fit its problem (an input key or a response name it lacks) fails
+every cell of that problem, each with a message naming what is missing.
+`PooledMemberEvaluatorFactory.checkModel()` finds that out before the study starts: it
+builds one model, checks it, and returns the message, or null when the model fits. An
+experiment asks the problem case's `evaluatorFactoryProvider` for a factory for each
+problem, and the usual provider builds a new one each time, so a check made on a factory of
+your own does not warm the study; it only tells you, before the study starts, whether the
+model fits.
+
+```kotlin
+val factory = PooledMemberEvaluatorFactory(problem, BuildLKModel)
+val misfit = factory.checkModel()
+check(misfit == null) { misfit ?: "" }
+```
 
 ## 8. The results database
 

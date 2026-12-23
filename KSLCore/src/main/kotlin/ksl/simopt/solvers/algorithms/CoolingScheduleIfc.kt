@@ -224,9 +224,12 @@ class LogarithmicCoolingSchedule(
  * initial temperature into its schedule), so concurrently running solver instances must
  * not share one schedule object. Concurrent-restart construction uses this to give each
  * restart its own schedule; a custom schedule type yields null and concurrent execution
- * is rejected with an actionable message.
+ * is rejected with an actionable message. [canCopy] says in advance which case applies.
+ *
+ * @return a new schedule of the same type and settings, or null for a schedule type other
+ * than the exponential, linear and logarithmic schedules
  */
-internal fun CoolingScheduleIfc.freshCopy(): CoolingScheduleIfc? {
+fun CoolingScheduleIfc.freshCopy(): CoolingScheduleIfc? {
     return when (this) {
         is ExponentialCoolingSchedule -> ExponentialCoolingSchedule(initialTemperature, coolingRate)
         is LinearCoolingSchedule -> LinearCoolingSchedule(initialTemperature, stoppingTemperature, maxIterations)
@@ -234,3 +237,11 @@ internal fun CoolingScheduleIfc.freshCopy(): CoolingScheduleIfc? {
         else -> null
     }
 }
+
+/**
+ * True when [freshCopy] can copy this schedule, that is, when it is one of the library's
+ * exponential, linear or logarithmic schedules. The simulated annealing random restart factory
+ * needs a copyable schedule to run restarts concurrently, and refuses any other.
+ */
+fun CoolingScheduleIfc.canCopy(): Boolean =
+    this is ExponentialCoolingSchedule || this is LinearCoolingSchedule || this is LogarithmicCoolingSchedule

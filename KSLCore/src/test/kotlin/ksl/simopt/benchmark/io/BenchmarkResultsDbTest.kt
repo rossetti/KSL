@@ -279,6 +279,39 @@ class BenchmarkResultsDbTest {
     }
 
     @Test
+    @DisplayName("A problem whose write fails part way leaves none of its rows, so a resumed run redoes it")
+    fun aFailedProblemLeavesNoRows() {
+        val db = BenchmarkResultsDb("partial.db", tempDir).also { openDatabases += it }
+        // tblRunConstraint is written after the problem, its constraints and its runs, so a failure
+        // there would leave those rows behind if each table committed on its own
+        db.executeCommand("DROP TABLE tblRunConstraint")
+        db.executeCommand(
+            "CREATE TABLE tblRunConstraint (runId INTEGER, responseName TEXT, estimate REAL, " +
+                "violation REAL, ciUpperLimit REAL, feasibleAtCI INTEGER, extra INTEGER NOT NULL)"
+        )
+        assertThrows(IllegalStateException::class.java) { db.saveSummary(runConstrainedExperiment("partialExp")) }
+        assertTrue(db.problems().isEmpty()) { "problem rows survived: ${db.problems().map { it.problemName }}" }
+        assertTrue(db.runs().isEmpty()) { "${db.runs().size} run rows survived" }
+        assertTrue(db.completedProblems("partialExp").isEmpty())
+    }
+
+    @Test
+    @DisplayName("Inserts on a connection holding the write lock check the table on that connection, not another")
+    fun insertsInsideAnExclusiveTransaction() {
+        val db = BenchmarkResultsDb("locked.db", tempDir).also { openDatabases += it }
+        db.getConnection().use { con ->
+            // A large problem's transaction spills its pages and takes SQLite's exclusive lock; hold
+            // that lock directly. A table check made on any other connection then waits and fails.
+            con.createStatement().use { it.execute("BEGIN EXCLUSIVE") }
+            val rows = listOf(SolverCaseTableData(1, "a", "first"), SolverCaseTableData(1, "b", "second"))
+            assertEquals(2, db.insertAllDbDataIntoTable(con, rows, "tblSolverCase"))
+            assertEquals(1, db.insertDbDataIntoTable(con, SolverCaseTableData(1, "c", "third")))
+            con.createStatement().use { it.execute("COMMIT") }
+        }
+        assertEquals(3, db.solverCases().size)
+    }
+
+    @Test
     @DisplayName("A database with R1.7's NOT NULL columns is readable but refuses writes")
     fun anR17SchemaIsRefusedForWriting() {
         val db = BenchmarkResultsDb("legacy.db", tempDir).also { openDatabases += it }

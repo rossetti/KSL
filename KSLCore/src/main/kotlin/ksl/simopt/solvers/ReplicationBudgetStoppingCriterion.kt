@@ -13,9 +13,15 @@ package ksl.simopt.solvers
  *  solver's actual [Solver.numReplicationsRequested] after the run and normalize by it,
  *  rather than assuming the budget was consumed exactly.
  *
- *  The budget is a ceiling, not a floor: a solver whose own stopping rules (iteration
- *  limit, temperature schedule, no-improvement checks) would stop it earlier still stops
- *  earlier.
+ *  How each solver uses it: stochastic hill climbing, simulated annealing, cross-entropy,
+ *  R-SPLINE, the genetic algorithm, particle swarm and Bayesian optimization consult it in
+ *  place of their own convergence test when it is set, so their convergence tests no longer
+ *  stop them. ISC consults it in addition to its own phase logic and only between phases,
+ *  so ISC can overshoot the budget by up to a whole phase. COMPASS and the niching genetic
+ *  algorithm, run on their own, do not consult it.
+ *
+ *  The budget is a ceiling, not a floor, with respect to the iteration limit: a solver whose
+ *  maximum number of iterations is reached first still stops there.
  *
  *  Instances are stateless — all accounting lives in the solver — so one instance may be
  *  shared across solvers, including concurrently executing ones.

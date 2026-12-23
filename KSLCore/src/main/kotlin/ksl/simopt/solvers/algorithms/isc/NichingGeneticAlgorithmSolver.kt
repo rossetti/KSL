@@ -1,5 +1,6 @@
 package ksl.simopt.solvers.algorithms.isc
 
+import ksl.simopt.solvers.SolverAlgorithm
 import ksl.simopt.evaluator.EvaluatorIfc
 import ksl.simopt.evaluator.Solution
 import ksl.simopt.problem.InputMap
@@ -77,6 +78,10 @@ class NichingGeneticAlgorithmSolver @JvmOverloads constructor(
     problemDefinition, evaluator, maxIterations,
     replicationsPerEvaluation, streamNum, streamProvider, name
 ) {
+
+    /** [SolverAlgorithm.NICHING_GENETIC_ALGORITHM] */
+    override val algorithm: SolverAlgorithm?
+        get() = SolverAlgorithm.NICHING_GENETIC_ALGORITHM
 
     /**
      *  Constructs a Niching GA solver using a fixed number of replications per evaluation.
