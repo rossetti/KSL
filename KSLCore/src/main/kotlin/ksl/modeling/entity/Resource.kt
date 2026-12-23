@@ -84,9 +84,32 @@ open class Resource @JvmOverloads constructor(
      */
     internal val myResourcePools = mutableSetOf<ResourcePool>()
 
+    /**
+     *  The depot whose pool the resource is in now, or null. A depot's member is used only through its depot: a
+     *  direct seize or preempt of it is refused, and `depot == null` is the check.
+     */
+    var depot: AbstractResourceDepot? = null
+        internal set
+
+    /**
+     *  True when the resource holds nothing a pool's move could strand: no allocation, no units promised to a
+     *  reservation, no loans and no waiting preemption claimants. Only a settled resource is transferred between
+     *  pools.
+     */
+    val isSettled: Boolean
+        get() = entityAllocations.isEmpty() && myPromisedUnits == 0 && myLoans.isEmpty() && myWaitingPreemptors.isEmpty()
+
+    /** What keeps the resource from being settled, in words; empty when it is settled. */
+    internal fun unsettledReason(): String = listOfNotNull(
+        if (entityAllocations.isNotEmpty()) "it is allocated" else null,
+        if (myPromisedUnits > 0) "$myPromisedUnits of its units are promised to a reservation" else null,
+        if (myLoans.isNotEmpty()) "it has units on loan" else null,
+        if (myWaitingPreemptors.isNotEmpty()) "preemptors are waiting for it" else null
+    ).joinToString("; ")
+
     /** A resource removed from the model leaves every pool it belongs to. */
     override fun removedFromModel() {
-        for (pool in myResourcePools.toList()) pool.leave(this)
+        for (pool in myResourcePools.toList()) pool.forget(this)
     }
 
     /**

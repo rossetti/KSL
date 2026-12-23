@@ -217,8 +217,30 @@ class ReplayModel(
     private val markerPulses: List<AnimationEvent.MarkerPulsed> = emptyList(),
     /** Guide paths, guided transporters, closures, fleet assignments and carried loads; empty for a trace
      *  with no vehicles. */
-    val vehicles: VehicleReplay = VehicleReplay.EMPTY
+    val vehicles: VehicleReplay = VehicleReplay.EMPTY,
+    /** Each pool's members over time, from `PoolMembershipChanged`; cleared at each replication's start. */
+    private val poolMembers: Map<String, StepTimeline<List<String>>> = emptyMap(),
+    /** Each depot's definition over time, from `DepotDefined`. */
+    private val depotDefinitions: Map<String, StepTimeline<AnimationEvent.DepotDefined>> = emptyMap()
 ) {
+    /** The names of the pools the trace gives members for. */
+    val poolNames: Set<String>
+        get() = poolMembers.keys
+
+    /** The members of pool [name] at [t], in the order they joined; empty when unknown. */
+    fun poolMembersAt(name: String, t: Double): List<String> = poolMembers[name]?.valueAt(t) ?: emptyList()
+
+    /** The pools resource [resourceName] is a member of at [t]. */
+    fun poolsOfAt(resourceName: String, t: Double): List<String> =
+        poolMembers.filter { (_, members) -> resourceName in (members.valueAt(t) ?: emptyList()) }.keys.toList()
+
+    /** The definition of depot [name] in force at [t], or null when the trace defines none by then. */
+    fun depotAt(name: String, t: Double): AnimationEvent.DepotDefined? = depotDefinitions[name]?.valueAt(t)
+
+    /** The names of the depots the trace defines. */
+    val depotNames: Set<String>
+        get() = depotDefinitions.keys
+
     /**
      * Spaces to draw as the backdrop, matched by name between the layout and the trace (`SpaceDefined`,
      * `NetworkDefined`). Where the trace describes a space, its geometry is the model's and wins: a grid's
@@ -671,6 +693,9 @@ class ReplayModel(
                 anchorResolver.resolve(name) ?: anchorResolver.station(name)
             }
 
+            val poolMembers = LinkedHashMap<String, StepTimeline<List<String>>>()
+            val runningPoolMembers = LinkedHashMap<String, MutableList<String>>()
+            val depotDefinitions = LinkedHashMap<String, StepTimeline<AnimationEvent.DepotDefined>>()
             for (event in source.events) {
                 if (event.simTime < tMin) tMin = event.simTime
                 if (event.simTime > tMax) tMax = event.simTime
@@ -954,7 +979,28 @@ class ReplayModel(
                         entityProcess.getOrPut(event.entityId) { StepTimeline() }.add(event.simTime, event.processName)
                     is AnimationEvent.ProcessCompleted ->
                         entityProcess.getOrPut(event.entityId) { StepTimeline() }.add(event.simTime, "")
+                    is AnimationEvent.PoolMembershipChanged -> {
+                        event.fromPool?.let { from ->
+                            val members = runningPoolMembers.getOrPut(from) { ArrayList() }
+                            members.remove(event.resourceName)
+                            poolMembers.getOrPut(from) { StepTimeline() }.add(event.simTime, members.toList())
+                        }
+                        event.toPool?.let { to ->
+                            val members = runningPoolMembers.getOrPut(to) { ArrayList() }
+                            if (event.resourceName !in members) members.add(event.resourceName)
+                            poolMembers.getOrPut(to) { StepTimeline() }.add(event.simTime, members.toList())
+                        }
+                    }
+                    is AnimationEvent.DepotDefined ->
+                        depotDefinitions.getOrPut(event.name) { StepTimeline() }.add(event.simTime, event)
                     else -> {
+                        // Each replication starts from its declared members, which its own events restate.
+                        if (event is AnimationEvent.ReplicationStarted) {
+                            for ((pool, members) in runningPoolMembers) {
+                                members.clear()
+                                poolMembers.getOrPut(pool) { StepTimeline() }.add(event.simTime, emptyList())
+                            }
+                        }
                         // Vehicle events are replayed by their own builder. Anything else still counts toward
                         // the time range above.
                         vehicleBuilder.accept(event)
@@ -973,7 +1019,8 @@ class ReplayModel(
                 storageMembers, entityStorage,
                 conveyorBlocked, conveyorGeom, conveyorMaxCell, conveyorOccupied, moverStates, torus, source.assetBase,
                 flowFieldOverlays = flowFieldOverlays, plannedPaths = plannedPaths, agentVectors = agentVectors,
-                markerPulses = markerPulses, vehicles = vehicleBuilder.build()
+                markerPulses = markerPulses, vehicles = vehicleBuilder.build(),
+                poolMembers = poolMembers, depotDefinitions = depotDefinitions
             )
         }
     }

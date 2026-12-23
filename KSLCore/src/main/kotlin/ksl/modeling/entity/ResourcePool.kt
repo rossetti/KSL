@@ -18,6 +18,8 @@
 
 package ksl.modeling.entity
 
+import ksl.modeling.guidedpath.GuidedTransporter
+import ksl.modeling.spatial.MovableResource
 import ksl.simulation.Model
 import ksl.simulation.ModelElement
 
@@ -65,17 +67,85 @@ open class ResourcePool @JvmOverloads constructor(
         name: String? = null
     ) : this(parent, Resource.createResources(parent, numResources, 1), name)
 
-    /**
-     *  Adds a resource to the pool. The model must not be running when adding a resource.
-     *  @param resource the resource to add
-     */
-    override fun addResource(resource: Resource) {
-        super.addResource(resource)
+    override fun memberJoined(resource: Resource) {
         resource.myResourcePools.add(this)
     }
 
     override fun memberLeft(resource: Resource) {
         resource.myResourcePools.remove(this)
+    }
+
+    /**
+     *  Why [resources] cannot join this pool now, or null when they can. Ordinary pools accept any settled resource;
+     *  a depot's pool adds its space rules. [from] is the pool they leave; [byRelease] is true for a release into
+     *  this pool, when the resources are still allocated to the releasing entity; with [ignoreSpace] a depot's free
+     *  space is not asked for, as `returnTo` waits for it.
+     */
+    internal open fun joinProblem(
+        resources: Collection<Resource>,
+        from: ResourcePool?,
+        byRelease: Boolean,
+        ignoreSpace: Boolean = false
+    ): String? = null
+
+    /** Why [resource] cannot leave this pool by a transfer now, or null when it can. */
+    internal open fun transferOutProblem(resource: Resource): String? = null
+
+    /** Called after [resource] has joined this pool by a transfer or a release into, before any offer. */
+    internal open fun joinedDuringRun(resource: Resource) {}
+
+    /** Called after [resource] has left this pool by a transfer or a release into, before any offer. */
+    internal open fun leftDuringRun(resource: Resource) {}
+
+    /**
+     *  Why [resource] cannot move from this pool to [to] by [transfer] now, naming the first rule that fails; null
+     *  when it can. [canTransfer] is the check.
+     */
+    fun transferProblem(resource: Resource, to: ResourcePool): String? = when {
+        model.isNotRunning -> "the model is not running; between runs, set members with addResource and removeResource."
+        to === this -> "it would move to the pool it is in."
+        !isMember(resource) -> "it is not a member of pool $name."
+        to.isMember(resource) -> "it is already a member of pool ${to.name}."
+        resource is MovableResource || resource is GuidedTransporter ->
+            "it is a ${resource::class.simpleName}, which moves only between pools of its own kind."
+        !resource.isSettled -> "it is not settled: ${resource.unsettledReason()}; a busy resource moves by a release into."
+        else -> transferOutProblem(resource) ?: to.joinProblem(listOf(resource), this, byRelease = false)
+    }
+
+    /**
+     *  True when [resource] may move from this pool to [to] now by [transfer]: the model is running; [to] is another
+     *  pool; the resource is a member of this pool and not of [to]; it is not a movable resource or guided
+     *  transporter; it is settled (no allocation, no units promised to a reservation, no loans, no waiting
+     *  preemption claimants); and, for a depot's pool, its space rules hold. [transferProblem] names the rule that
+     *  fails.
+     */
+    fun canTransfer(resource: Resource, to: ResourcePool): Boolean = transferProblem(resource, to) == null
+
+    /**
+     *  Moves [resource] from this pool to [to] during a run, and offers its available units to the requests waiting
+     *  for [to]. An idle resource is offered at once; a failed or inactive one joins [to] as it is and is offered
+     *  there when it is repaired or its capacity returns; a pending capacity change goes with it. A resource in
+     *  several pools leaves only this one. Callable from an event or a process.
+     *
+     *  Selection rules see the new membership at their next call, since they are given the pool's current members;
+     *  a rule that keeps its own list of members is not covered. Each replication starts from the declared members,
+     *  so membership read after a run is the declared one; read the state at the end of a replication in
+     *  `replicationEnded`.
+     *
+     *  @throws IllegalArgumentException when [canTransfer] is false, naming the rule that failed
+     */
+    fun transfer(resource: Resource, to: ResourcePool) {
+        val problem = transferProblem(resource, to)
+        require(problem == null) { "Resource ${resource.name} cannot be transferred from pool $name to pool ${to.name}: $problem" }
+        // the whole move first, so that what the depots tell their listeners sees it done
+        leave(resource)
+        to.join(resource)
+        DepotNotices.during {
+            leftDuringRun(resource)
+            to.joinedDuringRun(resource)
+        }
+        emitMembershipChange(resource, name, to.name)
+        resource.reoffer(ResumeSource.REQUEST_Q_RESOURCE_POOL_RELEASE, "transfer_from=${name}_to=${to.name}")
     }
 
     /**
@@ -95,10 +165,10 @@ open class ResourcePool @JvmOverloads constructor(
 
     /**
      *  True when [resource] may be removed from this pool now: the model is not running, the resource is a member,
-     *  and it is not the last member.
+     *  and it is not the last member (a depot's pool may lose its last member).
      */
     fun canRemoveResource(resource: Resource): Boolean =
-        model.isNotRunning && isMember(resource) && myResources.size > 1
+        model.isNotRunning && isMember(resource) && (mayBeEmpty || myResources.size > 1)
 
     /**
      *  Removes [resource] from this pool, between runs. The resource stays in the model. A resource removed from
@@ -113,7 +183,7 @@ open class ResourcePool @JvmOverloads constructor(
                 else -> "it is the last member."
             }
         }
-        leave(resource)
+        forget(resource)
     }
 
     override var initialDefaultResourceSelectionRule: ResourceSelectionRuleIfc = ResourceSelectionRule()
@@ -148,7 +218,7 @@ open class ResourcePool @JvmOverloads constructor(
         }
 
     override fun initialize() {
-        require(myResources.isNotEmpty()) { "There were no resources in resource pool ${this.name} during initialization" }
+        require(mayBeEmpty || myResources.isNotEmpty()) { "There were no resources in resource pool ${this.name} during initialization" }
         // the replication starts from the initial rules: a restoration, not a change made during it
         myRestoringRules = true
         defaultResourceSelectionRule = initialDefaultResourceSelectionRule

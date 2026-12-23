@@ -33,17 +33,17 @@ open class MovableResourcePool(
     movableResources: List<MovableResource>,
     defaultVelocity: RVariableIfc,
     name: String? = null
-) : AbstractResourcePool<MovableResource>(parent, name), VelocityIfc {
+) : AbstractResourcePool<MovableResource>(parent, name), VelocityIfc, MovableResourcePoolCIfc {
 
     protected val myResourcesByName = mutableMapOf<String, MovableResource>()
 
-    val resourcesByName: Map<String, MovableResource>
+    override val resourcesByName: Map<String, MovableResource>
         get() = myResourcesByName
 
     //TODO RandomVariable does not implement RVariableIfc
     protected val myVelocity: RandomVariable = RandomVariable(this, defaultVelocity, name = "${this.name}:VelocityRV")
 
-    val velocityRV: RandomVariableCIfc
+    override val velocityRV: RandomVariableCIfc
         get() = myVelocity
     override val velocity: GetValueIfc
         get() = myVelocity
@@ -60,8 +60,11 @@ open class MovableResourcePool(
      */
     final override fun addResource(resource: MovableResource) {
         super.addResource(resource)
-        myResourcesByName[resource.name] = resource
         resource.velocityRV.initialRandomSource = myVelocity.initialRandomSource
+    }
+
+    override fun memberJoined(resource: MovableResource) {
+        myResourcesByName[resource.name] = resource
         resource.myMovableResourcePools.add(this)
     }
 
@@ -70,7 +73,90 @@ open class MovableResourcePool(
         resource.myMovableResourcePools.remove(this)
     }
 
-    var initialDefaultMovableResourceSelectionRule: MovableResourceSelectionRuleIfc = MovableResourceSelectionRule()
+    /**
+     *  Why [resources] cannot join this pool now, or null when they can. Ordinary movable pools accept any settled
+     *  resource; a located depot's pool adds its location and space rules. [from] is the pool they leave;
+     *  [byRelease] is true for a release into this pool; with [ignoreSpace] a depot's free space is not asked for.
+     */
+    internal open fun joinProblem(
+        resources: Collection<MovableResource>,
+        from: MovableResourcePool?,
+        byRelease: Boolean,
+        ignoreSpace: Boolean = false
+    ): String? = null
+
+    /** Why [resource] cannot leave this pool by a transfer now, or null when it can. */
+    internal open fun transferOutProblem(resource: MovableResource): String? = null
+
+    /** Called after [resource] has joined this pool by a transfer or a release into, before any offer. */
+    internal open fun joinedDuringRun(resource: MovableResource) {}
+
+    /** Called after [resource] has left this pool by a transfer or a release into, before any offer. */
+    internal open fun leftDuringRun(resource: MovableResource) {}
+
+    /**
+     *  Why [resource] cannot move now, apart from its allocations and membership: it is moving, halted or returning
+     *  home, or a request for the resource itself (not through a pool) waits for it.
+     */
+    internal fun movementProblem(resource: MovableResource): String? = when {
+        resource.isMoving -> "it is moving."
+        resource.isHalted -> "it is halted short of its destination."
+        resource.isReturningHome -> "it is returning to its home base."
+        resource.registeredQueues.any { q -> q.any { it.resource === resource } } ->
+            "a request for the resource itself waits for it."
+        else -> null
+    }
+
+    /**
+     *  Why [resource] cannot move from this pool to [to] by [transfer] now, naming the first rule that fails; null
+     *  when it can. [canTransfer] is the check.
+     */
+    fun transferProblem(resource: MovableResource, to: MovableResourcePool): String? = when {
+        model.isNotRunning -> "the model is not running; between runs, set members with addResource."
+        to === this -> "it would move to the pool it is in."
+        !isMember(resource) -> "it is not a member of pool $name."
+        to.isMember(resource) -> "it is already a member of pool ${to.name}."
+        !resource.isSettled -> "it is not settled: ${resource.unsettledReason()}; a busy resource moves by a release into."
+        else -> movementProblem(resource) ?: transferOutProblem(resource) ?: to.joinProblem(listOf(resource), this, byRelease = false)
+    }
+
+    /**
+     *  True when [resource] may move from this pool to [to] now by [transfer]: the model is running; [to] is another
+     *  pool; the resource is a member of this pool and not of [to]; it is settled; it is not moving, halted or
+     *  returning home, and no request for the resource itself waits for it; and, into or out of a located depot, its
+     *  location and space rules hold. [transferProblem] names the rule that fails.
+     */
+    fun canTransfer(resource: MovableResource, to: MovableResourcePool): Boolean = transferProblem(resource, to) == null
+
+    /**
+     *  Moves [resource] from this pool to [to] during a run, and offers it to the requests waiting for [to]. Its
+     *  velocity follows [to] for the rest of the replication: its next move draws from [to]'s velocity, and the next
+     *  replication from the pool it was declared in. Its location and home base are unchanged; moving it to where
+     *  [to] works is the model's. Callable from an event or a process. Each replication starts from the declared
+     *  members.
+     *
+     *  @throws IllegalArgumentException when [canTransfer] is false, naming the rule that failed
+     */
+    fun transfer(resource: MovableResource, to: MovableResourcePool) {
+        val problem = transferProblem(resource, to)
+        require(problem == null) { "Movable resource ${resource.name} cannot be transferred from pool $name to pool ${to.name}: $problem" }
+        // the whole move first, so that what the depots tell their listeners sees it done
+        leave(resource)
+        to.join(resource)
+        resource.adoptVelocitySource(to.currentVelocitySource)
+        DepotNotices.during {
+            leftDuringRun(resource)
+            to.joinedDuringRun(resource)
+        }
+        emitMembershipChange(resource, name, to.name)
+        resource.reoffer(ResumeSource.REQUEST_Q_RESOURCE_POOL_RELEASE, "transfer_from=${name}_to=${to.name}")
+    }
+
+    /** The current velocity source, which a resource that joins during a run adopts. */
+    internal val currentVelocitySource: RVariableIfc
+        get() = myVelocity.randomSource
+
+    override var initialDefaultMovableResourceSelectionRule: MovableResourceSelectionRuleIfc = MovableResourceSelectionRule()
         set(value) {
             require(model.isNotRunning) { "Changing the initial resource selection rule during a replication will cause replications to not have the same starting conditions" }
             field = value
@@ -88,7 +174,7 @@ open class MovableResourcePool(
             }
         }
 
-    var initialDefaultMovableResourceAllocationRule: MovableResourceAllocationRuleIfc =
+    override var initialDefaultMovableResourceAllocationRule: MovableResourceAllocationRuleIfc =
         ClosestMovableResourceAllocationRule()
         set(value) {
             require(model.isNotRunning) { "Changing the initial resource allocation rule during a replication will cause replications to not have the same starting conditions" }
@@ -105,7 +191,7 @@ open class MovableResourcePool(
         }
 
     override fun initialize() {
-        require(myResources.isNotEmpty()) { "There were no resources in resource pool ${this.name} during initialization" }
+        require(mayBeEmpty || myResources.isNotEmpty()) { "There were no resources in resource pool ${this.name} during initialization" }
         // the replication starts from the initial rules: a restoration, not a change made during it
         myRestoringRules = true
         defaultMovableResourceAllocationRule = initialDefaultMovableResourceAllocationRule

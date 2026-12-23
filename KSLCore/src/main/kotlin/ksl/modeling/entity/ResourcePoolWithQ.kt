@@ -53,9 +53,8 @@ class ResourcePoolWithQ @JvmOverloads constructor(
         amountNeeded, seizePriority, myWaitingQ, resourceSelectionRule, resourceAllocationRule, recordRenegedWait
     )
     init {
-        for (resource in myResources) {
-            resource.registerCapacityChangeQueue(myWaitingQ)
-        }
+        // recorded, so that a resource joining the pool during a run is registered on it too
+        registerQueueOnMembers(myWaitingQ)
     }
 
     val waitingQ: QueueCIfc<ProcessModel.Entity.Request>

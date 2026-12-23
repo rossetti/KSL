@@ -2462,6 +2462,248 @@ interface KSLProcessBuilder {
     fun release(pooledAllocation: ResourcePoolAllocation, releasePriority: Int = RELEASE_PRIORITY)
 
     /**
+     *  Releases [pooledAllocation] and moves every member it covered into [into], in one step: the members leave the
+     *  allocation's pool, are released, join [into], and are then offered to the requests waiting for [into]. The
+     *  old pool's waiting requests are offered nothing, since the members are no longer its own. A member whose
+     *  failure falls due at the release joins [into] failed. Releasing into the allocation's own pool is an ordinary
+     *  release. A model that wants only some members to move moves the others back with `ResourcePool.transfer`.
+     *
+     *  @param pooledAllocation the allocation to release
+     *  @param into the pool the members join
+     *  @param releasePriority the priority of the resumptions the offer makes, as for any release
+     *  @throws IllegalArgumentException when `pooledAllocation.canReleaseInto(into)` is false, naming the rule
+     */
+    fun release(pooledAllocation: ResourcePoolAllocation, into: ResourcePool, releasePriority: Int = RELEASE_PRIORITY)
+
+    /**
+     *  Releases [allocation], made by a movable resource pool, and moves its resource into the movable pool [into],
+     *  in one step: the resource leaves the allocation's pool, is released, joins [into], takes [into]'s velocity
+     *  for the rest of the replication, and is then offered to the requests waiting for [into]. Releasing into the
+     *  allocation's own pool is an ordinary release.
+     *
+     *  @param allocation the allocation to release
+     *  @param into the movable pool the resource joins
+     *  @param releasePriority the priority of the resumptions the offer makes, as for any release
+     *  @throws IllegalArgumentException when `allocation.canReleaseInto(into)` is false, naming the rule
+     */
+    fun release(allocation: Allocation, into: MovableResourcePool, releasePriority: Int = RELEASE_PRIORITY)
+
+    /**
+     *  Takes a resource from [depot]: seizes one unit of a resource at the depot, waiting in the depot's take queue
+     *  until one can be taken, as a seize waits. The resource is taken whole: it is offered to no other take until
+     *  it is returned. Give it back with `returnTo`, at this depot or another.
+     *
+     *  @param depot the depot to take from
+     *  @param seizePriority the priority of the yield before the request is placed, as for `seize`
+     *  @param takeRule which resource at the depot to take; null for the depot's `defaultTakeRule`
+     *  @param suspensionName the name of the suspension point
+     *  @return the allocation of the resource
+     */
+    suspend fun take(
+        depot: ResourceDepot,
+        seizePriority: Int = SEIZE_PRIORITY,
+        takeRule: ResourceSelectionRuleIfc? = null,
+        suspensionName: String? = null
+    ): ResourcePoolAllocation = seize(
+        depot.myPool, 1, seizePriority, depot.myTakeQueue, takeRule ?: depot.defaultTakeRule,
+        depot.myPool.defaultResourceAllocationRule, suspensionName
+    )
+
+    /**
+     *  Takes a resource from [depot], waiting at most [timeout] time units, as `take`.
+     *
+     *  @param depot the depot to take from
+     *  @param timeout the longest time to wait; zero or more, or Double.POSITIVE_INFINITY for no limit
+     *  @param seizePriority the priority of the yield before the request is placed
+     *  @param takeRule which resource at the depot to take; null for the depot's `defaultTakeRule`
+     *  @param timeoutPriority the priority of the timer's event
+     *  @param recordRenegedWait whether a request that leaves without service records its wait in the take queue
+     *  @param suspensionName the name of the suspension point
+     *  @return the allocation, or that the time ran out first
+     */
+    suspend fun takeOrTimeout(
+        depot: ResourceDepot,
+        timeout: Double,
+        seizePriority: Int = SEIZE_PRIORITY,
+        takeRule: ResourceSelectionRuleIfc? = null,
+        timeoutPriority: Int = TIMEOUT_PRIORITY,
+        recordRenegedWait: Boolean = true,
+        suspensionName: String? = null
+    ): WaitResult<ResourcePoolAllocation> {
+        val trigger = depot.takeTrigger(seizePriority, takeRule, recordRenegedWait)
+        val result = waitForFirst(trigger, timeout = timeout, timeoutPriority = timeoutPriority, suspensionName = suspensionName)
+        return if (result.timedOut) WaitResult.TimedOut(result.timeWaited)
+        else WaitResult.Satisfied(result.valueOf(trigger), result.timeWaited)
+    }
+
+    /**
+     *  Returns the resource of [allocation] into [depot], waiting for a space. With a space free and no returning
+     *  entity waiting, the resource is returned at once; otherwise the entity waits in the depot's return queue,
+     *  first come, first served, and a space is reserved for it when one frees. A resource taken from this depot is
+     *  released as an ordinary release; one taken elsewhere is released into the depot's pool.
+     *
+     *  @param allocation the allocation of the resource; `depot.canReturnTo(allocation)` is the check
+     *  @param depot the depot to return it into
+     *  @param returnPriority the priority at which the entity resumes when a space is reserved for it
+     *  @param releasePriority the priority of the release, as for any release
+     *  @param suspensionName the name of the suspension point
+     *  @throws IllegalArgumentException when `depot.canReturnTo(allocation)` is false
+     *  @throws IllegalStateException when the entity is in a queue, since it waits in the depot's return queue;
+     *  `entity.isQueued` is the check
+     */
+    suspend fun returnTo(
+        allocation: ResourcePoolAllocation,
+        depot: ResourceDepot,
+        returnPriority: Int = SEIZE_PRIORITY,
+        releasePriority: Int = RELEASE_PRIORITY,
+        suspensionName: String? = null
+    ) {
+        val trigger = depot.returnTrigger(allocation, returnPriority, releasePriority, recordRenegedWait = true)
+        waitForFirst(trigger, suspensionName = suspensionName)
+    }
+
+    /**
+     *  Returns the resource of [allocation] into [depot], waiting at most [timeout] time units for a space, as
+     *  `returnTo`. On a timeout the entity still holds the allocation.
+     *
+     *  @param allocation the allocation of the resource; `depot.canReturnTo(allocation)` is the check
+     *  @param depot the depot to return it into
+     *  @param timeout the longest time to wait; zero or more, or Double.POSITIVE_INFINITY for no limit
+     *  @param returnPriority the priority at which the entity resumes when a space is reserved for it
+     *  @param releasePriority the priority of the release
+     *  @param timeoutPriority the priority of the timer's event
+     *  @param recordRenegedWait whether a return that leaves without a space records its wait in the return queue
+     *  @param suspensionName the name of the suspension point
+     *  @return satisfied when the resource was returned, or that the time ran out first
+     *  @throws IllegalArgumentException when `depot.canReturnTo(allocation)` is false
+     *  @throws IllegalStateException when the entity is in a queue, since it waits in the depot's return queue;
+     *  `entity.isQueued` is the check
+     */
+    suspend fun returnToOrTimeout(
+        allocation: ResourcePoolAllocation,
+        depot: ResourceDepot,
+        timeout: Double,
+        returnPriority: Int = SEIZE_PRIORITY,
+        releasePriority: Int = RELEASE_PRIORITY,
+        timeoutPriority: Int = TIMEOUT_PRIORITY,
+        recordRenegedWait: Boolean = true,
+        suspensionName: String? = null
+    ): WaitResult<Unit> {
+        val trigger = depot.returnTrigger(allocation, returnPriority, releasePriority, recordRenegedWait)
+        val result = waitForFirst(trigger, timeout = timeout, timeoutPriority = timeoutPriority, suspensionName = suspensionName)
+        return if (result.timedOut) WaitResult.TimedOut(result.timeWaited) else WaitResult.Satisfied(Unit, result.timeWaited)
+    }
+
+    /**
+     *  Takes a movable resource from the located [depot], waiting in the depot's take queue until one can be taken.
+     *  The resource stays at the depot's location; move it with the movement verbs.
+     *
+     *  @param depot the depot to take from
+     *  @param requestLocation where the request is made from, which the take rule may use; the entity's location
+     *  by default
+     *  @param seizePriority the priority of the yield before the request is placed, as for `seize`
+     *  @param takeRule which resource at the depot to take; null for the depot's `defaultTakeRule`
+     *  @param suspensionName the name of the suspension point
+     *  @return the allocation of the resource
+     */
+    suspend fun take(
+        depot: MovableResourceDepot,
+        requestLocation: LocationIfc = entity.currentLocation,
+        seizePriority: Int = SEIZE_PRIORITY,
+        takeRule: MovableResourceAllocationRuleIfc? = null,
+        suspensionName: String? = null
+    ): Allocation = seize(
+        depot.myPool, depot.myTakeQueue, requestLocation, seizePriority,
+        depot.myPool.defaultMovableResourceSelectionRule, takeRule ?: depot.defaultTakeRule, suspensionName
+    )
+
+    /**
+     *  Takes a movable resource from the located [depot], waiting at most [timeout] time units, as `take`.
+     *
+     *  @param depot the depot to take from
+     *  @param timeout the longest time to wait; zero or more, or Double.POSITIVE_INFINITY for no limit
+     *  @param requestLocation where the request is made from; null for the entity's location when the wait starts
+     *  @param seizePriority the priority of the yield before the request is placed
+     *  @param takeRule which resource at the depot to take; null for the depot's `defaultTakeRule`
+     *  @param timeoutPriority the priority of the timer's event
+     *  @param recordRenegedWait whether a request that leaves without service records its wait in the take queue
+     *  @param suspensionName the name of the suspension point
+     *  @return the allocation, or that the time ran out first
+     */
+    suspend fun takeOrTimeout(
+        depot: MovableResourceDepot,
+        timeout: Double,
+        requestLocation: LocationIfc? = null,
+        seizePriority: Int = SEIZE_PRIORITY,
+        takeRule: MovableResourceAllocationRuleIfc? = null,
+        timeoutPriority: Int = TIMEOUT_PRIORITY,
+        recordRenegedWait: Boolean = true,
+        suspensionName: String? = null
+    ): WaitResult<Allocation> {
+        val trigger = depot.takeTrigger(requestLocation, seizePriority, takeRule, recordRenegedWait)
+        val result = waitForFirst(trigger, timeout = timeout, timeoutPriority = timeoutPriority, suspensionName = suspensionName)
+        return if (result.timedOut) WaitResult.TimedOut(result.timeWaited)
+        else WaitResult.Satisfied(result.valueOf(trigger), result.timeWaited)
+    }
+
+    /**
+     *  Returns the movable resource of [allocation] into the located [depot], waiting for a space, as `returnTo` for
+     *  an ordinary depot. The resource must already be at the depot's location; it waits there, held by the entity.
+     *  A resource taken from another pool takes the depot's velocity.
+     *
+     *  @param allocation the allocation of the resource; `depot.canReturnTo(allocation)` is the check
+     *  @param depot the depot to return it into
+     *  @param returnPriority the priority at which the entity resumes when a space is reserved for it
+     *  @param releasePriority the priority of the release, as for any release
+     *  @param suspensionName the name of the suspension point
+     *  @throws IllegalArgumentException when `depot.canReturnTo(allocation)` is false
+     *  @throws IllegalStateException when the entity is in a queue, since it waits in the depot's return queue;
+     *  `entity.isQueued` is the check
+     */
+    suspend fun returnTo(
+        allocation: Allocation,
+        depot: MovableResourceDepot,
+        returnPriority: Int = SEIZE_PRIORITY,
+        releasePriority: Int = RELEASE_PRIORITY,
+        suspensionName: String? = null
+    ) {
+        val trigger = depot.returnTrigger(allocation, returnPriority, releasePriority, recordRenegedWait = true)
+        waitForFirst(trigger, suspensionName = suspensionName)
+    }
+
+    /**
+     *  Returns the movable resource of [allocation] into the located [depot], waiting at most [timeout] time units
+     *  for a space, as `returnTo`. On a timeout the entity still holds the allocation.
+     *
+     *  @param allocation the allocation of the resource; `depot.canReturnTo(allocation)` is the check
+     *  @param depot the depot to return it into
+     *  @param timeout the longest time to wait; zero or more, or Double.POSITIVE_INFINITY for no limit
+     *  @param returnPriority the priority at which the entity resumes when a space is reserved for it
+     *  @param releasePriority the priority of the release
+     *  @param timeoutPriority the priority of the timer's event
+     *  @param recordRenegedWait whether a return that leaves without a space records its wait in the return queue
+     *  @param suspensionName the name of the suspension point
+     *  @return satisfied when the resource was returned, or that the time ran out first
+     *  @throws IllegalArgumentException when `depot.canReturnTo(allocation)` is false
+     *  @throws IllegalStateException when the entity is in a queue, since it waits in the depot's return queue;
+     *  `entity.isQueued` is the check
+     */
+    suspend fun returnToOrTimeout(
+        allocation: Allocation,
+        depot: MovableResourceDepot,
+        timeout: Double,
+        returnPriority: Int = SEIZE_PRIORITY,
+        releasePriority: Int = RELEASE_PRIORITY,
+        timeoutPriority: Int = TIMEOUT_PRIORITY,
+        recordRenegedWait: Boolean = true,
+        suspensionName: String? = null
+    ): WaitResult<Unit> {
+        val trigger = depot.returnTrigger(allocation, returnPriority, releasePriority, recordRenegedWait)
+        val result = waitForFirst(trigger, timeout = timeout, timeoutPriority = timeoutPriority, suspensionName = suspensionName)
+        return if (result.timedOut) WaitResult.TimedOut(result.timeWaited) else WaitResult.Satisfied(Unit, result.timeWaited)
+    }
+
+    /**
      * This method allows a process to interrupt another process while that process is
      * experiencing a delay.  The supplied process must be in the named delay: if it is not, an
      * IllegalStateException is thrown, so check first with `isInDelay` on that process. An interrupt
@@ -3714,6 +3956,7 @@ interface KSLProcessBuilder {
         purpose: ksl.modeling.spatial.MovePurpose = ksl.modeling.spatial.MovePurpose.SERVICE,
         suspensionName: String? = null
     ): Boolean {
+        if (vehicle is MovableResource) requireHeldIfAtDepot(entity, vehicle)
         val q = vehicle.beginTravelTo(destination, purpose, entity) ?: return true
         hold(q, suspensionName = suspensionName ?: "drivingTo:${destination.name}")
         return !vehicle.isHalted

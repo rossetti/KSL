@@ -810,6 +810,10 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
             suspensionName: String? = null,
             beforeQueued: (ResourceRequest) -> Unit = {}
         ): ResourceRequest {
+            require(resource.depot == null) {
+                "Resource ${resource.name} is at depot ${resource.depot?.name}; a depot's member is used only through " +
+                        "the depot: take it with take. Check resource.depot == null before seizing a resource directly."
+            }
             // a queue a seize waits in is offered the resource's freed units, whichever way they are freed
             resource.registerCapacityChangeQueue(queue)
             val request = ResourceRequest(amountNeeded, resource)
@@ -3958,6 +3962,7 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
                 suspensionName: String?
             ) {
                 require(!spatialElement.isMoving) { "Spatial element ${spatialElement.spatialName} is already moving!" }
+                if (spatialElement is MovableResource) requireHeldIfAtDepot(entity, spatialElement)
                 require(velocity > 0.0) { "The velocity of the movement must be > 0.0 in process, ($this)" }
                 val fromLoc = spatialElement.currentLocation
                 val d = fromLoc.distanceTo(toLoc)
@@ -4070,8 +4075,29 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
                 movableResourceWithQ.isTransporting = false
             }
 
+            /** True while the process's termination releases its resources, which cannot wait for a depot's space. */
+            private var myTerminationRelease = false
+
+            /** True while a returning entity releases into the space reserved for it, which needs no other space. */
+            internal var myReservedRelease = false
+
+            /**
+             *  Refuses a release of a take allocation that has no space at its depot: a free one, or the reservation
+             *  the process's return was given and has already turned into a free one. Not while the process is being
+             *  terminated, which returns the resource over the depot's spaces.
+             */
+            private fun requireDepotSpace(resource: Resource) {
+                if (myTerminationRelease || myReservedRelease || model.isTerminatingEntities) return
+                val depot = resource.depot ?: return
+                if (!depot.depotPool.isMember(resource)) return
+                depot.releaseProblem(resource)?.let {
+                    throw IllegalArgumentException("Resource ${resource.name} cannot be released at depot ${depot.name}: $it")
+                }
+            }
+
             override fun release(allocation: Allocation, releasePriority: Int) {
                 logger.trace { "r = ${model.currentReplicationNumber} : $time > BEGIN: RELEASE : entity_id = ${entity.id}: ${allocation.amount} units of ${allocation.myResource.name}" }
+                requireDepotSpace(allocation.myResource)
                 // we cannot assume that a resource has a queue; the release's priority orders the resumes of any
                 // offer the release makes as it ends a loan
                 val resource = allocation.myResource
@@ -4133,6 +4159,7 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
 
             override fun release(pooledAllocation: ResourcePoolAllocation, releasePriority: Int) {
                 logger.trace { "r = ${model.currentReplicationNumber} : $time > entity_id = ${entity.id} RELEASE ${pooledAllocation.amount} units of ${pooledAllocation.resourcePool.name} in process, ($this)" }
+                for (a in pooledAllocation.allocations) requireDepotSpace(a.myResource)
                 // ask the resource pool to deallocate the resources
                 val members = pooledAllocation.allocations.map { it.myResource }
                 pooledAllocation.resourcePool.deallocate(pooledAllocation)
@@ -4146,6 +4173,78 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
                             alsoQueue = pooledAllocation.queue
                         )
                     }
+                }
+            }
+
+            override fun release(pooledAllocation: ResourcePoolAllocation, into: ResourcePool, releasePriority: Int) {
+                val problem = pooledAllocation.releaseIntoProblem(into, ignoreSpace = myReservedRelease)
+                require(problem == null) {
+                    "The allocation of pool ${pooledAllocation.resourcePool.name} cannot be released into pool ${into.name}: $problem"
+                }
+                val from = pooledAllocation.resourcePool
+                if (into === from) {
+                    release(pooledAllocation, releasePriority)
+                    return
+                }
+                logger.trace { "r = ${model.currentReplicationNumber} : $time > entity_id = ${entity.id} RELEASE ${pooledAllocation.amount} units of ${from.name} INTO ${into.name}, ($this)" }
+                val members = pooledAllocation.allocations.map { it.myResource }.distinct()
+                // the members leave first, so that no count of the old pool sees a member released but still listed
+                for (member in members) {
+                    from.leave(member)
+                    from.leftDuringRun(member)
+                }
+                // loans are refused, so the deallocation offers nothing; a failure due at the release applies here
+                for (member in members) member.myReleasePriority = releasePriority
+                try {
+                    from.deallocate(pooledAllocation)
+                } finally {
+                    for (member in members) member.myReleasePriority = RELEASE_PRIORITY
+                }
+                for (member in members) {
+                    into.join(member)
+                    into.joinedDuringRun(member)
+                    from.emitMembershipChange(member, from.name, into.name)
+                }
+                if (!executive.isEnded) {
+                    for (member in members) {
+                        member.offerFreedUnits(
+                            releasePriority,
+                            ResumeSource.REQUEST_Q_RESOURCE_POOL_RELEASE,
+                            "released_by_entity_id=${entity.id}, pooled_allocation_id=${pooledAllocation.id}, into_pool=${into.name}"
+                        )
+                    }
+                }
+            }
+
+            override fun release(allocation: Allocation, into: MovableResourcePool, releasePriority: Int) {
+                val problem = allocation.releaseIntoProblem(into, ignoreSpace = myReservedRelease)
+                require(problem == null) {
+                    "The allocation of ${allocation.myResource.name} cannot be released into pool ${into.name}: $problem"
+                }
+                val from = allocation.originatingPool as MovableResourcePool
+                if (into === from) {
+                    release(allocation, releasePriority)
+                    return
+                }
+                val member = allocation.myResource as MovableResource
+                from.leave(member)
+                from.leftDuringRun(member)
+                member.myReleasePriority = releasePriority
+                try {
+                    member.deallocate(allocation)
+                } finally {
+                    member.myReleasePriority = RELEASE_PRIORITY
+                }
+                into.join(member)
+                member.adoptVelocitySource(into.currentVelocitySource)
+                into.joinedDuringRun(member)
+                from.emitMembershipChange(member, from.name, into.name)
+                if (!executive.isEnded) {
+                    member.offerFreedUnits(
+                        releasePriority,
+                        ResumeSource.REQUEST_Q_RESOURCE_POOL_RELEASE,
+                        "released_by_entity_id=${entity.id}, allocation_id=${allocation.id}, into_pool=${into.name}"
+                    )
                 }
             }
 
@@ -4791,7 +4890,12 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
                 leaveFleet()
                 if (hasAllocations) {
                     logger.trace { "r = ${model.currentReplicationNumber} : $time > Process $this was terminated for Entity $entity releasing all resources." }
-                    releaseAllResources()
+                    myTerminationRelease = true
+                    try {
+                        releaseAllResources()
+                    } finally {
+                        myTerminationRelease = false
+                    }
                 }
                 // as at an ordinary release of a guided transporter: with nothing waiting, its pool's idle rule decides
                 for ((transporter, pool) in guided) pool.disposeIfUnwanted(transporter)

@@ -99,11 +99,17 @@ class AggregateTWResponse @JvmOverloads constructor(
      *
      * @param response the response to observe
      */
-    fun observe(response: TWResponse){
+    fun observe(response: TWResponse) = observe(response, adjustTotal = true)
+
+    /**
+     *  Observes [response]; with [adjustTotal] false the sum is left as it is, to be set from the sources at the
+     *  next `initialize`, as when a pool restores its members before a replication's elements are initialized.
+     */
+    internal fun observe(response: TWResponse, adjustTotal: Boolean) {
         if(!responses.contains(response)){
             responses.add(response)
             response.attachModelElementObserver(myObserver)
-            if (model.isRunning && response.value > 0.0) increment(response.value)
+            if (adjustTotal && model.isRunning && response.value > 0.0) increment(response.value)
         }
     }
 
@@ -121,12 +127,15 @@ class AggregateTWResponse @JvmOverloads constructor(
      *
      * @param response the response to stop observing
      */
-    fun remove(response: TWResponse){
+    fun remove(response: TWResponse) = remove(response, adjustTotal = true)
+
+    /** Stops observing [response]; with [adjustTotal] false the sum is left to the next `initialize`. */
+    internal fun remove(response: TWResponse, adjustTotal: Boolean) {
         if (responses.contains(response)){
             responses.remove(response)
             response.detachModelElementObserver(myObserver)
             // between runs the next initialize sets the sum from the sources
-            if (model.isRunning && response.value > 0.0) decrement(minOf(response.value, value))
+            if (adjustTotal && model.isRunning && response.value > 0.0) decrement(minOf(response.value, value))
         }
     }
 

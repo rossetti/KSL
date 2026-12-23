@@ -71,7 +71,7 @@ open class MovableResource @JvmOverloads constructor(
 
     override fun removedFromModel() {
         super.removedFromModel()
-        for (pool in myMovableResourcePools.toList()) pool.leave(this)
+        for (pool in myMovableResourcePools.toList()) pool.forget(this)
     }
 
     @set:KSLControl(
@@ -215,6 +215,9 @@ open class MovableResource @JvmOverloads constructor(
      *  to its home base.
      */
     fun sendToHomeBase() {
+        require(depot == null) {
+            "Movable resource $name belongs to depot ${depot?.name}; a depot's member is moved by the process that takes it."
+        }
         if (hasHomeBase && !homeBaseDriver.returningHome) {
             homeBaseDriver.sendToHomeBase()
         }
@@ -517,6 +520,16 @@ open class MovableResource @JvmOverloads constructor(
         isMovingEmpty = false
         // a halted journey keeps its velocity for the resume
         if (!myMovement.isHalted) myJourneyVelocity = Double.NaN
+    }
+
+    /**
+     *  Takes [source] as the velocity for the rest of the replication, as a resource transferred to another pool
+     *  takes that pool's: its next move draws from it. The held draw is cleared. The velocity variable returns to its
+     *  initial source after the replication, so each replication starts with the declared pool's velocity.
+     */
+    internal fun adoptVelocitySource(source: RVariableIfc) {
+        myVelocity.randomSource = source
+        myVelocityDraw.clear()
     }
 
     override fun beforeExperiment() {

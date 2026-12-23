@@ -117,6 +117,13 @@ internal class ResourceSeizeTrigger(
 
     override val seizedName: String get() = resource.name
 
+    override fun validate(entity: ProcessModel.Entity) {
+        require(resource.depot == null) {
+            "Resource ${resource.name} is at depot ${resource.depot?.name}; a depot's member is used only through the " +
+                    "depot: use its takeTrigger. Check resource.depot == null before seizing a resource directly."
+        }
+    }
+
     // A request selection rule chooses among queued requests, so with one the request must be queued before it can
     // be chosen: the wait then registers it, and serves it at once when the rule chooses it (canTakeNow).
     // With a waiting preemptor or a reservation collecting, the resource's walk of claimants decides (canTakeNow).

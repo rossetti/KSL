@@ -989,6 +989,46 @@ public final class ksl/animation/AnimationEvent$DelayStarted$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class ksl/animation/AnimationEvent$DepotDefined : ksl/animation/AnimationEvent {
+	public static final field Companion Lksl/animation/AnimationEvent$DepotDefined$Companion;
+	public fun <init> (DLjava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (DLjava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()D
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()I
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun copy (DLjava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lksl/animation/AnimationEvent$DepotDefined;
+	public static synthetic fun copy$default (Lksl/animation/AnimationEvent$DepotDefined;DLjava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lksl/animation/AnimationEvent$DepotDefined;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLocationName ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPoolName ()Ljava/lang/String;
+	public final fun getReturnQueueName ()Ljava/lang/String;
+	public fun getSimTime ()D
+	public final fun getSpaces ()I
+	public final fun getTakeQueueName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ksl/animation/AnimationEvent$DepotDefined$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lksl/animation/AnimationEvent$DepotDefined$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lksl/animation/AnimationEvent$DepotDefined;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lksl/animation/AnimationEvent$DepotDefined;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ksl/animation/AnimationEvent$DepotDefined$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public final class ksl/animation/AnimationEvent$EnteredNetwork : ksl/animation/AnimationEvent {
 	public static final field Companion Lksl/animation/AnimationEvent$EnteredNetwork$Companion;
 	public fun <init> (DJLjava/lang/String;Ljava/lang/String;ILjava/lang/String;)V
@@ -1732,6 +1772,40 @@ public final synthetic class ksl/animation/AnimationEvent$PlannedPath$$serialize
 }
 
 public final class ksl/animation/AnimationEvent$PlannedPath$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class ksl/animation/AnimationEvent$PoolMembershipChanged : ksl/animation/AnimationEvent {
+	public static final field Companion Lksl/animation/AnimationEvent$PoolMembershipChanged$Companion;
+	public fun <init> (DLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (DLjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()D
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (DLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lksl/animation/AnimationEvent$PoolMembershipChanged;
+	public static synthetic fun copy$default (Lksl/animation/AnimationEvent$PoolMembershipChanged;DLjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lksl/animation/AnimationEvent$PoolMembershipChanged;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFromPool ()Ljava/lang/String;
+	public final fun getResourceName ()Ljava/lang/String;
+	public fun getSimTime ()D
+	public final fun getToPool ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ksl/animation/AnimationEvent$PoolMembershipChanged$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lksl/animation/AnimationEvent$PoolMembershipChanged$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lksl/animation/AnimationEvent$PoolMembershipChanged;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lksl/animation/AnimationEvent$PoolMembershipChanged;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ksl/animation/AnimationEvent$PoolMembershipChanged$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
@@ -2831,8 +2905,8 @@ public final class ksl/animation/AnimationEvent$WaitingForSignal$Companion {
 public final class ksl/animation/AnimationInventory {
 	public static final field Companion Lksl/animation/AnimationInventory$Companion;
 	public fun <init> ()V
-	public fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;)V
-	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/util/List;
 	public final fun component10 ()Ljava/util/List;
 	public final fun component11 ()Ljava/util/List;
@@ -2847,6 +2921,8 @@ public final class ksl/animation/AnimationInventory {
 	public final fun component2 ()Ljava/util/List;
 	public final fun component20 ()Ljava/util/List;
 	public final fun component21 ()Ljava/util/List;
+	public final fun component22 ()Ljava/util/List;
+	public final fun component23 ()Ljava/util/List;
 	public final fun component3 ()Ljava/util/List;
 	public final fun component4 ()Ljava/util/List;
 	public final fun component5 ()Ljava/util/Map;
@@ -2854,13 +2930,14 @@ public final class ksl/animation/AnimationInventory {
 	public final fun component7 ()Ljava/util/List;
 	public final fun component8 ()Ljava/util/List;
 	public final fun component9 ()Ljava/util/List;
-	public final fun copy (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;)Lksl/animation/AnimationInventory;
-	public static synthetic fun copy$default (Lksl/animation/AnimationInventory;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lksl/animation/AnimationInventory;
+	public final fun copy (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;)Lksl/animation/AnimationInventory;
+	public static synthetic fun copy$default (Lksl/animation/AnimationInventory;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/Map;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lksl/animation/AnimationInventory;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAgentModels ()Ljava/util/List;
 	public final fun getConveyorInfos ()Ljava/util/List;
 	public final fun getConveyors ()Ljava/util/List;
 	public final fun getCounters ()Ljava/util/List;
+	public final fun getDepots ()Ljava/util/List;
 	public final fun getEntityTypes ()Ljava/util/List;
 	public final fun getFleets ()Ljava/util/List;
 	public final fun getGuidedPaths ()Ljava/util/List;
@@ -2871,6 +2948,7 @@ public final class ksl/animation/AnimationInventory {
 	public final fun getMovableResources ()Ljava/util/List;
 	public final fun getNetworks ()Ljava/util/List;
 	public final fun getNotCapturedByDefault ()Ljava/util/List;
+	public final fun getPools ()Ljava/util/List;
 	public final fun getQueueInfos ()Ljava/util/List;
 	public final fun getQueues ()Ljava/util/List;
 	public final fun getResources ()Ljava/util/List;
@@ -3393,6 +3471,50 @@ public final class ksl/animation/ConveyorLayoutElement$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class ksl/animation/DepotInfo {
+	public static final field Companion Lksl/animation/DepotInfo$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()I
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/Double;
+	public final fun component8 ()Ljava/lang/Double;
+	public final fun component9 ()Ljava/lang/Double;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)Lksl/animation/DepotInfo;
+	public static synthetic fun copy$default (Lksl/animation/DepotInfo;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Object;)Lksl/animation/DepotInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLocationName ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPoolName ()Ljava/lang/String;
+	public final fun getReturnQueueName ()Ljava/lang/String;
+	public final fun getSpaces ()I
+	public final fun getTakeQueueName ()Ljava/lang/String;
+	public final fun getX ()Ljava/lang/Double;
+	public final fun getY ()Ljava/lang/Double;
+	public final fun getZ ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ksl/animation/DepotInfo$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lksl/animation/DepotInfo$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lksl/animation/DepotInfo;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lksl/animation/DepotInfo;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ksl/animation/DepotInfo$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public final class ksl/animation/DistancesLayoutKt {
 	public static final fun proposeCoordinates (Lksl/modeling/spatial/DistancesModel;DDD)Ljava/util/Map;
 	public static synthetic fun proposeCoordinates$default (Lksl/modeling/spatial/DistancesModel;DDDILjava/lang/Object;)Ljava/util/Map;
@@ -3412,6 +3534,8 @@ public final class ksl/animation/ElementKind : java/lang/Enum {
 	public static final field PROCESS Lksl/animation/ElementKind;
 	public static final field QUEUE Lksl/animation/ElementKind;
 	public static final field RESOURCE Lksl/animation/ElementKind;
+	public static final field RESOURCE_DEPOT Lksl/animation/ElementKind;
+	public static final field RESOURCE_POOL Lksl/animation/ElementKind;
 	public static final field RESPONSE Lksl/animation/ElementKind;
 	public static final field SPACE Lksl/animation/ElementKind;
 	public static final field STATION Lksl/animation/ElementKind;
@@ -4623,6 +4747,38 @@ public final synthetic class ksl/animation/PlotDisplayElement$$serializer : kotl
 }
 
 public final class ksl/animation/PlotDisplayElement$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class ksl/animation/PoolInfo {
+	public static final field Companion Lksl/animation/PoolInfo$Companion;
+	public fun <init> (Ljava/lang/String;ZLjava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;ZLjava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun component3 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;ZLjava/util/List;)Lksl/animation/PoolInfo;
+	public static synthetic fun copy$default (Lksl/animation/PoolInfo;Ljava/lang/String;ZLjava/util/List;ILjava/lang/Object;)Lksl/animation/PoolInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMembers ()Ljava/util/List;
+	public final fun getMovable ()Z
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class ksl/animation/PoolInfo$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lksl/animation/PoolInfo$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lksl/animation/PoolInfo;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lksl/animation/PoolInfo;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class ksl/animation/PoolInfo$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
@@ -9842,16 +9998,38 @@ public final class ksl/modeling/elements/ScheduleListener : ksl/modeling/element
 	public fun scheduleStarted (Lksl/modeling/elements/Schedule;)V
 }
 
+public abstract class ksl/modeling/entity/AbstractResourceDepot : ksl/simulation/ModelElement {
+	public final fun addAtDepotChangeListener (Lkotlin/jvm/functions/Function1;)V
+	public final fun getNumAtDepot ()Lksl/modeling/variable/TWResponseCIfc;
+	public final fun getNumAtDepotNow ()I
+	public final fun getNumFreeSpaces ()Lksl/modeling/variable/TWResponseCIfc;
+	public final fun getNumFreeSpacesNow ()I
+	public final fun getNumReservedSpaces ()I
+	public final fun getReturnQueue ()Lksl/modeling/queue/QueueCIfc;
+	public final fun getSpaces ()I
+	public final fun getTakeQueue ()Lksl/modeling/queue/QueueCIfc;
+	public final fun hasFreeSpace ()Z
+	public abstract fun hasResource ()Z
+	protected fun initialize ()V
+	public final fun isAtDepot (Lksl/modeling/entity/ResourceCIfc;)Z
+	public final fun removeAtDepotChangeListener (Lkotlin/jvm/functions/Function1;)V
+	public final fun setSpaces (I)V
+}
+
 public abstract class ksl/modeling/entity/AbstractResourcePool : ksl/simulation/ModelElement, ksl/modeling/entity/ResourceIfc {
 	public fun <init> (Lksl/simulation/ModelElement;Ljava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun addResource (Lksl/modeling/entity/Resource;)V
+	protected fun afterExperiment ()V
+	protected fun beforeReplication ()V
 	public final fun findAvailableResources ()Ljava/util/List;
 	public final fun findIdleResources ()Ljava/util/List;
 	public fun getCapacity ()I
 	public final fun getFractionBusy ()D
 	public final fun getFractionBusyUnits ()Lksl/modeling/variable/ResponseCIfc;
 	public fun getHasAvailableUnits ()Z
+	public final fun getInitialResources ()Ljava/util/List;
+	protected fun getMayBeEmpty ()Z
 	protected final fun getMyFractionBusy ()Lksl/modeling/variable/Response;
 	protected final fun getMyNumActiveUnits ()Lksl/modeling/variable/AggregateTWResponse;
 	protected final fun getMyNumBusy ()Lksl/modeling/variable/AggregateTWResponse;
@@ -9864,7 +10042,9 @@ public abstract class ksl/modeling/entity/AbstractResourcePool : ksl/simulation/
 	public fun isBusy ()Z
 	public fun isIdle ()Z
 	public fun isInactive ()Z
+	public final fun isInitialMember (Lksl/modeling/entity/Resource;)Z
 	public final fun isMember (Lksl/modeling/entity/Resource;)Z
+	protected fun memberJoined (Lksl/modeling/entity/Resource;)V
 	protected fun memberLeft (Lksl/modeling/entity/Resource;)V
 	protected fun removedFromModel ()V
 	protected fun replicationEnded ()V
@@ -9877,6 +10057,7 @@ public final class ksl/modeling/entity/AllocateInOrderListedRule : ksl/modeling/
 }
 
 public final class ksl/modeling/entity/Allocation : ksl/modeling/entity/AllocationIfc {
+	public final fun canReleaseInto (Lksl/modeling/spatial/MovableResourcePool;)Z
 	public fun getAmount ()I
 	public fun getAmountReleased ()I
 	public fun getHasMissingUnits ()Z
@@ -9892,6 +10073,7 @@ public final class ksl/modeling/entity/Allocation : ksl/modeling/entity/Allocati
 	public final fun interruptedTrigger ()Lksl/modeling/entity/WaitTrigger;
 	public fun isAllocated ()Z
 	public fun isDeallocated ()Z
+	public final fun releaseIntoProblem (Lksl/modeling/spatial/MovableResourcePool;)Ljava/lang/String;
 	public final fun restoredTrigger ()Lksl/modeling/entity/WaitTrigger;
 	public fun toString ()Ljava/lang/String;
 }
@@ -10732,11 +10914,15 @@ public abstract interface class ksl/modeling/entity/KSLProcessBuilder {
 	public static synthetic fun preempt$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/Resource;IILksl/modeling/entity/RequestQ;Lksl/modeling/entity/InterruptRule;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun preempt$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ResourceWithQ;IILksl/modeling/entity/InterruptRule;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun release (Lksl/modeling/entity/Allocation;I)V
+	public abstract fun release (Lksl/modeling/entity/Allocation;Lksl/modeling/spatial/MovableResourcePool;I)V
 	public abstract fun release (Lksl/modeling/entity/Resource;I)V
 	public abstract fun release (Lksl/modeling/entity/ResourcePoolAllocation;I)V
+	public abstract fun release (Lksl/modeling/entity/ResourcePoolAllocation;Lksl/modeling/entity/ResourcePool;I)V
 	public static synthetic fun release$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/Allocation;IILjava/lang/Object;)V
+	public static synthetic fun release$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/Allocation;Lksl/modeling/spatial/MovableResourcePool;IILjava/lang/Object;)V
 	public static synthetic fun release$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/Resource;IILjava/lang/Object;)V
 	public static synthetic fun release$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ResourcePoolAllocation;IILjava/lang/Object;)V
+	public static synthetic fun release$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ResourcePoolAllocation;Lksl/modeling/entity/ResourcePool;IILjava/lang/Object;)V
 	public abstract fun releaseAllResources (I)V
 	public static synthetic fun releaseAllResources$default (Lksl/modeling/entity/KSLProcessBuilder;IILjava/lang/Object;)V
 	public fun releaseGuidedTransporter (Lksl/modeling/guidedpath/GuidedTransportRequest;Lksl/modeling/guidedpath/GuidedTransporterPoolWithQ;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -10751,6 +10937,14 @@ public abstract interface class ksl/modeling/entity/KSLProcessBuilder {
 	public fun requestRide (Lksl/modeling/fleet/Stop;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun resume (Lksl/modeling/entity/ProcessModel$Entity$Suspension;I)V
 	public static synthetic fun resume$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ProcessModel$Entity$Suspension;IILjava/lang/Object;)V
+	public fun returnTo (Lksl/modeling/entity/Allocation;Lksl/modeling/spatial/MovableResourceDepot;IILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun returnTo (Lksl/modeling/entity/ResourcePoolAllocation;Lksl/modeling/entity/ResourceDepot;IILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun returnTo$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/Allocation;Lksl/modeling/spatial/MovableResourceDepot;IILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun returnTo$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ResourcePoolAllocation;Lksl/modeling/entity/ResourceDepot;IILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public fun returnToOrTimeout (Lksl/modeling/entity/Allocation;Lksl/modeling/spatial/MovableResourceDepot;DIIIZLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun returnToOrTimeout (Lksl/modeling/entity/ResourcePoolAllocation;Lksl/modeling/entity/ResourceDepot;DIIIZLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun returnToOrTimeout$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/Allocation;Lksl/modeling/spatial/MovableResourceDepot;DIIIZLjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun returnToOrTimeout$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ResourcePoolAllocation;Lksl/modeling/entity/ResourceDepot;DIIIZLjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public fun rideConveyor (Ljava/lang/String;ILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun rideConveyor (Lksl/modeling/entity/ConveyorRequestIfc;Ljava/lang/String;ILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun rideConveyor$default (Lksl/modeling/entity/KSLProcessBuilder;Ljava/lang/String;ILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
@@ -10809,6 +11003,14 @@ public abstract interface class ksl/modeling/entity/KSLProcessBuilder {
 	public static synthetic fun suspendForOrTimeout$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ProcessModel$Entity$Suspension;DILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public fun syncWith (Lksl/modeling/entity/ProcessModel$Entity;Lksl/modeling/entity/HoldQueue;IIZLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun syncWith$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ProcessModel$Entity;Lksl/modeling/entity/HoldQueue;IIZLjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public fun take (Lksl/modeling/entity/ResourceDepot;ILksl/modeling/entity/ResourceSelectionRuleIfc;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun take (Lksl/modeling/spatial/MovableResourceDepot;Lksl/modeling/spatial/LocationIfc;ILksl/modeling/spatial/MovableResourceAllocationRuleIfc;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun take$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ResourceDepot;ILksl/modeling/entity/ResourceSelectionRuleIfc;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun take$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/MovableResourceDepot;Lksl/modeling/spatial/LocationIfc;ILksl/modeling/spatial/MovableResourceAllocationRuleIfc;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public fun takeOrTimeout (Lksl/modeling/entity/ResourceDepot;DILksl/modeling/entity/ResourceSelectionRuleIfc;IZLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun takeOrTimeout (Lksl/modeling/spatial/MovableResourceDepot;DLksl/modeling/spatial/LocationIfc;ILksl/modeling/spatial/MovableResourceAllocationRuleIfc;IZLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun takeOrTimeout$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ResourceDepot;DILksl/modeling/entity/ResourceSelectionRuleIfc;IZLjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun takeOrTimeout$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/MovableResourceDepot;DLksl/modeling/spatial/LocationIfc;ILksl/modeling/spatial/MovableResourceAllocationRuleIfc;IZLjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public fun transferTo (Lksl/modeling/entity/Conveyor;Ljava/lang/String;IIILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun transferTo (Lksl/modeling/entity/ConveyorRequestIfc;Lksl/modeling/entity/Conveyor;Ljava/lang/String;IIILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun transferTo$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/Conveyor;Ljava/lang/String;IIILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
@@ -10959,8 +11161,10 @@ public final class ksl/modeling/entity/KSLProcessBuilder$DefaultImpls {
 	public static synthetic fun preempt$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/Resource;IILksl/modeling/entity/RequestQ;Lksl/modeling/entity/InterruptRule;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun preempt$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ResourceWithQ;IILksl/modeling/entity/InterruptRule;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun release$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/Allocation;IILjava/lang/Object;)V
+	public static synthetic fun release$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/Allocation;Lksl/modeling/spatial/MovableResourcePool;IILjava/lang/Object;)V
 	public static synthetic fun release$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/Resource;IILjava/lang/Object;)V
 	public static synthetic fun release$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ResourcePoolAllocation;IILjava/lang/Object;)V
+	public static synthetic fun release$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ResourcePoolAllocation;Lksl/modeling/entity/ResourcePool;IILjava/lang/Object;)V
 	public static synthetic fun releaseAllResources$default (Lksl/modeling/entity/KSLProcessBuilder;IILjava/lang/Object;)V
 	public static fun releaseGuidedTransporter (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/guidedpath/GuidedTransportRequest;Lksl/modeling/guidedpath/GuidedTransporterPoolWithQ;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun releaseGuidedTransporter$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/guidedpath/GuidedTransportRequest;Lksl/modeling/guidedpath/GuidedTransporterPoolWithQ;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
@@ -10973,6 +11177,14 @@ public final class ksl/modeling/entity/KSLProcessBuilder$DefaultImpls {
 	public static fun requestRide (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/fleet/Stop;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun resume (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ProcessModel$Entity$Suspension;I)V
 	public static synthetic fun resume$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ProcessModel$Entity$Suspension;IILjava/lang/Object;)V
+	public static fun returnTo (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/Allocation;Lksl/modeling/spatial/MovableResourceDepot;IILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun returnTo (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ResourcePoolAllocation;Lksl/modeling/entity/ResourceDepot;IILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun returnTo$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/Allocation;Lksl/modeling/spatial/MovableResourceDepot;IILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun returnTo$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ResourcePoolAllocation;Lksl/modeling/entity/ResourceDepot;IILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static fun returnToOrTimeout (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/Allocation;Lksl/modeling/spatial/MovableResourceDepot;DIIIZLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun returnToOrTimeout (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ResourcePoolAllocation;Lksl/modeling/entity/ResourceDepot;DIIIZLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun returnToOrTimeout$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/Allocation;Lksl/modeling/spatial/MovableResourceDepot;DIIIZLjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun returnToOrTimeout$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ResourcePoolAllocation;Lksl/modeling/entity/ResourceDepot;DIIIZLjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static fun rideConveyor (Lksl/modeling/entity/KSLProcessBuilder;Ljava/lang/String;ILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun rideConveyor$default (Lksl/modeling/entity/KSLProcessBuilder;Ljava/lang/String;ILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun rideConveyor$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ConveyorRequestIfc;Ljava/lang/String;ILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
@@ -11021,6 +11233,14 @@ public final class ksl/modeling/entity/KSLProcessBuilder$DefaultImpls {
 	public static synthetic fun suspendForOrTimeout$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ProcessModel$Entity$Suspension;DILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static fun syncWith (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ProcessModel$Entity;Lksl/modeling/entity/HoldQueue;IIZLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun syncWith$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ProcessModel$Entity;Lksl/modeling/entity/HoldQueue;IIZLjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static fun take (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ResourceDepot;ILksl/modeling/entity/ResourceSelectionRuleIfc;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun take (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/MovableResourceDepot;Lksl/modeling/spatial/LocationIfc;ILksl/modeling/spatial/MovableResourceAllocationRuleIfc;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun take$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ResourceDepot;ILksl/modeling/entity/ResourceSelectionRuleIfc;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun take$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/MovableResourceDepot;Lksl/modeling/spatial/LocationIfc;ILksl/modeling/spatial/MovableResourceAllocationRuleIfc;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static fun takeOrTimeout (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ResourceDepot;DILksl/modeling/entity/ResourceSelectionRuleIfc;IZLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun takeOrTimeout (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/MovableResourceDepot;DLksl/modeling/spatial/LocationIfc;ILksl/modeling/spatial/MovableResourceAllocationRuleIfc;IZLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun takeOrTimeout$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ResourceDepot;DILksl/modeling/entity/ResourceSelectionRuleIfc;IZLjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun takeOrTimeout$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/spatial/MovableResourceDepot;DLksl/modeling/spatial/LocationIfc;ILksl/modeling/spatial/MovableResourceAllocationRuleIfc;IZLjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static fun transferTo (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/Conveyor;Ljava/lang/String;IIILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun transferTo$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/Conveyor;Ljava/lang/String;IIILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun transferTo$default (Lksl/modeling/entity/KSLProcessBuilder;Lksl/modeling/entity/ConveyorRequestIfc;Lksl/modeling/entity/Conveyor;Ljava/lang/String;IIILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
@@ -11510,6 +11730,7 @@ public class ksl/modeling/entity/Resource : ksl/modeling/entity/ProcessModel, ks
 	public fun getCapacity ()I
 	public final fun getCapacityChangeRule ()Lksl/modeling/entity/CapacityChangeRule;
 	public fun getDefaultReportingOption ()Z
+	public final fun getDepot ()Lksl/modeling/entity/AbstractResourceDepot;
 	protected final fun getEntityAllocations ()Ljava/util/Map;
 	public fun getFailedState ()Lksl/utilities/statistic/StateAccessorIfc;
 	public fun getHasAvailableUnits ()Z
@@ -11580,6 +11801,7 @@ public class ksl/modeling/entity/Resource : ksl/modeling/entity/ProcessModel, ks
 	public fun isInactive ()Z
 	public final fun isOffShift ()Z
 	public final fun isPendingCapacityChange ()Z
+	public final fun isSettled ()Z
 	public final fun isUsing (Lksl/modeling/entity/ProcessModel$Entity;)Z
 	public final fun isUsingSchedule ()Z
 	public final fun isUsingSchedule (Lksl/modeling/entity/CapacitySchedule;)Z
@@ -11713,6 +11935,34 @@ public final class ksl/modeling/entity/ResourceCIfc$DefaultImpls {
 	public static fun isIdle (Lksl/modeling/entity/ResourceCIfc;)Z
 }
 
+public final class ksl/modeling/entity/ResourceDepot : ksl/modeling/entity/AbstractResourceDepot {
+	public fun <init> (Lksl/simulation/ModelElement;I)V
+	public fun <init> (Lksl/simulation/ModelElement;ILjava/util/List;)V
+	public fun <init> (Lksl/simulation/ModelElement;ILjava/util/List;Ljava/lang/String;)V
+	public synthetic fun <init> (Lksl/simulation/ModelElement;ILjava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun addResource (Lksl/modeling/entity/Resource;)V
+	public final fun addResourceProblem (Lksl/modeling/entity/Resource;)Ljava/lang/String;
+	public final fun canAddResource (Lksl/modeling/entity/Resource;)Z
+	public final fun canReleaseHere (Lksl/modeling/entity/ResourcePoolAllocation;)Z
+	public final fun canRemoveResource (Lksl/modeling/entity/Resource;)Z
+	public final fun canReturnTo (Lksl/modeling/entity/ResourcePoolAllocation;)Z
+	public final fun canTransfer (Lksl/modeling/entity/Resource;Lksl/modeling/entity/ResourceDepot;)Z
+	public final fun canTransfer (Lksl/modeling/entity/Resource;Lksl/modeling/entity/ResourcePool;)Z
+	public final fun getAtDepot ()Ljava/util/List;
+	public final fun getDefaultTakeRule ()Lksl/modeling/entity/ResourceSelectionRuleIfc;
+	public final fun getPool ()Lksl/modeling/entity/ResourcePoolCIfc;
+	public fun hasResource ()Z
+	public final fun removeResource (Lksl/modeling/entity/Resource;)V
+	public final fun returnProblem (Lksl/modeling/entity/ResourcePoolAllocation;)Ljava/lang/String;
+	public final fun setDefaultTakeRule (Lksl/modeling/entity/ResourceSelectionRuleIfc;)V
+	public final fun takeTrigger (ILksl/modeling/entity/ResourceSelectionRuleIfc;Z)Lksl/modeling/entity/WaitTrigger;
+	public static synthetic fun takeTrigger$default (Lksl/modeling/entity/ResourceDepot;ILksl/modeling/entity/ResourceSelectionRuleIfc;ZILjava/lang/Object;)Lksl/modeling/entity/WaitTrigger;
+	public final fun transfer (Lksl/modeling/entity/Resource;Lksl/modeling/entity/ResourceDepot;)V
+	public final fun transfer (Lksl/modeling/entity/Resource;Lksl/modeling/entity/ResourcePool;)V
+	public final fun transferProblem (Lksl/modeling/entity/Resource;Lksl/modeling/entity/ResourceDepot;)Ljava/lang/String;
+	public final fun transferProblem (Lksl/modeling/entity/Resource;Lksl/modeling/entity/ResourcePool;)Ljava/lang/String;
+}
+
 public final class ksl/modeling/entity/ResourceFailureBasis : java/lang/Enum {
 	public static final field BUSY_TIME Lksl/modeling/entity/ResourceFailureBasis;
 	public static final field CALENDAR_TIME Lksl/modeling/entity/ResourceFailureBasis;
@@ -11747,15 +11997,16 @@ public class ksl/modeling/entity/ResourcePool : ksl/modeling/entity/AbstractReso
 	public fun <init> (Lksl/simulation/ModelElement;Ljava/util/List;)V
 	public fun <init> (Lksl/simulation/ModelElement;Ljava/util/List;Ljava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun addResource (Lksl/modeling/entity/Resource;)V
 	public final fun canAllocate (Lksl/modeling/entity/ResourceSelectionRuleIfc;I)Z
 	public final fun canRemoveResource (Lksl/modeling/entity/Resource;)Z
+	public final fun canTransfer (Lksl/modeling/entity/Resource;Lksl/modeling/entity/ResourcePool;)Z
 	public final fun getDefaultResourceAllocationRule ()Lksl/modeling/entity/ResourceAllocationRuleIfc;
 	public final fun getDefaultResourceSelectionRule ()Lksl/modeling/entity/ResourceSelectionRuleIfc;
 	public fun getInitialDefaultResourceAllocationRule ()Lksl/modeling/entity/ResourceAllocationRuleIfc;
 	public fun getInitialDefaultResourceSelectionRule ()Lksl/modeling/entity/ResourceSelectionRuleIfc;
 	protected fun initialize ()V
 	protected fun makeAllocations (Lksl/modeling/entity/ResourceAllocationRuleIfc;ILjava/util/List;)Ljava/util/Map;
+	protected fun memberJoined (Lksl/modeling/entity/Resource;)V
 	protected fun memberLeft (Lksl/modeling/entity/Resource;)V
 	public final fun removeResource (Lksl/modeling/entity/Resource;)V
 	public final fun reofferFreeUnits ()V
@@ -11766,11 +12017,14 @@ public class ksl/modeling/entity/ResourcePool : ksl/modeling/entity/AbstractReso
 	public final fun setDefaultResourceSelectionRule (Lksl/modeling/entity/ResourceSelectionRuleIfc;)V
 	public fun setInitialDefaultResourceAllocationRule (Lksl/modeling/entity/ResourceAllocationRuleIfc;)V
 	public fun setInitialDefaultResourceSelectionRule (Lksl/modeling/entity/ResourceSelectionRuleIfc;)V
+	public final fun transfer (Lksl/modeling/entity/Resource;Lksl/modeling/entity/ResourcePool;)V
+	public final fun transferProblem (Lksl/modeling/entity/Resource;Lksl/modeling/entity/ResourcePool;)Ljava/lang/String;
 }
 
 public final class ksl/modeling/entity/ResourcePoolAllocation {
 	public fun <init> (Lksl/modeling/entity/ProcessModel$Entity;Lksl/modeling/entity/ResourcePool;ILksl/modeling/entity/RequestQ;Ljava/lang/String;)V
 	public synthetic fun <init> (Lksl/modeling/entity/ProcessModel$Entity;Lksl/modeling/entity/ResourcePool;ILksl/modeling/entity/RequestQ;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun canReleaseInto (Lksl/modeling/entity/ResourcePool;)Z
 	public final fun getAllocationPriority ()I
 	public final fun getAllocations ()Ljava/util/List;
 	public final fun getAmount ()I
@@ -11781,6 +12035,8 @@ public final class ksl/modeling/entity/ResourcePoolAllocation {
 	public final fun getResourcePool ()Lksl/modeling/entity/ResourcePool;
 	public final fun getTimeAllocated ()D
 	public final fun getTimeDeallocated ()D
+	public final fun isReleased ()Z
+	public final fun releaseIntoProblem (Lksl/modeling/entity/ResourcePool;)Ljava/lang/String;
 	public final fun setAllocationPriority (I)V
 	public fun toString ()Ljava/lang/String;
 }
@@ -15361,6 +15617,35 @@ public abstract interface class ksl/modeling/spatial/MovableResourceAllocationRu
 	public abstract fun selectMovableResourceForAllocation (Lksl/modeling/spatial/LocationIfc;Ljava/util/List;)Lksl/modeling/spatial/MovableResource;
 }
 
+public final class ksl/modeling/spatial/MovableResourceDepot : ksl/modeling/entity/AbstractResourceDepot {
+	public fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/spatial/LocationIfc;ILksl/utilities/random/rvariable/RVariableIfc;)V
+	public fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/spatial/LocationIfc;ILksl/utilities/random/rvariable/RVariableIfc;Ljava/util/List;)V
+	public fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/spatial/LocationIfc;ILksl/utilities/random/rvariable/RVariableIfc;Ljava/util/List;Ljava/lang/String;)V
+	public synthetic fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/spatial/LocationIfc;ILksl/utilities/random/rvariable/RVariableIfc;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun addResource (Lksl/modeling/spatial/MovableResource;)V
+	public final fun addResourceProblem (Lksl/modeling/spatial/MovableResource;)Ljava/lang/String;
+	public final fun canAddResource (Lksl/modeling/spatial/MovableResource;)Z
+	public final fun canReleaseHere (Lksl/modeling/entity/Allocation;)Z
+	public final fun canRemoveResource (Lksl/modeling/spatial/MovableResource;)Z
+	public final fun canReturnTo (Lksl/modeling/entity/Allocation;)Z
+	public final fun canTransfer (Lksl/modeling/spatial/MovableResource;Lksl/modeling/spatial/MovableResourceDepot;)Z
+	public final fun canTransfer (Lksl/modeling/spatial/MovableResource;Lksl/modeling/spatial/MovableResourcePool;)Z
+	public final fun getAtDepot ()Ljava/util/List;
+	public final fun getDefaultTakeRule ()Lksl/modeling/spatial/MovableResourceAllocationRuleIfc;
+	public final fun getLocation ()Lksl/modeling/spatial/LocationIfc;
+	public final fun getPool ()Lksl/modeling/spatial/MovableResourcePoolCIfc;
+	public fun hasResource ()Z
+	public final fun removeResource (Lksl/modeling/spatial/MovableResource;)V
+	public final fun returnProblem (Lksl/modeling/entity/Allocation;)Ljava/lang/String;
+	public final fun setDefaultTakeRule (Lksl/modeling/spatial/MovableResourceAllocationRuleIfc;)V
+	public final fun takeTrigger (Lksl/modeling/spatial/LocationIfc;ILksl/modeling/spatial/MovableResourceAllocationRuleIfc;Z)Lksl/modeling/entity/WaitTrigger;
+	public static synthetic fun takeTrigger$default (Lksl/modeling/spatial/MovableResourceDepot;Lksl/modeling/spatial/LocationIfc;ILksl/modeling/spatial/MovableResourceAllocationRuleIfc;ZILjava/lang/Object;)Lksl/modeling/entity/WaitTrigger;
+	public final fun transfer (Lksl/modeling/spatial/MovableResource;Lksl/modeling/spatial/MovableResourceDepot;)V
+	public final fun transfer (Lksl/modeling/spatial/MovableResource;Lksl/modeling/spatial/MovableResourcePool;)V
+	public final fun transferProblem (Lksl/modeling/spatial/MovableResource;Lksl/modeling/spatial/MovableResourceDepot;)Ljava/lang/String;
+	public final fun transferProblem (Lksl/modeling/spatial/MovableResource;Lksl/modeling/spatial/MovableResourcePool;)Ljava/lang/String;
+}
+
 public abstract interface class ksl/modeling/spatial/MovableResourceIfc : ksl/modeling/spatial/SpatialElementIfc, ksl/modeling/spatial/VelocityIfc {
 }
 
@@ -15371,22 +15656,25 @@ public final class ksl/modeling/spatial/MovableResourceIfc$DefaultImpls {
 	public static fun isLocationEqualTo (Lksl/modeling/spatial/MovableResourceIfc;Lksl/modeling/spatial/SpatialElementIfc;)Z
 }
 
-public class ksl/modeling/spatial/MovableResourcePool : ksl/modeling/entity/AbstractResourcePool, ksl/modeling/spatial/VelocityIfc {
+public class ksl/modeling/spatial/MovableResourcePool : ksl/modeling/entity/AbstractResourcePool, ksl/modeling/spatial/MovableResourcePoolCIfc, ksl/modeling/spatial/VelocityIfc {
 	public fun <init> (Lksl/simulation/ModelElement;Ljava/util/List;Lksl/utilities/random/rvariable/RVariableIfc;Ljava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Ljava/util/List;Lksl/utilities/random/rvariable/RVariableIfc;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun addResource (Lksl/modeling/entity/Resource;)V
 	public final fun addResource (Lksl/modeling/spatial/MovableResource;)V
 	public final fun canAllocate (Lksl/modeling/spatial/MovableResourceSelectionRuleIfc;)Z
+	public final fun canTransfer (Lksl/modeling/spatial/MovableResource;Lksl/modeling/spatial/MovableResourcePool;)Z
 	public final fun getDefaultMovableResourceAllocationRule ()Lksl/modeling/spatial/MovableResourceAllocationRuleIfc;
 	public final fun getDefaultMovableResourceSelectionRule ()Lksl/modeling/spatial/MovableResourceSelectionRuleIfc;
-	public final fun getInitialDefaultMovableResourceAllocationRule ()Lksl/modeling/spatial/MovableResourceAllocationRuleIfc;
-	public final fun getInitialDefaultMovableResourceSelectionRule ()Lksl/modeling/spatial/MovableResourceSelectionRuleIfc;
+	public fun getInitialDefaultMovableResourceAllocationRule ()Lksl/modeling/spatial/MovableResourceAllocationRuleIfc;
+	public fun getInitialDefaultMovableResourceSelectionRule ()Lksl/modeling/spatial/MovableResourceSelectionRuleIfc;
 	protected final fun getMyResourcesByName ()Ljava/util/Map;
 	protected final fun getMyVelocity ()Lksl/modeling/variable/RandomVariable;
-	public final fun getResourcesByName ()Ljava/util/Map;
+	public fun getResourcesByName ()Ljava/util/Map;
 	public fun getVelocity ()Lksl/utilities/GetValueIfc;
-	public final fun getVelocityRV ()Lksl/modeling/variable/RandomVariableCIfc;
+	public fun getVelocityRV ()Lksl/modeling/variable/RandomVariableCIfc;
 	protected fun initialize ()V
+	public synthetic fun memberJoined (Lksl/modeling/entity/Resource;)V
+	protected fun memberJoined (Lksl/modeling/spatial/MovableResource;)V
 	public synthetic fun memberLeft (Lksl/modeling/entity/Resource;)V
 	protected fun memberLeft (Lksl/modeling/spatial/MovableResource;)V
 	public final fun seizeTrigger (Lksl/modeling/entity/RequestQ;Lksl/modeling/spatial/LocationIfc;ILksl/modeling/spatial/MovableResourceSelectionRuleIfc;Lksl/modeling/spatial/MovableResourceAllocationRuleIfc;Z)Lksl/modeling/entity/WaitTrigger;
@@ -15395,8 +15683,22 @@ public class ksl/modeling/spatial/MovableResourcePool : ksl/modeling/entity/Abst
 	protected fun selectMovableResources (Lksl/modeling/spatial/MovableResourceSelectionRuleIfc;)Ljava/util/List;
 	public final fun setDefaultMovableResourceAllocationRule (Lksl/modeling/spatial/MovableResourceAllocationRuleIfc;)V
 	public final fun setDefaultMovableResourceSelectionRule (Lksl/modeling/spatial/MovableResourceSelectionRuleIfc;)V
-	public final fun setInitialDefaultMovableResourceAllocationRule (Lksl/modeling/spatial/MovableResourceAllocationRuleIfc;)V
-	public final fun setInitialDefaultMovableResourceSelectionRule (Lksl/modeling/spatial/MovableResourceSelectionRuleIfc;)V
+	public fun setInitialDefaultMovableResourceAllocationRule (Lksl/modeling/spatial/MovableResourceAllocationRuleIfc;)V
+	public fun setInitialDefaultMovableResourceSelectionRule (Lksl/modeling/spatial/MovableResourceSelectionRuleIfc;)V
+	public final fun transfer (Lksl/modeling/spatial/MovableResource;Lksl/modeling/spatial/MovableResourcePool;)V
+	public final fun transferProblem (Lksl/modeling/spatial/MovableResource;Lksl/modeling/spatial/MovableResourcePool;)Ljava/lang/String;
+}
+
+public abstract interface class ksl/modeling/spatial/MovableResourcePoolCIfc {
+	public abstract fun getFractionBusyUnits ()Lksl/modeling/variable/ResponseCIfc;
+	public abstract fun getInitialDefaultMovableResourceAllocationRule ()Lksl/modeling/spatial/MovableResourceAllocationRuleIfc;
+	public abstract fun getInitialDefaultMovableResourceSelectionRule ()Lksl/modeling/spatial/MovableResourceSelectionRuleIfc;
+	public abstract fun getName ()Ljava/lang/String;
+	public abstract fun getNumActiveUnits ()Lksl/modeling/variable/TWResponseCIfc;
+	public abstract fun getNumBusyUnits ()Lksl/modeling/variable/TWResponseCIfc;
+	public abstract fun getResources ()Ljava/util/List;
+	public abstract fun getResourcesByName ()Ljava/util/Map;
+	public abstract fun getVelocityRV ()Lksl/modeling/variable/RandomVariableCIfc;
 }
 
 public final class ksl/modeling/spatial/MovableResourcePoolWithQ : ksl/modeling/spatial/MovableResourcePool, ksl/modeling/spatial/VelocityIfc {

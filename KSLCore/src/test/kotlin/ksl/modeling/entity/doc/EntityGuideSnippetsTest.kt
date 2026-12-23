@@ -104,4 +104,16 @@ class EntityGuideSnippetsTest {
             "docs/guides/README.md does not link ksl-entity.md, so a reader of the index would not find it"
         )
     }
+
+    @Test
+    @DisplayName("the depot example runs, riders going both ways")
+    fun theDepotExampleRuns() {
+        val m = ksl.simulation.Model("ScooterHubs${System.nanoTime()}", autoCSVReports = false)
+        ScooterHubs(m)
+        m.numberOfReplications = 1
+        m.lengthOfReplication = 2000.0
+        m.simulate()
+        val trips = m.response("North:TakeQ:TimeInQ")?.acrossReplicationStatistic?.average
+        assertTrue(trips != null && trips.isFinite(), "the riders at North never took a scooter")
+    }
 }

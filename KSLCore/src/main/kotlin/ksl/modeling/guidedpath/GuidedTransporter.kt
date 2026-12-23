@@ -1212,7 +1212,7 @@ class GuidedTransporter @JvmOverloads constructor(
     /** A transporter removed from the model leaves its pools and its guide path. */
     override fun removedFromModel() {
         super.removedFromModel()
-        for (pool in myPools.toList()) pool.leave(this)
+        for (pool in myPools.toList()) pool.forget(this)
         system.removeTransporter(this)
     }
 

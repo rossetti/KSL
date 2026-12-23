@@ -58,7 +58,8 @@ import ksl.simulation.ModelElement
  * **What it emits** (each guarded by `sink.isActive`, gated by [captureSpec] just as the live emitters
  * are), in dependency order so every reference resolves:
  *  0. [AnimationEvent.SpatialModelDefined] for each spatial model the model's elements use, so the moves
- *     that follow have their frame.
+ *     that follow have their frame; then each captured depot's [AnimationEvent.DepotDefined] and an
+ *     [AnimationEvent.PoolMembershipChanged] for each member of each captured pool, as it stands now.
  *  1. [AnimationEvent.EntityCreated] for every live in-flight entity (the union of every [ProcessModel]'s
  *     `suspendedEntitiesSnapshot`, 9B.1) — at a scheduled instant that set is exactly the in-flight
  *     entities. Entities are not a [CaptureSpec] kind, so all live ones register (matching the live
@@ -122,6 +123,8 @@ class AnimationStateSnapshotter @JvmOverloads constructor(
 
         // (0) The spatial models the moves are in, as at a replication start.
         for (event in spatialModelDefinitions(model, now)) sink.emit(event)
+        // each captured depot as it stands, then each captured pool's members where they are now
+        for (event in poolStateEvents(model, now, captureSpec)) sink.emit(event)
 
         // (1) Register every live in-flight entity first, so later references resolve.
         val liveEntities = LinkedHashSet<ProcessModel.Entity>()

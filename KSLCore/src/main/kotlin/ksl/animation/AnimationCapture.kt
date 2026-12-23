@@ -307,6 +307,8 @@ class AnimationCapture(
             emit(AnimationEvent.ReplicationStarted(model.time, r))
             // Say what the moves' coordinates are, before any move is made.
             for (event in spatialModelDefinitions(model, model.time)) model.animationSink.emit(event)
+            // Each depot as it stands, then every pool's members: each replication starts from the declared members.
+            for (event in poolStateEvents(model, model.time, captureSpec)) model.animationSink.emit(event)
             // Snapshot permanent agents now that the sink is capturing (they registered at
             // construction, before this capture was installed).
             agentCoordinators.forEach { it.snapshotExistingAgents() }

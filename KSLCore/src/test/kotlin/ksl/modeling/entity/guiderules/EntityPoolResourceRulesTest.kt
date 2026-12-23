@@ -23,6 +23,7 @@ import ksl.modeling.entity.CapacitySchedule
 import ksl.modeling.entity.RequestQ
 import ksl.modeling.entity.RequestSelectionRuleIfc
 import ksl.modeling.entity.Resource
+import ksl.modeling.entity.ResourceDepot
 import ksl.modeling.entity.ResourcePool
 import ksl.modeling.entity.ResourcePoolWithQ
 import ksl.modeling.entity.ResourceWithQ
@@ -273,5 +274,85 @@ class EntityPoolResourceRulesTest {
         assertEquals(listOf("M1"), pool.resources.map { it.name })
         assertFalse(pool.canRemoveResource(m1))
         assertFailsWith<IllegalArgumentException> { pool.removeResource(m1) }
+    }
+
+    @Test
+    @DisplayName("transfer moves a settled member and offers it to the new pool's requests; each replication starts from the declared members")
+    fun transferMovesASettledMember() {
+        val m = RuleModel("PoolTransfer")
+        val m1 = Resource(m, "M1", capacity = 1)
+        val m2 = Resource(m, "M2", capacity = 1)
+        val p = ResourcePoolWithQ(m, listOf(m1), name = "P")
+        val q = ResourcePoolWithQ(m, listOf(m2), name = "Q")
+        val starts = mutableListOf<String>()
+        m.plan {
+            at(0.0) { starts.add(q.resources.joinToString { it.name }) }
+            actor("H") { val a = seize(q); delay(10.0); release(a) }
+            actor("W") { delay(1.0); val w = seize(q); log.add("W served@$time"); release(w) }
+            actor("U") {
+                delay(2.0)
+                val a = seize(p)
+                log.add("busy canTransfer=${p.canTransfer(m1, q)}")
+                release(a)
+                p.transfer(m1, q)
+            }
+        }
+        m.simulate(20.0, reps = 2)
+        assertEquals(listOf("busy canTransfer=false", "W served@2.0"), m.log)
+        assertEquals(listOf("M2", "M2"), starts)
+    }
+
+    @Test
+    @DisplayName("a release into another pool moves a busy member in one step and offers it there")
+    fun releaseIntoMovesABusyMember() {
+        val m = RuleModel("ReleaseInto")
+        val m1 = Resource(m, "M1", capacity = 1)
+        val m2 = Resource(m, "M2", capacity = 1)
+        val p = ResourcePoolWithQ(m, listOf(m1), name = "P")
+        val q = ResourcePoolWithQ(m, listOf(m2), name = "Q")
+        m.plan {
+            actor("H") { val a = seize(q); delay(10.0); release(a) }
+            actor("W") { delay(1.0); val w = seize(q); log.add("W served@$time"); release(w) }
+            actor("U") {
+                delay(2.0)
+                val a = seize(p)
+                log.add("canReleaseInto=${a.canReleaseInto(q)}")
+                release(a, into = q)
+                log.add("P=${p.resources.map { it.name }} Q=${q.resources.map { it.name }}")
+            }
+        }
+        m.simulate(20.0)
+        // W resumes after U goes on, in the same instant
+        assertEquals(listOf("canReleaseInto=true", "P=[] Q=[M2, M1]", "W served@2.0"), m.log)
+    }
+
+    @Test
+    @DisplayName("a depot: take waits for a resource, returnTo for a space, first come first served, and a release of a take needs a free space")
+    fun depotTakeAndReturn() {
+        val m = RuleModel("Depot")
+        val north = ResourceDepot(m, 1, listOf(Resource(m, "S1")), "North")
+        val south = ResourceDepot(m, 1, listOf(Resource(m, "S2")), "South")
+        val west = ResourceDepot(m, 1, listOf(Resource(m, "S3")), "West")
+        m.plan {
+            // A takes S1, and while North's space is filled by C, its own release at North is refused
+            actor("A") {
+                val x = take(north)
+                delay(2.0)
+                log.add("A canReleaseHere=${north.canReleaseHere(x)}")
+                assertFailsWith<IllegalArgumentException> { release(x) }
+                returnTo(x, south)
+                log.add("A returned@$time")
+            }
+            actor("C") { delay(1.0); val x = take(west); returnTo(x, north) }
+            // D waits to return to South after A, and is served after A
+            actor("D") { delay(2.5); val x = take(north); log.add("D took@$time"); returnTo(x, south); log.add("D returned@$time") }
+            actor("B") { delay(3.0); val x = take(south); log.add("B took@$time"); delay(1.0); returnTo(x, west) }
+            actor("E") { delay(5.0); val x = take(south); log.add("E took@$time"); delay(1.0); returnTo(x, north) }
+        }
+        m.simulate(20.0)
+        assertEquals(
+            listOf("A canReleaseHere=false", "D took@2.5", "B took@3.0", "A returned@3.0", "E took@5.0", "D returned@5.0"),
+            m.log
+        )
     }
 }

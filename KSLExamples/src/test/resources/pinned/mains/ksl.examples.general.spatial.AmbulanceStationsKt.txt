@@ -1,0 +1,69 @@
+Name: AmbulanceStations
+Last Executive stopping message:
+	Scheduled end event occurred at time 10000.0
+Replication Process Information:
+-------------------------------
+Iterative Process Name: Model: Replication Process
+Done Flag: true
+Has Next: false
+Current State: EndedState
+Ending Status Indicator: COMPLETED_ALL_STEPS
+Stopping Message: Completed all steps.
+-------------------------------
+Experiment Name: Experiment_1
+Experiment ID: 1
+Planned number of replications: 20
+Number of chunks: 1
+Replication initialization option: true
+Antithetic option: false
+Reset start stream option: false
+Reset next sub-stream option: true
+Number of stream advancements: 0
+Planned time horizon for replication: 10000.0
+Warm up time period for replication: 0.0
+Maximum allowed replication execution time not specified.
+Current Replication Number: 20
+-------------------------------
+Half-Width Statistical Summary Report - Confidence Level (95.000)%
+Name                                                                   	        Count 	      Average 	   Half-Width
+------------------------------------------------------------------------------------------------------------------------
+A1:InstantaneousUtil                                                   	           20 	       0.7490 	       0.0137
+A1:NumBusyUnits                                                        	           20 	       0.7490 	       0.0137
+A1:ScheduledUtil                                                       	           20 	       0.7490 	       0.0137
+A1:FracTimeMoving                                                      	           20 	       0.1897 	       0.0053
+A1:FracTimeTransporting                                                	           20 	       0.0000 	       0.0000
+A1:FracTimeMovingEmpty                                                 	           20 	       0.1897 	       0.0053
+A2:InstantaneousUtil                                                   	           20 	       0.7515 	       0.0112
+A2:NumBusyUnits                                                        	           20 	       0.7515 	       0.0112
+A2:ScheduledUtil                                                       	           20 	       0.7515 	       0.0112
+A2:FracTimeMoving                                                      	           20 	       0.1912 	       0.0047
+A2:FracTimeTransporting                                                	           20 	       0.0000 	       0.0000
+A2:FracTimeMovingEmpty                                                 	           20 	       0.1912 	       0.0047
+StationA:TakeQ:NumInQ                                                  	           20 	       0.9314 	       0.1194
+StationA:TakeQ:TimeInQ                                                 	           20 	      21.4719 	       2.7882
+StationA:ReturnQ:NumInQ                                                	           20 	       0.0000 	       0.0000
+StationA:ReturnQ:TimeInQ                                               	            0 	          NaN 	          NaN
+StationA:NumAtDepot                                                    	           20 	       0.3894 	       0.0184
+StationA:NumFreeSpaces                                                 	           20 	       2.6106 	       0.0184
+StationA:Pool:NumBusy                                                  	           20 	       1.1040 	       0.0375
+StationA:Pool:FractionBusy                                             	           20 	       0.7390 	       0.0114
+B1:InstantaneousUtil                                                   	           20 	       0.7432 	       0.0146
+B1:NumBusyUnits                                                        	           20 	       0.7432 	       0.0146
+B1:ScheduledUtil                                                       	           20 	       0.7432 	       0.0146
+B1:FracTimeMoving                                                      	           20 	       0.1948 	       0.0040
+B1:FracTimeTransporting                                                	           20 	       0.0000 	       0.0000
+B1:FracTimeMovingEmpty                                                 	           20 	       0.1948 	       0.0040
+StationB:TakeQ:NumInQ                                                  	           20 	       0.9428 	       0.1233
+StationB:TakeQ:TimeInQ                                                 	           20 	      21.9831 	       2.9001
+StationB:ReturnQ:NumInQ                                                	           20 	       0.0000 	       0.0000
+StationB:ReturnQ:TimeInQ                                               	            0 	          NaN 	          NaN
+StationB:NumAtDepot                                                    	           20 	       0.3669 	       0.0233
+StationB:NumFreeSpaces                                                 	           20 	       2.6331 	       0.0233
+StationB:Pool:NumBusy                                                  	           20 	       1.1397 	       0.0327
+StationB:Pool:FractionBusy                                             	           20 	       0.7568 	       0.0124
+Ambulances:ResponseTime                                                	           20 	      25.9823 	       1.8856
+A1:SeizeCount                                                          	           20 	     285.3500 	       6.5930
+A2:SeizeCount                                                          	           20 	     287.9500 	       4.8340
+B1:SeizeCount                                                          	           20 	     291.2500 	       6.5590
+Ambulances:Relocations                                                 	           20 	      38.4000 	       2.6536
+------------------------------------------------------------------------------------------------------------------------

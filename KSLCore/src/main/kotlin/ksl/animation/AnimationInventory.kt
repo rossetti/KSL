@@ -39,7 +39,10 @@ import ksl.modeling.guidedpath.toDef
 import ksl.modeling.entity.EntityType
 import ksl.modeling.entity.KSLProcess
 import ksl.modeling.entity.ProcessModel
+import ksl.modeling.entity.AbstractResourceDepot
 import ksl.modeling.entity.Resource
+import ksl.modeling.entity.ResourcePool
+import ksl.modeling.spatial.MovableResourcePool
 import ksl.modeling.queue.Queue
 import ksl.modeling.spatial.MovableResource
 import ksl.modeling.station.NetworkEgress
@@ -239,7 +242,9 @@ data class AnimationInventory(
     val guidedPaths: List<GuidedPathInfo> = emptyList(),  // guide paths, keyed by space name (a bare network by its own)
     val guidedTransporters: List<String> = emptyList(),   // transporters on guide paths (not in resources)
     val fleets: List<FleetInfo> = emptyList(),            // fleet systems (not in agentModels)
-    val notCapturedByDefault: List<String> = emptyList()  // statistics a capture of everything leaves out
+    val notCapturedByDefault: List<String> = emptyList(), // statistics a capture of everything leaves out
+    val pools: List<PoolInfo> = emptyList(),              // ordinary and movable pools, a depot's own pool included
+    val depots: List<DepotInfo> = emptyList()             // ordinary and located depots
 ) {
     companion object {
         /**
@@ -295,8 +300,31 @@ data class AnimationInventory(
         ElementKind.GUIDED_PATH -> guidedPaths.map { it.spaceName }
         ElementKind.GUIDED_TRANSPORTER -> guidedTransporters
         ElementKind.FLEET -> fleets.map { it.name }
+        ElementKind.RESOURCE_POOL -> pools.map { it.name }
+        ElementKind.RESOURCE_DEPOT -> depots.map { it.name }
     }
 }
+
+/** A resource pool and its members as declared; [movable] for a pool of movable resources. */
+@Serializable
+data class PoolInfo(val name: String, val movable: Boolean = false, val members: List<String> = emptyList())
+
+/**
+ * A depot: its own pool, its spaces as declared, its take and return queues and, for a depot at a location, where
+ * it is. The trace's `DepotDefined` gives the spaces of each run.
+ */
+@Serializable
+data class DepotInfo(
+    val name: String,
+    val poolName: String,
+    val spaces: Int,
+    val takeQueueName: String,
+    val returnQueueName: String,
+    val locationName: String? = null,
+    val x: Double? = null,
+    val y: Double? = null,
+    val z: Double? = null
+)
 
 /** Whether [cls] is included for animation (a `@KSLAnimatedEntity(include=false)` opts it out). Defensive. */
 private fun entityIncluded(cls: KClass<out ProcessModel.Entity>): Boolean =
@@ -363,6 +391,10 @@ fun elementKindOf(e: ModelElement): ElementKind? = when (e) {
     // Before AgentModel: a fleet system is an agent model internally, but its agents are its own machinery.
     is FleetSystem -> ElementKind.FLEET
     is AgentModel -> ElementKind.AGENT
+    // Guided transporter pools have no kind: their membership never changes, and their vehicles are traced by the
+    // guided-path events.
+    is ResourcePool, is MovableResourcePool -> ElementKind.RESOURCE_POOL
+    is AbstractResourceDepot -> ElementKind.RESOURCE_DEPOT
     else -> null
 }
 
@@ -594,6 +626,8 @@ fun Model.animationInventory(): AnimationInventory {
         guidedPaths = guidedPaths.toList(),
         guidedTransporters = guidedTransporters.toList(),
         fleets = fleets.toList(),
-        notCapturedByDefault = notCapturedByDefault().toList()
+        notCapturedByDefault = notCapturedByDefault().toList(),
+        pools = poolInfos(this),
+        depots = depotInfos(this)
     )
 }
