@@ -1,0 +1,55 @@
+Name: MaintenanceByTransfer
+Last Executive stopping message:
+	Scheduled end event occurred at time 10000.0
+Replication Process Information:
+-------------------------------
+Iterative Process Name: Model: Replication Process
+Done Flag: true
+Has Next: false
+Current State: EndedState
+Ending Status Indicator: COMPLETED_ALL_STEPS
+Stopping Message: Completed all steps.
+-------------------------------
+Experiment Name: Experiment_1
+Experiment ID: 1
+Planned number of replications: 20
+Number of chunks: 1
+Replication initialization option: true
+Antithetic option: false
+Reset start stream option: false
+Reset next sub-stream option: true
+Number of stream advancements: 0
+Planned time horizon for replication: 10000.0
+Warm up time period for replication: 0.0
+Maximum allowed replication execution time not specified.
+Current Replication Number: 20
+-------------------------------
+Half-Width Statistical Summary Report - Confidence Level (95.000)%
+Name                                                                   	        Count 	      Average 	   Half-Width
+------------------------------------------------------------------------------------------------------------------------
+M1:InstantaneousUtil                                                   	           20 	       0.7532 	       0.0078
+M1:NumBusyUnits                                                        	           20 	       0.7532 	       0.0078
+M1:ScheduledUtil                                                       	           20 	       0.7532 	       0.0078
+M2:InstantaneousUtil                                                   	           20 	       0.8172 	       0.0114
+M2:NumBusyUnits                                                        	           20 	       0.8172 	       0.0114
+M2:ScheduledUtil                                                       	           20 	       0.8172 	       0.0114
+M3:InstantaneousUtil                                                   	           20 	       0.8362 	       0.0079
+M3:NumBusyUnits                                                        	           20 	       0.8362 	       0.0079
+M3:ScheduledUtil                                                       	           20 	       0.8362 	       0.0079
+Spare:InstantaneousUtil                                                	           20 	       0.0000 	       0.0000
+Spare:NumBusyUnits                                                     	           20 	       0.0000 	       0.0000
+Spare:ScheduledUtil                                                    	           20 	       0.0000 	       0.0000
+Floor:NumBusy                                                          	           20 	       2.4066 	       0.0162
+Floor:FractionBusy                                                     	           20 	       0.8254 	       0.0050
+Floor:Q:NumInQ                                                         	           20 	       3.0205 	       0.1929
+Floor:Q:TimeInQ                                                        	           20 	       3.0206 	       0.1857
+Shop:NumBusy                                                           	           20 	       0.0000 	       0.0000
+Shop:FractionBusy                                                      	           20 	       0.0000 	       0.0000
+Maintenance:SystemTime                                                 	           20 	       5.4292 	       0.1930
+M1:SeizeCount                                                          	           20 	    3160.4500 	      35.8276
+M2:SeizeCount                                                          	           20 	    3378.3000 	      47.1529
+M3:SeizeCount                                                          	           20 	    3453.4500 	      28.5900
+Spare:SeizeCount                                                       	           20 	       0.0000 	       0.0000
+Maintenance:Maintained                                                 	           20 	      56.3000 	       2.9330
+Maintenance:Skipped                                                    	           20 	     109.7000 	       2.9330
+------------------------------------------------------------------------------------------------------------------------

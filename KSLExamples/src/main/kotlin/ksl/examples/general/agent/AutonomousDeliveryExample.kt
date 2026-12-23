@@ -174,7 +174,7 @@ class AutonomousDeliveryExample(parent: ModelElement, name: String? = null) :
          *  `travelThrough` call; this property is consistent
          *  between trips.
          */
-        var currentIntersection: Intersection = depot
+        var currentIntersection: Intersection = this@AutonomousDeliveryExample.depot
             internal set
     }
 

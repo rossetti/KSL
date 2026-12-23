@@ -60,4 +60,18 @@ class TraceFactsTest {
         assertEquals(null, idle.firstActivity)
         assertEquals(TimeSpan(0.0, 10.0), idle.longestQuiet)
     }
+
+    @Test
+    @org.junit.jupiter.api.DisplayName("A pool's members stated at a replication's start are not activity; a move between pools is")
+    fun poolStateIsNotActivity() {
+        val facts = TraceFacts.of(
+            sequenceOf(
+                AnimationEvent.ReplicationStarted(0.0, 1),
+                AnimationEvent.PoolMembershipChanged(0.0, "R1", null, "P"),
+                AnimationEvent.PoolMembershipChanged(5.0, "R1", "P", "Q"),
+                response(10.0)
+            )
+        )
+        assertEquals(5.0, facts.firstActivity)
+    }
 }

@@ -1,0 +1,52 @@
+KSL ADVISORY: Model: Preparing to run replications for model = SSUScooterProgram, experiment V3:
+The experiment has an infinite horizon for each replication.
+There was no maximum real-clock execution time specified.
+The user is responsible for ensuring that the replications are stopped.
+KSL ADVISORY: Model: Preparing to run replications for model = SSUScooterProgram, experiment Version2:
+The experiment has an infinite horizon for each replication.
+There was no maximum real-clock execution time specified.
+The user is responsible for ensuring that the replications are stopped.
+KSL ADVISORY: Model: Preparing to run replications for model = SSUScooterProgram, experiment Version2+Van:
+The experiment has an infinite horizon for each replication.
+There was no maximum real-clock execution time specified.
+The user is responsible for ensuring that the replications are stopped.
+LostRideProportion
+  V3                 0.0371 +/- 0.0047
+  Version2           0.0353 +/- 0.0046
+  Version2+Van       0.0167 +/- 0.0037
+Residence Commons:LostRideProportion
+  V3                 0.0774 +/- 0.0113
+  Version2           0.0741 +/- 0.0111
+  Version2+Van       0.0309 +/- 0.0085
+FullDockProportion
+  V3                 0.0408 +/- 0.0045
+  Version2           0.0375 +/- 0.0046
+  Version2+Van       0.0218 +/- 0.0041
+FleetUtilization
+  V3                 0.1631 +/- 0.0022
+  Version2           0.1655 +/- 0.0021
+  Version2+Van       0.1659 +/- 0.0021
+BrokenRideProportion
+  V3                    NaN +/- NaN
+  Version2           0.0006 +/- 0.0003
+  Version2+Van       0.0007 +/- 0.0003
+RidersSentOn
+  V3                41.5000 +/- 4.7199
+  Version2          37.9667 +/- 4.7278
+  Version2+Van      22.1333 +/- 4.2197
+ScooterFailures
+  V3                 0.0000 +/- 0.0000
+  Version2           0.6333 +/- 0.2683
+  Version2+Van       0.6667 +/- 0.2656
+UrgentJobs
+  V3                 0.0000 +/- 0.0000
+  Version2           0.0000 +/- 0.0000
+  Version2+Van       6.6667 +/- 1.0112
+Preemptions
+  V3                 0.0000 +/- 0.0000
+  Version2           0.0000 +/- 0.0000
+  Version2+Van       2.4333 +/- 0.5343
+ScootersMovedByVan
+  V3                 0.0000 +/- 0.0000
+  Version2           0.0000 +/- 0.0000
+  Version2+Van      64.7333 +/- 5.9308

@@ -41,6 +41,7 @@ import ksl.modeling.entity.DelayResult
 import ksl.modeling.entity.HoldQueue
 import ksl.modeling.entity.InterruptRule
 import ksl.modeling.entity.Resource
+import ksl.modeling.entity.ResourceDepot
 import ksl.modeling.entity.ResourceFailureBasis
 import ksl.modeling.entity.ResourcePoolWithQ
 import ksl.modeling.entity.Signal
@@ -50,6 +51,7 @@ import ksl.modeling.spatial.MovableResourceWithQ
 import ksl.modeling.variable.Counter
 import ksl.modeling.variable.TWResponse
 import ksl.simulation.KSLEvent
+import ksl.utilities.random.rvariable.BernoulliRV
 import ksl.utilities.random.rvariable.ConstantRV
 import ksl.utilities.random.rvariable.UniformRV
 import ksl.modeling.entity.KSLProcess
@@ -196,6 +198,26 @@ class PoolModel(parent: ModelElement) : ProcessModel(parent) {
         }
     }
     private val gen = EntityGenerator(::Job, ExponentialRV(1.0, 1), ExponentialRV(1.0, 1))
+}
+
+class ScooterHubs(parent: ModelElement) : ProcessModel(parent) {
+    private val scooters = List(4) { Resource(this, "Scooter${it + 1}") }
+
+    // Each hub has three spaces; North starts with three scooters and South with one.
+    private val north = ResourceDepot(this, spaces = 3, resources = scooters.take(3), name = "North")
+    private val south = ResourceDepot(this, spaces = 3, resources = scooters.drop(3), name = "South")
+    private val ride = RandomVariable(this, ExponentialRV(10.0, 3))
+    private val northbound = RandomVariable(this, BernoulliRV(0.5, 4))
+
+    private inner class Rider : Entity() {
+        val trip: KSLProcess = process(isDefaultProcess = true) {
+            val (from, to) = if (northbound.value == 1.0) south to north else north to south
+            val scooter = take(from)
+            delay(ride)
+            returnTo(scooter, to)
+        }
+    }
+    private val riders = EntityGenerator(::Rider, ExponentialRV(5.0, 1), ExponentialRV(5.0, 1))
 }
 
 // ── §4 renege ─────────────────────────────────────────────────────────────────────────────────────────

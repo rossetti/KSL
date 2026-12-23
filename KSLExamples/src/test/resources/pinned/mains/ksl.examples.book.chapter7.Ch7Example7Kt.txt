@@ -134,29 +134,33 @@ Prob(EndTime>360_0)                                                    	        
 JHBuntR:SeizeCount                                                     	          400 	     168.1700 	       1.2888
 MalWartR:SeizeCount                                                    	          400 	     168.1700 	       1.2888
 ------------------------------------------------------------------------------------------------------------------------
-        exp_name element_id_fk sim_run_id_fk             stat_name period start_time end_time stat_count  average  std_dev  minimum  maximum
-  0 Experiment_1            33             1  JHBuntR:NumBusyUnits      1        0.0     60.0      400.0 0.390840 0.198412 0.000000 0.982590
-  1 Experiment_1            33             1  JHBuntR:NumBusyUnits      2       60.0    120.0      400.0 1.387717 0.354571 0.254182 2.000000
-  2 Experiment_1            33             1  JHBuntR:NumBusyUnits      3      120.0    180.0      400.0 3.385051 0.491768 1.727172 4.000000
-  3 Experiment_1            33             1  JHBuntR:NumBusyUnits      4      180.0    240.0      400.0 5.493780 0.935769 2.890998 7.000000
-  4 Experiment_1            33             1  JHBuntR:NumBusyUnits      5      240.0    300.0      400.0 5.028340 0.959760 2.602353 7.000000
-  5 Experiment_1            33             1  JHBuntR:NumBusyUnits      6      300.0    360.0      400.0 1.057819 0.488638 0.137900 3.378450
-  6 Experiment_1            46             1 MalWartR:NumBusyUnits      1        0.0     60.0      400.0 0.236862 0.133908 0.000000 0.665834
-  7 Experiment_1            46             1 MalWartR:NumBusyUnits      2       60.0    120.0      400.0 0.824549 0.262404 0.214460 1.568385
-  8 Experiment_1            46             1 MalWartR:NumBusyUnits      3      120.0    180.0      400.0 1.965834 0.431683 0.753518 3.251756
-  9 Experiment_1            46             1 MalWartR:NumBusyUnits      4      180.0    240.0      400.0 2.648321 0.504715 1.346784 4.276519
- 10 Experiment_1            46             1 MalWartR:NumBusyUnits      5      240.0    300.0      400.0 2.368859 0.459764 1.127943 3.992700
- 11 Experiment_1            46             1 MalWartR:NumBusyUnits      6      300.0    360.0      400.0 0.389048 0.200796 0.000000 1.123105
-             responseName period startTime endTime count  average standardDeviation halfWidth lowerLimit upperLimit      min      max
-  0  JHBuntR:NumBusyUnits      1       0.0    60.0 400.0 0.390840          0.198412  0.019503   0.371336   0.410343 0.000000 0.982590
-  1  JHBuntR:NumBusyUnits      2      60.0   120.0 400.0 1.387717          0.354571  0.034853   1.352864   1.422571 0.254182 2.000000
-  2  JHBuntR:NumBusyUnits      3     120.0   180.0 400.0 3.385051          0.491768  0.048339   3.336712   3.433390 1.727172 4.000000
-  3  JHBuntR:NumBusyUnits      4     180.0   240.0 400.0 5.493780          0.935769  0.091983   5.401797   5.585763 2.890998 7.000000
-  4  JHBuntR:NumBusyUnits      5     240.0   300.0 400.0 5.028340          0.959760  0.094341   4.933999   5.122681 2.602353 7.000000
-  5  JHBuntR:NumBusyUnits      6     300.0   360.0 400.0 1.057819          0.488638  0.048031   1.009787   1.105850 0.137900 3.378450
-  6 MalWartR:NumBusyUnits      1       0.0    60.0 400.0 0.236862          0.133908  0.013163   0.223699   0.250025 0.000000 0.665834
-  7 MalWartR:NumBusyUnits      2      60.0   120.0 400.0 0.824549          0.262404  0.025793   0.798755   0.850342 0.214460 1.568385
-  8 MalWartR:NumBusyUnits      3     120.0   180.0 400.0 1.965834          0.431683  0.042433   1.923401   2.008267 0.753518 3.251756
-  9 MalWartR:NumBusyUnits      4     180.0   240.0 400.0 2.648321          0.504715  0.049612   2.598710   2.697933 1.346784 4.276519
- 10 MalWartR:NumBusyUnits      5     240.0   300.0 400.0 2.368859          0.459764  0.045193   2.323665   2.414052 1.127943 3.992700
- 11 MalWartR:NumBusyUnits      6     300.0   360.0 400.0 0.389048          0.200796  0.019738   0.369311   0.408786 0.000000 1.123105
+          exp_name  element_id_fk  sim_run_id_fk              stat_name  period  start_time  end_time  stat_count   average   std_dev   minimum   maximum
+            String            Int            Int                 String     Int      Double    Double      Double    Double    Double    Double    Double
+              ----           ----           ----                   ----    ----        ----      ----        ----      ----      ----      ----      ----
+   0  Experiment_1             33              1   JHBuntR:NumBusyUnits       1         0.0      60.0       400.0  0.390840  0.198412  0.000000  0.982590
+   1  Experiment_1             33              1   JHBuntR:NumBusyUnits       2        60.0     120.0       400.0  1.387717  0.354571  0.254182  2.000000
+   2  Experiment_1             33              1   JHBuntR:NumBusyUnits       3       120.0     180.0       400.0  3.385051  0.491768  1.727172  4.000000
+   3  Experiment_1             33              1   JHBuntR:NumBusyUnits       4       180.0     240.0       400.0  5.493780  0.935769  2.890998  7.000000
+   4  Experiment_1             33              1   JHBuntR:NumBusyUnits       5       240.0     300.0       400.0  5.028340  0.959760  2.602353  7.000000
+   5  Experiment_1             33              1   JHBuntR:NumBusyUnits       6       300.0     360.0       400.0  1.057819  0.488638  0.137900  3.378450
+   6  Experiment_1             46              1  MalWartR:NumBusyUnits       1         0.0      60.0       400.0  0.236862  0.133908  0.000000  0.665834
+   7  Experiment_1             46              1  MalWartR:NumBusyUnits       2        60.0     120.0       400.0  0.824549  0.262404  0.214460  1.568385
+   8  Experiment_1             46              1  MalWartR:NumBusyUnits       3       120.0     180.0       400.0  1.965834  0.431683  0.753518  3.251756
+   9  Experiment_1             46              1  MalWartR:NumBusyUnits       4       180.0     240.0       400.0  2.648321  0.504715  1.346784  4.276519
+  10  Experiment_1             46              1  MalWartR:NumBusyUnits       5       240.0     300.0       400.0  2.368859  0.459764  1.127943  3.992700
+  11  Experiment_1             46              1  MalWartR:NumBusyUnits       6       300.0     360.0       400.0  0.389048  0.200796  0.000000  1.123105
+               responseName  period  startTime  endTime   count   average  standardDeviation  halfWidth  lowerLimit  upperLimit       min       max
+                     String     Int     Double   Double  Double    Double             Double     Double      Double      Double    Double    Double
+                       ----    ----       ----     ----    ----      ----               ----       ----        ----        ----      ----      ----
+   0   JHBuntR:NumBusyUnits       1        0.0     60.0   400.0  0.390840           0.198412   0.019503    0.371336    0.410343  0.000000  0.982590
+   1   JHBuntR:NumBusyUnits       2       60.0    120.0   400.0  1.387717           0.354571   0.034853    1.352864    1.422571  0.254182  2.000000
+   2   JHBuntR:NumBusyUnits       3      120.0    180.0   400.0  3.385051           0.491768   0.048339    3.336712    3.433390  1.727172  4.000000
+   3   JHBuntR:NumBusyUnits       4      180.0    240.0   400.0  5.493780           0.935769   0.091983    5.401797    5.585763  2.890998  7.000000
+   4   JHBuntR:NumBusyUnits       5      240.0    300.0   400.0  5.028340           0.959760   0.094341    4.933999    5.122681  2.602353  7.000000
+   5   JHBuntR:NumBusyUnits       6      300.0    360.0   400.0  1.057819           0.488638   0.048031    1.009787    1.105850  0.137900  3.378450
+   6  MalWartR:NumBusyUnits       1        0.0     60.0   400.0  0.236862           0.133908   0.013163    0.223699    0.250025  0.000000  0.665834
+   7  MalWartR:NumBusyUnits       2       60.0    120.0   400.0  0.824549           0.262404   0.025793    0.798755    0.850342  0.214460  1.568385
+   8  MalWartR:NumBusyUnits       3      120.0    180.0   400.0  1.965834           0.431683   0.042433    1.923401    2.008267  0.753518  3.251756
+   9  MalWartR:NumBusyUnits       4      180.0    240.0   400.0  2.648321           0.504715   0.049612    2.598710    2.697933  1.346784  4.276519
+  10  MalWartR:NumBusyUnits       5      240.0    300.0   400.0  2.368859           0.459764   0.045193    2.323665    2.414052  1.127943  3.992700
+  11  MalWartR:NumBusyUnits       6      300.0    360.0   400.0  0.389048           0.200796   0.019738    0.369311    0.408786  0.000000  1.123105

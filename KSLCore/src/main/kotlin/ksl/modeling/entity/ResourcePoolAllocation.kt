@@ -18,6 +18,8 @@
 
 package ksl.modeling.entity
 
+import ksl.modeling.guidedpath.GuidedTransporter
+import ksl.modeling.spatial.MovableResource
 import ksl.simulation.KSLEvent
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -78,6 +80,48 @@ class ResourcePoolAllocation(
             require(value >= 0) { "The amount allocated must be >= 0" }
             field = value
         }
+
+    /** True once the pool allocation, or any of its member allocations on its own, has been released. */
+    val isReleased: Boolean
+        get() = amount == 0 || myAllocations.any { !it.isAllocated }
+
+    /**
+     *  Why this allocation cannot be released into [pool] now, naming the first rule that fails; null when it can.
+     *  [canReleaseInto] is the check.
+     */
+    fun releaseIntoProblem(pool: ResourcePool): String? = releaseIntoProblem(pool, ignoreSpace = false)
+
+    /** As the public form; with [ignoreSpace] a depot's free space is not asked for, as `returnTo` waits for it. */
+    internal fun releaseIntoProblem(pool: ResourcePool, ignoreSpace: Boolean): String? {
+        if (amount == 0) return "it has been released."
+        myAllocations.firstOrNull { !it.isAllocated }?.let {
+            return "its allocation of ${it.myResource.name} was released on its own."
+        }
+        if (pool === resourcePool) return null
+        val members = myAllocations.map { it.myResource }.distinct()
+        for (member in members) {
+            val others = member.allocations().filter { a -> myAllocations.none { it === a } }
+            if (others.isNotEmpty()) return "member ${member.name} holds other allocations and would stay busy."
+            if (member.myPromisedUnits > 0) return "member ${member.name} has units promised to a reservation."
+            if (member.loans.isNotEmpty()) return "member ${member.name} has units on loan."
+            if (member.waitingPreemptors.isNotEmpty()) return "preemptors are waiting for member ${member.name}."
+            if (member is MovableResource || member is GuidedTransporter) {
+                return "member ${member.name} is a ${member::class.simpleName}, which moves only between pools of its own kind."
+            }
+            if (pool.isMember(member)) return "member ${member.name} is already a member of pool ${pool.name}."
+        }
+        return pool.joinProblem(members, resourcePool, byRelease = true, ignoreSpace = ignoreSpace)
+    }
+
+    /**
+     *  True when this allocation may be released into [pool] now: it is not released, nor any of its member
+     *  allocations on its own; and either [pool] is the allocation's own pool (an ordinary release) or, for every
+     *  member it covers, the release leaves the member holding no allocation, the member has no units promised to a
+     *  reservation, no loans and no waiting preemption claimants, it is not a movable resource or guided
+     *  transporter, and it is not already in [pool]; and, for a depot's pool, the depot's space rules hold.
+     *  [releaseIntoProblem] names the rule that fails.
+     */
+    fun canReleaseInto(pool: ResourcePool): Boolean = releaseIntoProblem(pool) == null
 
     override fun toString(): String {
         val sb = StringBuilder()

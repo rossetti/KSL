@@ -137,14 +137,16 @@ data class TraceFacts(
         }
 
         /**
-         * Whether [event] changes what the animation shows. A statistic's update, the run's bookkeeping and a
-         * definition read before anything moves do not.
+         * Whether [event] changes what the animation shows. A statistic's update, the run's bookkeeping, a
+         * definition read before anything moves and a pool's members stated without a move do not.
          */
         private fun isActivity(event: AnimationEvent): Boolean = when (event) {
             is AnimationEvent.ResponseObserved,
             is AnimationEvent.ExperimentStarted, is AnimationEvent.ExperimentEnded,
             is AnimationEvent.ReplicationStarted, is AnimationEvent.ReplicationEnded,
             is AnimationEvent.AgentRegistered -> false
+            // a pool's members stated at a replication's start, or in a keyframe, are not a move
+            is AnimationEvent.PoolMembershipChanged -> event.fromPool != null
             else -> event::class.simpleName?.endsWith("Defined") != true
         }
     }

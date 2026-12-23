@@ -19,6 +19,8 @@
 package ksl.modeling.entity
 
 import ksl.modeling.queue.QueueCIfc
+import ksl.modeling.spatial.MovableResource
+import ksl.modeling.spatial.MovableResourcePool
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -178,6 +180,37 @@ class Allocation internal constructor(
 
     override var amountReleased = 0
         private set
+
+    /**
+     *  Why this allocation cannot be released into the movable pool [pool] now, naming the first rule that fails;
+     *  null when it can. [canReleaseInto] is the check.
+     */
+    fun releaseIntoProblem(pool: MovableResourcePool): String? = releaseIntoProblem(pool, ignoreSpace = false)
+
+    /** As the public form; with [ignoreSpace] a located depot's free space is not asked for. */
+    internal fun releaseIntoProblem(pool: MovableResourcePool, ignoreSpace: Boolean): String? {
+        val from = originatingPool as? MovableResourcePool ?: return "it did not come from a movable resource pool."
+        if (!isAllocated) return "it has been released."
+        if (pool === from) return null
+        val member = myResource as MovableResource
+        val others = member.allocations().filter { it !== this }
+        if (others.isNotEmpty()) return "${member.name} holds other allocations and would stay busy."
+        if (member.myPromisedUnits > 0) return "${member.name} has units promised to a reservation."
+        if (member.loans.isNotEmpty()) return "${member.name} has units on loan."
+        if (member.waitingPreemptors.isNotEmpty()) return "preemptors are waiting for ${member.name}."
+        from.movementProblem(member)?.let { return it }
+        if (pool.isMember(member)) return "${member.name} is already a member of pool ${pool.name}."
+        return pool.joinProblem(listOf(member), from, byRelease = true, ignoreSpace = ignoreSpace)
+    }
+
+    /**
+     *  True when this allocation may be released into the movable pool [pool] now: it came from a movable pool and
+     *  is not released; and either [pool] is that pool (an ordinary release) or the resource holds no other
+     *  allocation, no units promised to a reservation, no loans and no waiting preemption claimants, is not moving,
+     *  halted or returning home, has no request for itself waiting, and is not already in [pool]; into a located
+     *  depot, it is at the depot's location and the depot has a space for it. [releaseIntoProblem] names the rule.
+     */
+    fun canReleaseInto(pool: MovableResourcePool): Boolean = releaseIntoProblem(pool) == null
 
     internal fun deallocate(){
         // an interruption still open at the release ends with it, and units coming back later have no

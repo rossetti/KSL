@@ -145,6 +145,7 @@ class PinnedResultsRunTest {
             "ksl.examples.general.misc.TestResourceKt",
             "ksl.examples.general.misc.TestResourcePoolKt",
             "ksl.examples.general.misc.TestResourceScheduleKt",
+            "ksl.examples.general.models.MaintenanceByTransferKt",
             "ksl.examples.general.models.MfgSystemKt",
             "ksl.examples.general.models.ProposedModel2Kt",
             "ksl.examples.general.models.SeizeTestingKt",
@@ -163,6 +164,8 @@ class PinnedResultsRunTest {
             "ksl.examples.general.models.conveyors.TestAndRepairShopWithConveyorKt",
             "ksl.examples.general.models.conveyors.TestConveyorTransferKt",
             "ksl.examples.general.models.jobshop.JobShopKt",
+            "ksl.examples.general.models.scooters.ScooterProgramKt",
+            "ksl.examples.general.models.scooters.Version2StudyKt",
             "ksl.examples.general.models.station.TieDyeStationKt",
             "ksl.examples.general.models.timesharedcomputer.TimeSharedComputerPVKt",
             "ksl.examples.general.models.wsc2025.ActiveResourceExampleBQKt",
@@ -184,6 +187,7 @@ class PinnedResultsRunTest {
             "ksl.examples.general.processview.waits.TimedAuctionKt",
             "ksl.examples.general.processview.waits.TwoColourBinKt",
             "ksl.examples.general.processview.waits.WalkInHealthClinicViaTimedSeizeKt",
+            "ksl.examples.general.spatial.AmbulanceStationsKt",
             "ksl.examples.general.spatial.TransporterExampleKt"
         )
 

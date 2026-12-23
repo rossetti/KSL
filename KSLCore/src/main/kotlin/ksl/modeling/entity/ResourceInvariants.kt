@@ -140,6 +140,33 @@ internal object ResourceInvariants {
             if (element is Resource) check(element)
             if (element is BlockingQueue<*>) check(element)
             if (element is Signal) check(element)
+            if (element is AbstractResourcePool<*>) check(element)
+            if (element is AbstractResourceDepot) check(element)
+        }
+    }
+
+    /** Checks that every queue [pool] recorded is registered on each of its current members. */
+    fun check(pool: AbstractResourcePool<*>) {
+        for (r in pool.resources) {
+            val member = r as Resource
+            for (q in pool.myQueues) {
+                if (q !in member.registeredQueues) {
+                    throw IllegalStateException(
+                        "Invariant broken at time ${pool.time} on pool ${pool.name}: its queue ${q.name} is not " +
+                                "registered on its member ${member.name}"
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     *  Checks that [depot]'s resources at the depot are unallocated members of its pool, and that the resources at
+     *  the depot and the reserved spaces fit the spaces, unless a terminated taker's resource was returned over them.
+     */
+    fun check(depot: AbstractResourceDepot) {
+        depot.invariantProblem()?.let {
+            throw IllegalStateException("Invariant broken at time ${depot.time} on depot ${depot.name}: $it")
         }
     }
 

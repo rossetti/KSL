@@ -3,6 +3,7 @@ package ksl.modeling.entity
 import ksl.modeling.variable.AggregateTWResponse
 import ksl.modeling.variable.Response
 import ksl.modeling.variable.ResponseCIfc
+import ksl.modeling.variable.TWResponse
 import ksl.modeling.variable.TWResponseCIfc
 import ksl.simulation.ModelElement
 
@@ -15,29 +16,80 @@ abstract class AbstractResourcePool<T: Resource>(
 ) : ModelElement(parent, name), ResourceIfc {
 
     /**
-     *  Tracks which queues have requests targeting the resource pool.
-     *  Called internally in RequestQ.registerResources() and RequestQ.unregisterResources()
+     *  The queues recorded for this pool: every queue a seize of the pool has waited in, and a pool's own queue.
+     *  Each is registered on every member, and on a resource when it joins, so that units freed on a member reach
+     *  the requests waiting for the pool. Never cleared, as a resource's registered queues are not: a request is
+     *  offered a resource only while the resource is a member of the pool it asked for.
      */
-    internal val myQueueSet = mutableListOf<RequestQ>() //TODO
+    internal val myQueues: MutableSet<RequestQ> = linkedSetOf()
 
     /**
      *  The resources that the resource pool contains
      */
     protected val myResources: MutableList<T> = mutableListOf()
 
+    /**
+     *  The members declared while the model is not running (by `addResource`, `removeResource` and the removal of
+     *  a resource from the model). Each replication, and the end of each run, restores the current members to these.
+     */
+    private val myInitialResources: MutableList<T> = mutableListOf()
+
     /** True when [resource] is a member of this pool. */
     fun isMember(resource: Resource): Boolean = myResources.any { it === resource }
 
+    /** True when [resource] is one of the members declared before the run, which each replication starts from. */
+    fun isInitialMember(resource: Resource): Boolean = myInitialResources.any { it === resource }
+
+    /** The members declared before the run, in their order; each replication starts from them. */
+    val initialResources: List<ResourceCIfc>
+        get() = myInitialResources
+
+    /**
+     *  True for a pool that may have no members: it initializes empty, and its last member may be removed. False
+     *  for an ordinary pool, which must have a member to initialize.
+     */
+    protected open val mayBeEmpty: Boolean
+        get() = false
+
+    /**
+     *  Puts [resource] in the pool: its list, its aggregates, the pool's recorded queues, and the kind's own
+     *  bookkeeping ([memberJoined]). Does nothing for a member. Offers nothing: the caller offers once the whole
+     *  move is made, so that no offer sees a resource half moved. With [adjustTotals] false the aggregates' sums are
+     *  left to their next `initialize`, as the restore before a replication needs.
+     */
+    internal fun join(resource: T, adjustTotals: Boolean = true) {
+        if (isMember(resource)) return
+        myResources.add(resource)
+        (resource.numBusyUnits as? TWResponse)?.let { myNumBusy.observe(it, adjustTotals) }
+        (resource.numActiveUnits as? TWResponse)?.let { myNumActiveUnits.observe(it, adjustTotals) }
+        for (q in myQueues) resource.registerCapacityChangeQueue(q)
+        memberJoined(resource)
+    }
+
+    /** Called when [resource] has joined this pool, for each kind of pool to add its own references to it. */
+    protected open fun memberJoined(resource: T) {}
+
     /**
      *  Takes [resource] out of the pool: its list, its aggregates, and the kind's own bookkeeping
-     *  ([memberLeft]). Does nothing for a non-member. A resource removed from the model calls this for each of
-     *  its pools; a pool emptied that way refuses to initialize, as one built empty does.
+     *  ([memberLeft]). Does nothing for a non-member. A member still allocated may leave: its busy units leave the
+     *  pool's number busy at that moment, as a release would take them. With [adjustTotals] false the aggregates'
+     *  sums are left to their next `initialize`. The declared members are not changed; see [forget].
      */
-    internal fun leave(resource: T) {
+    internal fun leave(resource: T, adjustTotals: Boolean = true) {
         if (!myResources.removeIf { it === resource }) return
-        myNumBusy.remove(resource.numBusyUnits)
-        myNumActiveUnits.remove(resource.numActiveUnits)
+        (resource.numBusyUnits as? TWResponse)?.let { myNumBusy.remove(it, adjustTotals) }
+        (resource.numActiveUnits as? TWResponse)?.let { myNumActiveUnits.remove(it, adjustTotals) }
         memberLeft(resource)
+    }
+
+    /**
+     *  Takes [resource] out of the pool and out of the members declared before the run, as removing it between runs
+     *  or removing it from the model does. A pool emptied that way refuses to initialize, as one built empty does,
+     *  unless it [mayBeEmpty].
+     */
+    internal fun forget(resource: T) {
+        leave(resource)
+        myInitialResources.removeIf { it === resource }
     }
 
     /** Called when [resource] has left this pool, for each kind of pool to drop its own references to it. */
@@ -45,18 +97,59 @@ abstract class AbstractResourcePool<T: Resource>(
 
     /** A pool removed from the model leaves its members, so that none still names it. */
     override fun removedFromModel() {
-        for (r in myResources.toList()) leave(r)
+        for (r in myResources.toList()) forget(r)
     }
 
     /**
-     *  Registers [queue] on every member, so that units freed on a member are offered to the requests waiting
-     *  in it. Called by a seize of this pool; members cannot be added once the model is running, so the
-     *  members at the time of the seize are all of them.
+     *  Records [queue] for this pool and registers it on every member, so that units freed on a member are offered
+     *  to the requests waiting in it. Called by a seize of this pool; a resource that joins later is registered on
+     *  every recorded queue as it joins.
      */
     internal fun registerQueueOnMembers(queue: RequestQ) {
+        myQueues.add(queue)
         for (r in myResources) {
             r.registerCapacityChangeQueue(queue)
         }
+    }
+
+    /**
+     *  Restores the declared members before each replication. A subclass that overrides this must call `super`.
+     *  Restored here, before any element is initialized, the aggregates' own `initialize` sums the restored members.
+     */
+    override fun beforeReplication() {
+        restoreInitialMembers()
+    }
+
+    /**
+     *  Restores the declared members at the end of each run, so that whenever the model is not running the members
+     *  are those declared, and `addResource` and `removeResource` act on them. A subclass that overrides this must
+     *  call `super`.
+     */
+    override fun afterExperiment() {
+        restoreInitialMembers()
+    }
+
+    /** Puts the current members back to the declared members, in the declared order, without adjusting the sums. */
+    internal fun restoreInitialMembers() {
+        for (r in myResources.toList()) if (!isInitialMember(r)) leave(r, adjustTotals = false)
+        for (r in myInitialResources) join(r, adjustTotals = false)
+        // the declared order, so that selection by list order is the same in each replication
+        myResources.sortBy { r -> myInitialResources.indexOfFirst { it === r } }
+        membersRestored()
+    }
+
+    /** Called after the declared members are restored; a depot's pool recounts its resources here. */
+    internal open fun membersRestored() {}
+
+    /** Writes the trace event for [resource] leaving pool [from] and joining pool [to], when the trace is on. */
+    internal fun emitMembershipChange(resource: Resource, from: String?, to: String?) {
+        val sink = model.animationSink
+        if (!sink.isActive) return
+        val spec = sink.captureSpec
+        val captured = spec == null ||
+                listOfNotNull(from, to).any { spec.captures(ksl.animation.ElementKind.RESOURCE_POOL, it) }
+        if (!captured) return
+        sink.emit(ksl.animation.AnimationEvent.PoolMembershipChanged(time, resource.name, from, to))
     }
 
     protected val myNumBusy: AggregateTWResponse = AggregateTWResponse(this, "${this.name}:NumBusy")
@@ -148,19 +241,22 @@ abstract class AbstractResourcePool<T: Resource>(
         }
 
     /**
-     *  Adds a resource to the pool. The model must not be running when adding a resource.
+     *  Adds a resource to the pool's declared members, which each replication starts from. The model must not be
+     *  running: during a run, members change by a transfer or a release into another pool. The resource is
+     *  registered on the pool's recorded queues. Adding a member again does nothing.
      *  @param resource the resource to add
      */
     open fun addResource(resource: T) {
         require(model.isNotRunning) { "The model must not be running when adding a resource to pool (${this.name}" }
+        require(resource.depot == null || resource.depot?.depotPool === this) {
+            "Resource ${resource.name} is at depot ${resource.depot?.name}, and a depot's member belongs to that depot alone."
+        }
         // prevent duplicates in the resources
-        if (myResources.contains(resource)) {
+        if (isInitialMember(resource)) {
             return
         }
-        myResources.add(resource)
-        myNumBusy.observe(resource.numBusyUnits)
-        myNumActiveUnits.observe(resource.numActiveUnits)
-        //TODO consider aggregate state collection
+        myInitialResources.add(resource)
+        join(resource)
     }
 
     /**

@@ -317,6 +317,40 @@ sealed class AnimationEvent {
         val capacity: Int
     ) : AnimationEvent()
 
+    /**
+     * A resource joined or left a pool. Written when a resource moves between pools during a run (a transfer or a
+     * release into another pool), with both pools named; when a located depot's resource is left away from the depot
+     * by a terminated taker and so belongs to no pool, with [toPool] null; and at each replication's start, once for each member of
+     * each captured pool with [fromPool] null, so a trace alone places every member. An event with no [fromPool]
+     * adds a membership and replaces none: a resource in several pools reads as several memberships. A player
+     * clears every pool's membership at each `ReplicationStarted`, before that replication's membership events.
+     */
+    @Serializable
+    @SerialName("PoolMembershipChanged")
+    data class PoolMembershipChanged(
+        override val simTime: Double,
+        val resourceName: String,
+        val fromPool: String? = null,
+        val toPool: String? = null
+    ) : AnimationEvent()
+
+    /**
+     * A depot as it stands at the start of a replication: its own pool, its spaces and its two queues, and for a
+     * depot at a location, the location's name. Written at each replication's start before the membership events,
+     * because a depot's spaces may differ from run to run.
+     */
+    @Serializable
+    @SerialName("DepotDefined")
+    data class DepotDefined(
+        override val simTime: Double,
+        val name: String,
+        val poolName: String,
+        val spaces: Int,
+        val takeQueueName: String,
+        val returnQueueName: String,
+        val locationName: String? = null
+    ) : AnimationEvent()
+
     /** A queue's length changed. Covers every queue type (one shared event). */
     @Serializable
     @SerialName("QueueLengthChanged")

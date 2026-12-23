@@ -158,6 +158,24 @@ class SharedCodecTest {
         assertEquals(80.0, path.points[1].z)
     }
 
+    /** The pool and depot events, as the JVM capture writes them. */
+    private val poolLines = listOf(
+        """{"event":"DepotDefined","simTime":0.0,"name":"A","poolName":"A:Pool","spaces":2,"takeQueueName":"A:TakeQ","returnQueueName":"A:ReturnQ","locationName":"North"}""",
+        """{"event":"PoolMembershipChanged","simTime":0.0,"resourceName":"R1","toPool":"A:Pool"}""",
+        """{"event":"PoolMembershipChanged","simTime":1.0,"resourceName":"R1","fromPool":"A:Pool","toPool":"P"}""",
+    )
+
+    @Test
+    fun poolEventsReadIntoTheReplayModelOnJs() {
+        val events = poolLines.map { AnimationEvent.decodeFromLine(it) }
+        for (e in events) assertEquals(e.toString(), AnimationEvent.decodeFromLine(AnimationEvent.encodeToLine(e)).toString())
+        val model = ReplayModel.build(AnimationSource(null, AnimationTraceHeader(), events))
+        assertEquals(2, model.depotAt("A", 0.0)?.spaces)
+        assertEquals("North", model.depotAt("A", 0.0)?.locationName)
+        assertEquals(listOf("R1"), model.poolMembersAt("A:Pool", 0.5))
+        assertEquals(listOf("P"), model.poolsOfAt("R1", 1.0))
+    }
+
     @Test
     fun traceIndexesIntoAQueryableModelOnJs() {
         val events = traceLines.map { AnimationEvent.decodeFromLine(it) }

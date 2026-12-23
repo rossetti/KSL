@@ -415,11 +415,94 @@ members' active units, the pool's `NumActiveUnits` (off the default
 reports), as a resource's `ScheduledUtil` is. So it stays right when
 members follow capacity schedules.
 
-**Members are set before the run.** `addResource` and `removeResource`
-work only while the model is not running, and a pool keeps at least one
-member: `canRemoveResource` is the check. A member removed from the
-model leaves every pool it belongs to, and a pool left with no members
-refuses to run.
+**Members are declared before the run, and each replication starts from
+them.** `addResource` and `removeResource` work only while the model is
+not running, and a pool keeps at least one member: `canRemoveResource` is
+the check. A member removed from the model leaves every pool it belongs
+to, and a pool left with no members refuses to run. During a run, members
+change by a transfer or a release into another pool.
+
+**`transfer` moves a settled member.** `pool.transfer(resource, to)` moves a
+member from one pool to another, in an event or a process, and offers it
+to the requests waiting for the pool it joins. The member must be settled:
+not allocated, with no units promised or on loan and no preemption
+claimants waiting (`resource.isSettled`). `pool.canTransfer(resource, to)` is the check, and
+`transferProblem` names the rule that fails. From then on the requests
+waiting for the pool it joined are offered its units, and those waiting
+for the pool it left are not. A selection rule that keeps its own list of
+members must be told.
+
+**A release into another pool moves a busy member.**
+`release(allocation, into = pool)` releases a pool allocation and moves
+its resources into `pool` in one step, then offers them there.
+`allocation.canReleaseInto(pool)` is the check. It refuses a resource that
+holds other allocations, has units promised or on loan, or has preemption
+claimants waiting. Releasing into the allocation's own pool is an
+ordinary release.
+
+### ...take resources from a depot and return them
+
+A `ResourceDepot` is a place with a number of spaces where resources wait
+between uses: scooters at a hub, carts in a bay. A process takes a
+resource with `take` and gives it back with `returnTo`, at the same depot
+or another. `take` waits until a resource is at the depot. `returnTo`
+waits until a space is free. Here riders go between two hubs, half of
+them each way:
+
+```kotlin
+class ScooterHubs(parent: ModelElement) : ProcessModel(parent) {
+    private val scooters = List(4) { Resource(this, "Scooter${it + 1}") }
+
+    // Each hub has three spaces; North starts with three scooters and South with one.
+    private val north = ResourceDepot(this, spaces = 3, resources = scooters.take(3), name = "North")
+    private val south = ResourceDepot(this, spaces = 3, resources = scooters.drop(3), name = "South")
+    private val ride = RandomVariable(this, ExponentialRV(10.0, 3))
+    private val northbound = RandomVariable(this, BernoulliRV(0.5, 4))
+
+    private inner class Rider : Entity() {
+        val trip: KSLProcess = process(isDefaultProcess = true) {
+            val (from, to) = if (northbound.value == 1.0) south to north else north to south
+            val scooter = take(from)
+            delay(ride)
+            returnTo(scooter, to)
+        }
+    }
+    private val riders = EntityGenerator(::Rider, ExponentialRV(5.0, 1), ExponentialRV(5.0, 1))
+}
+```
+
+**A resource at the depot fills a space; a taken one does not.** A take
+gets a whole resource, available and not busy, so a resource whose
+capacity rises is still taken by one entity. The depot reports
+`NumAtDepot` and `NumFreeSpaces`, and its take and return queues report
+as queues do. `spaces` is a control.
+
+**Returns are first come, first served.** When a space frees, it is
+reserved for the entity that has waited longest to return, and a newcomer
+in the same instant cannot take it. `returnToOrTimeout` gives up after a
+time and keeps the allocation; `takeOrTimeout` is the timed take.
+
+**A process releases a taken resource only into a free space.** `release`
+of a take's allocation, by any path, throws when the depot has no free
+space: `depot.canReleaseHere(allocation)` is the check (for one member's
+allocation, `depot.numFreeSpacesNow > 0`), and `returnTo` waits instead. A resource of a terminated taker is returned even over the
+spaces. A depot's members are taken only by `take`: a seize that names a
+member, alone or in a trigger, is refused, and a resource with such a
+request waiting for it does not join a depot. A failed member is not taken.
+
+**A depot's members can move.** `depot.transfer(resource, to)` moves a
+resource at the depot to another depot or pool, as `transfer` does, and
+needs a free space at a depot it joins. A depot may start empty.
+
+**Movable resources use a depot at a location.** A
+`MovableResourceDepot` has a location and its own velocity. Its stock
+starts at its location, and a resource is returned there only once it has
+been moved there, with `move` or `moveWith`. A member moves only while it
+is held, and `sendToHomeBase` refuses a member. A resource that joins a
+movable pool, by a transfer, a release into or a return, takes that pool's
+velocity for the rest of the replication. A resource whose taker is
+terminated away from the depot's location leaves the depot's pool and
+belongs to no pool for the rest of the replication.
 
 ### ...renege (give up waiting for a resource)
 

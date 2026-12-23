@@ -1,0 +1,14 @@
+KSL ADVISORY: Model: Preparing to run replications for model = SSUScooterProgram, experiment Experiment_1:
+The experiment has an infinite horizon for each replication.
+There was no maximum real-clock execution time specified.
+The user is responsible for ensuring that the replications are stopped.
+Lost-ride proportion, overall              0.0371 +/- 0.0047
+Lost-ride proportion, Residence Commons    0.0774 +/- 0.0113
+Lost-ride proportion, Library              0.0055 +/- 0.0040
+Lost-ride proportion, Engineering Quad     0.0187 +/- 0.0081
+Full-dock proportion                       0.0408 +/- 0.0045
+Fleet utilization                          0.1631 +/- 0.0022
+Docked, Residence Commons                  8.0904 +/- 0.8827
+Docked, Library                           13.8217 +/- 0.6452
+Docked, Engineering Quad                  11.5629 +/- 0.7081
+Riders sent on from a full hub            41.5000 +/- 4.7199
