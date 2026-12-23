@@ -241,6 +241,8 @@ class VehicleSceneParts(
     internal fun fleetStateMark(name: String, t: Double): StateMark? =
         when (vehicles.fleetStateAt(name, t)?.state ?: return null) {
             "CHARGING" -> StateMark(ObjectState.CHARGING, CHARGING_RING)
+            // stopped by a modeler's movement gate until resumed: the ring a halted transporter gets
+            "HALTED" -> StateMark(ObjectState.HALTED, HALTED_RING)
             "FAILED", "OUT_OF_CHARGE", "UNDER_TOW", "OUT_OF_SERVICE" -> StateMark(ObjectState.OUT_OF_SERVICE, HALTED_RING)
             else -> null
         }

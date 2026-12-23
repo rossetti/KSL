@@ -958,21 +958,30 @@ open class GuidedPathSpace @JvmOverloads constructor(
     }
 
     /**
-     * Wakes whoever was waiting on a journey that a movement gate stopped part way.
+     * Wakes whoever was driving a journey that a movement gate stopped part way.
      *
      * The same resumption as an arrival, and deliberately not the same thing: the transporter is
-     * halted on a zone that is not where it was going, still holding its zones, with its route
-     * abandoned. Whoever was waiting has to be told so that it can decide what to do -- which is why
+     * halted on a zone that is not where it was going, still holding its zones and keeping its
+     * route. Whoever was driving has to be told so that it can decide what to do -- resume the
+     * journey with [resumeHaltedTransporter], or send the transporter somewhere else -- which is why
      * this exists at all, and why a gate that refuses is not the same as a transporter that vanishes.
      *
      * A waiter woken this way must not assume it has arrived. [GuidedTransporter.isHalted] is what
-     * distinguishes the two, and it stays set until the transporter is given a new journey.
+     * distinguishes the two, and it stays set until the transporter is resumed or given a new move.
      *
      * Only a driver is woken. An entity riding the transporter or waiting for it to collect it is
-     * not driving and can decide nothing about the halt, so it goes on waiting: the route is kept,
-     * and the arrival after [resumeHaltedTransporter] wakes it as any arrival does.
+     * not driving and can decide nothing about the halt, so it goes on waiting, and the arrival after
+     * [resumeHaltedTransporter] wakes it as any arrival does. A fleet vehicle halted by one of the
+     * modeler's gates wakes nobody: its agent goes on waiting, and the fleet withdraws the vehicle
+     * from work until `FleetVehicle.resumeHalted` is called.
      */
     internal fun transporterInterrupted(transporter: GuidedTransporter) {
+        // a fleet vehicle halted by a modeler's gate: its agent goes on waiting, and the fleet withdraws it
+        val owner = transporter.fleetOwner
+        if (owner != null && transporter.isHaltedByModelerGate) {
+            owner.gateHaltStarted()
+            return
+        }
         val wait = transporter.journeyWait ?: return
         // a rider, or an entity awaiting its pickup, goes on waiting
         if (wait.kind != MovementWait.DRIVING) return
@@ -980,6 +989,62 @@ open class GuidedPathSpace @JvmOverloads constructor(
         if (wait.waiter.myJourney === transporter) wait.waiter.myJourney = null
         wait.queue.removeAndResume(wait.waiter)
     }
+
+    /**
+     * What holds a zone on [transporter]'s remaining route within [withinDistance] of its leading edge: other
+     * transporters, crossings, closures and crowds, nearest first, each reported once at its nearest zone.
+     *
+     * The walk follows the route under way, from the zone being claimed when there is one, else from the route's next
+     * zone, and measures along it in the zones' own lengths: a transporter standing still measures from the end of
+     * its front zone, and one part way into a zone from how far its leading edge has gone into it. A holder counts
+     * when it covers a zone of the route or has only claimed it; a vehicle on another link that will merge in later
+     * is not ahead yet. While a redirection is pending the walk follows the route under way, which the transporter
+     * keeps until its next zone boundary. A transporter with no route, idle, has nothing ahead; a halted or blocked
+     * one keeps its route and gets an answer.
+     *
+     * @throws IllegalArgumentException for a transporter of another guide path, or a negative or NaN distance
+     */
+    fun holdersAhead(transporter: GuidedTransporter, withinDistance: Double): List<HolderAhead> {
+        require(transporter.system === this) {
+            "Transporter (${transporter.name}) is not on guide path (${this.name})."
+        }
+        require(!withinDistance.isNaN() && withinDistance >= 0.0) {
+            "holdersAhead of transporter (${transporter.name}) was given a distance of $withinDistance; a distance must be >= 0.0."
+        }
+        val route = transporter.currentRoute ?: return emptyList()
+        val claimed = transporter.claimedZone
+        // the route's next zone is the one being claimed, while one is
+        val zones = route.remainingZones
+        val found = mutableListOf<HolderAhead>()
+        val seen = mutableSetOf<ZoneHolderIfc>()
+        // After a reversal the leading edge is ahead of the zones by the length credit still owed to the
+        // zones beyond the claimed one, which has already had its share.
+        val credit = transporter.lengthCreditRemaining
+        // the start of the first zone, measured from the leading edge
+        var start = if (claimed != null) -transporter.distanceIntoClaimedZone() else -credit
+        var owed = if (claimed != null) credit else 0.0
+        for (zone in zones) {
+            if (start > withinDistance) break
+            val holder = zone.holder
+            if (holder != null && holder !== transporter && seen.add(holder)) {
+                found.add(HolderAhead(holder, zone, maxOf(0.0, start)))
+            }
+            start += zone.length - owed
+            owed = 0.0
+        }
+        return found
+    }
+
+    /** The transporters among [holdersAhead], nearest first. */
+    fun transportersAhead(transporter: GuidedTransporter, withinDistance: Double): List<HolderAhead> =
+        holdersAhead(transporter, withinDistance).filter { it.holder is GuidedTransporter }
+
+    /**
+     * How far along [transporter]'s remaining route the nearest other transporter holding a zone of it is, measured
+     * as [holdersAhead] measures, or `Double.POSITIVE_INFINITY` when none holds a zone of the route.
+     */
+    fun distanceToTransporterAhead(transporter: GuidedTransporter): Double =
+        transportersAhead(transporter, Double.MAX_VALUE).firstOrNull()?.distance ?: Double.POSITIVE_INFINITY
 
     /**
      * The transporters standing still right now because this one is in their way.
@@ -1004,6 +1069,29 @@ open class GuidedPathSpace @JvmOverloads constructor(
     }
 
     /**
+     * Starts a transporter that a [TransporterMovementGateIfc] halted at a zone boundary, along the
+     * route it kept.
+     *
+     * Nothing else will: a halted transporter has nothing scheduled, which is the point of halting
+     * rather than blocking. A driver was woken by the halt, though a fleet vehicle's agent was not; an
+     * entity riding it, or waiting for it to arrive and collect it, is still waiting, and the arrival
+     * this journey reaches wakes it.
+     * Whatever refused it passage is what decides it may go on, and this is how it says so. The
+     * gates are asked again at the next boundary. Harmless on a transporter that is not halted.
+     *
+     * @throws IllegalStateException while a speed policy, movement listener or movement gate runs
+     *   (`Model.isInMovementCallback` is the check)
+     */
+    fun resumeHaltedTransporter(transporter: GuidedTransporter) {
+        model.requireNotInMovementCallback("resumeHaltedTransporter of guide path $name")
+        require(transporter.system === this) {
+            "Transporter (${transporter.name}) is not on guide path (${this.name})."
+        }
+        auditFinishedInstant()
+        engine.resumeHalted(transporter)
+    }
+
+    /**
      * Sets a transporter travelling and returns whether it actually has to go anywhere.
      *
      * Returning the queue rather than a flag is what keeps the two ends of a wait in agreement.
@@ -1016,21 +1104,6 @@ open class GuidedPathSpace @JvmOverloads constructor(
      * @param wait what kind of wait it is, which decides the queue
      * @return the queue to suspend the waiter in, or null when the transporter was already there
      */
-    /**
-     * Starts a transporter that a [TransporterMovementGateIfc] halted at a zone boundary.
-     *
-     * Nothing else will: a halted transporter has nothing scheduled and nobody waiting on it, which
-     * is the point of halting rather than blocking. Whatever refused it passage is what decides it
-     * may go on, and this is how it says so. Harmless on a transporter that is not halted.
-     */
-    fun resumeHaltedTransporter(transporter: GuidedTransporter) {
-        require(transporter.system === this) {
-            "Transporter (${transporter.name}) is not on guide path (${this.name})."
-        }
-        auditFinishedInstant()
-        engine.resumeHalted(transporter)
-    }
-
     internal fun beginJourney(
         transporter: GuidedTransporter,
         destinationName: String,
@@ -1137,11 +1210,14 @@ open class GuidedPathSpace @JvmOverloads constructor(
         destinationName: String,
         purpose: MovePurpose
     ): Boolean {
+        model.requireNotInMovementCallback("A move of transporter ${transporter.name} on guide path $name")
         val destination = network.requireLocation(destinationName)
         // A transporter given somewhere new to go is no longer halted, whatever stopped it before.
         // Clearing it here rather than at each call site is what keeps the flag meaning one thing:
         // stopped at a boundary with nothing scheduled and nowhere it is going.
+        val wasHalted = transporter.isHalted
         transporter.clearHalt()
+        if (wasHalted && transporter.hasMovementListeners) transporter.tellMovement { it.resumed(transporter) }
         auditFinishedInstant()
         return engine.startMove(transporter, destination, purpose)
     }
@@ -1306,6 +1382,7 @@ open class GuidedPathSpace @JvmOverloads constructor(
      * @return true when the occupant is now present in the zone
      */
     internal fun admitToZone(zone: Zone, under: ZonePopulationHostIfc? = null): Boolean {
+        model.requireNotInMovementCallback("admitToZone of guide path $name")
         require(zone in network.zones) {
             "Zone (${zone.name}) is not on guide path (${this.name})."
         }
@@ -1323,6 +1400,7 @@ open class GuidedPathSpace @JvmOverloads constructor(
      * is now empty.
      */
     internal fun departFromZone(zone: Zone) {
+        model.requireNotInMovementCallback("departFromZone of guide path $name")
         require(zone in network.zones) {
             "Zone (${zone.name}) is not on guide path (${this.name})."
         }
@@ -1445,6 +1523,14 @@ open class GuidedPathSpace @JvmOverloads constructor(
      * The extent is chosen per occurrence, at run time, and the sources cost nothing: a link's
      * zones by name, a junction's zone, a zone at a station, or a sample drawn from the network.
      *
+     * The zones refuse every new claim and every new admission from this instant. What was already
+     * in them leaves in its own time, and the grant follows through the same handover that wakes a
+     * waiting vehicle -- which is the point of routing both through one place.
+     *
+     * **One request per holder.** A holder is the identity of a closure, so two overlapping
+     * closures are two holders -- which costs nothing, because a holder is whatever implements
+     * [ZoneHolderIfc] and a model may make as many as the run turns out to need.
+     *
      * @param holder who is taking the space
      * @param zones the zones to take, all on this guide path, distinct, at least one
      * @param action told when the hold begins and when it ends
@@ -1456,6 +1542,7 @@ open class GuidedPathSpace @JvmOverloads constructor(
         action: ZoneHoldActionIfc,
         onOverlap: ZoneOverlap = ZoneOverlap.RAISE
     ): ZoneRequest {
+        model.requireNotInMovementCallback("requestZones of guide path $name")
         validateRequest(holder, zones)
         if (onOverlap != ZoneOverlap.QUEUE) {
             firstPromisedZone(zones)?.let { require(false) { overlapMessage(it, holder) } }
@@ -1505,6 +1592,7 @@ open class GuidedPathSpace @JvmOverloads constructor(
         zones: List<Zone>,
         action: ZoneHoldActionIfc
     ): ZoneRequest? {
+        model.requireNotInMovementCallback("tryRequestZones of guide path $name")
         validateRequest(holder, zones)
         if (firstPromisedZone(zones) != null) return null
         return requestSpace(holder, zones, Double.NaN, action)
@@ -1574,6 +1662,7 @@ open class GuidedPathSpace @JvmOverloads constructor(
         action: ZoneHoldActionIfc,
         onOverlap: ZoneOverlap = ZoneOverlap.RAISE
     ): ZoneRequest {
+        model.requireNotInMovementCallback("holdZonesFor of guide path $name")
         require(duration > 0.0) {
             "Holder (${holder.name}) was asked to hold ${zones.size} zone(s) for $duration, which " +
                     "is not a duration. To take space until told otherwise, use requestZones."
@@ -1604,6 +1693,7 @@ open class GuidedPathSpace @JvmOverloads constructor(
         duration: Double,
         action: ZoneHoldActionIfc
     ): ZoneRequest? {
+        model.requireNotInMovementCallback("tryHoldZonesFor of guide path $name")
         require(duration > 0.0) {
             "Holder (${holder.name}) was asked to hold ${zones.size} zone(s) for $duration, which " +
                     "is not a duration. To take space until told otherwise, use tryRequestZones."
@@ -1777,17 +1867,6 @@ open class GuidedPathSpace @JvmOverloads constructor(
     val numRequestsUnfilled: CounterCIfc
         get() = myNumRequestsUnfilled
 
-    /**
-     * Closes zones for a holder, and grants them at once when there was nothing to drain.
-     *
-     * The zones refuse every new claim and every new admission from this instant. What was already
-     * in them leaves in its own time, and the grant follows through the same handover that wakes a
-     * waiting vehicle -- which is the point of routing both through one place.
-     *
-     * **One request per holder.** A holder is the identity of a closure, so two overlapping
-     * closures are two holders -- which costs nothing, because a holder is whatever implements
-     * [ZoneHolderIfc] and a model may make as many as the run turns out to need.
-     */
     /**
      * The zone of this set that is already promised to somebody else, or null when none is.
      *
@@ -2017,6 +2096,7 @@ open class GuidedPathSpace @JvmOverloads constructor(
      *   grant on this guide path
      */
     fun releaseZones(allocation: ZoneAllocation) {
+        model.requireNotInMovementCallback("releaseZones of guide path $name")
         val holder = allocation.holder
         val current = myZoneAllocations[holder]
         check(current != null) {
@@ -2048,6 +2128,7 @@ open class GuidedPathSpace @JvmOverloads constructor(
      * there is nothing the caller could learn from being told about it.
      */
     fun releaseZones(holder: ZoneHolderIfc) {
+        model.requireNotInMovementCallback("releaseZones of guide path $name")
         auditFinishedInstant()
         myZoneRequests.remove(holder)?.let { request ->
             // Asked for, still draining, and no longer wanted: the aisle was going to be closed
@@ -2378,24 +2459,6 @@ open class GuidedPathSpace @JvmOverloads constructor(
     }
 
     /**
-     * Reports any request still waiting for its space when a replication ends, and counts it.
-     *
-     * This is the quiet failure the subsystem had no answer for. A waiting transporter at least
-     * holds a zone and names what it wants, and the report above finds it. A **holder** waiting for
-     * a grant holds nothing, schedules nothing and is queued on nothing a vehicle would notice: the
-     * clock runs to the horizon, [ZoneHoldActionIfc.holdBegan] never fires, and the replication
-     * looks exactly like one in which no closure was ever asked for. The maintenance window, the
-     * spill, the crossing -- whatever the hold stood for -- is simply missing from the run, and
-     * every statistic around it is a plausible number for a model the modeller did not write.
-     *
-     * So each one is named here, with what it asked for, when, and which zone has not drained
-     * together with what is in that zone. The last clause is the one that decides the remedy: space
-     * a moving vehicle is crossing drains on its own and the request was merely cut short by the
-     * horizon, whereas space a parked vehicle sits on
-     * ([GuidedTransporter.isPermanentlyStationary]) was never going to drain at all, and that is
-     * said in those words rather than left for the reader to work out.
-     */
-    /**
      * Counts the work this subsystem still had in hand when the horizon fell, and says so once.
      *
      * At INFO rather than WARN, deliberately. Every terminating run that does not drain ends in
@@ -2417,6 +2480,24 @@ open class GuidedPathSpace @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Reports any request still waiting for its space when a replication ends, and counts it.
+     *
+     * This is the quiet failure the subsystem had no answer for. A waiting transporter at least
+     * holds a zone and names what it wants, and the report above finds it. A **holder** waiting for
+     * a grant holds nothing, schedules nothing and is queued on nothing a vehicle would notice: the
+     * clock runs to the horizon, [ZoneHoldActionIfc.holdBegan] never fires, and the replication
+     * looks exactly like one in which no closure was ever asked for. The maintenance window, the
+     * spill, the crossing -- whatever the hold stood for -- is simply missing from the run, and
+     * every statistic around it is a plausible number for a model the modeller did not write.
+     *
+     * So each one is named here, with what it asked for, when, and which zone has not drained
+     * together with what is in that zone. The last clause is the one that decides the remedy: space
+     * a moving vehicle is crossing drains on its own and the request was merely cut short by the
+     * horizon, whereas space a parked vehicle sits on
+     * ([GuidedTransporter.isPermanentlyStationary]) was never going to drain at all, and that is
+     * said in those words rather than left for the reader to work out.
+     */
     private fun reportUnfilledRequests() {
         val waiting = waitingRequests
         if (waiting.isEmpty()) return

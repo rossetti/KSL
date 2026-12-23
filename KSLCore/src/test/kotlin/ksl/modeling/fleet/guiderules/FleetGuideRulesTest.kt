@@ -53,6 +53,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.assertFalse
 
 /**
  *  Rules stated in the fleet guide (`ksl-fleet.md`), each checked on the smallest model that shows it:
@@ -444,5 +445,41 @@ class FleetGuideRulesTest {
         assertEquals("Cart2", carrierUnder(ScoringAssignmentPolicy { p: AssignmentProposal -> if (p.vehicle.name == "Cart2") 0.0 else 1.0 }))
         assertEquals("Cart1", carrierUnder(ScoringAssignmentPolicy { p: AssignmentProposal -> if (p.vehicle.name == "Cart1") 0.0 else 1.0 }))
         assertEquals("Cart1", carrierUnder(ScoringAssignmentPolicy { _: AssignmentProposal -> 5.0 }))
+    }
+
+    /**
+     *  Rules stated in "...stop a vehicle with my own gate?": a modeler's gate halts a fleet vehicle until
+     *  the model resumes it; resuming from inside a callback throws, and from an event scheduled with no
+     *  delay it works.
+     */
+    @Test
+    @DisplayName("A fleet vehicle halted by a modeler's gate is resumed from a zero-delay event and delivers")
+    fun zeroDelayResumeOfAGateHaltedVehicle() {
+        for (guided in listOf(false, true)) {
+            val shop = ksl.modeling.fleet.hooks.FleetHookShop.run(guided) { s ->
+                var refused = false
+                val once = { if (refused) true else { refused = true; false } }
+                when (val v = s.vehicle) {
+                    is ksl.modeling.fleet.FreePathVehicle -> {
+                        v.addMovementGate("once") { _, _ -> once() }
+                        v.attachMovementListener(object : ksl.modeling.spatial.FreePathMovementListenerIfc<ksl.modeling.fleet.FreePathVehicle> {
+                            override fun halted(vehicle: ksl.modeling.fleet.FreePathVehicle, at: ksl.modeling.spatial.LocationIfc, gateName: String?) {
+                                s.soon { vehicle.resumeHalted() }
+                            }
+                        })
+                    }
+                    is ksl.modeling.agv.AgvVehicle -> {
+                        v.addMovementGate("once") { _, _ -> once() }
+                        v.attachMovementListener(object : ksl.modeling.guidedpath.GuidedMovementListenerIfc<ksl.modeling.agv.AgvVehicle> {
+                            override fun halted(vehicle: ksl.modeling.agv.AgvVehicle, zone: ksl.modeling.guidedpath.Zone, gateName: String?) {
+                                s.soon { vehicle.resumeHalted() }
+                            }
+                        })
+                    }
+                }
+            }
+            assertFalse(shop.deliveredAt.isNaN(), "guided=$guided: the load is delivered")
+            assertFalse(shop.vehicle.isHaltedByGate)
+        }
     }
 }

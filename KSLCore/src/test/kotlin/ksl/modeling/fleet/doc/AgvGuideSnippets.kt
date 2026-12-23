@@ -612,3 +612,31 @@ private object AgvGuideSnippets {
         val outOfService = cart.isOutOfService
     }
 }
+
+/** Hosts the snippets of "…slow a vehicle down when another is close?" and "…stop a vehicle with my own gate?". */
+@Suppress("UNUSED_VARIABLE", "UNUSED_PARAMETER", "unused")
+private object FleetHookGuideSnippets {
+
+    fun slowDown(
+        agv: AgvVehicle,
+        van: ksl.modeling.fleet.FreePathVehicle,
+        register: ksl.modeling.spatial.MoverRegister
+    ) {
+        agv.speedPolicy = ksl.modeling.spatial.SpeedPolicyIfc { step ->
+            if (step.vehicle.distanceToVehicleAhead < 40.0) step.sampledVelocity / 2.0 else step.sampledVelocity
+        }
+        van.speedPolicy = ksl.modeling.spatial.SpeedPolicyIfc { step ->
+            if (register.ahead(step.vehicle.resource, 30.0, 45.0).isNotEmpty()) step.sampledVelocity / 2.0
+            else step.sampledVelocity
+        }
+    }
+
+    fun doorClosed(zone: ksl.modeling.guidedpath.Zone): Boolean = false
+    var curfew = false
+
+    fun ownGate(agv: AgvVehicle, van: ksl.modeling.fleet.FreePathVehicle) {
+        agv.addMovementGate("fire-door") { _, zone -> !doorClosed(zone) }
+        van.addMovementGate("curfew") { _, _ -> !curfew }
+        if (agv.canResumeHalted()) agv.resumeHalted()
+    }
+}

@@ -126,6 +126,12 @@ internal interface VehicleBodyIfc : VehicleMovementIfc {
     /** How fast it is going now. */
     val currentVelocity: Double
 
+    /** The body's own velocity, whatever a speed policy is doing: what the fleet quotes completion times from. */
+    val nominalVelocity: Double
+
+    /** The modeler's movement gate that has the body halted, or null; never null while such a halt lasts. */
+    val haltingGateName: String?
+
     /**
      * What a vehicle seizes to record that it is committed.
      *

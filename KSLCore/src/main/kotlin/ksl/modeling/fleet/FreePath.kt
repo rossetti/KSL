@@ -24,12 +24,15 @@ import ksl.modeling.entity.ProcessModel
 import ksl.modeling.entity.Resource
 import ksl.modeling.guidedpath.TransporterState
 import ksl.modeling.spatial.FleetSpaceIfc
+import ksl.modeling.spatial.FreePathMovementListenerIfc
+import ksl.modeling.spatial.FreePathStep
 import ksl.modeling.spatial.FreePathVelocitySampling
 import ksl.modeling.spatial.LocationIfc
 import ksl.modeling.spatial.MovePurpose
 import ksl.modeling.spatial.MovableResource
 import ksl.modeling.spatial.SpatialModel
 import ksl.modeling.spatial.SpatialModelFleetSpace
+import ksl.modeling.spatial.SpeedPolicyIfc
 import ksl.modeling.variable.Counter
 import ksl.modeling.variable.CounterCIfc
 import ksl.modeling.variable.Response
@@ -193,6 +196,12 @@ class FreePathBody internal constructor(
     override val currentVelocity: Double
         get() = resource.currentVelocity
 
+    override val nominalVelocity: Double
+        get() = resource.nominalVelocity
+
+    override val haltingGateName: String?
+        get() = resource.haltingGateName
+
     override var homeBase: String? = null
 
     override val seizable: Resource
@@ -202,7 +211,7 @@ class FreePathBody internal constructor(
         get() = resource.travelQueue
 
     override fun attachContinuationGate(gate: (() -> Boolean)?) {
-        resource.continuationGate = gate
+        resource.fleetGate = gate
     }
 
     override fun beginTravelTo(
@@ -268,6 +277,11 @@ open class FreePathVehicle @JvmOverloads constructor(
 
     override val body: VehicleBodyIfc = FreePathBody(resource, loadCapacity)
 
+    init {
+        // so that a halt by a modeler's gate reaches the fleet, and the resource refuses a direct halt
+        resource.fleetOwner = bodyOwner
+    }
+
     /**
      * How often the velocity is drawn when it is random: once per journey, or once per step.
      *
@@ -279,6 +293,82 @@ open class FreePathVehicle @JvmOverloads constructor(
         set(value) {
             resource.velocitySampling = value
         }
+
+    // ---- speed policy, movement listeners and gates ---------------------------------------------
+
+    private var mySpeedPolicy: SpeedPolicyIfc<FreePathStep<FreePathVehicle>>? = null
+    private var myPolicyAdapter: SpeedPolicyIfc<FreePathStep<MovableResource>>? = null
+
+    /**
+     * Sets the velocity of each step of a journey from the state of the model, or null, the default, to travel at
+     * the vehicle's own draw: asked once per step, with the step described in a [FreePathStep] that names this
+     * vehicle, and never while it is towed. The fleet keeps quoting completion times from [nominalVelocity], the
+     * vehicle's own speed. The vehicle's policy sits in the resource's slot through an adapter, so setting
+     * `resource.speedPolicy` directly replaces it, and this then reads null. A policy must not command a vehicle or
+     * draw from a random stream.
+     */
+    var speedPolicy: SpeedPolicyIfc<FreePathStep<FreePathVehicle>>?
+        get() = if (myPolicyAdapter != null && resource.speedPolicy === myPolicyAdapter) mySpeedPolicy else null
+        set(value) {
+            mySpeedPolicy = value
+            val adapter = if (value == null) null else SpeedPolicyIfc<FreePathStep<MovableResource>> { step ->
+                value.velocity(
+                    FreePathStep(this, step.from, step.legEnd, step.stepLength, step.remainingOnLeg, step.sampledVelocity)
+                )
+            }
+            myPolicyAdapter = adapter
+            resource.speedPolicy = adapter
+        }
+
+    private var myMovementListeners: List<FreePathMovementListenerIfc<FreePathVehicle>> = emptyList()
+
+    // told by the resource, and passing each call on with this vehicle in its place
+    private val myListenerAdapter = object : FreePathMovementListenerIfc<MovableResource> {
+        private fun tell(call: (FreePathMovementListenerIfc<FreePathVehicle>) -> Unit) {
+            for (l in myMovementListeners) call(l)
+        }
+        override fun journeyStarted(vehicle: MovableResource, destination: LocationIfc) =
+            tell { it.journeyStarted(this@FreePathVehicle, destination) }
+        override fun legStarted(vehicle: MovableResource, from: LocationIfc, to: LocationIfc, velocity: Double) =
+            tell { it.legStarted(this@FreePathVehicle, from, to, velocity) }
+        override fun stepCompleted(vehicle: MovableResource, at: LocationIfc) =
+            tell { it.stepCompleted(this@FreePathVehicle, at) }
+        override fun halted(vehicle: MovableResource, at: LocationIfc, gateName: String?) =
+            tell { it.halted(this@FreePathVehicle, at, gateName) }
+        override fun resumed(vehicle: MovableResource) = tell { it.resumed(this@FreePathVehicle) }
+        override fun arrived(vehicle: MovableResource, at: LocationIfc) = tell { it.arrived(this@FreePathVehicle, at) }
+    }
+
+    /** Tells [listener] how this vehicle's journeys go, from now on. A listener observes: commanding a vehicle throws. */
+    fun attachMovementListener(listener: FreePathMovementListenerIfc<FreePathVehicle>) {
+        if (myMovementListeners.any { it === listener }) return
+        myMovementListeners = myMovementListeners + listener
+        resource.attachMovementListener(myListenerAdapter)
+    }
+
+    /** Stops telling [listener]. */
+    fun detachMovementListener(listener: FreePathMovementListenerIfc<FreePathVehicle>) {
+        myMovementListeners = myMovementListeners.filter { it !== listener }
+        if (myMovementListeners.isEmpty()) resource.detachMovementListener(myListenerAdapter)
+    }
+
+    /**
+     * Adds [gate] under [name], asked at every step boundary whether this vehicle may go on, after the fleet's own
+     * check and any earlier gate; a gate already under [name] is replaced and keeps its place. A refusal halts the
+     * vehicle where it stands: it takes no new work, counts as out of service, and stays there until
+     * `resumeHalted` is called, with its journey kept. Not asked while the vehicle is towed. A gate decides; it must
+     * not command a vehicle, which throws.
+     */
+    fun addMovementGate(name: String, gate: (FreePathVehicle, LocationIfc) -> Boolean) {
+        resource.addMovementGate(name) { _, at -> gate(this, at) }
+    }
+
+    /** Removes the gate under [name]; false when there is none. */
+    fun removeMovementGate(name: String): Boolean = resource.removeMovementGate(name)
+
+    /** The names of the modeler's movement gates, in the order they are asked. */
+    val movementGateNames: List<String>
+        get() = resource.movementGateNames
 
     /**
      * A tow along the free path: the same geometry an ordinary journey uses, at whatever speed
@@ -345,3 +435,12 @@ open class FreePathFleet @JvmOverloads constructor(
     override fun toString(): String =
         "FreePathFleet($name, ${vehicles.size} vehicles, over ${space.name})"
 }
+
+/**
+ * Registers [vehicle]'s resource, so the register's queries find the vehicle's body; `MoverAt.mover` is that
+ * resource, and `FreePathVehicle.resource` is how to tell which vehicle it belongs to.
+ *
+ * @throws IllegalStateException while the model is running
+ * @throws IllegalArgumentException for a vehicle of another spatial model, or one already registered
+ */
+fun ksl.modeling.spatial.MoverRegister.add(vehicle: FreePathVehicle) = add(vehicle.resource)

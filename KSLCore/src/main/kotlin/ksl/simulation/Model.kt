@@ -698,6 +698,36 @@ class Model @JvmOverloads constructor(
     val isNotRunning: Boolean
         get() = !isRunning
 
+    // How many movement callbacks (a speed policy, a movement listener or a movement gate of a guided transporter or
+    // a movable resource) are running now. One count for the whole model, because a callback that commands any vehicle
+    // re-enters a movement engine part way through another vehicle's step.
+    private var myMovementCallbackDepth: Int = 0
+
+    /**
+     * True while a vehicle's speed policy, movement listener or movement gate is running. Commanding a vehicle then
+     * throws; schedule an event, even with no delay, and command the vehicle from it.
+     */
+    val isInMovementCallback: Boolean
+        get() = myMovementCallbackDepth > 0
+
+    /** Runs [callback] as a movement callback, so that commands to vehicles from inside it are refused. */
+    internal fun <T> inMovementCallback(callback: () -> T): T {
+        myMovementCallbackDepth++
+        try {
+            return callback()
+        } finally {
+            myMovementCallbackDepth--
+        }
+    }
+
+    /** Throws when a movement callback is running: [operation] would re-enter a movement engine part way through a step. */
+    internal fun requireNotInMovementCallback(operation: String) {
+        check(myMovementCallbackDepth == 0) {
+            "$operation cannot be called while a speed policy, movement listener or movement gate is running; " +
+                "schedule an event, even with no delay, and call it from there. Model.isInMovementCallback is the check."
+        }
+    }
+
     /**
      * Checks if the simulation is in the completed step state After the
      * simulation has successfully completed a replication, this property will be true.

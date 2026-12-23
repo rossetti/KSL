@@ -352,3 +352,60 @@ private object GuidedPathGuideSnippets {
     private fun recordInfeasible(fleetSize: Int, report: DeadlockReport) = Unit
     private fun recordDeadlocks(fleetSize: Int, fraction: Double, timeToDeadlock: Double) = Unit
 }
+
+/** Hosts the snippets of the speed policy, movement listener, gate and what-is-ahead recipes. */
+@Suppress("UNUSED_VARIABLE", "UNUSED_PARAMETER", "unused")
+private class Plant(parent: ModelElement) : ksl.modeling.entity.ProcessModel(parent, "Plant") {
+    val network: GuidedPathNetwork = GuidedPathNetwork.builder("Line")
+        .link("AB", "A", "B", length = 100.0, zoneLength = 25.0)
+        .build()
+    val system = GuidedPathTransportSystem(this, network, name = "Sys")
+    val cart = ksl.modeling.guidedpath.GuidedTransporter(system, TransporterPlacement.At("A"), ConstantRV(10.0), name = "Cart")
+    val blockedAt = mutableMapOf<String, Double>()
+
+    fun outOfService(transporter: ksl.modeling.guidedpath.GuidedTransporter): Boolean = false
+
+    // -- §4 …stop a transporter where it stands? -------------------------
+
+    fun stop() {
+        cart.addMovementGate("service") { transporter, _ -> !outOfService(transporter) }
+    }
+
+    // -- §4 …set a transporter's speed from the state of the model? ------
+
+    fun speed() {
+        cart.speedPolicy = ksl.modeling.spatial.SpeedPolicyIfc { step ->
+            val gap = system.distanceToTransporterAhead(step.vehicle)
+            if (gap < 50.0) step.sampledVelocity / 2.0 else step.sampledVelocity
+        }
+    }
+
+    // -- §4 …watch a transporter move? -----------------------------------
+
+    fun listen() {
+        cart.attachMovementListener(object : ksl.modeling.guidedpath.GuidedMovementListenerIfc<ksl.modeling.guidedpath.GuidedTransporter> {
+            override fun blocked(
+                vehicle: ksl.modeling.guidedpath.GuidedTransporter,
+                awaitedZone: ksl.modeling.guidedpath.Zone,
+                awaitedLink: ksl.modeling.guidedpath.Link?
+            ) {
+                blockedAt[vehicle.name] = vehicle.model.time
+            }
+        })
+    }
+
+    inner class SendHomeWhenHalted : ksl.modeling.guidedpath.GuidedMovementListenerIfc<ksl.modeling.guidedpath.GuidedTransporter> {
+        override fun halted(vehicle: ksl.modeling.guidedpath.GuidedTransporter, zone: ksl.modeling.guidedpath.Zone, gateName: String?) {
+            schedule(this@Plant::sendHome, 0.0, message = vehicle)
+        }
+    }
+
+    private fun sendHome(e: ksl.simulation.KSLEvent<ksl.modeling.guidedpath.GuidedTransporter>) {}
+
+    // -- §4 …find what is ahead of a transporter? ------------------------
+
+    fun ahead() {
+        val ahead = system.holdersAhead(cart, withinDistance = 100.0)
+        val gap = system.distanceToTransporterAhead(cart)
+    }
+}

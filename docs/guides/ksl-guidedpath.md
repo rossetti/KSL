@@ -613,11 +613,11 @@ are the same two numbers a maintenance model would need.
 
 ### …stop a transporter where it stands?
 
-Attach a movement gate. It is asked at every zone boundary whether the
+Add a movement gate. Every gate is asked at every zone boundary whether the
 transporter may carry on:
 
 ```kotlin
-cart.attachMovementGate { transporter, _ -> !outOfService(transporter) }
+cart.addMovementGate("service") { transporter, _ -> !outOfService(transporter) }
 ```
 
 A zone boundary is the only place a transporter can be stopped without
@@ -625,6 +625,14 @@ leaving the guide path in a state this subsystem cannot describe. Part way
 into a zone it is between two places and has already claimed the space
 ahead, so a stop there would leave a claimed zone with no arrival.
 Answering `false` lets it finish entering the zone and halt on it.
+
+A transporter keeps its gates by name, asked in the order added; the first
+refusal halts it, and `haltingGateName` says which gate it was until the
+halt ends. Adding a gate under a name already used replaces it in its place,
+`removeMovementGate(name)` takes it away, and `movementGateNames` lists them.
+`attachMovementGate(gate)` is the gate named `"default"`. Gates are not
+asked while the transporter is towed, and they stay from one replication to
+the next.
 
 A halted transporter is `isHalted`, reads as `IDLE` because that is what it
 is doing, and **does not resume by itself**: nothing is scheduled for it.
@@ -641,9 +649,118 @@ carries on, and `transportBy` or `guidedTransport` completes at the
 destination, with the halt counted in the ride or approach time. If
 nothing resumes it, the entity waits to the end of the replication.
 
+A gate decides; it does not act. Resuming, sending or holding space from
+inside a gate throws (see "…watch a transporter move?" for the rule and
+what to do instead).
+
 The guide path neither knows nor asks why. A flat battery, a breakdown, a
 shift ending and an operator stopping the line are all the same event here:
 a vehicle stopped where it stands.
+
+### …set a transporter's speed from the state of the model?
+
+Give it a speed policy. It is asked once for each zone the transporter
+claims, after its own velocity is drawn, and its answer is the velocity that
+zone is travelled at:
+
+```kotlin
+cart.speedPolicy = SpeedPolicyIfc { step ->
+    val gap = system.distanceToTransporterAhead(step.vehicle)
+    if (gap < 50.0) step.sampledVelocity / 2.0 else step.sampledVelocity
+}
+```
+
+The `GuidedStep` names the vehicle, the zone just claimed, the route under
+way (whose next zone is that zone) and `sampledVelocity`, the transporter's
+own draw under its sampling policy. The route is the transporter's own and
+moves on as it does, so read it during the call. The link's velocity factor
+still multiplies the answer, and the traversal time, the odometer and a
+release of the zone behind after a distance all use it. The policy is never
+asked inside a zone, so a change of speed takes effect at the next zone
+boundary, and it is not asked while the transporter is towed.
+
+The draw is kept, not the policy's answer: under per-move sampling every
+zone is told the move's own draw, and a redirection keeps it. So
+`currentVelocity` is what the transporter is doing, the policy's answer
+while it travels, and `nominalVelocity` is its own speed whatever a policy
+is doing. Without a policy the two are equal at every moment.
+
+An answer that is not finite and positive throws, naming the transporter
+and the zone. A policy must not command a vehicle or draw from a random
+stream.
+
+### …watch a transporter move?
+
+Attach a movement listener. Every method does nothing unless overridden:
+
+```kotlin
+cart.attachMovementListener(object : GuidedMovementListenerIfc<GuidedTransporter> {
+    override fun blocked(vehicle: GuidedTransporter, awaitedZone: Zone, awaitedLink: Link?) {
+        blockedAt[vehicle.name] = vehicle.model.time
+    }
+})
+```
+
+| Method | When |
+|---|---|
+| `journeyStarted` | a move begins, or a redirection takes effect at a zone boundary |
+| `zoneClaimed` | a zone is claimed, with the velocity it will be travelled at |
+| `zoneEntered` | the transporter has finished entering a zone, before any redirection is applied |
+| `blocked` | it waits for a zone, or for a link to change; each is followed by exactly one `unblocked` |
+| `unblocked` | it tries its claim again, or is redirected while waiting |
+| `halted` | a gate stopped it, with that gate's name |
+| `resumed` | a halt ends: `resumeHaltedTransporter`, or a new move given to a halted transporter (told before that move's `journeyStarted`) |
+| `arrived` | the route ended, before the driver is woken and before any arrival listener |
+
+Each is called once the subsystem's own state is consistent. With no
+listener attached nothing is done at all. The pairs hold within a
+replication: one that ends with a transporter blocked or halted tells
+neither `unblocked` nor `resumed`, so a listener that times waits clears
+what it holds when the replication starts.
+
+**A speed policy, a listener and a gate observe; they do not command.**
+Each runs in the middle of a vehicle's step, so sending or resuming a
+vehicle, or taking or giving back zones, from one of them throws, naming the
+operation. `model.isInMovementCallback` is the check. Schedule an event,
+even with no delay, and act from there. Declared inside the model, a
+listener can schedule one of the model's own events:
+
+```kotlin
+inner class SendHomeWhenHalted : GuidedMovementListenerIfc<GuidedTransporter> {
+    override fun halted(vehicle: GuidedTransporter, zone: Zone, gateName: String?) {
+        schedule(this@Plant::sendHome, 0.0, message = vehicle)
+    }
+}
+```
+
+An arrival listener (`attachArrivalListener`) is told after the arrival is
+complete and may still send the transporter on.
+
+### …find what is ahead of a transporter?
+
+Ask the space:
+
+```kotlin
+val ahead = system.holdersAhead(cart, withinDistance = 100.0)
+val gap = system.distanceToTransporterAhead(cart)
+```
+
+The walk follows the transporter's remaining route and measures along it, in
+the zones' own lengths, from its leading edge: part way into a zone, from
+how far it has gone into it; standing still, from the end of its front zone.
+Each `HolderAhead` names what holds a zone of the route, the nearest zone it
+holds, and the distance to that zone's start, nearest first; a holder of
+several zones is reported once. `holdersAhead` reports crossings, closures
+and crowds with the vehicles, `transportersAhead` only transporters, and
+`distanceToTransporterAhead` the nearest of those, or
+`Double.POSITIVE_INFINITY` when none is on the route.
+
+What counts as ahead is a holder of a zone on this transporter's remaining
+route. A vehicle on another link that will merge in later is not ahead yet.
+While a redirection is pending, the walk follows the route under way, which
+the transporter keeps until its next zone boundary. A transporter with no
+route has nothing ahead; a halted or blocked one keeps its route and gets an
+answer.
 
 ### …find out who is suspended in the middle of a journey?
 
@@ -1130,6 +1247,9 @@ though it had worked.
 | `GuidedPathTransportSystem` | A `GuidedPathSpace` plus this paradigm's own transport time, request to set-down. What a passive model constructs. |
 | `GuidedTransporter` | A vehicle; a capacity-one `Resource`, with the capacity bound enforced at 0 or 1. |
 | `GuidedTransporterCIfc` | Controlled access to one: what a modeller sets, where it is, how its time was spent. The guide-path counterpart of `MoveableResourceCIfc`. |
+| `SpeedPolicyIfc` and `GuidedStep` | A transporter's speed from the state of the model, asked once per claimed zone with the zone, the route and the draw. |
+| `GuidedMovementListenerIfc` | Told how a transporter moves, zone by zone: journeys, claims, entries, blocks, halts, resumes, arrivals. |
+| `HolderAhead` | Something holding a zone on a transporter's remaining route, and how far along it is. |
 | `GuidedTransporterPoolWithQ` | A fleet asked for by the group, with the queue of entities waiting for one. |
 | `GuidedTransporterPoolCIfc` | Controlled access to a pool, including both rules by object and by name, as `ResourcePoolCIfc` carries its own. |
 | `GuidedTransportRequest` | An entity's claim on a transporter. Inert after release. |

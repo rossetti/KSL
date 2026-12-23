@@ -734,7 +734,8 @@ open class Dispatcher @JvmOverloads constructor(
         // breath, and without this the dispatcher would hand it something else it equally cannot
         // start. It re-declares itself when its policy has put it right, which is the first thing
         // its control loop does.
-        if (vehicle.isOutOfService) {
+        // a vehicle a modeler's gate has halted is offered work again when the halt ends
+        if (vehicle.isOutOfService || vehicle.isHaltedByGate) {
             withdraw(vehicle)
             return
         }
@@ -940,6 +941,14 @@ open class Dispatcher @JvmOverloads constructor(
                             "to decide -- an auction deadline, a batching window -- must re-read " +
                             "the available set before it proposes, because the fleet can change " +
                             "under it. FleetVehicle.isOutOfService is the test."
+                )
+            }
+            if (p.vehicle.isHaltedByGate) {
+                throw FleetDispatchException(
+                    "Policy ($assignmentPolicy) proposed vehicle (${p.vehicle.name}) for task " +
+                            "(${p.task.name}), but a movement gate halted that vehicle while the policy " +
+                            "was deciding. A policy that takes simulated time to decide must re-read the " +
+                            "available set before it proposes. FleetVehicle.isHaltedByGate is the test."
                 )
             }
             if (p.vehicle.isCharging) {

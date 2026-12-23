@@ -79,8 +79,12 @@ internal class GuidedPathBody(
         get() = drivingQueue
 
     override fun attachContinuationGate(gate: (() -> Boolean)?) {
-        transporter.attachMovementGate(if (gate == null) null else { _, _ -> gate() })
+        transporter.fleetGate = if (gate == null) null else ksl.modeling.guidedpath.TransporterMovementGateIfc { _, _ -> gate() }
     }
+
+    override val nominalVelocity: Double get() = transporter.nominalVelocity
+
+    override val haltingGateName: String? get() = transporter.haltingGateName
 
     override val isUnderTow: Boolean get() = transporter.isUnderTow
 

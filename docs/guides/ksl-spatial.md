@@ -611,6 +611,21 @@ nothing between two places, so there a journey is a single delay and
 it arrives. Give your own `SpatialModel` an `interpolate` override to
 join in.
 
+On a `Euclidean2DPlane`, `planarPositionNow` gives the same live answer as
+coordinates, without making a location, so it may be read at every step of
+every vehicle without changing the default names of points placed later:
+
+```kotlin
+val at = forklift.planarPositionNow
+val gap = at.distanceTo(dock.x, dock.y)
+```
+
+At a step boundary it is the point the step is about to place, whichever
+step event the calendar runs first. While a resource is halted it is where
+it stopped; one moved by `move` reads as where it set out from until it
+arrives. `destination` and `isTravelling` say where a `driveTo` journey is
+going and whether one is under way, halted or not.
+
 ### ...interrupt or redirect a move
 
 `move`, `moveWith` and `transportWith` are one delay to the destination
@@ -628,7 +643,20 @@ if (!arrived) {
 
 - **Stop it**: `forklift.halt()` from anywhere — a breakdown, a flat
   battery, a controller's recall. Whoever halted it owns starting it
-  again.
+  again. The resource of a fleet vehicle is the exception: `canHalt` is
+  false and `halt()` throws, because the vehicle's agent would send it on
+  at once; stop a fleet vehicle with a movement gate.
+- **Stop it at a condition**: add a movement gate, asked at every step
+  boundary of a `driveTo` journey whether the resource may go on:
+
+  ```kotlin
+  forklift.addMovementGate("crossing") { _, at -> !crossingBusy(at) }
+  ```
+
+  A refusal halts it where the step left it, as `halt()` does, and
+  `haltingGateName` says which gate refused until the halt ends. Gates are
+  kept by name in the order added, replaced in place under the same name,
+  not asked while the resource is towed, and kept across replications.
 - **Redirect it**: call `beginTravelTo` again (or `driveTo` from another
   process) with a new destination. The odometer keeps growing across the
   turn, because a vehicle that turns round has still covered the ground
@@ -652,6 +680,85 @@ so `operatingTime` equals the time spent moving. Reading
 `currentVelocity` (or a fleet vehicle's `nominalVelocity`) shows the
 velocity the next journey will use and draws nothing, so a dispatching
 rule may read it as often as it likes without changing any travel time.
+
+### ...set a free-path vehicle's speed from the state of the model
+
+Give the resource a speed policy. It is asked once per step of a `driveTo`
+journey, after the step's velocity is drawn, and its answer is the velocity
+that step is travelled at:
+
+```kotlin
+forklift.speedPolicy = SpeedPolicyIfc { step ->
+    if (register.ahead(step.vehicle, 30.0, 45.0).isNotEmpty()) step.sampledVelocity / 2.0
+    else step.sampledVelocity
+}
+```
+
+The `FreePathStep` names the vehicle, where the step starts, the leg's end,
+the step's length, how much of the leg remains, and `sampledVelocity`, the
+resource's own draw. The answer sets the step's duration, its operating
+time, the credit for part of it at a halt, and its animation: a change of
+speed part way along a leg draws the rest of the leg at the new speed. The
+draw is kept, so under `PER_MOVE` every step is told the journey's own
+velocity. The policy is not asked while the resource is towed, nor by `move`,
+which is one delay. A change takes effect at the next step, so a smaller
+`stepSize` gives tighter control for more events.
+
+`currentVelocity` is what the resource is doing, the policy's answer while a
+step is in flight; `nominalVelocity` is its own velocity whatever a policy
+is doing. Without a policy the two are equal at every moment. An answer that
+is not finite and positive throws. A policy must not command a vehicle or
+draw from a random stream.
+
+### ...watch a free-path vehicle move
+
+Attach a movement listener; every method does nothing unless overridden.
+`journeyStarted` (a `driveTo` from rest, or a redirection when it takes
+effect at the next step boundary), `legStarted` (with the leg's two ends and
+its first step's velocity), `stepCompleted` (after the step is placed, before
+the gates are asked), `halted` (with the refusing gate's name, or null for a
+`halt()` or a fleet's own stop), `resumed`, and `arrived` (before the driver
+wakes):
+
+```kotlin
+forklift.attachMovementListener(object : FreePathMovementListenerIfc<MovableResource> {
+    override fun halted(vehicle: MovableResource, at: LocationIfc, gateName: String?) {
+        haltsAt.add(at.name)
+    }
+})
+```
+
+A speed policy, a listener and a gate observe; they do not command.
+`beginTravelTo`, `halt` and `resumeHalted` called from one of them throw,
+and `model.isInMovementCallback` is the check. Schedule an event, even with
+no delay, and act from there.
+
+### ...find the movers near a point
+
+Register the movers of one plane with a `MoverRegister` before the run, and
+ask it during the run:
+
+```kotlin
+val register = MoverRegister(this, plane, "Movers")
+register.add(forklift)
+register.add(tug)
+// during the run
+val near = register.within(dock, radius = 20.0)
+val inFront = register.ahead(forklift, radius = 30.0, halfAngleDegrees = 45.0)
+```
+
+Each `MoverAt` gives the mover, where it is, its distance, whether it is
+travelling or halted, its velocity, and its heading. Results are nearest
+first, ties by element id, so a run reproduces exactly. `neighborsOf` leaves
+the mover itself out. `ahead` keeps the members within the radius and within
+the half angle of the mover's heading, the direction of the leg it travels,
+so an idle or halted mover has nothing ahead. Idle and halted members are
+listed, with velocity 0 and no heading. A member moved by `move` reads as
+where it set out from until it arrives.
+
+The register is planar only, takes members only while the model is not
+running, and searches by a scan over every member, which suits fleets of
+tens; a fleet's free-path vehicle is registered with `register.add(vehicle)`.
 
 ### ...take a vehicle off shift
 
@@ -682,6 +789,17 @@ through a job finishes it and then goes home.
 ## 5. The key types at a glance
 
 A compact tour. Member-level detail is on the Dokka pages.
+
+**Speed, listeners, gates and nearness on a free path**
+
+- `SpeedPolicyIfc` and `FreePathStep` — a resource's step velocity from the
+  state of the model.
+- `FreePathMovementListenerIfc` — told how a `driveTo` journey goes.
+- `FreePathMovementGateIfc` — asked at each step boundary whether a resource
+  may go on; added by name with `addMovementGate`.
+- `PlanarPosition` — the coordinates `planarPositionNow` returns.
+- `MoverRegister` and `MoverAt` — which movers of a plane are near a point
+  or ahead of one.
 
 **Spatial models**
 

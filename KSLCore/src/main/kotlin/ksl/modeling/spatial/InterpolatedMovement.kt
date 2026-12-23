@@ -134,6 +134,32 @@ class InterpolatedMovement @JvmOverloads constructor(
     var stepVelocity: Double = Double.NaN
         private set
 
+    /** The draw [velocityOf] answered for the step in flight, before any [stepVelocityRule]; NaN before the first step. */
+    internal var stepDraw: Double = Double.NaN
+        private set
+
+    /** True while a step is scheduled: the vehicle is moving at [stepVelocity]. */
+    internal val isStepInFlight: Boolean
+        get() = stepEvent != null
+
+    /**
+     * Turns a step's draw into the velocity the step is travelled at, or null to travel it at the draw. Set by the
+     * vehicle while it has a speed policy.
+     */
+    internal var stepVelocityRule: ((step: PlannedStep, sampled: Double) -> Double)? = null
+
+    /** Told how the journey goes, while the vehicle has movement listeners. */
+    internal var callbacks: MovementCallbacks? = null
+
+    /** Asked at each step boundary whether the vehicle may go on, while the vehicle has movement gates. */
+    internal var boundaryCheck: (() -> BoundaryVerdict)? = null
+
+    // the velocity the leg's last movement event was drawn at, so that a step at another velocity is drawn too
+    // a redirection asked for while a step was in flight, not yet told to the listeners
+    private var myRedirectionUntold = false
+
+    private var myLegDrawnVelocity: Double = Double.NaN
+
     private var myDistanceTravelled: Double = 0.0
     private var myOperatingTime: Double = 0.0
     private var myHalted: Boolean = false
@@ -155,7 +181,17 @@ class InterpolatedMovement @JvmOverloads constructor(
      * rather than at the end of it, which is the whole reason a substrate has decision points at
      * all. Null asks nothing, which is the default and costs nothing.
      */
-    var continuationGate: (() -> Boolean)? = null
+    @Deprecated(
+        "A movable resource keeps its stop-or-go gates by name: use MovableResource.addMovementGate.",
+        level = DeprecationLevel.WARNING
+    )
+    var continuationGate: (() -> Boolean)?
+        get() = myPublicGate
+        set(value) {
+            myPublicGate = value
+        }
+
+    private var myPublicGate: (() -> Boolean)? = null
 
     /** How far the vehicle has travelled this replication. Never decreases. */
     val distanceTravelled: Double
@@ -180,10 +216,28 @@ class InterpolatedMovement @JvmOverloads constructor(
             "(${this.name}) cannot reach (${to.name}) through its own geometry."
         }
         val underway = isTravelling && !myHalted
-        if (!underway && path.distanceBetween(path.positionNow, to) <= ARRIVAL_TOLERANCE) return null
+        if (!underway && path.distanceBetween(path.positionNow, to) <= ARRIVAL_TOLERANCE) {
+            // halted where it was going: the journey ends here, and whoever it kept waiting is woken
+            if (myHalted && destination === to) {
+                myHalted = false
+                callbacks?.resumed()
+                arrive(to)
+            }
+            return null
+        }
+        val wasHalted = myHalted
         waiter = waitingFor
         destination = to
         myHalted = false
+        if (wasHalted) callbacks?.resumed()
+        if (underway) {
+            // a redirection of a journey under way is told when it takes effect: at the next boundary, or, when a
+            // halt comes first, as the resumed journey plans its leg
+            myRedirectionUntold = to !== plannedTarget
+        } else {
+            myRedirectionUntold = false
+            callbacks?.journeyStarted(to)
+        }
         // A journey already stepping re-plans at its next boundary, which is what makes a second
         // call a redirection rather than a restart.
         if (stepEvent == null) planLeg()
@@ -196,7 +250,13 @@ class InterpolatedMovement @JvmOverloads constructor(
      * Whoever called this owns starting it again, through [resumeHalted] or a fresh [beginTravelTo].
      * Harmless when no journey is under way.
      */
-    fun halt() {
+    fun halt() = halt(keepWaiter = false)
+
+    /**
+     * Stops the vehicle where it stands. With [keepWaiter] whoever was waiting is left waiting, to be woken when the
+     * journey, resumed later, ends.
+     */
+    internal fun halt(keepWaiter: Boolean) {
         if (!isTravelling || myHalted) return
         cancelPendingStep()
         // The vehicle was moving right up to this instant, so it is credited with the part of the
@@ -207,13 +267,15 @@ class InterpolatedMovement @JvmOverloads constructor(
         myHalted = true
         emitMoveEnded(path.positionNow)
         onJourneyEnded?.invoke()
-        endTheWait()
+        callbacks?.halted(path.positionNow)
+        if (!keepWaiter) endTheWait()
     }
 
     /** Starts a halted vehicle again from where it stopped. Harmless on one that is not halted. */
     fun resumeHalted() {
         if (!myHalted) return
         myHalted = false
+        callbacks?.resumed()
         if (isTravelling && stepEvent == null) planLeg()
     }
 
@@ -226,10 +288,13 @@ class InterpolatedMovement @JvmOverloads constructor(
         legFrom = null
         waiter = null
         myHalted = false
+        myRedirectionUntold = false
         myDistanceTravelled = 0.0
         myOperatingTime = 0.0
         travelledOnLeg = 0.0
         stepVelocity = Double.NaN
+        stepDraw = Double.NaN
+        myLegDrawnVelocity = Double.NaN
     }
 
     /**
@@ -263,6 +328,10 @@ class InterpolatedMovement @JvmOverloads constructor(
     /** Starts a leg from wherever the vehicle is now to wherever it is now going. */
     private fun planLeg() {
         val to = destination ?: return
+        if (myRedirectionUntold) {
+            myRedirectionUntold = false
+            callbacks?.journeyStarted(to)
+        }
         val from = path.positionNow
         legFrom = from
         legLength = path.distanceBetween(from, to)
@@ -271,9 +340,11 @@ class InterpolatedMovement @JvmOverloads constructor(
             arrive(to)
             return
         }
+        myLegDrawnVelocity = Double.NaN
         planNextStep()
         // after the first step is planned, so the leg is drawn at that step's velocity
-        emitLegStarted(from, to)
+        emitMovement(from, to, stepVelocity, legLength)
+        callbacks?.legStarted(from, to, stepVelocity)
     }
 
     /**
@@ -287,18 +358,18 @@ class InterpolatedMovement @JvmOverloads constructor(
         model.animationSink.captureSpec?.captures(ksl.animation.ElementKind.MOVABLE_RESOURCE, mover.spatialName) ?: true
 
     /**
-     * Emits one movement per leg, from where the vehicle actually is to where it is going, the same
-     * event the classic `move` verbs emit. Per leg rather than per step keeps the trace small; a
-     * renderer interpolates along the leg, at the velocity of the leg's first step, which is the
-     * leg's velocity unless the vehicle draws a velocity for every step. A redirection or a resume starts a new leg, and so a new
-     * event, from the position it had reached.
+     * Emits a movement from [from] to the leg's end [to], [distance] long at [velocity], the same event the classic
+     * `move` verbs emit. One per leg keeps the trace small: a renderer interpolates along the leg. A step travelled at
+     * another velocity than the leg was last drawn at emits another, from where that step starts, and a redirection or
+     * a resume starts a new leg, and so a new event, from the position it had reached. A start part way along a leg
+     * is a point the clockwork placed, so the event names no location for it.
      */
-    private fun emitLegStarted(from: LocationIfc, to: LocationIfc) {
+    private fun emitMovement(from: LocationIfc, to: LocationIfc, velocity: Double, distance: Double) {
+        myLegDrawnVelocity = velocity
         val mover = animatedMover ?: return
         val sink = model.animationSink
         if (!sink.isActive || !moverCaptured(mover)) return
-        val velocity = stepVelocity
-        val duration = legLength / velocity
+        val duration = distance / velocity
         val mode = when {
             mover.isReturningHome -> ksl.animation.MoverMode.RETURNING_HOME
             mover.isTransporting -> ksl.animation.MoverMode.TRANSPORTING
@@ -310,7 +381,7 @@ class InterpolatedMovement @JvmOverloads constructor(
                 fromX = from.x, fromY = from.y, fromZ = from.z,
                 toX = to.x, toY = to.y, toZ = to.z,
                 velocity = velocity, duration = duration, arrivalTime = time + duration,
-                fromLocationName = from.name, toLocationName = to.name,
+                fromLocationName = from.animationStartName, toLocationName = to.name,
                 mode = mode,
                 spatialModelName = from.spatialModel.name,
                 fromGeo = from.geoPointOrNull(), toGeo = to.geoPointOrNull()
@@ -345,10 +416,43 @@ class InterpolatedMovement @JvmOverloads constructor(
         plannedStep = if (canInterpolate) minOf(stepSize, remaining) else remaining
         plannedTarget = to
         stepStartedAt = time
-        val velocity = velocityOf()
-        require(velocity > 0.0) { "(${this.name}) was given a velocity of $velocity for a step; a velocity must be > 0.0." }
+        val draw = velocityOf()
+        require(draw > 0.0) { "(${this.name}) was given a velocity of $draw for a step; a velocity must be > 0.0." }
+        stepDraw = draw
+        val rule = stepVelocityRule
+        val velocity = if (rule == null) draw else rule(PlannedStep(path.positionNow, to, plannedStep, remaining), draw)
         stepVelocity = velocity
+        // a step at another velocity than the leg was drawn at is drawn from where it starts to the leg's end
+        if (!myLegDrawnVelocity.isNaN() && velocity != myLegDrawnVelocity) {
+            emitMovement(path.positionNow, to, velocity, remaining)
+        }
         stepEvent = schedule(this::advance, plannedStep / velocity)
+    }
+
+    // How far the step in flight has gone by now, as the elapsed time at its velocity, at most the whole step.
+    private fun coveredOfTheStepNow(): Double = minOf(plannedStep, (time - stepStartedAt) * stepVelocity)
+
+    /**
+     * Where the vehicle is along its leg at this instant: the leg's two ends and the fraction of it travelled, or
+     * null when no step is in flight. The same computation as the credit for part of a step, without booking or
+     * placing anything.
+     */
+    internal fun legProgressNow(): LegProgress? {
+        val from = legFrom ?: return null
+        val to = plannedTarget ?: return null
+        if (stepStartedAt.isNaN() || stepEvent == null) return null
+        val fraction = ((travelledOnLeg + coveredOfTheStepNow()) / legLength).coerceIn(0.0, 1.0)
+        return LegProgress(from, to, fraction)
+    }
+
+    /**
+     * The two ends of the leg under way, or null when none is: the vehicle's heading, readable inside a speed policy
+     * or a gate, when no step is in flight.
+     */
+    internal fun legEndsNow(): Pair<LocationIfc, LocationIfc>? {
+        val from = legFrom ?: return null
+        val to = plannedTarget ?: return null
+        return from to to
     }
 
     /**
@@ -362,7 +466,7 @@ class InterpolatedMovement @JvmOverloads constructor(
         val from = legFrom ?: return
         val to = plannedTarget ?: return
         if (stepStartedAt.isNaN()) return
-        val covered = minOf(plannedStep, (time - stepStartedAt) * stepVelocity)
+        val covered = coveredOfTheStepNow()
         if (covered <= 0.0) return
         travelledOnLeg += covered
         myDistanceTravelled += covered
@@ -391,10 +495,13 @@ class InterpolatedMovement @JvmOverloads constructor(
             markPartWay(next, from, planned)
             path.placeAt(next)
         }
+        callbacks?.stepCompleted(path.positionNow)
         // Asked here, at the step boundary, and before the next step is planned: a vehicle told it
         // may not go on stops where this step left it.
-        if (continuationGate?.invoke() == false) {
-            halt()
+        val verdict = boundaryCheck?.invoke()
+            ?: if (myPublicGate?.invoke() == false) BoundaryVerdict.HALT else BoundaryVerdict.GO
+        if (verdict != BoundaryVerdict.GO) {
+            halt(keepWaiter = verdict == BoundaryVerdict.HALT_KEEP_WAITER)
             return
         }
         // Re-planning from here is what observes a redirection: `destination` may no longer be the
@@ -402,7 +509,7 @@ class InterpolatedMovement @JvmOverloads constructor(
         val to = destination
         when {
             to == null -> Unit
-            to !== planned -> planLeg()                     // redirected while this step was in flight
+            to !== planned -> planLeg()                     // redirected while this step was in flight; told there
             travelledOnLeg >= legLength - ARRIVAL_TOLERANCE -> arrive(to)
             else -> planNextStep()
         }
@@ -415,6 +522,7 @@ class InterpolatedMovement @JvmOverloads constructor(
         plannedTarget = null
         legFrom = null
         onJourneyEnded?.invoke()
+        callbacks?.arrived(at)
         endTheWait()
     }
 
@@ -428,4 +536,23 @@ class InterpolatedMovement @JvmOverloads constructor(
         /** Below this a vehicle is treated as being there. In the geometry's own distance units. */
         const val ARRIVAL_TOLERANCE: Double = 1e-9
     }
+}
+
+/** A step about to be travelled, as the clockwork plans it: where it starts, where its leg goes, and how far. */
+internal class PlannedStep(val from: LocationIfc, val legEnd: LocationIfc, val length: Double, val remainingOnLeg: Double)
+
+/** Where a vehicle is along a leg: its two ends and the fraction of the way travelled. */
+internal class LegProgress(val from: LocationIfc, val to: LocationIfc, val fraction: Double)
+
+/** What a step boundary decides: go on, stop, or stop and leave whoever waits waiting. */
+internal enum class BoundaryVerdict { GO, HALT, HALT_KEEP_WAITER }
+
+/** What the clockwork tells a vehicle that has movement listeners, at each point of a journey. */
+internal interface MovementCallbacks {
+    fun journeyStarted(destination: LocationIfc)
+    fun legStarted(from: LocationIfc, to: LocationIfc, velocity: Double)
+    fun stepCompleted(at: LocationIfc)
+    fun halted(at: LocationIfc)
+    fun resumed()
+    fun arrived(at: LocationIfc)
 }
