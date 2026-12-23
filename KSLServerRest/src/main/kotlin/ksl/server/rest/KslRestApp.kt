@@ -216,13 +216,13 @@ private val restJson = Json {
 }
 
 /**
- * The Ktor module exposing the service core over REST + SSE (strategic plan
- * §5.9). Run execution streams over Server-Sent Events — the place the
- * journal's flow drives true server-push, which the stdio MCP transport could
- * not. The same [KslRestService] backs every route.
+ * The Ktor module exposing the service core over REST + SSE. Run execution
+ * streams over Server-Sent Events — the place the journal's flow drives true
+ * server-push, which the stdio MCP transport could not. The same
+ * [KslRestService] backs every route.
  *
  * @param ready a readiness probe for `GET /ready` — true once the server has
- *        finished its initial bundle scan (Phase 9 A4). The launcher flips it
+ *        finished its initial bundle scan. The launcher flips it
  *        after `scanOnce`; defaults to always-ready for tests.
  * @param authToken when non-blank, every request except the `/health`, `/ready`,
  *        and `/version` probes must carry `Authorization: Bearer <token>`
@@ -255,7 +255,7 @@ fun Application.kslRestModule(
     }
 
     routing {
-        // ----- health / readiness (Phase 9 A4) -----
+        // ----- health / readiness -----
         get("/health") {
             call.respondText(HealthEndpoints.healthJson("ksl-rest"), ContentType.Application.Json)
         }
@@ -289,7 +289,7 @@ fun Application.kslRestModule(
             call.respondText(descriptor.toString(), ContentType.Application.Json)
         }
 
-        // ----- authoring help (Phase 8.3) -----
+        // ----- authoring help -----
         get("/bundles/{bundleId}/models/{modelId}/template") {
             val document = service.runTemplateDocument(call.parameters["bundleId"]!!, call.parameters["modelId"]!!)
                 ?: return@get call.respondText(
@@ -316,7 +316,7 @@ fun Application.kslRestModule(
             call.respond(report)
         }
 
-        // ----- preview: canonical echo + workload/cost (Tier C) -----
+        // ----- preview: canonical echo + workload/cost -----
         post("/preview/run") {
             val preview = try {
                 service.previewRunDocument(call.receiveText())
@@ -473,7 +473,7 @@ fun Application.kslRestModule(
             send(ServerSentEvent(data = """{"done":true}""", event = "done"))
         }
 
-        // ----- retained-result projection (Phase 8.5 over REST) -----
+        // ----- retained-result projection -----
         get("/results/{resultId}") {
             val fields = call.request.queryParameters["fields"]
                 ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
@@ -513,7 +513,7 @@ fun Application.kslRestModule(
             call.respondFile(file.toFile())
         }
 
-        // ----- result database analysis (Phase C) -----
+        // ----- result database analysis -----
         get("/results/{resultId}/database") {
             call.respond(service.dbStatus(call.parameters["resultId"]!!))
         }
@@ -662,7 +662,7 @@ fun Application.kslRestModule(
             call.respond(submission.httpStatus(), submission.toAccepted())
         }
 
-        // ----- experiment authoring + document submission (Tier B) -----
+        // ----- experiment authoring + document submission -----
         get("/bundles/{bundleId}/models/{modelId}/experiment-template") {
             val document = try {
                 service.experimentTemplateDocument(call.parameters["bundleId"]!!, call.parameters["modelId"]!!)
@@ -692,7 +692,7 @@ fun Application.kslRestModule(
             call.respond(submission.httpStatus(), submission.toAccepted())
         }
 
-        // ----- fit authoring + document submission (Tier B) -----
+        // ----- fit authoring + document submission -----
         get("/fit-template") {
             val kind = when (call.request.queryParameters["kind"]?.uppercase()) {
                 null, "CONTINUOUS" -> DistributionKind.CONTINUOUS

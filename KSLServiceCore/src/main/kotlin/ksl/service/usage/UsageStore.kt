@@ -26,7 +26,7 @@ import java.nio.file.StandardOpenOption
 
 /**
  * One recorded tool invocation. The first six fields are always present; the rest are optional, filled
- * selectively by each capability's recording wrapper (U2), and gated by the study's [UsageLevel] — the
+ * selectively by each capability's recording wrapper, and gated by the study's [UsageLevel] — the
  * free-text fields (`query`, `paramsDigest`, `errorSummary`) are written only at [UsageLevel.FULL]. All
  * additions are nullable so existing `usage.jsonl` lines decode unchanged. Never arguments or results
  * beyond what a field explicitly captures; nothing is transmitted off the machine.
@@ -38,16 +38,16 @@ data class UsageEvent(
     val timestampMillis: Long,
     val durationMs: Long,
     val ok: Boolean,
-    val client: String? = null,          // coarse agent id (claude-desktop / codex) — populated in U2
-    val sessionId: String? = null,       // per-connection id grouping a working session — U2
+    val client: String? = null,          // coarse agent id (the client app's name)
+    val sessionId: String? = null,       // per-connection id grouping a working session
     val errorClass: String? = null,      // NOT_FOUND | INVALID_INPUT | TIMEOUT | UNAVAILABLE | INTERNAL
     val errorSummary: String? = null,    // short reason (FULL only)
-    val target: String? = null,          // the call's subject: section id / class fqn / model name — U2
-    val resultCount: Int? = null,        // hits (search) or 1/0 found (fetch) — U2
-    val topScore: Double? = null,        // top relevance score of a search — U2
-    val query: String? = null,           // raw search terms (FULL only) — U2
-    val paramsDigest: String? = null,    // compact, PII-free run config (FULL only) — U2
-    val intent: String? = null,          // the student's originating question, if the assistant passes it (FULL only) — U4
+    val target: String? = null,          // the call's subject: section id / class fqn / model name
+    val resultCount: Int? = null,        // hits (search) or 1/0 found (fetch)
+    val topScore: Double? = null,        // top relevance score of a search
+    val query: String? = null,           // raw search terms (FULL only)
+    val paramsDigest: String? = null,    // compact, PII-free run config (FULL only)
+    val intent: String? = null,          // the student's originating question, if the assistant passes it (FULL only)
 )
 
 /** An aggregate view of recorded usage for the console / export. */
@@ -82,7 +82,7 @@ enum class UsageLevel {
 }
 
 /**
- * The optional per-call detail a capability's recording wrapper contributes (U2). All nullable; the
+ * The optional per-call detail a capability's recording wrapper contributes. All nullable; the
  * wrapper fills what it knows and [UsageStore] applies the active [UsageLevel] before writing.
  */
 data class UsageDetails(
@@ -99,7 +99,7 @@ data class UsageDetails(
 )
 
 /**
- * Per-connection context threaded to each tool surface's registration (U2), so every recorded event of
+ * Per-connection context threaded to each tool surface's registration, so every recorded event of
  * one SSE session shares a [sessionId] (to reconstruct a student's workflow) and the connecting client.
  * The suite mints one per session in `buildAggregatedServer`. [client] is a supplier resolved at record
  * time (the client's name is known only after the MCP `initialize` handshake, which precedes any tool

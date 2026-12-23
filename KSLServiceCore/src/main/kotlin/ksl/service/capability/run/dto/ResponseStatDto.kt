@@ -28,8 +28,7 @@ import kotlinx.serialization.Serializable
  * (`id`, `element_id_fk`, `sim_run_id_fk`) and its long statistical tail
  * (kurtosis, lag-1 correlation, von Neumann, …), keeping only the nine fields
  * a client reads to answer a question. The tail can be promoted into this DTO
- * later behind a `detail` flag as an all-nullable additive change (Phase 7
- * strategic plan §9.1 — the inline-vs-artifact policy).
+ * later behind a `detail` flag as an all-nullable additive change.
  */
 @Serializable
 data class ResponseStatDto(

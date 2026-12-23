@@ -33,7 +33,7 @@ import kotlin.test.assertNull
 
 /**
  * Exercises the generic [JobManager] + [EventJournal] against a controllable
- * fake job. The headline guarantee is gap #6: a consumer that subscribes *after*
+ * fake job. The headline guarantee is full replay: a consumer that subscribes *after*
  * the job has finished still replays every event from offset 0 — the bounded
  * `SharedFlow` replay no longer governs delivery.
  */

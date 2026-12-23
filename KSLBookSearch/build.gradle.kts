@@ -1,4 +1,4 @@
-// KSLBookSearch — the mcp-free textbook search library (Phase A2).
+// KSLBookSearch — the mcp-free textbook search library.
 //
 // Store + in-memory Lucene search over content generated at build time from the rendered Quarto
 // book (../_book, git-ignored; absent on a fresh clone / CI, where the generator degrades to empty

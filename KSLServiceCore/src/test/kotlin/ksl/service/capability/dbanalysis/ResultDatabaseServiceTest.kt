@@ -156,7 +156,7 @@ class ResultDatabaseServiceTest {
     }
 
     @Test
-    @DisplayName("export writes CSV files and an Excel workbook (Phase C+)")
+    @DisplayName("export writes CSV files and an Excel workbook")
     fun exportsCsvAndExcel(@TempDir tempDir: Path) {
         val outDir = tempDir.resolve("output")
         buildDatabase(outDir, listOf("baseline", "alt"))
@@ -173,7 +173,7 @@ class ResultDatabaseServiceTest {
     }
 
     @Test
-    @DisplayName("comparison report renders an HTML artifact with plots (Phase C+)")
+    @DisplayName("comparison report renders an HTML artifact with plots")
     fun comparisonReportRenders(@TempDir tempDir: Path) {
         assumeFalse(GraphicsEnvironment.isHeadless(), "embedded plot rendering needs a display on this classpath")
         val outDir = tempDir.resolve("output")
@@ -187,7 +187,7 @@ class ResultDatabaseServiceTest {
     }
 
     @Test
-    @DisplayName("experiment summary report renders an HTML artifact (Phase C+)")
+    @DisplayName("experiment summary report renders an HTML artifact")
     fun summaryReportRenders(@TempDir tempDir: Path) {
         assumeFalse(GraphicsEnvironment.isHeadless(), "embedded plot rendering needs a display on this classpath")
         val outDir = tempDir.resolve("output")
@@ -199,7 +199,7 @@ class ResultDatabaseServiceTest {
     }
 
     @Test
-    @DisplayName("comparison report on one experiment is gracefully invalid (Phase C+)")
+    @DisplayName("comparison report on one experiment is gracefully invalid")
     fun comparisonReportNeedsTwoExperiments(@TempDir tempDir: Path) {
         val outDir = tempDir.resolve("output")
         buildDatabase(outDir, listOf("solo"))

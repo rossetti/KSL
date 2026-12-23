@@ -40,7 +40,7 @@ class AggregatorTest {
     }
 
     /**
-     * Selective enablement (B5): the serving helper aggregates any subset of capabilities. A
+     * Selective enablement: the serving helper aggregates any subset of capabilities. A
      * textbook + source-code server (simulation disabled) builds without the heavy sim state.
      */
     @Test

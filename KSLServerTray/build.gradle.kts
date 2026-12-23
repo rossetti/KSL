@@ -1,4 +1,4 @@
-// KSLServerTray — the "KSL Server" menu-bar / system-tray agent (Phase F4).
+// KSLServerTray — the "KSL Server" menu-bar / system-tray agent.
 //
 // The Postgres.app / Docker-Desktop model: a small resident supervisor that lives in the macOS menu
 // bar / Windows system tray, shows a status lamp, starts the long-running suite as a managed CHILD

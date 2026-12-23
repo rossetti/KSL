@@ -27,8 +27,8 @@ package ksl.server.suite
  *  do not appear, and the console has nothing to say about why.
  *
  *  Reporting *entry written, assistant still running* turns that silence into an explanation. It is
- *  deliberately only a report: see the plan's Phase 6 for why the action half waits on facts that can
- *  only be established on Windows.
+ *  deliberately only a report: acting on it (quitting and relaunching the assistant) waits on facts
+ *  that can only be established on Windows.
  *
  *  Matching is on the process command line, which is all `ProcessHandle` offers portably. That is a
  *  heuristic and it is allowed to be wrong in the safe direction: a false negative says nothing and

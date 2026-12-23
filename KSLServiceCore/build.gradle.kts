@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "io.github.rossetti"
-// Phase 9 server-stack version (single source: root gradle.properties).
+// Server-stack version (single source: root gradle.properties).
 version = (findProperty("kslServerVersion") as String?) ?: "1.0.0"
 
 repositories {
@@ -54,7 +54,7 @@ tasks.test {
 
 // Stamp the version into the jar manifest so BuildInfo.version (read from this
 // jar's `Implementation-Version` via the package) reports the real version at
-// runtime instead of falling back to "dev" (A7).
+// runtime instead of falling back to "dev".
 tasks.jar {
     manifest {
         attributes(

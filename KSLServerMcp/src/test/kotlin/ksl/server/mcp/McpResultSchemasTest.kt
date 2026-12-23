@@ -26,11 +26,10 @@ import kotlin.test.assertTrue
 
 /**
  * Guards that the execution-result output schemas actually declare the fields the
- * DTOs put on the wire (Theme A / A2). These previously under-declared their payload
- * (bare `object`/`array` for best/items/iterations; responses missing the sufficient
- * statistics; the fit candidates missing the MODA ranking fields), so a schema-driven
- * consumer could not see present data. The assertions below pin the declared shape to
- * the DTO shape so the two cannot silently drift apart again.
+ * DTOs put on the wire: the fields of best/items/iterations, the responses' sufficient
+ * statistics, and the fit candidates' MODA ranking fields. A schema that under-declares
+ * them hides present data from a schema-driven consumer. The assertions below pin the
+ * declared shape to the DTO shape so the two cannot drift apart.
  */
 class McpResultSchemasTest {
 
@@ -42,7 +41,7 @@ class McpResultSchemasTest {
     @Test
     fun `run responses declare the sufficient statistics`() {
         val responseFields = McpResultSchemas.run.top().child("responses").itemProps().keys
-        // The A2 additions plus the pre-existing summary fields.
+        // The declared result fields plus the summary fields.
         assertTrue(
             responseFields.containsAll(listOf("name", "average", "stdErr", "halfWidth", "count", "sum", "deviationSumOfSquares")),
             "run responses items under-declare the response statistics: $responseFields",

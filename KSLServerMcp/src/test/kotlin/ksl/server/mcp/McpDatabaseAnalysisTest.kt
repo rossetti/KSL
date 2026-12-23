@@ -45,7 +45,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * End-to-end Phase C wiring over the MCP tools: a scenario run that opts into a
+ * End-to-end database-analysis wiring over the MCP tools: a scenario run that opts into a
  * KSL database is analyzable by resultId through db_status / db_compare; a run
  * without one returns graceful guidance. JSON path — headless-safe.
  */
@@ -148,7 +148,7 @@ class McpDatabaseAnalysisTest {
         assertTrue(status["message"]!!.jsonPrimitive.content.contains("enableKSLDatabase"), "guidance expected")
     }
 
-    // ---- C2: in-memory MCB / summary on a headless (database-less) batch ----
+    // ---- in-memory MCB / summary on a headless (database-less) batch ----
 
     @Test
     @DisplayName("db_compare answers MCB on a headless batch with no database (in-memory fallback)")
@@ -200,7 +200,7 @@ class McpDatabaseAnalysisTest {
         assertTrue("analyzable" in compare && compare["analyzable"]!!.jsonPrimitive.content == "false", "expected analyzable:false; got $compare")
     }
 
-    // ---- F1: open a foreign KSL database the server did not produce ----
+    // ---- open a foreign KSL database the server did not produce ----
 
     @Test
     @DisplayName("db_open_external opens a foreign KSL database and analyzes it via the db_* tools")

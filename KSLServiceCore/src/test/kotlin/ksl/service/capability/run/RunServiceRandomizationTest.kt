@@ -26,7 +26,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The random-stream affordance on the flattened single-run path (Phase A): the
+ * The random-stream affordance on the flattened single-run path: the
  * intent-level `replicationSet` maps to a non-overlapping `k × reps` substream
  * advance, set 0 stays byte-identical to a plain run, and `antithetic` is carried
  * into the run overrides.

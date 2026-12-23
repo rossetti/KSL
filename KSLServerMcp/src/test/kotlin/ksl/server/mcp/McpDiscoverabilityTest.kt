@@ -39,7 +39,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Covers Theme B0 (discoverability): orientation is reachable by *push* — a model-callable
+ * Covers discoverability: orientation is reachable by *push* — a model-callable
  * `get_started` tool, server `instructions`, and in-flow `nextSteps` signposting — not only by
  * the user picking a prompt.
  */

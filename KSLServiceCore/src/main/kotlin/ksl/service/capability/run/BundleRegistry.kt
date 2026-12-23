@@ -33,12 +33,12 @@ private val logger = KotlinLogging.logger {}
 
 /**
  * A thread-safe view over the bundles a server process makes available, with
- * live mutation for dynamic loading (Phase 8.6). The active set is an immutable
+ * live mutation for dynamic loading. The active set is an immutable
  * list behind a `@Volatile` reference; reads take the current snapshot lock-free,
  * and mutations ([loadOrReplaceFromJar] / [removeFromJar]) swap the reference
  * under a lock.
  *
- * Classloader lifecycle uses **deferred close** (the Phase 6 §14.5 pattern): a
+ * Classloader lifecycle uses **deferred close**: a
  * bundle displaced by a reload or removal is *not* closed immediately (an
  * in-flight run or a built model may still depend on its classloader); it is
  * retained and closed at [close]. This bounds retention to displaced loaders,
@@ -176,7 +176,7 @@ class BundleRegistry private constructor(
      * A version token for the bundle providing [modelId]: its content hash when
      * loaded from a jar (so a *rebuilt* model changes the token), else the
      * bundle's declared version. Used to salt result-cache keys so a reloaded
-     * model invalidates results cached under its old code (Phase 8 §9). An
+     * model invalidates results cached under its old code. An
      * unknown model contributes no token.
      */
     fun modelVersion(modelId: String): String? {

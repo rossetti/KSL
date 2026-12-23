@@ -39,7 +39,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Tests for the Phase A MCP artifact tools (`get_artifacts` / `get_artifact`). */
+/** Tests for the MCP artifact tools (`get_artifacts` / `get_artifact`). */
 class KslMcpArtifactsTest {
 
     private lateinit var registry: BundleRegistry

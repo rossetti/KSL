@@ -76,12 +76,11 @@ data class ExperimentFactorSpec(
 )
 
 /**
- * The service-core surface for *executing* a bundled model — capability A's live
- * path (strategic plan §5; the run-capability submit path that the DTO mapping
- * was built for). It owns a [KSLAppSession] over a model provider and turns a
- * `(modelId, optional overrides)` request into a submitted single run, returned
- * as a capability-agnostic [JobHandleView] so it flows through the same
- * `JobManager` and transport layer as any other job.
+ * The service-core surface for *executing* a bundled model: the run capability's
+ * submit path, which the DTO mapping serves. It owns a [KSLAppSession] over a
+ * model provider and turns a `(modelId, optional overrides)` request into a
+ * submitted single run, returned as a capability-agnostic [JobHandleView] so it
+ * flows through the same `JobManager` and transport layer as any other job.
  *
  * Build it from a [BundleRegistry] via [fromRegistry]; the provider resolves a
  * model by its (bundle-flattened) id.
@@ -102,7 +101,7 @@ class RunService(
 
     private val session = KSLAppSession(provider, scope)
 
-    // Scope for the job-deadline watchdogs (A5). Each guarded run gets a racing
+    // Scope for the job-deadline watchdogs. Each guarded run gets a racing
     // coroutine that cancels the whole job if it outlives the configured deadline.
     private val watchdogScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -146,8 +145,8 @@ class RunService(
         )
         return RunConfiguration(
             scenarios = listOf(scenario),
-            // Headless: no report files; the structured result is returned inline
-            // (strategic plan §9.1). The KSL database is an opt-in artifact for the db_* tools.
+            // Headless: no report files; the structured result is returned inline.
+            // The KSL database is an opt-in artifact for the db_* tools.
             outputConfig = OutputConfig(reports = emptySet(), enableKSLDatabase = enableKSLDatabase),
         )
     }
@@ -302,7 +301,7 @@ class RunService(
         return handle
     }
 
-    // ----- document submission (the document-centric path, Phase 8.2) -----
+    // ----- document submission (the document-centric path) -----
 
     /** Validates a full run document against the provider; `isValid` gates submission. */
     fun validateRunConfig(config: RunConfiguration): ValidationResult =
@@ -352,7 +351,7 @@ class RunService(
 
     /**
      * Submits a complete [OptimizationRunConfiguration] document as authored and
-     * arms the job-deadline watchdog (A5). The solver honors cancellation between
+     * arms the job-deadline watchdog. The solver honors cancellation between
      * iterations (`onCancelHook -> stopIterations`), so a long-running
      * optimization is stopped at the deadline and reported `Cancelled` — overshoot
      * is bounded by the iteration in flight.
@@ -448,7 +447,7 @@ class RunService(
         /**
          * A [RunService] over [registry]'s bundles, via a [RegistryModelProvider]
          * that resolves against the registry's *current* set — so models added at
-         * runtime (Phase 8.6) are runnable without rebuilding the session.
+         * runtime are runnable without rebuilding the session.
          */
         fun fromRegistry(
             registry: BundleRegistry,

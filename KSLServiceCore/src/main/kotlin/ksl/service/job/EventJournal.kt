@@ -26,13 +26,13 @@ import kotlinx.coroutines.flow.flow
 /**
  * An append-only, replayable log of one job's progress events.
  *
- * This is the mitigation for gap #6 in the strategic plan (§2.2): the
- * substrate's `RunHandle.events` / `FitHandle.events` are hot `SharedFlow`s
- * with a *bounded* replay (128), so a client that subscribes late — a
- * reconnecting SSE consumer, an agent that polls after a fast run already
- * finished — can miss early events. The `JobManager` collects each job's events
- * into a journal *once*, live and unbounded; any number of consumers then
- * [stream] from any offset, with full replay, regardless of when they arrive.
+ * It closes a replay gap: the substrate's `RunHandle.events` /
+ * `FitHandle.events` are hot `SharedFlow`s with a *bounded* replay (128), so a
+ * client that subscribes late — a reconnecting SSE consumer, an agent that
+ * polls after a fast run already finished — can miss early events. The
+ * `JobManager` collects each job's events into a journal *once*, live and
+ * unbounded; any number of consumers then [stream] from any offset, with full
+ * replay, regardless of when they arrive.
  *
  * A journal is single-writer (the manager's per-job collector) and
  * many-reader. [append] / [complete] are called only from the manager's own

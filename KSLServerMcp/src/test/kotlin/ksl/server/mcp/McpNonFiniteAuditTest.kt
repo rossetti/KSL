@@ -101,7 +101,7 @@ class McpNonFiniteAuditTest {
         // 4. shift_analysis on constant data.
         scan("shift_analysis", tools.shiftAnalysis(buildJsonObject { put("data", constant(30)) }), offenders)
 
-        // 5. run_model, single replication → undefined dispersion (F-2 regression; expect CLEAN).
+        // 5. run_model, single replication → undefined dispersion (NaN regression; expect CLEAN).
         scan("run_model(n=1)", tools.runModel(buildJsonObject {
             put("bundleId", "ksl.examples.mm1"); put("modelId", "MM1")
             put("numberOfReplications", 1); put("lengthOfReplication", 500.0)

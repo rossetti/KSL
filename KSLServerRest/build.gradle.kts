@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "io.github.rossetti"
-// Phase 9 server-stack version (single source: root gradle.properties).
+// Server-stack version (single source: root gradle.properties).
 version = (findProperty("kslServerVersion") as String?) ?: "1.0.0"
 
 repositories {
@@ -57,7 +57,7 @@ tasks.test {
     useJUnitPlatform()
 }
 
-// Stamp the version into the jar manifest (A7), matching KSLServiceCore so all
+// Stamp the version into the jar manifest, matching KSLServiceCore so all
 // server artifacts carry the same Implementation-Version.
 tasks.jar {
     manifest {

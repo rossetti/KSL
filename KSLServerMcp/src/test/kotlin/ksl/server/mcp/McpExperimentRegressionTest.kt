@@ -41,7 +41,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * End-to-end wiring for C3: `run_experiment` with `enableKSLDatabase = true` retains the
+ * End-to-end wiring: `run_experiment` with `enableKSLDatabase = true` retains the
  * design's database under the result id, so `experiment_regression` (and the db_* tools)
  * can analyze it; without a database the tool returns graceful "enable it" guidance.
  */

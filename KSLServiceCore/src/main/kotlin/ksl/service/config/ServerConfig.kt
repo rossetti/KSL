@@ -30,7 +30,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * The server's own configuration as a document — consistent with the
- * document-centric design (Phase 8 plan §6): the server is configured by the
+ * document-centric design: the server is configured by the
  * same kind of `@Serializable` + TOML artifact its workloads are. One
  * `~/.ksl/config.toml` centralizes the knobs that were otherwise scattered
  * across env vars and hard-coded defaults (the watched bundle dir and poll
@@ -275,7 +275,7 @@ data class ServerConfig(
     }
 }
 
-/** Bundle discovery and the dynamic-catalog watcher (Phase 8.6). */
+/** Bundle discovery and the dynamic-catalog watcher. */
 @Serializable
 data class BundlesConfig(
     @TomlComment("Watched bundle directory. Absent => ~/.ksl/bundles. KSL_BUNDLES_DIR overrides.")
@@ -284,7 +284,7 @@ data class BundlesConfig(
     val pollSeconds: Long = 5,
 )
 
-/** The ResultStore's location and retention caps (Phase 8.4). */
+/** The ResultStore's location and retention caps. */
 @Serializable
 data class CacheConfig(
     @TomlComment("Result-cache directory. Absent => KSLWork/KSLServer/result-cache. KSL_RESULT_CACHE_DIR overrides.")

@@ -100,7 +100,7 @@ fun main(args: Array<String>) {
             runCatching { httpClient.close() }
         }
     }
-    // WS1 lesson: force exit so a disconnected bridge cannot linger as an orphaned JVM.
+    // Force exit so a disconnected bridge cannot linger as an orphaned JVM.
     exitProcess(0)
 }
 

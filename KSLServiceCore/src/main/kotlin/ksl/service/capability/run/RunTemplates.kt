@@ -28,7 +28,7 @@ import ksl.simulation.ModelDescriptor
 
 /**
  * Generates ready-to-edit config-document *scaffolds* — the third layer of the
- * authoring stack (Phase 8 plan §3.2): when a model ships no author recipe, the
+ * authoring stack: when a model ships no author recipe, the
  * server synthesizes a complete, runnable document of the requested shape with
  * the model's controls and run parameters pre-filled at their defaults. The
  * agent edits the values it cares about and submits the document.

@@ -26,7 +26,7 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * Proves the dynamic-catalog path (Phase 8.6): a bundle JAR dropped into the
+ * Proves the dynamic-catalog path: a bundle JAR dropped into the
  * watched directory is auto-detected and its models become resolvable with no
  * restart; deleting the JAR drops them. Reload uses the mutation-safe registry
  * with deferred classloader close.

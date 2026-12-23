@@ -43,7 +43,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * Covers Theme E4: `render_animation_layout` draws a static PNG preview of a layout, returned
+ * Covers `render_animation_layout` draws a static PNG preview of a layout, returned
  * inline (so a vision model can see it) plus as a downloadable artifact.
  */
 class McpLayoutRenderTest {
@@ -68,7 +68,7 @@ class McpLayoutRenderTest {
 
     @Test
     fun `render_animation_layout produces a valid PNG from a scaffold, inline and as an artifact`() {
-        // A scaffold layout for the MM1 dogfood model (E2), then render it (E4).
+        // A scaffold layout for the MM1 dogfood model, then render it.
         val layoutJson = firstText(
             tools.autoLayout(buildJsonObject { put("bundleId", "ksl.examples.mm1"); put("modelId", "MM1") }),
         )

@@ -79,7 +79,7 @@ class KslRestAppTest {
             assertEquals(HttpStatusCode.OK, readyResp.status)
             assertTrue("\"ready\":true" in readyResp.bodyAsText().replace(" ", ""))
 
-            // /version reports the service's build version (A7). Running from
+            // /version reports the service's build version. Running from
             // classes (not a packaged jar), BuildInfo.version falls back to "dev".
             val version = client.get("/version")
             assertEquals(HttpStatusCode.OK, version.status)

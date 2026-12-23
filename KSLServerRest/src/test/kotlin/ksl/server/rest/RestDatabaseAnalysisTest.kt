@@ -42,7 +42,7 @@ import java.nio.file.Files
 import kotlin.test.assertTrue
 
 /**
- * End-to-end Phase C wiring over the run service: a scenario run that opts into a
+ * End-to-end database-analysis wiring over the run service: a scenario run that opts into a
  * KSL database has it retained under the result and analyzable by resultId; a run
  * that does not is reported gracefully (never an error). JSON path — headless-safe.
  */

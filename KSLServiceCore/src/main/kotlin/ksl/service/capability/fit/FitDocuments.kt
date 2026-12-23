@@ -29,7 +29,7 @@ import ksl.app.validation.ValidationResult
 import ksl.service.store.ResultStore
 
 /**
- * The fit capability's document surface (Phase 8 Tier B): JSON codec, a
+ * The fit capability's document surface: JSON codec, a
  * ready-to-edit scaffold, content key, and validation for a [FitConfiguration]
  * — the fit counterpart to `RunConfigurationJson` + `RunTemplates` +
  * `ResultKeys` + the run validator. Kept in the service layer (the substrate's

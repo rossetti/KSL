@@ -1,4 +1,4 @@
-// KSLCodeSearch — the mcp-free source-code search library (Phase A2).
+// KSLCodeSearch — the mcp-free source-code search library.
 //
 // Store + in-memory Lucene search over KSL declarations extracted at build time from ../KSLCore and
 // ../KSLExamples via the Kotlin compiler PSI. Copied and refactored from KSLCodeMCPServer: the MCP

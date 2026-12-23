@@ -29,11 +29,11 @@ import ksl.service.store.ResultStore
  * content-addressable request. The authoritative codec produces a deterministic
  * encoding, so identical documents yield identical keys.
  *
- * Soundness (Phase 8 plan §7): the document carries every explicit override,
- * including stream configuration, so two documents differing only in stream
- * config produce different keys. Model defaults are pinned by the model's code;
- * a rebuilt bundle that changes a model without changing its id should clear the
- * cache (a known v1 limitation, to be tied to the §6 reload).
+ * Soundness: the document carries every explicit override, including stream
+ * configuration, so two documents differing only in stream config produce
+ * different keys. Model defaults are pinned by the model's code, so a rebuilt
+ * bundle that changes a model without changing its id is told apart only by a
+ * version salt (see [forRunConfig]); without one, the cache must be cleared.
  */
 object ResultKeys {
 
@@ -41,7 +41,7 @@ object ResultKeys {
      * [versionSalt] is a per-model code-version token (see
      * `BundleRegistry.versionSaltFor`) prepended to the hashed content, so a
      * rebuilt model — same document, new code — yields a different key and does
-     * not serve a stale cached result (Phase 8 §9). Empty by default (no
+     * not serve a stale cached result. Empty by default (no
      * version-aware invalidation).
      */
     fun forRunConfig(config: RunConfiguration, versionSalt: String = ""): String =

@@ -33,8 +33,8 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Hardening for the long-running-server case (Phase 7 strategic plan §7;
- * Phase 6 §10.2 classloader-leak risk). A single [RunService] — one
+ * Hardening for the long-running-server case and its classloader-leak risk.
+ * A single [RunService] — one
  * `KSLAppSession` over one `BundleModelProvider`, i.e. one bundle classloader —
  * executes many runs back to back. The provider rebuilds the model each time
  * but never opens a new classloader, so repeated runs must all complete and the

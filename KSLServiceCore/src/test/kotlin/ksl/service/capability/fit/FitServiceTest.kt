@@ -42,10 +42,9 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Proves capability B (distribution fitting) is first-class on the shared
- * spine: a *real* fit, submitted through [FitService], flows through the same
- * generic [JobManager] as a model run and yields a wire-ready `FitResultData` —
- * the concrete payoff of the §2.3 capability reassessment.
+ * Proves distribution fitting is first-class on the shared spine: a *real*
+ * fit, submitted through [FitService], flows through the same generic
+ * [JobManager] as a model run and yields a wire-ready `FitResultData`.
  */
 class FitServiceTest {
 

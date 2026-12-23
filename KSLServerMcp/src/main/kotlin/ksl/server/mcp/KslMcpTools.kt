@@ -256,7 +256,7 @@ class KslMcpTools(
 
     /**
      * The live bundle catalog (id + model ids), reflecting any bundles loaded at
-     * runtime (Phase 8.6). Used by the guided-workflow prompts to show the agent
+     * runtime. Used by the guided-workflow prompts to show the agent
      * a concrete menu of what is currently available.
      */
     internal fun availableBundles(): List<ksl.service.capability.run.BundleInfo> =
@@ -1271,7 +1271,7 @@ class KslMcpTools(
         return validationResult(runService.validateOptimizationConfig(config))
     }
 
-    // ----- preview: canonical echo + workload/cost (Phase 8 Tier C) -----
+    // ----- preview: canonical echo + workload/cost -----
 
     /** `preview_run_config` — the canonical RunConfiguration + its workload (no run). */
     fun previewRun(arguments: JsonObject?): CallToolResult {
@@ -1400,7 +1400,7 @@ class KslMcpTools(
     /**
      * `run_model` — the blocking convenience: builds the single-run document from
      * flattened arguments and runs it through the *same* cached document path as
-     * `run_config`, returning a compact result card (Phase 8.5) with a `resultId`.
+     * `run_config`, returning a compact result card with a `resultId`.
      * Because it keys on the built `RunConfiguration`, an identical run authored
      * either way shares one cache entry. Optional `numberOfReplications` /
      * `lengthOfReplication` override the model defaults; `inputs` is a
@@ -1873,8 +1873,8 @@ class KslMcpTools(
     }
 
     /**
-     * The one cached run-and-card path every run tool funnels through (Phase 8
-     * §4/§5): on a cache miss it runs [produce], maps the terminal result to a
+     * The one cached run-and-card path every run tool funnels through: on a
+     * cache miss it runs [produce], maps the terminal result to a
      * `RunResultDto`, stores it under [key], and returns a compact card; on a hit
      * it returns the stored card without running. So caching and progressive
      * disclosure are identical across the flattened and document tools.
@@ -1931,14 +1931,13 @@ class KslMcpTools(
         }
 
     /**
-     * The structured-output envelope for an execution result (structured-output
-     * Phase 1): the text content is a **complete, presentation-ready summary**
-     * (every response with its full statistics, every design point, the
-     * optimization best), and [CallToolResult.structuredContent] carries the
-     * **full** result payload — so the agent has the exact data without a second
-     * `get_result` round-trip and an ad-hoc parse. The projection tools
-     * ([getResult] / [getResponse] / [getDesignPoint]) remain for deep drill-down
-     * on very large retained results.
+     * The structured-output envelope for an execution result: the text content is a
+     * **complete, presentation-ready summary** (every response with its full
+     * statistics, every design point, the optimization best), and
+     * [CallToolResult.structuredContent] carries the **full** result payload — so
+     * the agent has the exact data without a second `get_result` round-trip and an
+     * ad-hoc parse. The projection tools ([getResult] / [getResponse] /
+     * [getDesignPoint]) remain for deep drill-down on very large retained results.
      */
     private fun runResult(
         stored: StoredResult,
@@ -2116,9 +2115,9 @@ class KslMcpTools(
         }.trimEnd()
     }
 
-    /** A short "what to do next" line appended to heavy result summaries (B0 signposting) so the
+    /** A short "what to do next" line appended to heavy result summaries (signposting) so the
      *  model keeps moving without re-deriving the workflow. The batch line also carries the
-     *  database-gate note (4a): headless comparison works, but reports + experiment_regression
+     *  database-gate note: headless comparison works, but reports + experiment_regression
      *  need the run's database (enableKSLDatabase). */
     private fun nextSteps(type: String?): String = when (type) {
         "completed" -> "Next steps: compare settings with a scenario batch (run_config) · optimize " +
@@ -2227,7 +2226,7 @@ class KslMcpTools(
         return result(summary, structured)
     }
 
-    // ─── G2: document persistence (save/reload authored configs + layouts) + result discovery ───
+    // ─── document persistence (save/reload authored configs + layouts) + result discovery ───
 
     private val documentKinds = setOf("run", "experiment", "optimization", "fit", "layout")
 
@@ -2569,7 +2568,7 @@ class KslMcpTools(
         return dto as? RunResultDto.BatchCompleted
     }
 
-    /** A comparison source rehydrated from a retained batch's per-replication observations (C1),
+    /** A comparison source rehydrated from a retained batch's per-replication observations,
      *  or null when there is no retained batch — so the database path's NoDatabase result stands. */
     private fun inMemoryComparisonSource(resultId: String): ksl.app.comparison.ComparisonDataSourceIfc? =
         retainedBatch(resultId, withObservations = true)?.let { ksl.service.capability.dbanalysis.RunResultComparisonSource.fromBatch(it) }
@@ -3126,8 +3125,11 @@ class KslMcpTools(
         it !is JsonNull && !(it is JsonPrimitive && !it.isString && it.doubleOrNull?.isFinite() == false)
     })
 
-    /** A complete summary of a distribution fit: the recommendation plus the full ranked candidates. */
-    /** A complete fit summary: the recommendation + the MODA-ranked candidates (scaled MODA score + GOF). */
+    /**
+     * A complete summary of a distribution fit: the recommendation plus the full ranked candidates
+     * (by scaled MODA score with goodness-of-fit for a continuous fit, by chi-squared p-value for a
+     * discrete one).
+     */
     private fun fitSummary(cached: CachedResult): String {
         val p = cached.stored.payload.jsonObject
         // A discrete fit has no MODA scoring: its candidates are ranked by the chi-squared p-value, and

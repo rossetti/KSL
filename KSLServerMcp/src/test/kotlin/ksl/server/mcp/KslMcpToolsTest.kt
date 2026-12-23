@@ -672,7 +672,7 @@ class KslMcpToolsTest {
 
         // Poll the journal to terminal, accumulating events. The journal retains
         // every event, so even if the run finishes before we poll, offset 0
-        // replays the full history (gap #6).
+        // replays the full history.
         var offset = 0
         var totalEvents = 0
         var terminal = false
@@ -1017,7 +1017,7 @@ class KslMcpToolsTest {
         assertTrue("scenarios" in Json.parseToJsonElement(firstText(template)).jsonObject)
     }
 
-    // ---- P4: structuredContent <-> outputSchema conformance guards ----
+    // ---- structuredContent <-> outputSchema conformance guards ----
 
     /** A JSON-Schema subset validator (type + required + nested properties/items) — enough to
      *  catch drift between a tool's structuredContent and its declared outputSchema. */
@@ -1055,7 +1055,7 @@ class KslMcpToolsTest {
                 "boolean" -> if ((value as? JsonPrimitive)?.booleanOrNull == null) add("$path: expected boolean")
                 "integer" -> if ((value as? JsonPrimitive)?.intOrNull == null) add("$path: expected integer")
                 // Reject NaN/±Infinity: doubleOrNull parses "NaN" to a value, but it is not a valid JSON
-                // number and would fail the SDK's own validation — the gap that let the n=1 NaN bug (F-2) by.
+                // number and would fail the SDK's own validation — the gap that let the n=1 NaN bug by.
                 "number" -> {
                     val d = (value as? JsonPrimitive)?.doubleOrNull
                     if (d == null || !d.isFinite()) add("$path: expected a finite number")
@@ -1150,17 +1150,17 @@ class KslMcpToolsTest {
         check("get_fit_report", report)
         java.nio.file.Files.deleteIfExists(java.nio.file.Path.of(structured(report)["reportPath"]!!.jsonPrimitive.content))
 
-        // Workspace (Phase A).
+        // Workspace.
         check("get_workspace", tools.getWorkspace())
 
-        // Variate generation (Phase B).
+        // Variate generation.
         check("list_distributions", tools.listDistributions())
         check(
             "generate_variates",
             tools.generateVariates(buildJsonObject { put("familyId", "exponential"); put("n", 5) }),
         )
 
-        // Data summary (Phase D).
+        // Data summary.
         check(
             "summarize_data",
             tools.summarizeData(buildJsonObject { putJsonArray("data") { sample.forEach { add(it) } }; put("name", "svc") }),

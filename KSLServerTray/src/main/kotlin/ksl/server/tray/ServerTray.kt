@@ -43,7 +43,7 @@ private val logger = KotlinLogging.logger {}
  * to suite health via a light poll loop on the injected [scope]; the menu is deliberately minimal —
  * a disabled status line, Open Console, Start at login, and Quit. Everything detailed (start/stop,
  * configure clients, capabilities, usage) lives in the web console this opens. Lifecycle mutations go
- * through [SuiteChild] (→ the Phase-D controller); the lamp reads /health directly (cheap, read-only).
+ * through [SuiteChild] (→ the server manager's controller); the lamp reads /health directly (cheap, read-only).
  */
 class ServerTray(
     private val child: SuiteChild,

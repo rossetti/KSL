@@ -29,7 +29,7 @@ import kotlinx.serialization.Serializable
  * polymorphically with a `type` discriminator, mirroring the source sealed
  * hierarchy one variant for one.
  *
- * The inline payload follows the Phase 7 strategic plan §9.1 policy: summary
+ * The inline payload follows the inline-versus-artifact policy: summary
  * statistics travel inline (here), while full reports and bulk per-replication
  * data are exposed as downloadable [ArtifactRef]s.
  */

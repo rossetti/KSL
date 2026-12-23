@@ -33,7 +33,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The authoring stack (Phase 8.3): the intent menu (`modelKinds`) and the
+ * The authoring stack: the intent menu (`modelKinds`) and the
  * generated scaffolds (`RunTemplates`). A generated scaffold must itself be a
  * *valid, runnable* document.
  */
