@@ -46,6 +46,7 @@ import ksl.simulation.ModelElement
 import ksl.utilities.random.rvariable.ConstantRV
 import org.junit.jupiter.api.Test
 import org.slf4j.LoggerFactory
+import org.junit.jupiter.api.DisplayName
 
 /**
  *  Rules stated in the guided-path guide (`ksl-guidedpath.md`, "...animate it?"):
@@ -406,5 +407,29 @@ class GuidedPathGuideRulesTest {
         model.lengthOfReplication = 100.0
         model.simulate()
         assertEquals(listOf(10.0, 10.0), w.arrivals)
+    }
+
+    /**
+     *  Rules stated in "...watch a transporter move?" and "...stop a transporter where it stands?": a
+     *  callback may not command a vehicle, and the same command from an event scheduled with no delay
+     *  works; a gate's refusal records its name.
+     */
+    @Test
+    @DisplayName("A halted listener resumes its transporter from a zero-delay event, and the journey completes")
+    fun zeroDelayEventFromAListenerWorks() {
+        val shop = ksl.modeling.guidedpath.hooks.GuidedHookShop.run { s ->
+            val c = s.cart("Cart", ksl.modeling.guidedpath.TransporterPlacement.At("A"), listOf("B"))
+            var refused = false
+            c.addMovementGate("once") { _, _ -> if (refused) true else { refused = true; false } }
+            c.attachMovementListener(object : ksl.modeling.guidedpath.GuidedMovementListenerIfc<ksl.modeling.guidedpath.GuidedTransporter> {
+                override fun halted(vehicle: ksl.modeling.guidedpath.GuidedTransporter, zone: ksl.modeling.guidedpath.Zone, gateName: String?) {
+                    assertEquals("once", gateName)
+                    s.soon { s.system.resumeHaltedTransporter(vehicle) }
+                }
+            })
+        }
+        assertEquals(listOf(false), shop.outcomes.getValue("Cart"), "the driver woke to the halt")
+        assertFalse(shop.carts[0].isHalted, "the zero-delay event resumed it")
+        assertEquals("B", shop.carts[0].currentLocation.name)
     }
 }

@@ -541,6 +541,7 @@ abstract class FleetSystem @JvmOverloads constructor(
         vehicle.isFailed -> "FAILED"
         vehicle.isStranded -> "OUT_OF_CHARGE"
         vehicle.isCharging -> "CHARGING"
+        vehicle.isHaltedByGate -> "HALTED"
         vehicle.isOutOfService -> "OUT_OF_SERVICE"
         vehicle.currentAssignment != null -> "ON_TASK"
         else -> "AVAILABLE"
@@ -633,6 +634,8 @@ abstract class FleetSystem @JvmOverloads constructor(
         // when the round it is on ends; re-aiming it here would start it moving in the middle of a
         // loading, and there is no journey to wake it from.
         if (!agent.vehicle.body.movementQueue.contains(agent)) return
+        // Halted by a modeler's gate: it stays where it stopped until the modeler resumes it.
+        if (agent.vehicle.isHaltedByGate) return
         // Under way on a disposition. Turn it round. The target is the first commitment's pickup;
         // the vehicle's own loop plans the whole round and issues its own leg on waking, so this
         // only has to stop it going where it no longer needs to go.
@@ -648,9 +651,12 @@ abstract class FleetSystem @JvmOverloads constructor(
 
     /** The four counts partition the fleet: out of service, on task, charging, and idle. */
     internal fun refreshFleetCounts() {
-        val out = myVehicles.count { it.isOutOfService }
-        val onTask = myVehicles.count { it.hasAssignment && !it.isOutOfService }
-        val charging = myVehicles.count { it.isCharging && !it.hasAssignment && !it.isOutOfService }
+        // a vehicle a modeler's gate has halted is out of service until it is resumed
+        val out = myVehicles.count { it.isOutOfService || it.isHaltedByGate }
+        val onTask = myVehicles.count { it.hasAssignment && !it.isOutOfService && !it.isHaltedByGate }
+        val charging = myVehicles.count {
+            it.isCharging && !it.hasAssignment && !it.isOutOfService && !it.isHaltedByGate
+        }
         myNumVehiclesOnTask.value = onTask.toDouble()
         myNumVehiclesOutOfService.value = out.toDouble()
         myNumVehiclesCharging.value = charging.toDouble()

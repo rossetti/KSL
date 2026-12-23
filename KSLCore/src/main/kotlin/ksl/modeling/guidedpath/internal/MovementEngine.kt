@@ -91,7 +91,11 @@ internal class MovementEngine(
         // the journey under way, read before the wait is cancelled, which forgets its route
         val journeyDestination = transporter.currentRoute?.destination
         cancelWait(transporter)
-        if (front === destination.zone) return false
+        if (front === destination.zone) {
+            // a halted transporter kept the route of the journey it was stopped on; that journey is over
+            transporter.currentRoute = null
+            return false
+        }
         takeMoveVelocity(transporter, destination, journeyDestination)
         transporter.currentRoute =
             myNetwork.routeFrom(front, destination, transporter.travellingForward)
@@ -99,6 +103,7 @@ internal class MovementEngine(
         transporter.journeyPurpose = purpose
         transporter.transporterState = transporter.movingStateFor(purpose)
         mySystem.refreshFleetCounts()
+        if (transporter.hasMovementListeners) transporter.tellMovement { it.journeyStarted(transporter, destination) }
         advance(transporter)
         return true
     }
@@ -167,10 +172,13 @@ internal class MovementEngine(
         }
         transporter.claimedZone = next
         acquireLinkHolds(transporter, next, route)
-        val velocity = transporter.velocityForNextZone()
+        val sampled = transporter.velocityForNextZone()
         if (transporter.velocitySampling == VelocitySampling.PER_ZONE) {
-            transporter.keptVelocity = velocity
+            // the draw is kept, not a speed policy's answer, so the next zone is told the vehicle's own speed
+            transporter.keptVelocity = sampled
         }
+        val velocity = transporter.velocityForClaimedZone(next, route, sampled)
+        transporter.zoneVelocity = velocity
         val plan = traversalPlan(transporter, next, velocity)
         val traversalTime = plan.duration
         transporter.beginTraversal(plan.distance, plan.duration)
@@ -197,6 +205,7 @@ internal class MovementEngine(
             }
         }
         mySystem.scheduleTraversal(transporter, next, traversalTime)
+        if (transporter.hasMovementListeners) transporter.tellMovement { it.zoneClaimed(transporter, next, velocity) }
     }
 
     /**
@@ -449,6 +458,7 @@ internal class MovementEngine(
         transporter.transporterState = TransporterState.IDLE
         transporter.currentLocation = mySystem.locationOf(transporter)
         mySystem.refreshFleetCounts()
+        if (transporter.hasMovementListeners) transporter.tellMovement { it.unblocked(transporter) }
     }
 
     private fun beginBlocking(transporter: GuidedTransporter) {
@@ -460,6 +470,11 @@ internal class MovementEngine(
             if (!transporter.isInStagingWait) transporter.countBlocking()
         }
         mySystem.refreshFleetCounts()
+        if (transporter.hasMovementListeners) {
+            val zone = transporter.awaitedZone
+            val link = transporter.awaitedLink
+            if (zone != null) transporter.tellMovement { it.blocked(transporter, zone, link) }
+        }
         // Nothing is scheduled. A waiting transporter costs the executive nothing while it waits,
         // and is started again only by whoever releases what it is waiting for.
         //
@@ -483,6 +498,7 @@ internal class MovementEngine(
         transporter.awaitedLink = null
         transporter.transporterState = transporter.stateBeforeBlocking
         mySystem.refreshFleetCounts()
+        if (transporter.hasMovementListeners) transporter.tellMovement { it.unblocked(transporter) }
         advance(transporter)
     }
 
@@ -520,6 +536,7 @@ internal class MovementEngine(
         if (transporter.zoneControlRule.releaseTiming(transporter, zone) is ZoneReleaseTiming.AtEnd) {
             releaseRearIfSurplus(transporter)
         }
+        if (transporter.hasMovementListeners) transporter.tellMovement { it.zoneEntered(transporter, zone) }
         val redirect = transporter.pendingDestination
         if (redirect != null) {
             transporter.pendingDestination = null
@@ -536,6 +553,7 @@ internal class MovementEngine(
             // the state describes what the transporter is carrying at the moment it sets off.
             transporter.journeyPurpose = transporter.pendingPurpose
             transporter.transporterState = transporter.movingStateFor(transporter.pendingPurpose)
+            if (transporter.hasMovementListeners) transporter.tellMovement { it.journeyStarted(transporter, redirect) }
         }
         mySystem.refreshFleetCounts()
         // The one place a transporter can be stopped without leaving the guide path in a state this
@@ -545,6 +563,10 @@ internal class MovementEngine(
         if (transporter.currentRoute?.nextZone != null && !transporter.mayContinuePast(zone)) {
             transporter.halt()
             mySystem.refreshFleetCounts()
+            if (transporter.hasMovementListeners) {
+                val gateName = transporter.haltingGateName
+                transporter.tellMovement { it.halted(transporter, zone, gateName) }
+            }
             // The route is kept, so that a consumer which merely wants the transporter to pause and
             // then carry on the same way can say so with `resumeHaltedTransporter`. One that intends
             // to move it somewhere else instead issues a fresh journey, which computes its own route
@@ -567,6 +589,7 @@ internal class MovementEngine(
         if (!transporter.isHalted) return
         transporter.releaseHalt()
         mySystem.refreshFleetCounts()
+        if (transporter.hasMovementListeners) transporter.tellMovement { it.resumed(transporter) }
         advance(transporter)
     }
 
@@ -627,6 +650,7 @@ internal class MovementEngine(
         transporter.transporterState = TransporterState.IDLE
         transporter.currentLocation = mySystem.locationOf(transporter)
         mySystem.refreshFleetCounts()
+        if (transporter.hasMovementListeners) transporter.tellMovement { it.arrived(transporter) }
         transporter.notifyArrival()
         ProcessModel.logger.trace {
             "GUIDED PATH (${mySystem.name}): transporter (${transporter.name}) arrived at " +

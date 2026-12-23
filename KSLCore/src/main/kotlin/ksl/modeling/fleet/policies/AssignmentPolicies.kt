@@ -655,7 +655,7 @@ class ReassigningPolicy(
             val holder = dispatcher.assignmentFor(task) ?: continue
             if (!holder.isRevocable) continue
             val incumbentCost = context.distanceTo(holder.vehicle, task.pickupLocation)
-            val stopped = holder.vehicle.isOutOfService
+            val stopped = holder.vehicle.isOutOfService || holder.vehicle.isHaltedByGate
             if (!stopped && !incumbentCost.isFinite()) continue
 
             // Case one: someone else could collect this load materially sooner.

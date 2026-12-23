@@ -144,6 +144,8 @@ tasks.test {
     System.getProperty("moda.baseline.record")?.let { systemProperty("moda.baseline.record", it) }
     // with -Dksl.checkInvariants=true every model in the tests checks its resources' accounting after each event
     System.getProperty("ksl.checkInvariants")?.let { systemProperty("ksl.checkInvariants", it) }
+    // with -Dksl.updatePins=true a pinned-results test writes its pins instead of checking them
+    System.getProperty("ksl.updatePins")?.let { systemProperty("ksl.updatePins", it) }
 }
 
 // The guide tests (the doc packages, and the guide example-table tests) read docs/guides, which is not
@@ -177,6 +179,8 @@ val fastTest by tasks.registering(Test::class) {
     System.getProperty("moda.baseline.record")?.let { systemProperty("moda.baseline.record", it) }
     // with -Dksl.checkInvariants=true every model in the tests checks its resources' accounting after each event
     System.getProperty("ksl.checkInvariants")?.let { systemProperty("ksl.checkInvariants", it) }
+    // with -Dksl.updatePins=true a pinned-results test writes its pins instead of checking them
+    System.getProperty("ksl.updatePins")?.let { systemProperty("ksl.updatePins", it) }
 }
 
 kotlin {

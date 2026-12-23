@@ -25,7 +25,12 @@ import ksl.modeling.fleet.VehicleBodyIfc
 
 import ksl.modeling.entity.HoldQueue
 import ksl.modeling.entity.ProcessModel
+import ksl.modeling.guidedpath.GuidedMovementListenerIfc
+import ksl.modeling.guidedpath.GuidedPathNetwork
+import ksl.modeling.guidedpath.GuidedStep
 import ksl.modeling.guidedpath.GuidedTransporter
+import ksl.modeling.guidedpath.HolderAhead
+import ksl.modeling.guidedpath.Link
 import ksl.modeling.guidedpath.MovementWait
 import ksl.modeling.guidedpath.TransporterPlacement
 import ksl.modeling.guidedpath.Zone
@@ -33,6 +38,7 @@ import ksl.modeling.guidedpath.VelocitySampling
 import ksl.modeling.guidedpath.rules.EndOfZoneControl
 import ksl.modeling.guidedpath.rules.ZoneControlRuleIfc
 import ksl.modeling.spatial.MovePurpose
+import ksl.modeling.spatial.SpeedPolicyIfc
 import ksl.utilities.random.rvariable.RVariableIfc
 
 /**
@@ -78,7 +84,11 @@ open class AgvVehicle @JvmOverloads constructor(
     internal val transporter: GuidedTransporter = GuidedTransporter(
         agvSystem.spaceSystem, initialPlacement, velocity, lengthInZones, zoneControlRule,
         "${this.name}:Body", physicalLength, loadCapacity
-    ).also { it.vehicleName = this.name }
+    ).also {
+        it.vehicleName = this.name
+        // so that a halt by a modeler's gate reaches the fleet
+        it.fleetOwner = bodyOwner
+    }
 
     /**
      * The same thing, as the fleet's machinery sees it.
@@ -148,6 +158,105 @@ open class AgvVehicle @JvmOverloads constructor(
             .filter { v -> bodies.any { it === v.transporter } }
     }
 
+    // ---- speed policy, movement listeners and gates ---------------------------------------------
+
+    private var mySpeedPolicy: SpeedPolicyIfc<GuidedStep<AgvVehicle>>? = null
+
+    /**
+     * Sets the velocity of each zone from the state of the model, or null, the default, to travel at the vehicle's
+     * own draw: asked once for each zone the vehicle claims, with the zone described in a [GuidedStep] that names
+     * this vehicle, and never while it is towed. The fleet keeps quoting completion times from [nominalVelocity],
+     * the vehicle's own speed. A policy must not command a vehicle or draw from a random stream.
+     */
+    var speedPolicy: SpeedPolicyIfc<GuidedStep<AgvVehicle>>?
+        get() = mySpeedPolicy
+        set(value) {
+            mySpeedPolicy = value
+            transporter.speedPolicy = if (value == null) null else SpeedPolicyIfc { step ->
+                value.velocity(GuidedStep(this, step.zone, step.route, step.sampledVelocity))
+            }
+        }
+
+    private var myMovementListeners: List<GuidedMovementListenerIfc<AgvVehicle>> = emptyList()
+
+    // told by the transporter, and passing each call on with this vehicle in its place
+    private val myListenerAdapter = object : GuidedMovementListenerIfc<GuidedTransporter> {
+        private fun tell(call: (GuidedMovementListenerIfc<AgvVehicle>) -> Unit) {
+            for (l in myMovementListeners) call(l)
+        }
+        override fun journeyStarted(vehicle: GuidedTransporter, destination: GuidedPathNetwork.Intersection) =
+            tell { it.journeyStarted(this@AgvVehicle, destination) }
+        override fun zoneClaimed(vehicle: GuidedTransporter, zone: Zone, velocity: Double) =
+            tell { it.zoneClaimed(this@AgvVehicle, zone, velocity) }
+        override fun zoneEntered(vehicle: GuidedTransporter, zone: Zone) = tell { it.zoneEntered(this@AgvVehicle, zone) }
+        override fun blocked(vehicle: GuidedTransporter, awaitedZone: Zone, awaitedLink: Link?) =
+            tell { it.blocked(this@AgvVehicle, awaitedZone, awaitedLink) }
+        override fun unblocked(vehicle: GuidedTransporter) = tell { it.unblocked(this@AgvVehicle) }
+        override fun halted(vehicle: GuidedTransporter, zone: Zone, gateName: String?) =
+            tell { it.halted(this@AgvVehicle, zone, gateName) }
+        override fun resumed(vehicle: GuidedTransporter) = tell { it.resumed(this@AgvVehicle) }
+        override fun arrived(vehicle: GuidedTransporter) = tell { it.arrived(this@AgvVehicle) }
+    }
+
+    /**
+     * Tells [listener] how this vehicle moves, zone by zone, from now on. A listener observes: commanding a vehicle,
+     * or taking or giving back zones, from it throws.
+     */
+    fun attachMovementListener(listener: GuidedMovementListenerIfc<AgvVehicle>) {
+        if (myMovementListeners.any { it === listener }) return
+        myMovementListeners = myMovementListeners + listener
+        transporter.attachMovementListener(myListenerAdapter)
+    }
+
+    /** Stops telling [listener]. */
+    fun detachMovementListener(listener: GuidedMovementListenerIfc<AgvVehicle>) {
+        myMovementListeners = myMovementListeners.filter { it !== listener }
+        if (myMovementListeners.isEmpty()) transporter.detachMovementListener(myListenerAdapter)
+    }
+
+    /**
+     * Adds [gate] under [name], asked at every zone boundary whether this vehicle may go on, after the fleet's own
+     * check and any earlier gate; a gate already under [name] is replaced and keeps its place. A refusal halts the
+     * vehicle where it stands: it takes no new work, counts as out of service, and stays there until
+     * `resumeHalted` is called, with its journey kept. Not asked while the vehicle is towed. A gate decides; it must
+     * not command a vehicle, which throws.
+     */
+    fun addMovementGate(name: String, gate: (AgvVehicle, Zone) -> Boolean) {
+        transporter.addMovementGate(name) { _, zone -> gate(this, zone) }
+    }
+
+    /** Removes the gate under [name]; false when there is none. */
+    fun removeMovementGate(name: String): Boolean = transporter.removeMovementGate(name)
+
+    /** The names of the modeler's movement gates, in the order they are asked. */
+    val movementGateNames: List<String>
+        get() = transporter.movementGateNames
+
+    // ---- what is ahead ----------------------------------------------------------------------------
+
+    /**
+     * What holds a zone on this vehicle's remaining route within [withinDistance] of its leading edge, nearest
+     * first: other vehicles, crossings, closures and crowds. See `GuidedPathSpace.holdersAhead` for how the walk
+     * measures.
+     */
+    fun holdersAhead(withinDistance: Double): List<HolderAhead> =
+        agvSystem.spaceSystem.holdersAhead(transporter, withinDistance)
+
+    /** The other vehicles of this fleet holding a zone on this vehicle's remaining route within [withinDistance]. */
+    fun vehiclesAhead(withinDistance: Double): List<VehicleAhead> {
+        val ahead = agvSystem.spaceSystem.transportersAhead(transporter, withinDistance)
+        if (ahead.isEmpty()) return emptyList()
+        val byBody = agvSystem.vehicles.filterIsInstance<AgvVehicle>().associateBy { it.transporter }
+        return ahead.mapNotNull { h -> byBody[h.holder]?.let { VehicleAhead(it, h.distance) } }
+    }
+
+    /**
+     * How far along this vehicle's remaining route the nearest other vehicle of its fleet is, or
+     * `Double.POSITIVE_INFINITY` when none holds a zone of the route.
+     */
+    val distanceToVehicleAhead: Double
+        get() = vehiclesAhead(Double.MAX_VALUE).firstOrNull()?.distance ?: Double.POSITIVE_INFINITY
+
     override fun failureInterruption(failureNumber: Int, repairTime: Double): Interruption.Failed =
         Interruption.Failed(
             this, time, currentLocationName, transporter.heldZones, transporter.transporterState,
@@ -161,6 +270,16 @@ open class AgvVehicle @JvmOverloads constructor(
             this, time, currentLocationName, transporter.heldZones, transporter.transporterState,
             currentAssignment?.task, isCarryingALoad
         )
+}
+
+/**
+ * Another vehicle of the fleet holding a zone on a vehicle's remaining route.
+ *
+ * @property vehicle the vehicle ahead
+ * @property distance how far along the route the nearest zone it holds starts, from the leading edge
+ */
+class VehicleAhead(val vehicle: AgvVehicle, val distance: Double) {
+    override fun toString(): String = "VehicleAhead(vehicle=${vehicle.name}, distance=$distance)"
 }
 
 /**

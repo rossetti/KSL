@@ -158,7 +158,63 @@ abstract class FleetVehicle @JvmOverloads constructor(
      * per-zone or per-step sampling the rest of the journey need not keep.
      */
     val nominalVelocity: Double
-        get() = body.currentVelocity
+        get() = body.nominalVelocity
+
+    // ---- halted by a modeler's movement gate ------------------------------------------------------
+
+    /** What the body tells the fleet about a halt by a modeler's gate; a separate object, as the interface is internal. */
+    internal val bodyOwner: ksl.modeling.spatial.FleetBodyOwner = object : ksl.modeling.spatial.FleetBodyOwner {
+        override val ownerName: String get() = this@FleetVehicle.name
+        override fun gateHaltStarted() = this@FleetVehicle.gateHaltStarted()
+        override fun gateHaltEnded() = this@FleetVehicle.gateHaltEnded()
+    }
+
+    /** The name of the modeler's movement gate that has this vehicle halted, or null when none has. */
+    val haltingGateName: String?
+        get() = body.haltingGateName
+
+    /**
+     * True while one of the modeler's movement gates has this vehicle halted. Read from the body, so it cannot
+     * disagree with it however the halt ends. While it is true the vehicle takes no new work, counts as out of
+     * service in the fleet's counts, and stays where it stopped until [resumeHalted] is called.
+     */
+    val isHaltedByGate: Boolean
+        get() = body.isHalted && body.haltingGateName != null
+
+    /** True when [resumeHalted] may be called: the vehicle is halted by one of the modeler's movement gates. */
+    fun canResumeHalted(): Boolean = isHaltedByGate
+
+    /**
+     * Starts a vehicle that one of the modeler's movement gates halted, from where it stopped; its journey goes on,
+     * the gates are asked again at the next boundary, and the vehicle is offered work again if it holds none. The
+     * fleet's own halts, for a flat battery or a failure, are its interruption policy's to handle.
+     *
+     * @throws IllegalStateException unless [canResumeHalted], and while a movement callback runs
+     */
+    fun resumeHalted() {
+        model.requireNotInMovementCallback("resumeHalted of fleet vehicle $name")
+        check(canResumeHalted()) {
+            "Fleet vehicle $name is not halted by a movement gate" +
+                (if (body.isHalted) "; its halt is the fleet's own, which its interruption policy handles." else ".") +
+                " FleetVehicle.canResumeHalted is the check."
+        }
+        body.resumeHalted()
+    }
+
+    /** A modeler's gate halted the body: no new work, a re-tasking pass if work could be taken back, fresh counts. */
+    private fun gateHaltStarted() {
+        system.dispatcher.withdraw(this)
+        if (assignments.any { it.isRevocable }) system.dispatcher.reconsider()
+        system.refreshFleetCounts()
+        system.emitVehicleState(this)
+    }
+
+    /** The halt ended: fresh counts, and the vehicle offers itself for work if it holds none. */
+    private fun gateHaltEnded() {
+        system.refreshFleetCounts()
+        system.emitVehicleState(this)
+        if (!hasAssignment) system.dispatcher.declareAvailable(this)
+    }
 
     /** True when it has declared itself available and holds no assignment. Asserted by the vehicle,
      *  never inferred by the dispatcher. */
@@ -466,6 +522,10 @@ abstract class FleetVehicle @JvmOverloads constructor(
     val minStateOfCharge: ResponseCIfc?
         get() = myMinStateOfCharge
 
+    /** True while the vehicle is on a charger. */
+    var isCharging: Boolean = false
+        private set
+
     /**
      * The gate the substrate asks at every decision point of a journey.
      *
@@ -507,10 +567,6 @@ abstract class FleetVehicle @JvmOverloads constructor(
     }
 
     /** Puts the vehicle on a charger and reports how long it must stay to fill the battery. */
-    /** True while the vehicle is on a charger. */
-    var isCharging: Boolean = false
-        private set
-
     internal fun beginCharging(): Double {
         val b = battery ?: return 0.0
         observeCharge()
@@ -860,6 +916,17 @@ abstract class FleetVehicle @JvmOverloads constructor(
     }
 
     /**
+     * How this vehicle moves, as the fleet's machinery sees it.
+     *
+     * Typed as the seam rather than as the body, and that is the point: the control loop, the tour
+     * and the dispatcher are written against what any movement substrate can do, so the same
+     * machinery drives a vehicle on a guide path, on a continuous projection, and on a free path
+     * without knowing which it has.
+     */
+    internal val movement: VehicleMovementIfc
+        get() = body
+
+    /**
      * Commands the body toward a location and reports whether a journey is now under way.
      *
      * **Does not suspend**, and that is deliberate: the `hold` that waits for arrival stays visible
@@ -875,17 +942,6 @@ abstract class FleetVehicle @JvmOverloads constructor(
      *   works while attributing the riding time to the space layer's queue instead.
      * @return the movement queue to suspend the waiter in, or null when the body was already there
      */
-    /**
-     * How this vehicle moves, as the fleet's machinery sees it.
-     *
-     * Typed as the seam rather than as the body, and that is the point: the control loop, the tour
-     * and the dispatcher are written against what any movement substrate can do, so the same
-     * machinery drives a vehicle on a guide path, on a continuous projection, and on a free path
-     * without knowing which it has.
-     */
-    internal val movement: VehicleMovementIfc
-        get() = body
-
     internal fun beginTravelTo(
         location: String,
         purpose: MovePurpose,

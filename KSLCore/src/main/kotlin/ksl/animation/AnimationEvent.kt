@@ -973,7 +973,8 @@ sealed class AnimationEvent {
 
     /**
      * What a fleet vehicle is doing, as the fleet sees it: AVAILABLE, ON_TASK, CHARGING, FAILED,
-     * OUT_OF_CHARGE, UNDER_TOW or OUT_OF_SERVICE. Emitted when it changes. A broken-down vehicle stopped
+     * OUT_OF_CHARGE, UNDER_TOW, HALTED (stopped by a modeler's movement gate until resumed) or OUT_OF_SERVICE.
+     * Emitted when it changes. A broken-down vehicle stopped
      * mid-aisle otherwise draws exactly like a parked one.
      */
     @Serializable

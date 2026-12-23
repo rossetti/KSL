@@ -1037,6 +1037,75 @@ subsystem exists to do.
 
 ---
 
+### …slow a vehicle down when another is close?
+
+Give the vehicle a speed policy. On an AGV it is asked once per zone the
+vehicle claims; on a free-path vehicle, once per step. Either way it is
+handed the vehicle itself, and its answer is the velocity of that zone or
+step:
+
+```kotlin
+agv.speedPolicy = SpeedPolicyIfc { step ->
+    if (step.vehicle.distanceToVehicleAhead < 40.0) step.sampledVelocity / 2.0 else step.sampledVelocity
+}
+van.speedPolicy = SpeedPolicyIfc { step ->
+    if (register.ahead(step.vehicle.resource, 30.0, 45.0).isNotEmpty()) step.sampledVelocity / 2.0
+    else step.sampledVelocity
+}
+```
+
+On a guide path `holdersAhead`, `vehiclesAhead` and `distanceToVehicleAhead`
+say what is on the vehicle's remaining route, measured along it from its
+leading edge; `vehiclesAhead` hands back the fleet's own vehicles. On a free
+path a `MoverRegister` (see the spatial guide) says which vehicles are near
+or ahead.
+
+The fleet keeps quoting from the vehicle's own speed: bids and assignment
+policies read `nominalVelocity`, which a policy does not change, while
+`currentVelocity` is what the vehicle is doing. The policy is not asked
+while the vehicle is towed. A free-path vehicle's policy sits in its
+resource's slot, so setting `van.resource.speedPolicy` directly replaces it,
+and `van.speedPolicy` then reads null. Each vehicle also takes movement
+listeners typed to itself (`attachMovementListener`), told as the guide-path
+and spatial guides describe.
+
+### …stop a vehicle with my own gate?
+
+Add a movement gate to the vehicle. It is asked at every zone boundary (an
+AGV) or step boundary (a free-path vehicle), after the fleet's own check for
+a flat battery or a failure:
+
+```kotlin
+agv.addMovementGate("fire-door") { _, zone -> !doorClosed(zone) }
+van.addMovementGate("curfew") { _, _ -> !curfew }
+```
+
+A refusal halts the vehicle where it stands and leaves it there **until the
+model resumes it** with `resumeHalted()`; nothing else will. Meanwhile:
+
+- `isHaltedByGate` is true and `haltingGateName` names the gate;
+- the vehicle takes no new work, counts in `numVehiclesOutOfService`, and
+  its fleet state reads `HALTED`;
+- the task it holds stays with it, unless the shipped re-tasking rule
+  (`ReassigningPolicy`) takes it back, which it does at once for a task
+  still to be collected when another vehicle is free.
+
+```kotlin
+if (agv.canResumeHalted()) agv.resumeHalted()
+```
+
+The journey then goes on from where it stopped, the gates are asked again
+at the next boundary, and a vehicle holding no work offers itself again. A
+vehicle nobody resumes stays where it stopped for the rest of the
+replication, as a halted transporter does. `resumeHalted` throws unless
+`canResumeHalted()`: a stop for a flat battery or a failure is the
+interruption policy's to handle. Resuming from inside a gate, a listener or a
+speed policy throws; schedule an event and resume from there.
+
+The resource of a free-path vehicle cannot be halted directly (`canHalt` is
+false), nor sent elsewhere while a gate has it halted: its agent would send
+it on, or wait forever.
+
 ### …find out where the congestion is?
 
 Fleet-level rows say how much blocking there was. To find out *which aisles* produced it, switch on
@@ -1404,6 +1473,7 @@ val shipment = process {
 | `FleetVehicleCIfc` | Controlled access to one: the four policies it carries, what it is doing, and how its time was spent. Reports the same four fractions of time as `GuidedTransporterCIfc`, so the two paradigms' vehicles can be compared through their contracts and not only their implementations. A vehicle is *assigned*, never seized, so there is no capacity here and `fracTimeOnTask` takes utilization's place. |
 | `AgvSystem` / `AgvVehicle` | The **guide-path binding** (`ksl.modeling.agv`): builds the space layer, adds the zone and blocking rows. Re-exposes the space's six diagnostic flags — `checkInvariants`, `auditAtReplicationEnd`, `deadlockDetectionEnabled`, `strictObstructionPolicy`, `collectLinkStatistics`, `collectZoneStatistics` — as controls under its own name, so an active model reaches them as `Agv.checkInvariants` rather than only through the inner element. Also `deadlockPolicy` (with the string control `deadlockPolicyName`): END_REPLICATION ends only the replication in which a deadlock forms. |
 | `FreePathFleet` / `FreePathVehicle` | The **free-path binding**: the same fleet over a spatial model, where nothing blocks. |
+| `VehicleAhead` | Another vehicle of the fleet on an AGV's remaining route, and how far along it. |
 | `VehicleBodyIfc` | What the fleet needs from a vehicle's physical presence: a manifest, its time, something seizable, something that can be stopped. |
 | `Dispatcher` | Decides who goes where; owns the `TaskQ`, which is the only queue this subsystem reports. |
 | `Dispatcher.Task` | Something a vehicle may be asked to do. A `QObject`, so the *task* carries the wait. |

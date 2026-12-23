@@ -30,6 +30,7 @@ import ksl.modeling.spatial.HeldVelocityDraw
 import ksl.modeling.spatial.LocationIfc
 import ksl.modeling.spatial.MovePurpose
 import ksl.modeling.spatial.SpatialElement
+import ksl.modeling.spatial.SpeedPolicyIfc
 import ksl.modeling.variable.Counter
 import ksl.modeling.variable.DefaultReportingOptionIfc
 import ksl.modeling.variable.CounterCIfc
@@ -168,9 +169,10 @@ fun interface TransporterArrivalListenerIfc {
  * time including the halt. A transporter never resumed keeps it waiting to the end of the
  * replication.
  *
- * One gate per transporter, because a gate is a veto: two of them would need a rule for what to do
- * when they disagree, and the only sensible rule -- any veto stops the vehicle -- is something the
- * installer can write in one line.
+ * A transporter keeps its gates by name (`GuidedTransporter.addMovementGate`), asked in the order
+ * added; a gate is a veto, so the first refusal stops the vehicle and the transporter records that
+ * gate's name. Gates are not asked while the transporter is towed. A gate decides and must not
+ * command a vehicle: doing so throws, and `Model.isInMovementCallback` is the check.
  */
 fun interface TransporterMovementGateIfc {
 
@@ -181,6 +183,19 @@ fun interface TransporterMovementGateIfc {
      */
     fun mayContinue(transporter: GuidedTransporter, zone: Zone): Boolean
 }
+
+/**
+ * Who is waiting on a transporter's journey, the queue holding them, and what they wait for.
+ *
+ * @param waiter the entity suspended until the journey ends
+ * @param queue the movement queue it is suspended in, which decides how the wait is described
+ * @param kind what the waiter is waiting for, which decides whether a halt wakes it
+ */
+internal class JourneyWait(
+    val waiter: ProcessModel.Entity,
+    val queue: HoldQueue,
+    val kind: MovementWait
+)
 
 /**
  * A vehicle on a guide path: a resource of capacity one that occupies space and must claim the
@@ -216,19 +231,6 @@ fun interface TransporterMovementGateIfc {
  * @param zoneControlRule when it gives up the zone behind it
  * @param name a name for it
  */
-/**
- * Who is waiting on a transporter's journey, the queue holding them, and what they wait for.
- *
- * @param waiter the entity suspended until the journey ends
- * @param queue the movement queue it is suspended in, which decides how the wait is described
- * @param kind what the waiter is waiting for, which decides whether a halt wakes it
- */
-internal class JourneyWait(
-    val waiter: ProcessModel.Entity,
-    val queue: HoldQueue,
-    val kind: MovementWait
-)
-
 class GuidedTransporter @JvmOverloads constructor(
     val system: GuidedPathSpace,
     initialPlacement: TransporterPlacement,
@@ -624,16 +626,82 @@ class GuidedTransporter @JvmOverloads constructor(
      */
     internal var keptVelocity: Double = Double.NaN
 
+    /** The velocity the zone in flight is travelled at, the speed policy's answer when there is one; NaN otherwise. */
+    internal var zoneVelocity: Double = Double.NaN
+
     /**
-     * The transporter's velocity: the tow's while it is towed, the velocity of the zone it is
-     * travelling while it travels, and otherwise the velocity its next move will use.
+     * The velocity the transporter is moving at: the tow's while it is towed, the velocity of the zone it is
+     * travelling, which is the speed policy's answer when there is one, and otherwise its [nominalVelocity]. Without
+     * a speed policy the two are equal at every moment.
      *
      * Reading it never changes which velocity a move gets, so a dispatching rule may quote a
      * completion time from it as often as it likes.
      */
     val currentVelocity: Double
         get() = towVelocity
+            ?: if (!traversalStartedAt.isNaN() && !zoneVelocity.isNaN()) zoneVelocity else nominalVelocity
+
+    /**
+     * The transporter's own velocity, whatever a speed policy is doing: the tow's while it is towed, its draw for the
+     * move or the zone while a route is set, and otherwise the velocity its next move will use. A fleet quotes
+     * completion times from it.
+     */
+    val nominalVelocity: Double
+        get() = towVelocity
             ?: if (currentRoute != null && !keptVelocity.isNaN()) keptVelocity else myVelocityDraw.peek()
+
+    /**
+     * Sets the velocity of each zone from the state of the model, or null, the default, to travel at the
+     * transporter's own draw. Asked once for each zone claimed, after the draw, with the zone described in a
+     * [GuidedStep]; never inside a zone and never while the transporter is towed. The answer replaces the draw for
+     * that zone: the link's velocity factor still multiplies it, and the traversal time and a release of the zone
+     * behind after a distance use it. The draw itself is kept, so a redirection keeps the journey's own velocity. A
+     * policy must not command a vehicle or draw from a random stream.
+     */
+    var speedPolicy: SpeedPolicyIfc<GuidedStep<GuidedTransporter>>? = null
+
+    /** The velocity for [zone], claimed on [route], given this transporter's draw [sampled]. */
+    internal fun velocityForClaimedZone(zone: Zone, route: Route, sampled: Double): Double {
+        val policy = speedPolicy ?: return sampled
+        if (isUnderTow) return sampled
+        val context = GuidedStep(this, zone, route, sampled)
+        val velocity = model.inMovementCallback { policy.velocity(context) }
+        check(velocity.isFinite() && velocity > 0.0) {
+            "The speed policy of transporter $name answered $velocity for zone ${zone.name}; a velocity must be " +
+                "finite and > 0.0."
+        }
+        return velocity
+    }
+
+    // ---- movement listeners ----------------------------------------------------------------------
+
+    private var myMovementListeners: List<GuidedMovementListenerIfc<GuidedTransporter>> = emptyList()
+
+    /** True when at least one movement listener is attached, so that the engine tells nothing otherwise. */
+    internal val hasMovementListeners: Boolean
+        get() = myMovementListeners.isNotEmpty()
+
+    /**
+     * Tells [listener] how this transporter moves, zone by zone, from now on. A listener observes: commanding a
+     * vehicle, or taking or giving back zones, from it throws.
+     */
+    fun attachMovementListener(listener: GuidedMovementListenerIfc<GuidedTransporter>) {
+        if (myMovementListeners.any { it === listener }) return
+        myMovementListeners = myMovementListeners + listener
+    }
+
+    /** Stops telling [listener]. */
+    fun detachMovementListener(listener: GuidedMovementListenerIfc<GuidedTransporter>) {
+        myMovementListeners = myMovementListeners.filter { it !== listener }
+    }
+
+    /** Tells every movement listener, as a movement callback. */
+    internal fun tellMovement(call: (GuidedMovementListenerIfc<GuidedTransporter>) -> Unit) {
+        // the list is replaced, never changed, so a listener may attach or detach listeners while being told
+        val listeners = myMovementListeners
+        if (listeners.isEmpty()) return
+        model.inMovementCallback { for (l in listeners) call(l) }
+    }
 
     /**
      * How fast the transporter is being moved, or null when it is driving itself.
@@ -885,6 +953,20 @@ class GuidedTransporter @JvmOverloads constructor(
     override val zonesEntered: Int
         get() = myZonesEntered
 
+    /**
+     * How far the leading edge has gone into the zone being claimed: the part a length credit after a reversal
+     * covered, plus the elapsed fraction of the traversal; a traversal that takes no time counts as made. Zero when
+     * no zone is being claimed.
+     */
+    internal fun distanceIntoClaimedZone(): Double {
+        val zone = claimedZone ?: return 0.0
+        val credit = (zone.length - traversalDistance).coerceAtLeast(0.0)
+        if (traversalStartedAt.isNaN()) return 0.0
+        val fraction = if (traversalDuration <= 0.0) 1.0
+        else ((time - traversalStartedAt) / traversalDuration).coerceIn(0.0, 1.0)
+        return credit + fraction * traversalDistance
+    }
+
     /** Opens a traversal for the odometer. Called by the engine as it schedules the arrival. */
     internal fun beginTraversal(distance: Double, duration: Double) {
         traversalDistance = distance
@@ -1127,20 +1209,87 @@ class GuidedTransporter @JvmOverloads constructor(
 
     // ---- halting at a zone boundary -------------------------------------------------------------
 
-    private var myMovementGate: TransporterMovementGateIfc? = null
+    // the modeler's gates, in the order added; replaced, never changed, so a gate may add or remove gates
+    private var myGates: List<Pair<String, TransporterMovementGateIfc>> = emptyList()
+
+    /** The fleet's own gate, when a fleet owns this transporter: asked first, always. */
+    internal var fleetGate: TransporterMovementGateIfc? = null
+
+    /** The fleet vehicle that owns this transporter, or null for a transporter of a guide path model. */
+    internal var fleetOwner: ksl.modeling.spatial.FleetBodyOwner? = null
+
+    private companion object {
+        const val DEFAULT_GATE = "default"
+    }
+
+    private var myHaltingGateName: String? = null
+    private var myHaltedByModelerGate: Boolean = false
 
     /**
-     * Installs the gate that is asked, at every zone boundary, whether this transporter may carry
-     * on. Replaces any gate already installed; pass null to remove it.
+     * Installs the gate named "default", asked at every zone boundary whether this transporter may carry on.
+     * Replaces the gate already under that name; pass null to remove it. The same entry as
+     * `addMovementGate("default", gate)`.
      *
      * See [TransporterMovementGateIfc] for what a refusal means and who is then responsible for
      * starting the transporter again.
      */
     fun attachMovementGate(gate: TransporterMovementGateIfc?) {
-        myMovementGate = gate
+        if (gate == null) removeMovementGate(DEFAULT_GATE) else addMovementGate(DEFAULT_GATE, gate)
     }
 
-    internal fun mayContinuePast(zone: Zone): Boolean = myMovementGate?.mayContinue(this, zone) ?: true
+    /**
+     * Adds [gate] under [name], asked at every zone boundary after any earlier gate; a gate already under [name] is
+     * replaced and keeps its place. Any gate refusing halts the transporter, and [haltingGateName] records which.
+     * Gates are not asked while the transporter is towed, and they persist across replications. A gate decides; it
+     * must not command a vehicle, which throws.
+     */
+    fun addMovementGate(name: String, gate: TransporterMovementGateIfc) {
+        require(name.isNotBlank()) { "A movement gate of transporter ${this.name} needs a name that is not blank." }
+        val i = myGates.indexOfFirst { it.first == name }
+        myGates = if (i < 0) myGates + (name to gate) else myGates.toMutableList().also { it[i] = name to gate }
+    }
+
+    /** Removes the gate under [name]; false when there is none. */
+    fun removeMovementGate(name: String): Boolean {
+        val kept = myGates.filter { it.first != name }
+        if (kept.size == myGates.size) return false
+        myGates = kept
+        return true
+    }
+
+    /** The names of the movement gates, in the order they are asked. */
+    val movementGateNames: List<String>
+        get() = myGates.map { it.first }
+
+    /** The name of the movement gate that has this transporter halted, or null when no gate of a modeler has. */
+    val haltingGateName: String?
+        get() = myHaltingGateName
+
+    /** True while one of the modeler's movement gates has this transporter halted. */
+    internal val isHaltedByModelerGate: Boolean
+        get() = myHaltedByModelerGate && isHalted
+
+    /** Asks the gates, the fleet's first, whether the transporter may go on past [zone]; records which refused. */
+    internal fun mayContinuePast(zone: Zone): Boolean {
+        val fleet = fleetGate
+        val gates = myGates
+        if (fleet == null && gates.isEmpty()) return true
+        if (fleet != null && !model.inMovementCallback { fleet.mayContinue(this, zone) }) {
+            myHaltingGateName = null
+            myHaltedByModelerGate = false
+            return false
+        }
+        // a vehicle being towed is not deciding anything
+        if (isUnderTow) return true
+        for ((gateName, gate) in gates) {
+            if (!model.inMovementCallback { gate.mayContinue(this, zone) }) {
+                myHaltingGateName = gateName
+                myHaltedByModelerGate = true
+                return false
+            }
+        }
+        return true
+    }
 
     /**
      * True while the transporter is stopped at a zone boundary with route left to run.
@@ -1165,9 +1314,13 @@ class GuidedTransporter @JvmOverloads constructor(
     /** Restores the state the transporter was halted out of. The engine restarts the movement. */
     internal fun releaseHalt() {
         if (!isHalted) return
+        val byModelerGate = isHaltedByModelerGate
         isHalted = false
+        myHaltingGateName = null
+        myHaltedByModelerGate = false
         transporterState = stateBeforeHalt
         announceDispatchable()
+        if (byModelerGate) fleetOwner?.gateHaltEnded()
     }
 
     /**
@@ -1176,7 +1329,11 @@ class GuidedTransporter @JvmOverloads constructor(
      */
     internal fun clearHalt() {
         if (!isHalted) return
+        val byModelerGate = isHaltedByModelerGate
         isHalted = false
+        myHaltingGateName = null
+        myHaltedByModelerGate = false
+        if (byModelerGate) fleetOwner?.gateHaltEnded()
         // a new journey is being issued: the idle rule is not asked, as its journey would compete with that one
         announceDispatchable(applyIdleRule = false)
     }
@@ -1285,6 +1442,9 @@ class GuidedTransporter @JvmOverloads constructor(
         traversalDuration = 0.0
         traversalStartedAt = Double.NaN
         keptVelocity = Double.NaN
+        zoneVelocity = Double.NaN
+        myHaltingGateName = null
+        myHaltedByModelerGate = false
         val zones = system.resolvePlacement(this, initialPlacement)
         for (zone in zones) {
             if (!zone.claim(this)) {
@@ -1308,10 +1468,6 @@ class GuidedTransporter @JvmOverloads constructor(
         if (myCoveredZones.isEmpty()) null else myCoveredZones.removeAt(0)
 
     /**
-     * True when the transporter covers more zones than it is long, so a zone at the rear is surplus
-     * and may be given up. This is the test that applies once a zone has been entered.
-     */
-    /**
      * How much of this transporter's own length is still to be credited against the distance ahead.
      *
      * Zero except immediately after a reversal. A transporter with a [physicalLength] is a body
@@ -1321,6 +1477,10 @@ class GuidedTransporter @JvmOverloads constructor(
      */
     internal var lengthCreditRemaining: Double = 0.0
 
+    /**
+     * True when the transporter covers more zones than it is long, so a zone at the rear is surplus
+     * and may be given up. This is the test that applies once a zone has been entered.
+     */
     internal val hasSurplusZones: Boolean
         get() = myCoveredZones.size > lengthInZones
 

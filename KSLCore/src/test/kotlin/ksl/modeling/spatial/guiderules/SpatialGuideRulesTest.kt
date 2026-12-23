@@ -39,6 +39,7 @@ import ksl.simulation.Model
 import ksl.simulation.ModelElement
 import ksl.utilities.random.rvariable.UniformRV
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.DisplayName
 
 /**
  *  Rules stated in the spatial guide (`ksl-spatial.md`, "...pick a spatial model"): an animation trace
@@ -242,5 +243,46 @@ class SpatialGuideRulesTest {
         val d = drive(readAt = 0.0)
         assertEquals(draws(1)[0], d.read, 0.0)
         assertEquals(100.0 / draws(1)[0], d.arrivedAt, 1.0e-9)
+    }
+
+    /**
+     *  Rules stated in "...watch a free-path vehicle move" and "...interrupt or redirect a move": a callback
+     *  may not command a vehicle, the same command from an event scheduled with no delay works, and a
+     *  gate's refusal names the gate.
+     */
+    @Test
+    @DisplayName("A halted listener resumes its resource from a zero-delay event, and the journey completes")
+    fun zeroDelayEventFromAListenerWorks() {
+        val yard = ksl.modeling.spatial.hooks.FreePathHookYard.run { y ->
+            var refused = false
+            y.cart.addMovementGate("once") { _, _ -> if (refused) true else { refused = true; false } }
+            y.cart.attachMovementListener(object : ksl.modeling.spatial.FreePathMovementListenerIfc<MovableResource> {
+                override fun halted(vehicle: MovableResource, at: LocationIfc, gateName: String?) {
+                    assertEquals("once", gateName)
+                    y.soon { vehicle.resumeHalted() }
+                }
+            })
+        }
+        assertEquals(listOf(false), yard.outcomes)
+        assertEquals("B", yard.cart.currentLocation.name)
+    }
+
+    /** Rule stated in "...ask where a resource is right now": reading the exact position makes no location. */
+    @Test
+    @DisplayName("Reading the exact position at every step makes no location")
+    fun planarPositionMakesNoLocation() {
+        fun placedNames(read: Boolean): List<String> {
+            val names = mutableListOf<String>()
+            ksl.modeling.spatial.hooks.FreePathHookYard.run { y ->
+                y.cart.attachMovementListener(object : ksl.modeling.spatial.FreePathMovementListenerIfc<MovableResource> {
+                    override fun stepCompleted(vehicle: MovableResource, at: LocationIfc) {
+                        if (read) repeat(3) { vehicle.planarPositionNow }
+                        names.add(at.name)
+                    }
+                })
+            }
+            return names
+        }
+        assertEquals(placedNames(read = false), placedNames(read = true), "the same points, with the same default names")
     }
 }

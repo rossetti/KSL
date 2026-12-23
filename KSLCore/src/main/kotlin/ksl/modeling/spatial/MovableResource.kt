@@ -176,6 +176,8 @@ open class MovableResource @JvmOverloads constructor(
         initializeSpatialElement()
         myLivePosition = mySpatialElement.currentLocation
         towVelocity = null
+        myHaltingGateName = null
+        myHaltedByModelerGate = false
         // a journey or a transport the previous replication's end cut short is not carried into this one
         // (each setter records a time-weighted value, so only one that was left set is written)
         if (isMovingEmpty) isMovingEmpty = false
@@ -378,31 +380,220 @@ open class MovableResource @JvmOverloads constructor(
     )
 
     /**
-     * The resource's velocity: the tow's while it is towed; the journey's under
-     * [FreePathVelocitySampling.PER_MOVE], from its first step until it arrives, halted or not; the
-     * step's while it travels under [FreePathVelocitySampling.PER_STEP]; otherwise the velocity its
-     * next move will use.
+     * The velocity the resource is moving at: the tow's while it is towed; the velocity of the step in flight,
+     * which is the speed policy's answer when there is one; otherwise its [nominalVelocity]. Without a speed policy
+     * the two are equal at every moment.
      *
      * Reading it never changes which velocity a move gets, so a dispatching rule may quote a
      * completion time from it as often as it likes.
      */
     val currentVelocity: Double
+        get() = towVelocity ?: if (myMovement.isStepInFlight) myMovement.stepVelocity else nominalVelocity
+
+    /**
+     * The resource's own velocity, whatever a speed policy is doing: the tow's while it is towed; the journey's under
+     * [FreePathVelocitySampling.PER_MOVE], from its first step until it arrives, halted or not; the step's draw while
+     * it travels under [FreePathVelocitySampling.PER_STEP]; otherwise the velocity its next move will use. A fleet
+     * quotes completion times from it.
+     */
+    val nominalVelocity: Double
         get() = towVelocity ?: when {
             !myJourneyVelocity.isNaN() -> myJourneyVelocity
-            myMovement.isTravelling && !myMovement.stepVelocity.isNaN() -> myMovement.stepVelocity
+            myMovement.isTravelling && !myMovement.stepDraw.isNaN() -> myMovement.stepDraw
             else -> myVelocityDraw.peek()
         }
+
+    // ---- speed policy, listeners and gates -----------------------------------------------------
+
+    /**
+     * Sets the velocity of each step of a journey made through the movement seam from the state of the model, or
+     * null, the default, to travel at the resource's own draw. Asked once per step, after the draw, with the step
+     * described in a [FreePathStep]; not asked while the resource is towed, nor by the `move` verbs, which are one
+     * delay each. The answer is the step's velocity: its duration, its operating time, the credit for part of it at a
+     * halt and its animation all use it. The draw itself is kept, so under [FreePathVelocitySampling.PER_MOVE] each
+     * step is told the journey's own velocity. A policy must not command a vehicle or draw from a random stream.
+     */
+    var speedPolicy: SpeedPolicyIfc<FreePathStep<MovableResource>>? = null
+        set(value) {
+            field = value
+            myMovement.stepVelocityRule = if (value == null) null else { step, sampled -> askSpeedPolicy(step, sampled) }
+        }
+
+    private fun askSpeedPolicy(step: PlannedStep, sampled: Double): Double {
+        val policy = speedPolicy ?: return sampled
+        if (towVelocity != null) return sampled
+        val context = FreePathStep(this, step.from, step.legEnd, step.length, step.remainingOnLeg, sampled)
+        val velocity = model.inMovementCallback { policy.velocity(context) }
+        check(velocity.isFinite() && velocity > 0.0) {
+            "The speed policy of movable resource $name answered $velocity for the step from ${step.from.name} " +
+                "toward ${step.legEnd.name}; a velocity must be finite and > 0.0."
+        }
+        return velocity
+    }
+
+    private var myListeners: List<FreePathMovementListenerIfc<MovableResource>> = emptyList()
+
+    /**
+     * Tells [listener] how this resource's journeys through the movement seam go, from now on. A listener observes:
+     * commanding a vehicle from it throws.
+     */
+    fun attachMovementListener(listener: FreePathMovementListenerIfc<MovableResource>) {
+        if (myListeners.any { it === listener }) return
+        myListeners = myListeners + listener
+        myMovement.callbacks = myFanOut
+    }
+
+    /** Stops telling [listener]. */
+    fun detachMovementListener(listener: FreePathMovementListenerIfc<MovableResource>) {
+        myListeners = myListeners.filter { it !== listener }
+        if (myListeners.isEmpty()) myMovement.callbacks = null
+    }
+
+    private fun tell(call: (FreePathMovementListenerIfc<MovableResource>) -> Unit) {
+        // the list is replaced, never changed, so a listener may attach or detach listeners while being told
+        val listeners = myListeners
+        if (listeners.isEmpty()) return
+        model.inMovementCallback { for (l in listeners) call(l) }
+    }
+
+    private val myFanOut = object : MovementCallbacks {
+        override fun journeyStarted(destination: LocationIfc) = tell { it.journeyStarted(this@MovableResource, destination) }
+        override fun legStarted(from: LocationIfc, to: LocationIfc, velocity: Double) =
+            tell { it.legStarted(this@MovableResource, from, to, velocity) }
+        override fun stepCompleted(at: LocationIfc) = tell { it.stepCompleted(this@MovableResource, at) }
+        override fun halted(at: LocationIfc) = tell { it.halted(this@MovableResource, at, myHaltingGateName) }
+        override fun resumed() = tell { it.resumed(this@MovableResource) }
+        override fun arrived(at: LocationIfc) = tell { it.arrived(this@MovableResource, at) }
+    }
+
+    // the modeler's gates, in the order added; replaced, never changed, so a gate may add or remove gates
+    private var myGates: List<Pair<String, FreePathMovementGateIfc>> = emptyList()
+
+    /** The fleet's own gate, when a fleet owns this resource: asked first, always. */
+    internal var fleetGate: (() -> Boolean)? = null
+        set(value) {
+            field = value
+            installBoundaryCheck()
+        }
+
+    /** The fleet vehicle that owns this resource, or null for a plain movable resource. */
+    internal var fleetOwner: FleetBodyOwner? = null
+
+    private var myHaltingGateName: String? = null
+    private var myHaltedByModelerGate: Boolean = false
+
+    /** The name of the movement gate that has this resource halted, or null when it is not halted by one of them. */
+    val haltingGateName: String?
+        get() = myHaltingGateName
+
+    /** True while one of the modeler's movement gates has this resource halted. */
+    internal val isHaltedByModelerGate: Boolean
+        get() = myHaltedByModelerGate && myMovement.isHalted
+
+    /** The names of the movement gates, in the order they are asked. */
+    val movementGateNames: List<String>
+        get() = myGates.map { it.first }
+
+    /**
+     * Adds [gate] under [name], asked at every step boundary of a journey through the movement seam after any earlier
+     * gate; a gate already under [name] is replaced and keeps its place. Any gate refusing stops the resource where it
+     * stands, and [haltingGateName] records which. Gates are not asked while the resource is towed, and they persist
+     * across replications. A gate decides; it must not command a vehicle, which throws.
+     */
+    fun addMovementGate(name: String, gate: FreePathMovementGateIfc) {
+        require(name.isNotBlank()) { "A movement gate of movable resource ${this.name} needs a name that is not blank." }
+        val i = myGates.indexOfFirst { it.first == name }
+        myGates = if (i < 0) myGates + (name to gate) else myGates.toMutableList().also { it[i] = name to gate }
+        installBoundaryCheck()
+    }
+
+    /** Removes the gate under [name]; false when there is none. */
+    fun removeMovementGate(name: String): Boolean {
+        val kept = myGates.filter { it.first != name }
+        if (kept.size == myGates.size) return false
+        myGates = kept
+        installBoundaryCheck()
+        return true
+    }
+
+    private fun installBoundaryCheck() {
+        myMovement.boundaryCheck = if (myGates.isEmpty() && fleetGate == null) null else ::askGates
+    }
+
+    private fun askGates(): BoundaryVerdict {
+        val at = myLivePosition
+        fleetGate?.let { gate ->
+            if (!model.inMovementCallback { gate() }) {
+                myHaltingGateName = null
+                myHaltedByModelerGate = false
+                return BoundaryVerdict.HALT
+            }
+        }
+        // a vehicle being towed is not deciding anything
+        if (towVelocity != null) return BoundaryVerdict.GO
+        for ((gateName, gate) in myGates) {
+            if (!model.inMovementCallback { gate.mayContinue(this, at) }) {
+                myHaltingGateName = gateName
+                myHaltedByModelerGate = true
+                // a fleet's agent is left waiting, so that it does not issue its leg again; the fleet resumes it
+                return if (fleetOwner != null) BoundaryVerdict.HALT_KEEP_WAITER else BoundaryVerdict.HALT
+            }
+        }
+        return BoundaryVerdict.GO
+    }
+
+    private fun clearHaltingGate() {
+        myHaltingGateName = null
+        myHaltedByModelerGate = false
+    }
+
+    // ---- where it is, exactly -------------------------------------------------------------------
+
+    /**
+     * Where the resource is at this instant, as coordinates, without making a location. While a journey through the
+     * movement seam has a step in flight on a [Euclidean2DPlane], it is computed along the leg from the time elapsed
+     * at the step's velocity, so at a step boundary it is the point the step is about to place, and two movers with
+     * step events at the same instant see each other in the same place whichever runs first. Between steps, or
+     * halted, it is the place the resource was put last; otherwise it is [currentLocation], so a resource moved by a
+     * `move` verb reads as where it set out from until it arrives.
+     */
+    val planarPositionNow: PlanarPosition
+        get() {
+            if (spatialModel is Euclidean2DPlane) {
+                val progress = myMovement.legProgressNow()
+                if (progress != null) {
+                    val f = progress.fraction
+                    return PlanarPosition(
+                        progress.from.x + (progress.to.x - progress.from.x) * f,
+                        progress.from.y + (progress.to.y - progress.from.y) * f
+                    )
+                }
+            }
+            val at = positionNow
+            return PlanarPosition(at.x, at.y)
+        }
+
+    /** Where the journey through the movement seam under way is going, or null when there is none. */
+    val destination: LocationIfc?
+        get() = myMovement.destination
+
+    /** True while a journey through the movement seam is under way, halted or not. */
+    val isTravelling: Boolean
+        get() = myMovement.isTravelling
+
+    /** The leg under way and how far along it the resource is, or null when no step is in flight. */
+    internal fun legProgressNow(): LegProgress? = myMovement.legProgressNow()
+
+    /** The two ends of the leg under way, step in flight or not; null when none is. */
+    internal fun legEndsNow(): Pair<LocationIfc, LocationIfc>? = myMovement.legEndsNow()
+
+    /** True when [halt] may be called: false for the resource of a fleet vehicle, which a modeler stops by a gate. */
+    val canHalt: Boolean
+        get() = fleetOwner == null
 
     /** Where a waiter suspends while this resource is under way, for whoever needs to find it. */
     internal val travelQueue: ksl.modeling.entity.HoldQueue
         get() = myMovement.travelQ
-
-    /** The veto asked at every step of a journey. See [InterpolatedMovement.continuationGate]. */
-    internal var continuationGate: (() -> Boolean)?
-        get() = myMovement.continuationGate
-        set(value) {
-            myMovement.continuationGate = value
-        }
 
     /**
      *  How far apart the seam's decision points are, in the spatial model's own distance units.
@@ -452,11 +643,21 @@ open class MovableResource @JvmOverloads constructor(
         purpose: MovePurpose,
         waiter: ProcessModel.Entity
     ): HoldQueue? {
+        model.requireNotInMovementCallback("beginTravelTo of movable resource $name")
+        fleetOwner?.let { owner ->
+            check(!isHaltedByModelerGate) {
+                "Movable resource $name is the body of fleet vehicle ${owner.ownerName}, halted by its movement gate " +
+                    "$myHaltingGateName; resume it with FleetVehicle.resumeHalted."
+            }
+        }
         if (!myMovement.isTravelling) myLivePosition = mySpatialElement.currentLocation
         // a new journey, or a redirection, takes a new velocity at its first step; a command to the
         // destination of the journey under way, halted or not, continues that journey and keeps it
         if (myMovement.destination !== destination) myJourneyVelocity = Double.NaN
-        val q = myMovement.beginTravelTo(destination, waiter) ?: return null
+        val wasHalted = myMovement.isHalted
+        val q = myMovement.beginTravelTo(destination, waiter)
+        if (wasHalted && !myMovement.isHalted) clearHaltingGate()
+        if (q == null) return null
         isMoving = true
         // Loaded-ness is read from what the resource is doing rather than from what the caller
         // says it is for: `transportWith` is what puts something on it, and the purpose says why
@@ -475,17 +676,47 @@ open class MovableResource @JvmOverloads constructor(
      *  What a free-path move never had: somewhere for a breakdown, a low battery, or a controller's
      *  recall to take effect other than at the destination. Whoever called this owns starting it
      *  again, through [resumeHalted] or a fresh [beginTravelTo].
+     *
+     *  @throws IllegalStateException for the resource of a fleet vehicle, which a modeler stops with a movement gate
+     *  (`canHalt` is the check), and while a movement callback runs
      */
-    fun halt() = myMovement.halt()
+    fun halt() {
+        model.requireNotInMovementCallback("halt of movable resource $name")
+        check(canHalt) {
+            "Movable resource $name is the body of fleet vehicle ${fleetOwner?.ownerName}, whose agent would send it " +
+                "on at once; stop the vehicle with addMovementGate."
+        }
+        myMovement.halt()
+    }
 
+    /**
+     * True when [resumeHalted] may be called: always, except for the resource of a fleet vehicle that the fleet itself
+     * halted for a flat battery or a failure.
+     */
+    fun canResumeHalted(): Boolean = fleetOwner == null || !isHalted || isHaltedByModelerGate
+
+    /**
+     * Starts a halted resource again from where it stopped. Harmless on one that is not halted. For the resource of
+     * a fleet vehicle halted by a modeler's gate it ends that halt as `FleetVehicle.resumeHalted` does.
+     *
+     * @throws IllegalStateException unless [canResumeHalted], and while a movement callback runs
+     */
     override fun resumeHalted() {
+        model.requireNotInMovementCallback("resumeHalted of movable resource $name")
+        check(canResumeHalted()) {
+            "Movable resource $name is the body of fleet vehicle ${fleetOwner?.ownerName}, halted by the fleet for a " +
+                "flat battery or a failure, which its interruption policy handles. MovableResource.canResumeHalted is the check."
+        }
         if (!myMovement.isHalted) return
+        val byModelerGate = isHaltedByModelerGate
+        clearHaltingGate()
         myMovement.resumeHalted()
         // the halt ended the journey's moving flags; it is under way again
         if (myMovement.isTravelling) {
             isMoving = true
             isMovingEmpty = !isTransporting
         }
+        if (byModelerGate) fleetOwner?.gateHaltEnded()
     }
 
     /** How far this resource has travelled this replication, however it was moved. Never decreases. */
@@ -520,6 +751,7 @@ open class MovableResource @JvmOverloads constructor(
         isMovingEmpty = false
         // a halted journey keeps its velocity for the resume
         if (!myMovement.isHalted) myJourneyVelocity = Double.NaN
+        if (isHaltedByModelerGate) fleetOwner?.gateHaltStarted()
     }
 
     /**
