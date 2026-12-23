@@ -31,7 +31,7 @@ import javax.swing.event.DocumentListener
 
 /**
  * Override widget for a `String?`-valued scenario field — the
- * `@KSLStringControl` family per scenario workflow §8.
+ * `@KSLStringControl` family.
  *
  * Renders as an editable `JComboBox` when [allowedValues] is
  * non-null and non-empty, or as a plain `JTextField` otherwise.
@@ -41,8 +41,8 @@ import javax.swing.event.DocumentListener
  * standard `FieldErrorMarker` decoration.  This widget itself
  * performs no validation.
  *
- * Commit policy mirrors the other override fields (scenario
- * workflow §7 OQ 1): commits on blur (focus lost) and on Enter.
+ * Commit policy mirrors the other override fields: commits on
+ * blur (focus lost) and on Enter.
  * Blank text commits `null`; any other text commits as-is.  No
  * parse-failure path exists for strings.
  *

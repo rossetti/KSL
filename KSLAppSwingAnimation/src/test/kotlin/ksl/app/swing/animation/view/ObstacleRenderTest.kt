@@ -11,7 +11,7 @@ import java.awt.image.BufferedImage
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** P5a/G2: a grid obstacle overlay (model-extracted blocked cells) paints filled cells over its space. */
+/** A grid obstacle overlay (model-extracted blocked cells) paints filled cells over its space. */
 class ObstacleRenderTest {
 
     @Test

@@ -50,9 +50,9 @@ import javax.swing.table.AbstractTableModel
 /**
  *  Modal dialog that materializes the current document's design and
  *  shows the enumerated design points.  Launched from the
- *  *Materialize design points...* button on the Design tab.  Replaces
- *  the originally-planned Phase E8 *Design Points* tab — a transient
- *  check-my-work view fits a dialog better than a persistent tab.
+ *  *Materialize design points...* button on the Design tab.  A
+ *  transient check-my-work view fits a dialog better than a
+ *  persistent tab.
  *
  *  ## Display mode
  *
@@ -70,20 +70,13 @@ import javax.swing.table.AbstractTableModel
  *  `Uniform`, the column is read-only (every point gets the
  *  Uniform value).
  *
- *  ## CSV import (Manual designs only)
- *
- *  When the family is `DesignSpec.Manual`, an **Import CSV...**
- *  button lets the user replace the manual point list with values
- *  loaded from a CSV whose header matches the document's factor
- *  names (in any order).  Cell values are validated against each
- *  factor's [min, max] interval — out-of-range rows are listed in
- *  the failure dialog and nothing is imported on error.  On
- *  success the dialog closes (the user can reopen it to see the
- *  imported points).
+ *  The dialog is a preview only: importing manual design points
+ *  from a CSV file is done on the Design tab's *Custom design
+ *  points* sub-tab.
  *
  *  Materialization runs once on open — if the design is huge
- *  (>= 10k points) this is the noticeable cost.  No streaming /
- *  pagination yet (deferred to Phase E11 polish).
+ *  (>= 10k points) this is the noticeable cost.  There is no
+ *  streaming or pagination.
  */
 class DesignPointsPreviewDialog(
     owner: Window?,
@@ -92,9 +85,9 @@ class DesignPointsPreviewDialog(
 ) : JDialog(owner, "Design points preview", ModalityType.APPLICATION_MODAL) {
     //  Modal — the dialog is a pre-run preview ("did the design I
     //  configured produce the points I expected?").  Live status
-    //  + per-point cancellation moved out of this dialog in E7.9
-    //  and now live on the Simulate tab where they're persistently
-    //  visible during runs.  No coroutine subscriptions to leak.
+    //  and per-point cancellation live on the Simulate tab, where
+    //  they're persistently visible during runs.  No coroutine
+    //  subscriptions to leak.
 
     private val factors: List<FactorSpec> = controller.factors.value
     private val factorNames: List<String> = factors.map { it.name }
@@ -111,8 +104,8 @@ class DesignPointsPreviewDialog(
     private val table: JTable
     private val totalLabel = JLabel(" ")
     private val applyBtn = JButton("Apply")
-    // Import CSV moved to the Custom design points tab in E7.11 —
-    // the dialog is purely a preview now.  Export stays.
+    // Import CSV lives on the Custom design points tab; this
+    // dialog is purely a preview.  Export stays.
 
     init {
         val cfg = controller.currentConfiguration()
@@ -300,10 +293,9 @@ class DesignPointsPreviewDialog(
         }
     }
 
-    // CSV import moved to the Custom design points tab in E7.11 —
-    // see ksl.app.config.experiment.parseManualCsv in ManualCsvImport.kt
-    // (hoisted to KSLCore in Phase D-Experiment) and the
-    // ManualCard.importCsv() handler.
+    // CSV import lives on the Custom design points tab: see
+    // ksl.app.config.experiment.parseManualCsv in ManualCsvImport.kt
+    // and the ManualCard.importCsv() handler.
 
     // ---------------------------------------------------------------
     // Table model

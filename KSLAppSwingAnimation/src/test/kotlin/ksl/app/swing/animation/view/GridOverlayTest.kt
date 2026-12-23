@@ -11,7 +11,7 @@ import java.awt.image.BufferedImage
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** U5: the canvas can draw a coordinate grid as a spatial reference; toggling it changes what's painted. */
+/** The canvas can draw a coordinate grid as a spatial reference; toggling it changes what's painted. */
 class GridOverlayTest {
 
     private fun model(): ReplayModel {

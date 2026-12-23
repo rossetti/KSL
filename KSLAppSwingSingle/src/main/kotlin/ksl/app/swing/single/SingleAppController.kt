@@ -174,7 +174,7 @@ class SingleAppController(
     /** User-wide settings (workspace, recent list).  Real file at `~/.ksl/settings.toml`. */
     val settingsStore: UserSettingsStore = UserSettingsStore()
 
-    /** Validation bus.  Empty until parameter-panel wiring lands in N2. */
+    /** Validation bus; [computeValidation] publishes the pre-run findings to it. */
     override val validationBus: ValidationFeedbackBus = ValidationFeedbackBus()
 
     private val provider: MapModelProvider = MapModelProvider(appName, modelBuilder)
@@ -436,7 +436,7 @@ class SingleAppController(
      * In-memory history of report files materialised since the most
      * recent Simulate.  Populated both by auto-render (post-simulate)
      * and by manual saves from the Post-Run Reporting tab.  Cleared
-     * on Simulate (R1), on resetConfiguration, and on loadConfiguration.
+     * on Simulate, on resetConfiguration, and on loadConfiguration.
      * Bounded at [MAX_RECENT_REPORT_SAVES]; oldest entries are
      * silently FIFO-evicted regardless of origin.
      *
@@ -1006,7 +1006,7 @@ class SingleAppController(
      */
     fun submit() {
         if (myRunningFlow.value) return
-        // R1: the new run will produce a fresh snapshot that replaces
+        // The new run will produce a fresh snapshot that replaces
         // whatever the prior run wrote.  Drop any in-memory record of
         // reports materialised against the prior snapshot so the
         // Post-Run Reporting tab's "Recent saves" doesn't confusingly

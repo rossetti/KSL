@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 
 /**
  * The agent gallery models name their fixed landmarks via `Context.location`, so the app surfaces + auto-places
- * them as locations with no hand-authored layout — G1 demonstrated across the gallery, not just Ex15.
+ * them as locations with no hand-authored layout, across the whole gallery and not just Ex15.
  */
 class ExampleLandmarkLocationsTest {
 

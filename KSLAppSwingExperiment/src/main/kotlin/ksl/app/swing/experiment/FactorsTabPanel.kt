@@ -54,8 +54,7 @@ import javax.swing.table.AbstractTableModel
 /**
  *  *Factors* tab — author the factor list this experiment varies.
  *
- *  Master-detail layout with explicit Add / Edit modes (E6.1
- *  redesign — see plan doc):
+ *  Master-detail layout with explicit Add / Edit modes:
  *
  *  - **Idle**: no factor in the editor.  Prompts the user to select
  *    a row or click *Add Factor*.
@@ -64,7 +63,7 @@ import javax.swing.table.AbstractTableModel
  *    yet.  Buttons: **Add** + **Cancel**.
  *  - **Edit mode**: triggered by selecting a row.  Editor shows the
  *    current factor's values.  Buttons: **Save changes** + **Cancel**
- *    (Cancel = reload from controller, the old Revert semantics).
+ *    (Cancel = reload from controller).
  *
  *  Mode transitions:
  *  - Add + click *Add* → controller.addFactor; switches to Edit on
@@ -78,7 +77,7 @@ import javax.swing.table.AbstractTableModel
  *    edits).
  *  - Selecting another row with dirty edits prompts before switching.
  *
- *  Binding picker improvements (E6.1):
+ *  Binding picker:
  *  - Filter text field above each dropdown — substring, case-
  *    insensitive.
  *  - **Two-level Control picker** when the model's controls split
@@ -86,19 +85,17 @@ import javax.swing.table.AbstractTableModel
  *    dropdown.  Falls back to a flat single dropdown when grouping
  *    isn't meaningful (single parent, or all parents `null`).
  *  - RV picker is already two-level (rvName → paramName); each
- *    level now carries its own filter field.
+ *    level carries its own filter field.
  *
- *  Empty states unchanged: NO_MODEL, UNRESOLVED, NO_FACTORS,
- *  POPULATED — see the original Phase E6 commit for the no-model /
- *  unresolved-ref copy.
+ *  Empty states: NO_MODEL, UNRESOLVED, NO_FACTORS, POPULATED.
  */
 class FactorsTabPanel(
     private val controller: ExperimentAppController,
     private val notifier: NotificationSink = NotificationSink.NOOP
 ) : JPanel(BorderLayout()) {
 
-    // Outer layout = BorderLayout (added in E7.9 to host the
-    // Edited / Saved badge in SOUTH); the card-switching moved into
+    // Outer layout = BorderLayout (hosts the Edited / Saved badge
+    // in SOUTH); the card-switching lives in
     // [cardsPanel] (BorderLayout.CENTER) so the badge sits below
     // regardless of which card is showing.
     private val cards = CardLayout()

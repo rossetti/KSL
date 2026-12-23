@@ -25,7 +25,7 @@ import javax.swing.JToggleButton
 
 /**
  * Override widget for a `Boolean?`-valued scenario field.  A
- * segmented *Default · Yes · No* control per scenario workflow §7:
+ * segmented *Default · Yes · No* control:
  *
  *  - *Default* → [value] is `null` (inherit).
  *  - *Yes*     → [value] is `true`.

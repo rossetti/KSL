@@ -33,8 +33,7 @@ import javax.swing.event.DocumentListener
  * commit policy and contract as [IntegerOverrideField]: parse on
  * blur or Enter, blank → `null`, garbage → revert + [onParseError].
  *
- * Locale-aware decimal separator support is a Phase 6C tuning
- * detail per scenario workflow §7 OQ 5 — this v1 parses with
+ * Locale-aware decimal separators are not supported: the field parses with
  * [String.toDoubleOrNull], which uses `.` as the decimal separator
  * regardless of locale.
  *

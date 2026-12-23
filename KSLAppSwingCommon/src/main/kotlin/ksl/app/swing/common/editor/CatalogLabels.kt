@@ -33,7 +33,7 @@ import javax.swing.ListCellRenderer
  *  renderer that appends a nominated item's display name (and shows its
  *  description/unit as a tooltip).
  *
- *  This is the **labelling** layer (Phase A of catalog → app integration): it
+ *  This is the **labelling** layer: it
  *  enriches existing surfaces without changing their order or contents.  Every
  *  helper degrades to an empty map / `null` tooltip when no catalog is present,
  *  so callers behave exactly as before for non-cataloged models.
@@ -55,7 +55,7 @@ object CatalogLabels {
      *  they want the non-featured tail to keep.  Returns [items] unchanged when
      *  [priorityKeys] is empty (no catalog), so the call is a safe no-op then.
      *
-     *  This is the **prioritization** layer (Phase B): it never removes items —
+     *  This is the **prioritization** layer: it never removes items —
      *  the full list is preserved, only re-ordered.
      */
     fun <T> featuredFirst(items: List<T>, priorityKeys: List<String>, key: (T) -> String): List<T> {

@@ -52,7 +52,7 @@ import javax.swing.JToggleButton
 import javax.swing.filechooser.FileNameExtensionFilter
 
 /**
- * The **Replay** tab (9F.4): pairs a chosen trace (`.atf`) with a chosen layout and plays it. Replay is
+ * The **Replay** tab: pairs a chosen trace (`.atf`) with a chosen layout and plays it. Replay is
  * explicitly *trace × layout* — a layout binds to elements by name, so one trace can be viewed through
  * many layouts and the layout can be swapped without reloading the trace. The toolbar offers a **trace**
  * picker (the model's `traces/`, plus Browse), a **layout** picker (the **active** editing layout, an
@@ -110,7 +110,7 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
 
     private fun buildToolbar(): JPanel = JPanel(BorderLayout()).apply {
         // WrapLayout (not plain FlowLayout) so the controls wrap to a second visible row when the window
-        // narrows, instead of the Load/Rescan buttons being clipped out of the NORTH band (G5).
+        // narrows, instead of the Load/Rescan buttons being clipped out of the NORTH band.
         add(JPanel(WrapLayout(FlowLayout.LEFT)).apply {
             add(JLabel("Trace:")); add(traceCombo)
             add(JButton("Browse…").apply { addActionListener { browseTrace() } })
@@ -131,7 +131,7 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
                 addActionListener { exportHtml() }
             })
         }, BorderLayout.NORTH)
-        add(buildViewBar(), BorderLayout.CENTER) // grid + zoom/pan parity with the Layout canvas (10.9)
+        add(buildViewBar(), BorderLayout.CENTER) // grid + zoom/pan parity with the Layout canvas
         add(JPanel(BorderLayout()).apply {
             loadedLabel.border = BorderFactory.createEmptyBorder(2, 8, 0, 8)
             compatLabel.border = BorderFactory.createEmptyBorder(0, 8, 2, 8)
@@ -141,7 +141,7 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
     }
 
     /**
-     * View options for the replay canvas: grid toggle, zoom, fit, pan, and a live coordinate read-out (10.9).
+     * View options for the replay canvas: grid toggle, zoom, fit, pan, and a live coordinate read-out.
      *
      * `WrapLayout`, not `FlowLayout`, for the same reason the toolbar above uses it. A plain `FlowLayout`
      * does wrap its children into rows when the width is squeezed, but it reports a *single row* as its
@@ -527,17 +527,17 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
         get() = listOf(
             OverlayToggle(
                 flowFieldToggle, "Show flow field",
-                "Show the flow-field gradient heatmap, when the trace carries one (G11)",
+                "Show the flow-field gradient heatmap, when the trace carries one",
                 "Capture flow field"
             ) { it.flowFieldOverlays.isNotEmpty() },
             OverlayToggle(
                 pathsToggle, "Show paths",
-                "Show agents' planned routes, when the trace carries them (G12)",
+                "Show agents' planned routes, when the trace carries them",
                 "Capture paths"
             ) { it.agentsWithPaths.isNotEmpty() },
             OverlayToggle(
                 vectorsToggle, "Show vectors",
-                "Show agents' velocity (blue) and force (orange) arrows, when the trace carries them (G10)",
+                "Show agents' velocity (blue) and force (orange) arrows, when the trace carries them",
                 "Capture velocity\" or \"Capture force"
             ) { it.agentsWithVectors.isNotEmpty() },
             OverlayToggle(
@@ -730,7 +730,7 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
     /** The loaded-state read-out text. */
     internal fun loadedTextForTest(): String = loadedLabel.text
 
-    /** The replay canvas (10.9 view-bar tests). */
+    /** The replay canvas, for the view-bar tests. */
     internal fun previewCanvasForTest(): SimulationCanvas = canvas
 
     internal fun exportedPresentationForTest(): LayoutPresentation = exportedPresentation()
@@ -783,13 +783,15 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
         onLoad()
     }
 
-    /** Start directories the Browse choosers open in (created if missing) — should be the model's folders. */
     /** Each overlay toggle as the user sees it: label, and whether it can be clicked. */
     internal fun overlayTogglesForTest(): List<Triple<String, Boolean, String>> =
         overlayToggles.map { Triple(it.box.text, it.box.isEnabled, it.box.toolTipText ?: "") }
 
+    /**
+     * Start directories the Browse choosers open in (export here; trace and layout below), created if missing;
+     * they should be the model's folders.
+     */
     internal fun exportChooserDirForTest(): Path = ensuredDir(app.outputDir).toPath()
-
     internal fun traceChooserDirForTest(): Path = ensuredDir(app.tracesDir).toPath()
     internal fun layoutChooserDirForTest(): Path = ensuredDir(app.layoutsDir).toPath()
 

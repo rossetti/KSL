@@ -4,12 +4,13 @@ import ksl.animation.ElementKind
 import ksl.animation.animationInventory
 import ksl.app.animation.layout.scaffoldLayout
 import ksl.examples.general.animationbundle.Example08ConveyorTandem
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * 10.5a (§6.7): the inventory exposes each conveyor's structure pre-run (cell size, accumulating, and its
+ * The inventory exposes each conveyor's structure pre-run (cell size, accumulating, and its
  * ordered, chained entry→exit segments) so the editor can route the belt against the locations it connects.
  */
 class ConveyorInventoryTest {
@@ -32,7 +33,8 @@ class ConveyorInventoryTest {
     }
 
     @Test
-    fun `conveyor internal queues are not auto-placed but stay editor-placeable (F1)`() {
+    @DisplayName("conveyor internal queues are not auto-placed but stay editor-placeable")
+    fun conveyorInternalQueuesStayEditorPlaceable() {
         val m = Example08ConveyorTandem.buildModel()
         val suffixes = listOf(":ExitingHoldQ", ":RidingHoldQ", ":AccessingHoldQ", ":AccessQ")
         // Opt-in preserved: the conveyor's hold/access queues are still classified as placeable QUEUEs.
@@ -46,7 +48,8 @@ class ConveyorInventoryTest {
     }
 
     @Test
-    fun `scaffold places the conveyor's chained anchor locations so the belt renders pre-run (E2)`() {
+    @DisplayName("scaffold places the conveyor's chained anchor locations so the belt renders pre-run")
+    fun scaffoldPlacesConveyorAnchorLocations() {
         val m = Example08ConveyorTandem.buildModel()
         val anchors = m.animationInventory().conveyorInfos
             .flatMap { it.segments.flatMap { s -> listOf(s.entryLocation, s.exitLocation) } }.toSet()

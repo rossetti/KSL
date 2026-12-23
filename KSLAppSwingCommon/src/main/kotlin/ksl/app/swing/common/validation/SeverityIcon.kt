@@ -33,7 +33,7 @@ import javax.swing.Icon
  * Java2D icon used by every validation surface: a filled red triangle
  * with `!` for [ValidationSeverity.ERROR], a hollow amber circle with
  * `!` for [ValidationSeverity.WARNING].  Color is paired with shape so
- * colorblind users never depend on color alone (scenario workflow §4).
+ * colorblind users never depend on color alone.
  *
  * Icons are size-parameterised and stateless; share one instance per
  * (severity, size) pair when laying out tables.
@@ -97,10 +97,10 @@ class SeverityIcon(
     }
 
     companion object {
-        /** Error red per scenario workflow §4. */
+        /** Error red. */
         val ERROR_COLOR: Color = Color(0xC6, 0x28, 0x28)
 
-        /** Warning amber per scenario workflow §4. */
+        /** Warning amber. */
         val WARNING_COLOR: Color = Color(0xEF, 0x6C, 0x00)
 
         /** Default icon size in pixels (12) — fits a standard `JLabel`. */

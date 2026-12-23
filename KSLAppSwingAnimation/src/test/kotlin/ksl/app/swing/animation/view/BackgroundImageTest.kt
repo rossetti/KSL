@@ -19,7 +19,7 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * Verifies 8A.1: a background image referenced by a *relative* path is resolved against the layout
+ * Verifies that a background image referenced by a *relative* path is resolved against the layout
  * directory ([ReplayModel.assetBase]) and drawn into its world rectangle beneath the other elements.
  */
 class BackgroundImageTest {

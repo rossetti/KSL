@@ -25,7 +25,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Verifies 9C.1: the headless [AnimationAppController] — probe→inventory, capture-spec and layout state
+ * Verifies the headless [AnimationAppController] — probe→inventory, capture-spec and layout state
  * with two-document dirty tracking, TOML config round-trip (incl. capture), and inventory validation.
  */
 class AnimationAppControllerConfigurationTest {

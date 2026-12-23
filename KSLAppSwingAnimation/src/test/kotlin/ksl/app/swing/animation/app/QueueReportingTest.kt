@@ -11,7 +11,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * P5 (C1): the inventory surfaces each queue's reporting intent, and auto-layout (scaffold) honors it —
+ * The inventory surfaces each queue's reporting intent, and auto-layout (scaffold) honors it —
  * non-reporting queues (e.g. a movable resource's internal :HomeBaseQ) are captured but not auto-placed.
  */
 class QueueReportingTest {

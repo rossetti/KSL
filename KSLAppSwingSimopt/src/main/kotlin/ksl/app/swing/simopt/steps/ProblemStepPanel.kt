@@ -53,7 +53,7 @@ import javax.swing.event.ListSelectionEvent
 import javax.swing.table.AbstractTableModel
 
 /**
- *  *Problem* step — Phase O4.
+ *  *Problem* step.
  *
  *  Two sections:
  *
@@ -63,8 +63,8 @@ import javax.swing.table.AbstractTableModel
  *  2. **Decision-variables table (center)** — read-only table of the
  *     current inputs with Add / Edit / Delete / ↑ / ↓ buttons.
  *
- *  Constraints + declared response-names list + penalty defaults land
- *  in Phase O5 — those sections are not present in this panel yet.
+ *  Constraints, the declared response-names list and penalty defaults
+ *  are on the Constraints step, not in this panel.
  *
  *  Selecting a model is a prerequisite for the Problem step
  *  (the step itself is locked otherwise on the rail), so this panel

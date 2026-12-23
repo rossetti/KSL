@@ -34,7 +34,7 @@ import kotlin.time.Duration
  *
  * Parses with [Duration.parse], which accepts both the ISO-8601 form
  * (`PT30S`, `PT5M`) and Kotlin's extended unit-aware form (`30s`,
- * `5m`, `1d 12h`) per scenario workflow §7 OQ 4.  Blank → `null`;
+ * `5m`, `1d 12h`).  Blank → `null`;
  * garbage → revert + [onParseError].
  */
 class DurationOverrideField(

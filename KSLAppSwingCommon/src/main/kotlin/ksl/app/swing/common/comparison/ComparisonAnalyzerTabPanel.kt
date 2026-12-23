@@ -58,7 +58,7 @@ import javax.swing.table.AbstractTableModel
  *  from caller-supplied providers so they always reflect host state at
  *  the moment a Configure… dialog opens.
  *
- *  Q2 in the lifecycle plan — refresh on tab activation: this panel
+ *  Refresh on tab activation: this panel
  *  has no per-row disk state, so [refreshFromDisk] is a no-op.  Kept
  *  in the API for symmetry with the *Scenario Reports* tab and so the
  *  host's tab-change listener can call it uniformly.
@@ -132,7 +132,7 @@ class ComparisonAnalyzerTabPanel(
         cards.show(this, currentCardName())
     }
 
-    /** Q2 hook: called by the host's tab-change listener when this
+    /** Tab-activation hook: called by the host's tab-change listener when this
      *  tab becomes active.  No-op for this panel — it has no
      *  per-row disk state — but kept in the API for symmetry. */
     fun refreshFromDisk() { /* no-op by design */ }

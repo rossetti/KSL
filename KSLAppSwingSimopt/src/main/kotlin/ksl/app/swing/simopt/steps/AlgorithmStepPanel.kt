@@ -51,7 +51,7 @@ import javax.swing.event.DocumentEvent
 import javax.swing.event.DocumentListener
 
 /**
- *  *Algorithm* step — Phase O6.
+ *  *Algorithm* step.
  *
  *  Layout (top → bottom inside a `JScrollPane`):
  *

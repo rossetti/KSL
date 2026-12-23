@@ -20,6 +20,7 @@ package ksl.app.swing.results
 
 import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import java.awt.GraphicsEnvironment
 import javax.swing.JTabbedPane
@@ -64,7 +65,8 @@ class ResultsAppFrameSmokeTest {
     }
 
     @Test
-    fun `tab order matches the R4 plan`() {
+    @DisplayName("tab order lists the database first, then the analysis tabs")
+    fun tabOrderListsDatabaseThenAnalysisTabs() {
         var frame: ResultsAppFrame? = null
         try {
             SwingUtilities.invokeAndWait {

@@ -118,7 +118,7 @@ object DefaultEventFormatter : EventFormatter {
  * Collapsible run-event console.  Subscribes to a caller-supplied
  * [SharedFlow] of [RunEvent]s and renders one line per event, with
  * toggleable severity and category filters and a *Clear Console*
- * button.  Per scenario workflow §10 the console persists across
+ * button.  The console persists across
  * runs — only the *Clear Console* button clears it.
  *
  * Auto-scroll behaviour matches IDE-console convention: appended
@@ -655,7 +655,7 @@ class ConsoleLogPanel(
 
         /** Severity classification for a [RunEvent].
          *
-         *  E7.12 (#2.1): a cancelled [RunEvent.DesignPointCompleted]
+         *  A cancelled [RunEvent.DesignPointCompleted]
          *  (snapshot == null + wasCancelled = true) is INFO, not
          *  ERROR — cancellation is a user-driven outcome, not a
          *  failure.  The default formatter already renders these as

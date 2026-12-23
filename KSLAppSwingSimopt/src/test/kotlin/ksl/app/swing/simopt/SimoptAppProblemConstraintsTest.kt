@@ -35,7 +35,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- *  Phase O5 controller-level tests for the Constraints step:
+ *  Controller-level tests for the Constraints step:
  *  declared-responses chip-row mutators, linear / response constraint
  *  mutators, penalty default mutators, and a full round-trip of a
  *  populated problem (constraints + per-constraint overrides + custom

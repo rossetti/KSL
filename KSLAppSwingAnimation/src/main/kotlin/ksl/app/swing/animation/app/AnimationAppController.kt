@@ -96,20 +96,20 @@ import java.nio.file.Path
 import kotlin.time.Duration.Companion.minutes
 
 /**
- * Headless heart of the animation authoring app (Phase 9C.1): the display-free state and
+ * Headless heart of the animation authoring app: the display-free state and
  * configuration owner that every tab is a thin view over. Mirrors `SingleAppController`'s architecture
  * (probe-time snapshots, `ConfigurationEditorState` for the shared parameter/control/RV panels, TOML
  * config load/save, document dirty-tracking) and adds the three animation-specific concerns:
  *
  *  - **Inventory** ([inventory]) — the animatable elements extracted from a probe build
- *    ([Model.animationInventory], 9A.3); drives editor pick-lists and author-time validation.
- *  - **Capture** ([captureSpec]) — the WHAT/WHEN of trace capture ([CaptureSpec], 9A.2), persisted in
+ *    ([Model.animationInventory]); drives editor pick-lists and author-time validation.
+ *  - **Capture** ([captureSpec]) — the WHAT/WHEN of trace capture ([CaptureSpec]), persisted in
  *    the run configuration's [TracingConfig].
  *  - **Layout** ([layout]) — the presentation ([AnimationLayout]), a *separate document* with its own
  *    file/dirty tracking ([layoutFile]/[layoutDirty]), matching the two-file animation format.
  *
- * Run submission / trace production is intentionally **not** here; it lands with the Capture & Run tabs
- * (9D). This class is therefore fully testable without a display.
+ * It also submits runs and records the traces they produce. It needs no display, so it is fully testable
+ * headless.
  *
  * @param appName window title and (for [ModelReference.Embedded]) the model identifier
  * @param modelBuilder the model builder, probed once at construction for defaults/controls/RVs/inventory
@@ -167,7 +167,7 @@ class AnimationAppController(
     val modelName: String
 
 
-    /** The animatable elements of the model (9A.3), captured at probe time; empty when the probe failed. */
+    /** The animatable elements of the model, captured at probe time; empty when the probe failed. */
     val inventory: AnimationInventory
 
     /** `null` when the probe build succeeded; the underlying Throwable otherwise. */
@@ -203,7 +203,7 @@ class AnimationAppController(
             rvSnapshot = descriptor.rvParameterData,
             modelCatalog = descriptor.catalog,
             modelName = model.name,
-            // Read the manifest from the descriptor (10.1c) — the single source a bundle also caches —
+            // Read the manifest from the descriptor — the single source a bundle also caches —
             // instead of re-extracting, so the editor and a cached bundle agree on one inventory.
             // A distance model's locations come without positions; they are placed here, as auto layout does.
             inventory = descriptor.animationInventory.withDistanceModelPositions(model),
@@ -250,31 +250,31 @@ class AnimationAppController(
 
     private val myCaptureSpec = MutableStateFlow(CaptureSpec())
 
-    /** Opt-in agent debugging/teaching overlays to capture (G10–G12); default all off. */
+    /** Opt-in agent debugging/teaching overlays to capture; default all off. */
     private val myOverlaySpec = MutableStateFlow(ksl.animation.OverlaySpec.OFF)
     val overlaySpec: StateFlow<ksl.animation.OverlaySpec> = myOverlaySpec.asStateFlow()
 
-    /** Toggle capture of the flow-field gradient overlay on the next run (G11). */
+    /** Toggle capture of the flow-field gradient overlay on the next run. */
     fun setCaptureFlowField(on: Boolean) {
         if (myOverlaySpec.value.flowField != on) myOverlaySpec.value = myOverlaySpec.value.copy(flowField = on)
     }
 
-    /** Toggle capture of the planned-path overlay on the next run (G12). */
+    /** Toggle capture of the planned-path overlay on the next run. */
     fun setCapturePlannedPaths(on: Boolean) {
         if (myOverlaySpec.value.plannedPaths != on) myOverlaySpec.value = myOverlaySpec.value.copy(plannedPaths = on)
     }
 
-    /** Toggle capture of the transient marker-pulse overlay on the next run (G-animated). */
+    /** Toggle capture of the transient marker-pulse overlay on the next run. */
     fun setCaptureMarkerPulses(on: Boolean) {
         if (myOverlaySpec.value.markerPulses != on) myOverlaySpec.value = myOverlaySpec.value.copy(markerPulses = on)
     }
 
-    /** Toggle capture of the agent velocity-vector overlay on the next run (G10). */
+    /** Toggle capture of the agent velocity-vector overlay on the next run. */
     fun setCaptureVelocities(on: Boolean) {
         if (myOverlaySpec.value.velocities != on) myOverlaySpec.value = myOverlaySpec.value.copy(velocities = on)
     }
 
-    /** Toggle capture of the agent net-force-vector overlay on the next run (G10). */
+    /** Toggle capture of the agent net-force-vector overlay on the next run. */
     fun setCaptureForces(on: Boolean) {
         if (myOverlaySpec.value.forces != on) myOverlaySpec.value = myOverlaySpec.value.copy(forces = on)
     }
@@ -533,7 +533,7 @@ class AnimationAppController(
 
     /** Load a layout from [path]; the loaded state is, by definition, the saved state. */
     fun loadLayout(path: Path) {
-        // Upgrade legacy layouts (locations saved as stations, Phase 7) before backfilling mover home bases so at-rest
+        // Upgrade legacy layouts (locations saved as stations) before backfilling mover home bases so at-rest
         // movers still anchor to their home, matching what the replay draws.
         adoptDocument(LayoutDocument.read(path))
         layoutLifecycle.markSaved(path)
@@ -561,7 +561,7 @@ class AnimationAppController(
     }
 
     /**
-     * Reclassify any legacy `stations` entry whose name is a model location into `locations` (Phase 7 migration), so
+     * Reclassify any legacy `stations` entry whose name is a model location into `locations`, so
      * layouts saved before the Station/Location split load with the right kinds and render identically. Idempotent.
      */
     private fun withStationsMigratedToLocations(layout: AnimationLayout): AnimationLayout {
@@ -574,7 +574,7 @@ class AnimationAppController(
         return layout.copy(stations = keepStations, locations = layout.locations + migrated)
     }
 
-    /** Fill each mover's [MovableResourceLayoutElement.homeBase] from the inventory when absent (10.8 follow-up). */
+    /** Fill each mover's [MovableResourceLayoutElement.homeBase] from the inventory when absent. */
     private fun withMoverHomeBases(layout: AnimationLayout): AnimationLayout {
         if (inventory.movableHomeBases.isEmpty()) return layout
         if (layout.movableResources.none { it.homeBase == null && inventory.movableHomeBases.containsKey(it.name) }) return layout
@@ -594,7 +594,7 @@ class AnimationAppController(
         myLayoutStamp = fileStamp(path)
     }
 
-    // ── Layout editing (9F.2): granular mutators over the active layout ──────
+    // ── Layout editing: granular mutators over the active layout ──────
 
     /**
      * Adopt the polished layout that ships with the suite for this model, as an **unbound** document.
@@ -638,7 +638,7 @@ class AnimationAppController(
         val base = activeOrBlank()
         if (base.isPlaced(kind, name)) return
         // Cascade into wrapping columns that stay inside the canvas, so a many-element add never lands an
-        // element off the edge where it can't be selected/moved (#4/#12).
+        // element off the edge where it can't be selected/moved.
         val n = SUPPORTED_LAYOUT_KINDS.sumOf { base.placedNames(it).size }
         val margin = 80.0; val rowH = 36.0; val colW = 160.0
         val perCol = (((base.height - 2 * margin) / rowH).toInt()).coerceAtLeast(1)
@@ -649,7 +649,7 @@ class AnimationAppController(
 
     /**
      * Place (or, if already placed, move) the ([kind], [name]) element at world point ([x], [y]) — the
-     * click-to-place action from the layout canvas (10.3); marks the layout dirty.
+     * click-to-place action from the layout canvas; marks the layout dirty.
      */
     fun placeLayoutElement(kind: ElementKind, name: String, x: Double, y: Double) {
         val base = activeOrBlank()
@@ -657,7 +657,7 @@ class AnimationAppController(
     }
 
     /**
-     * Places movable resource [name] at its home-base location's placed position (10.8/C5). Returns false (no
+     * Places movable resource [name] at its home-base location's placed position. Returns false (no
      * change) when the mover has no home base or that location isn't placed yet — the caller falls back to
      * click-to-place.
      */
@@ -691,11 +691,11 @@ class AnimationAppController(
     fun setResourceSize(name: String, size: Double) =
         setLayout(activeOrBlank().withResourceSize(name, size))
 
-    /** Toggle resource [name]'s live "busy/capacity" read-out (P4). */
+    /** Toggle resource [name]'s live "busy/capacity" read-out. */
     fun setResourceShowValue(name: String, show: Boolean) =
         setLayout(activeOrBlank().withResourceShowValue(name, show))
 
-    /** Set resource [name]'s per-state images (null clears a state's image; colors stay as fallbacks) — 10.7. */
+    /** Set resource [name]'s per-state images (null clears a state's image; colors stay as fallbacks). */
     fun setResourceImages(name: String, idle: String?, busy: String?, failed: String?, inactive: String?) =
         setLayout(activeOrBlank().withResourceImages(name, idle, busy, failed, inactive))
 
@@ -705,11 +705,11 @@ class AnimationAppController(
         setLayout(base.withBackgroundImage(imageRef, x1, y1, x2 ?: base.width, y2 ?: base.height))
     }
 
-    /** Add a background rectangle (e.g. a hand-drawn wall) spanning ([x1],[y1])–([x2],[y2]) — G1. */
+    /** Add a background rectangle (e.g. a hand-drawn wall) spanning ([x1],[y1])–([x2],[y2]). */
     fun addBackgroundRect(x1: Double, y1: Double, x2: Double, y2: Double, color: String, strokeWidth: Double) =
         setLayout(activeOrBlank().withBackgroundRect(x1, y1, x2, y2, color, strokeWidth))
 
-    /** Add a background line segment from ([x1],[y1]) to ([x2],[y2]) — G1. */
+    /** Add a background line segment from ([x1],[y1]) to ([x2],[y2]). */
     fun addBackgroundLine(x1: Double, y1: Double, x2: Double, y2: Double, color: String, strokeWidth: Double) =
         setLayout(activeOrBlank().withBackgroundLine(x1, y1, x2, y2, color, strokeWidth))
 
@@ -757,7 +757,7 @@ class AnimationAppController(
     }
 
     /** Add a **functional** path named [name] between anchors [from] and [to] with intermediate [waypoints], so a
-     *  move between those anchors follows the polyline (Phase 6). */
+     *  move between those anchors follows the polyline. */
     fun addFunctionalPath(name: String, from: AnchorRef, to: AnchorRef, waypoints: List<LayoutPoint>, bidirectional: Boolean = true) =
         setLayout(activeOrBlank().withFunctionalPath(name, from, to, waypoints, bidirectional))
 
@@ -772,11 +772,11 @@ class AnimationAppController(
     /** Remove the object-class style for [typeName]. */
     fun removeObjectClass(typeName: String) = setLayout(activeOrBlank().withObjectClassRemoved(typeName))
 
-    /** Set an agent state→color mapping (V7); marks the layout dirty. */
+    /** Set an agent state→color mapping; marks the layout dirty. */
     fun setAgentStateColor(state: String, color: String) = setLayout(activeOrBlank().withAgentStateColor(state, color))
     fun removeAgentStateColor(state: String) = setLayout(activeOrBlank().withAgentStateColorRemoved(state))
 
-    /** Set an entity process→color mapping (10.1e), tinting entities by their current process; marks dirty. */
+    /** Set an entity process→color mapping, tinting entities by their current process; marks dirty. */
     fun setProcessColor(process: String, color: String) = setLayout(activeOrBlank().withProcessColor(process, color))
     fun removeProcessColor(process: String) = setLayout(activeOrBlank().withProcessColorRemoved(process))
 
@@ -795,10 +795,10 @@ class AnimationAppController(
     /** Remove the space [name]. */
     fun removeSpace(name: String) = setLayout(activeOrBlank().withSpaceRemoved(name))
 
-    /** Obstacle/cost overlays the model exposes (via `Context.attachGeometry`) — the importable geometry (P5c/G2). */
+    /** Obstacle/cost overlays the model exposes (via `Context.attachGeometry`) — the importable geometry. */
     fun modelSpaceGeometry(): List<ksl.modeling.agent.GridGeometrySpec> = inventory.spaces.mapNotNull { it.geometry }
 
-    /** Import the model's obstacle/cost geometry into the active layout (replacing same-named overlays) — P5c/G2. */
+    /** Import the model's obstacle/cost geometry into the active layout (replacing same-named overlays). */
     fun importObstaclesFromModel() {
         val specs = modelSpaceGeometry()
         if (specs.isNotEmpty()) setLayout(activeOrBlank().withSpaceGeometryImported(specs))
@@ -833,10 +833,10 @@ class AnimationAppController(
     fun setValueDecimals(name: String, decimals: Int) =
         setLayout(activeOrBlank().withValueDecimals(name, decimals))
 
-    /** Add/replace a conveyor's authored route element (10.5d). */
+    /** Add/replace a conveyor's authored route element. */
     fun setConveyorLayout(element: ksl.app.animation.layout.ConveyorLayoutElement) =
         setLayout(activeOrBlank().withConveyorLayout(element))
-    /** Replace the waypoints of conveyor [name]'s segment at [segmentIndex] (10.5d). */
+    /** Replace the waypoints of conveyor [name]'s segment at [segmentIndex]. */
     fun setConveyorSegmentWaypoints(name: String, segmentIndex: Int, waypoints: List<ksl.app.animation.layout.LayoutPoint>) =
         setLayout(activeOrBlank().withConveyorSegmentWaypoints(name, segmentIndex, waypoints))
     /** Remove the conveyor layout [name] (reverts to straight anchor-to-anchor drawing). */
@@ -853,7 +853,7 @@ class AnimationAppController(
     /** Remove a guided transporter's styling; it then draws with the defaults. */
     fun removeGuidedTransporterLayout(name: String) = setLayout(activeOrBlank().withGuidedTransporterRemoved(name))
 
-    /** Add/replace a storage (named delay / type holding area) spanning a rectangle (#15). */
+    /** Add/replace a storage (named delay / type holding area) spanning a rectangle. */
     fun addStorage(
         suspensionName: String, x: Double, y: Double, width: Double, height: Double,
         style: ksl.app.animation.layout.StorageStyle, spacing: Double, maxShown: Int, capacity: Int, byType: Boolean, label: String?
@@ -862,7 +862,7 @@ class AnimationAppController(
     fun removeStorage(suspensionName: String) = setLayout(activeOrBlank().withStorageRemoved(suspensionName))
     fun setStorageStyle(suspensionName: String, style: ksl.app.animation.layout.StorageStyle) = setLayout(activeOrBlank().withStorageStyle(suspensionName, style))
 
-    /** Replace all of storage [suspensionName]'s editable properties (position, style, size, layout) — G6 editor. */
+    /** Replace all of storage [suspensionName]'s editable properties (position, style, size, layout), as its editor does. */
     fun setStorageProperties(
         suspensionName: String, x: Double, y: Double, style: ksl.app.animation.layout.StorageStyle, width: Double, height: Double,
         growthDegrees: Double, spacing: Double, maxShown: Int, capacity: Int, byType: Boolean, label: String?
@@ -870,13 +870,13 @@ class AnimationAppController(
         suspensionName, x, y, style, width, height, growthDegrees, spacing, maxShown, capacity, byType, label
     ))
 
-    /** Set the ([kind],[name]) element's name-label + value annotation overrides (text/offset/visibility) — C3, batch 4. */
+    /** Set the ([kind],[name]) element's name-label + value annotation overrides (text/offset/visibility). */
     fun setElementLabel(
         kind: ElementKind, name: String, text: String?, dx: Double, dy: Double, visible: Boolean,
         valueDx: Double, valueDy: Double, valueVisible: Boolean
     ) = setLayout(activeOrBlank().withElementLabel(kind, name, text, dx, dy, visible, valueDx, valueDy, valueVisible))
 
-    // ── Validation (author-time, over the probe inventory; 9A.5) ────────────
+    // ── Validation (author-time, over the probe inventory) ────────────
 
     /** Validates the current [captureSpec] against the model [inventory]. */
     fun captureValidation(): ValidationReport = myCaptureSpec.value.validateAgainst(inventory)
@@ -909,7 +909,7 @@ class AnimationAppController(
     /** True when at least one layout exists (active in the editor, or saved on disk). */
     fun hasLayout(): Boolean = layout.value != null || listLayouts().isNotEmpty()
 
-    /** A snapshot of guided-workflow progress (9F.5) for the tab markers and the "next step" banner. */
+    /** A snapshot of guided-workflow progress for the tab markers and the "next step" banner. */
     fun workflowStatus(): WorkflowStatus = deriveWorkflowStatus(
         captureValid = captureValidation().isValid,
         hasTrace = hasTrace(),
@@ -1042,7 +1042,7 @@ class AnimationAppController(
         return result
     }
 
-    // ── Run / trace production (9D.1) ───────────────────────────────────────
+    // ── Run / trace production ───────────────────────────────────────
 
     /** Per-document model provider (resolves [ModelReference.Embedded] through [modelBuilder]). */
     private val provider = MapModelProvider(appName, modelBuilder)
@@ -1130,7 +1130,7 @@ class AnimationAppController(
     /**
      * Distinct **named** suspension names harvested from the last produced trace (its `DelayStarted` events),
      * so the Storage tool can offer named delays (which aren't structural and so aren't in the inventory) once
-     * a run exists (#15 follow-up). Empty when there is no trace yet.
+     * a run exists. Empty when there is no trace yet.
      */
     fun suspensionNamesFromLastTrace(): List<String> {
         val path = lastTraceFile.value ?: return emptyList()
@@ -1145,7 +1145,7 @@ class AnimationAppController(
     /**
      * Distinct entity/agent **type** names from the most recent trace (its `EntityCreated`/`AgentRegistered`
      * events), so the object-style editor can list agent types — which aren't structural, so aren't in the
-     * inventory — once a trace exists (C3). Falls back to the newest trace on disk; empty when there is none.
+     * inventory — once a trace exists. Falls back to the newest trace on disk; empty when there is none.
      */
     fun objectTypeNamesFromLastTrace(): List<String> {
         val path = lastTraceFile.value ?: listTraces().firstOrNull() ?: return emptyList()
@@ -1161,7 +1161,7 @@ class AnimationAppController(
      * process-view machinery, so they're surfaced structurally (author-time). An agent's visual-ness is a runtime
      * property (drawn only if projected/moved), so agent types are offered post-run from the trace — the movers it
      * actually showed — which keeps control-only agents (e.g. a dispatcher / order-generator) that never draw off
-     * the list, before and after a run. See G3.
+     * the list, before and after a run.
      */
     fun objectStyleTypeNames(): List<String> {
         val processEntities = inventory.entityTypes.filter { it.include && !it.isAgent && !it.isInternal }.map { it.typeName }
@@ -1400,7 +1400,7 @@ class AnimationAppController(
 
         /**
          * Builds a controller for the model identified by ([bundleId], [modelId]) in [bundleLibrary], mirroring
-         * the bundle-mode startup path (see `KSLAnimationApp`) so startup and model-switching (10.2) share one
+         * the bundle-mode startup path (see `KSLAnimationApp`) so startup and model-switching share one
          * construction. The new controller re-probes the chosen model — its manifest, defaults, controls and
          * RVs — at construction.
          *

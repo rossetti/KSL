@@ -16,7 +16,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
-/** Tests the pure workflow-status derivation (9F.5) and the controller's live status transitions. */
+/** Tests the pure workflow-status derivation and the controller's live status transitions. */
 class WorkflowStatusTest {
 
     @TempDir

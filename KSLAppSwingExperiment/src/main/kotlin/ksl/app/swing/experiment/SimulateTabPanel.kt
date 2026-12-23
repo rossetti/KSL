@@ -126,11 +126,11 @@ class SimulateTabPanel(
             "(each containing kslOutput.txt and any per-point CSV / plot artifacts).<br>" +
             "When unchecked (default), all per-point models share the analysis output " +
             "directory; per-point logs use the filename kslOutput_DP_&lt;n&gt;.txt.<br>" +
-            "Turn on for per-point CSV / configuration workflows (Phase E11).</html>"
+            "Turn on for per-point CSV / configuration workflows.</html>"
     }
 
-    // Random streams (moved from Design tab in E7.10 — stream policy
-    // is a runtime variance-reduction technique, not a design spec).
+    // Random streams live here, not on the Design tab: stream policy
+    // is a runtime variance-reduction technique, not a design spec.
     private val indepRadio = javax.swing.JRadioButton("Independent (default)", true)
     private val crnRadio = javax.swing.JRadioButton("Common Random Numbers (CRN)")
     private val streamGroup = javax.swing.ButtonGroup().apply { add(indepRadio); add(crnRadio) }
@@ -188,10 +188,10 @@ class SimulateTabPanel(
 
     // ── Footer ────────────────────────────────────────────────────
 
-    // CSV export + import buttons removed in E7.11 — the Simulate
-    // tab is an execution surface, not an editor.  Export lives on
-    // the Materialize preview dialog (Design tab); Import lives on
-    // the Custom design points sub-tab (Design tab).
+    // No CSV export or import buttons: the Simulate tab is an
+    // execution surface, not an editor.  Export lives on the design
+    // points preview dialog (Design tab); Import lives on the Custom
+    // design points sub-tab (Design tab).
     private val docStateLabel = DocumentStateLabel(controller.isDirty, controller.edtScope)
 
     // ── Re-entrancy guard ─────────────────────────────────────────
@@ -206,8 +206,6 @@ class SimulateTabPanel(
 
         wireRunControls()
         wireRunOptions()
-        // CSV button wiring removed in E7.11 — no CSV buttons on
-        // this tab anymore.
         setUpCellRenderersAndEditors()
 
         observeControllerFlows()
@@ -358,8 +356,6 @@ class SimulateTabPanel(
         controller.setStreamPolicy(parseAdvancedOrCurrent())
     }
 
-    // wireCsvButtons removed in E7.11.
-
     private fun setUpCellRenderersAndEditors() {
         // Status column renderer: color-coded chip.  Re-applied
         // whenever the table column model is reset (factor count
@@ -371,7 +367,7 @@ class SimulateTabPanel(
                 val col = table.columnAtPoint(e.point)
                 if (row < 0 || col < 0) return
                 if (col != tableModel.cancelColumn) return
-                // E7.11 #8 — per-point cancellation is not available
+                // Per-point cancellation is not available
                 // in Sequential mode.  The renderer shows an em-dash
                 // there; click is a no-op.
                 if (controller.executionMode.value == ksl.controls.experiments.ExecutionMode.SEQUENTIAL) {
@@ -505,7 +501,7 @@ class SimulateTabPanel(
             controller.modelReference.collect { refreshButtonEnablement(controller.runningFlow.value) }
         }
         controller.edtScope.launch {
-            // E7.11 #1 — factors changes ALSO need to re-evaluate
+            // Factors changes ALSO need to re-evaluate
             // the Simulate-button gate.  Without this, loading a TOML
             // (which sets modelReference then factors) could leave
             // the button stuck disabled because the modelReference
@@ -555,7 +551,7 @@ class SimulateTabPanel(
     }
 
     /**
-     *  E7.11 #6 — mode-differentiated status format.  Concurrent
+     *  Mode-differentiated status format.  Concurrent
      *  shows a running count (many points active simultaneously);
      *  sequential shows the single currently-running point + a
      *  pending count (more meaningful when one point runs at a
@@ -679,8 +675,6 @@ class SimulateTabPanel(
         }
     }
 
-    // updateImportButtonEnablement removed in E7.11.
-
     // ───────────────────────────────────────────────────────────────
     // Table model + renderers
     // ───────────────────────────────────────────────────────────────
@@ -756,10 +750,10 @@ class SimulateTabPanel(
     }
 
     /** Cell renderer for the per-row Action column.
-     *  E7.11 #7 — disabled also when status is CANCELLING (the
+     *  Disabled also when status is CANCELLING (the
      *  cancellation request is already in flight; clicking again
      *  would no-op).
-     *  E7.11 #8 — in Sequential mode, renders an em-dash with a
+     *  In Sequential mode, renders an em-dash with a
      *  tooltip instead of a button, since per-point cancellation
      *  isn't supported by the sequential substrate.
      */

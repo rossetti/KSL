@@ -34,7 +34,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- *  Phase O7a controller-level tests.
+ *  Run Setup controller-level tests.
  *
  *  Pins the preference semantics of `setEvaluationSpec` and
  *  `setTrackingSpec` (mark dirty but do NOT drop `lastResult`),
@@ -86,10 +86,8 @@ class SimoptAppRunSetupTest {
             seedRunnableProblem(c)
             // editedSinceLastRun is true after the structural seed.
             // We pin that evaluation-spec edits do NOT *additionally*
-            // disturb the document beyond marking dirty.  In O7b
-            // there'll be a real lastResult to assert against; for
-            // O7a we settle for: the preference path doesn't throw
-            // and does set dirty.
+            // disturb the document beyond marking dirty: the
+            // preference path doesn't throw and does set dirty.
             val before = c.editedSinceLastRun.value
             c.setEvaluationSpec(c.evaluationSpec.value.copy(snapshotFrequency = 3))
             // editedSinceLastRun does NOT flip on preference edits.

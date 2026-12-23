@@ -43,14 +43,13 @@ import kotlin.time.Duration
 private val logger = KotlinLogging.logger {}
 
 /**
- * Stacked transient-notification surface from scenario workflow
- * §4 surface 5.  Toasts appear in the bottom-right of a host
+ * Stacked transient-notification surface.  Toasts appear in the bottom-right of a host
  * [JLayeredPane] (typically `frame.rootPane.layeredPane`), newest
  * on top, max 4 visible.  Older notifications are dropped on
  * overflow and a small *"+N more"* indicator surfaces the count.
  *
  * **Not** wired to validation — validation issues have a permanent
- * home in the banner and field markers (per §4).  This widget
+ * home in the banner and field markers.  This widget
  * announces *events*: file saved, bundle load failed, run skipped,
  * etc.
  *

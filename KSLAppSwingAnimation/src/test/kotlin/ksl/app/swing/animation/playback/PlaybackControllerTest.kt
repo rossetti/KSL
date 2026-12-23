@@ -1,5 +1,6 @@
 package ksl.app.swing.animation.playback
 
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -90,7 +91,8 @@ class PlaybackControllerTest {
     }
 
     @Test
-    fun `focus confines play, scrub, and loop to the sub-range (8I7)`() {
+    @DisplayName("focus confines play, scrub, and loop to the sub-range")
+    fun focusConfinesPlayScrubAndLoopToSubRange() {
         val c = PlaybackController(0.0..100.0)
         c.setInOut(20.0, 40.0)
         assertEquals(20.0..40.0, c.focus)
@@ -114,7 +116,8 @@ class PlaybackControllerTest {
     }
 
     @Test
-    fun `clearing focus restores the full range (8I7)`() {
+    @DisplayName("clearing focus restores the full range")
+    fun clearingFocusRestoresFullRange() {
         val c = PlaybackController(0.0..100.0)
         c.setInOut(20.0, 40.0)
         c.clearFocus()
@@ -123,7 +126,8 @@ class PlaybackControllerTest {
     }
 
     @Test
-    fun `in and out points order-independently and clamp to the range (8I7)`() {
+    @DisplayName("in and out points order-independently and clamp to the range")
+    fun inAndOutPointsOrderIndependentlyAndClamp() {
         val c = PlaybackController(0.0..100.0)
         c.seek(60.0); c.setIn(60.0)
         c.seek(30.0); c.setOut(30.0) // out before in -> ordered to 30..60

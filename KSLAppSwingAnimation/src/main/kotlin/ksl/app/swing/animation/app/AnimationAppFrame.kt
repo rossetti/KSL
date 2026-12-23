@@ -55,14 +55,14 @@ import javax.swing.JTabbedPane
 import javax.swing.filechooser.FileNameExtensionFilter
 
 /**
- * The animation authoring window (9C.2): the thin Swing shell over an [AnimationAppController]. It owns
+ * The animation authoring window: the thin Swing shell over an [AnimationAppController]. It owns
  * the menu bar (a config document + a separate layout document + theme), a four-tab pane
  * (**Capture** · **Run** · **Layout** · **Replay**), and a title bound to both documents' file/dirty
  * state. Construction is separate from visibility — `init` assembles the frame; the caller calls
  * `isVisible = true` (see [KSLAnimationApp]).
  *
- * Tab status (9C.2): **Run** reuses the shared `ConfigurationEditorState` editor panels and **Replay**
- * embeds [ReplayPanel]; **Capture** and **Layout** are placeholders filled by 9D and 9E.
+ * Tabs: **Capture** is a [CapturePanel], **Run** reuses the shared `ConfigurationEditorState` editor panels,
+ * **Layout** is a [LayoutPanel], and **Replay** embeds [ReplayPanel].
  */
 class AnimationAppFrame(private val controller: AnimationAppController) : JFrame(controller.appName) {
 
@@ -80,7 +80,7 @@ class AnimationAppFrame(private val controller: AnimationAppController) : JFrame
     private val guidanceLabel = JLabel()
 
     /**
-     * The bundle library used by Bundles ▸ Load JAR / File ▸ Open Model (10.2). In bundle mode it is the
+     * The bundle library used by Bundles ▸ Load JAR / File ▸ Open Model. In bundle mode it is the
      * controller's own library; in builder mode a library is created lazily and seeded from the classpath and
      * the user bundles directory, so a developer-launched app can still load a JAR and switch models.
      */
@@ -108,7 +108,7 @@ class AnimationAppFrame(private val controller: AnimationAppController) : JFrame
         jMenuBar = buildMenuBar()
         contentPane.layout = BorderLayout()
         contentPane.add(JPanel(BorderLayout()).apply {
-            add(buildModelBar(), BorderLayout.NORTH)      // current bundle + model selector (item 3)
+            add(buildModelBar(), BorderLayout.NORTH)      // current bundle + model selector
             add(buildGuidanceBanner(), BorderLayout.SOUTH)
         }, BorderLayout.NORTH)
         contentPane.add(buildTabs(), BorderLayout.CENTER)
@@ -152,11 +152,11 @@ class AnimationAppFrame(private val controller: AnimationAppController) : JFrame
         return tabs
     }
 
-    // ── Guided workflow (9F.5): a "next step" banner + per-tab progress check-marks ──
+    // ── Guided workflow: a "next step" banner + per-tab progress check-marks ──
 
     /**
-     * The current bundle + a model dropdown to switch to another model in that bundle without the Bundles menu
-     * (item 3). In embedded/builder mode (no bundle) it just names the model. Switching swaps the controller
+     * The current bundle + a model dropdown to switch to another model in that bundle without the Bundles menu.
+     * In embedded/builder mode (no bundle) it just names the model. Switching swaps the controller
      * via [reopenWith] (after a dirty-state confirm).
      */
     private fun buildModelBar(): JComponent = JPanel(java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 8, 2)).apply {
@@ -308,7 +308,7 @@ class AnimationAppFrame(private val controller: AnimationAppController) : JFrame
         cancelButton.isEnabled = false
         add(simulateButton)
         add(cancelButton)
-        // Opt-in agent debugging/teaching overlays (G11/G12); off by default so a normal run pays no capture cost.
+        // Opt-in agent debugging/teaching overlays; off by default so a normal run pays no capture cost.
         add(javax.swing.JCheckBox("Capture flow field").apply {
             toolTipText = "Record the flow-field gradient (for agent models that expose one) — a teaching overlay"
             addActionListener { controller.setCaptureFlowField(isSelected) }
@@ -344,14 +344,14 @@ class AnimationAppFrame(private val controller: AnimationAppController) : JFrame
                 cancelButton.isEnabled = running
             }
         }
-        // Announce run completion (G4): a finished run writes a .atf trace but used to do so silently. Surface
+        // Announce run completion: a finished run writes a .atf trace, so surface
         // the produced file and offer to open it in Replay. The StateFlow replays null at startup (ignored).
         controller.edtScope.launch {
             controller.lastResult.collect { result -> if (result != null) announceRunResult(result) }
         }
     }
 
-    /** Post-run feedback: name the produced trace and offer to jump to Replay, or report a failure (G4). */
+    /** Post-run feedback: name the produced trace and offer to jump to Replay, or report a failure. */
     private fun announceRunResult(result: RunResult) {
         when (result) {
             is RunResult.Completed -> {
@@ -467,7 +467,7 @@ class AnimationAppFrame(private val controller: AnimationAppController) : JFrame
         runCatching { controller.saveConfiguration(path) }.onFailure { showError("Failed to save: ${it.message}") }
     }
 
-    // ── Model / bundle loading (10.2) ─────────────────────────────────────────
+    // ── Model / bundle loading ─────────────────────────────────────────
 
     /** Where Load JAR… opens when the user hasn't already loaded one this session: the app's own
      *  bundles folder, else the shared one — the same layers discovery reads. */
@@ -497,7 +497,7 @@ class AnimationAppFrame(private val controller: AnimationAppController) : JFrame
     }
 
     /**
-     * File/Bundles ▸ Open Model…: pick a (bundle, model) and re-open the app on it (10.2). Guards unsaved
+     * File/Bundles ▸ Open Model…: pick a (bundle, model) and re-open the app on it. Guards unsaved
      * capture/layout edits first. Because the panels read the model's inventory at construction, switching
      * builds a fresh [AnimationAppController] + frame and disposes this one (rather than mutating in place).
      */

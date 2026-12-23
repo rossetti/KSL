@@ -37,10 +37,10 @@ import javax.swing.JLabel
 import javax.swing.JPanel
 
 /**
- *  *Run Setup* step — Phase O7a (revised).
+ *  *Run Setup* step.
  *
  *  Most users won't change anything here — the substrate's defaults
- *  for evaluation and tracking are sensible — so the step is now
+ *  for evaluation and tracking are sensible — so the step is
  *  designed for fast pass-through:
  *
  *   1. A short banner explains the step.
@@ -51,7 +51,7 @@ import javax.swing.JPanel
  *      the full [TrackingPanel]; summary line shows the current
  *      tracking state ("disabled", "CSV: stem", "console", etc.).
  *
- *  Validation and run preview moved to the Execute step (Phase O7b)
+ *  Validation and run preview live on the Execute step
  *  — they co-locate naturally with the Run button.  A footer note
  *  on this step points the user there.
  */

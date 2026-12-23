@@ -37,7 +37,7 @@ import javax.swing.event.DocumentListener
 
 /**
  * Override widget for a `@KSLJsonControl` value, holding a raw
- * JSON `String?` per scenario workflow §8.  Null means inherit
+ * JSON `String?`.  Null means inherit
  * the model default; non-null is the user's authored JSON text.
  *
  * Layout: multi-line monospace `JTextArea` inside a `JScrollPane`
@@ -50,13 +50,12 @@ import javax.swing.event.DocumentListener
  * text is not valid JSON, [onParseError] fires and the text is
  * left untouched.
  *
- * Light syntax highlighting (per §8) is **deferred to Phase 6E** —
- * no library has been chosen.  The widget renders with a
- * monospace font, which is the v1 affordance.
+ * There is no syntax highlighting; the widget renders with a
+ * monospace font.
  *
- * Commit policy mirrors the other override fields (scenario
- * workflow §7 OQ 1): commits on blur (focus lost).  Blank text
- * commits `null`; any other text commits as-is — the upstream
+ * Commit policy mirrors the other override fields: commits on
+ * blur (focus lost).  Blank text commits `null`; any other text
+ * commits as-is — the upstream
  * validator decides whether it is well-formed JSON.
  *
  * @param modelDefault default surfaced as muted placeholder text

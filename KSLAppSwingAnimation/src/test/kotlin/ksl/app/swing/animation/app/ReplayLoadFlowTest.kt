@@ -20,7 +20,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * U2: Replay loads only when the user presses Load (no implicit combo-load), Load is disabled until a
+ * Replay loads only when the user presses Load (no implicit combo-load), Load is disabled until a
  * trace is selectable, and a loaded-state line reports what's loaded. Headless.
  */
 class ReplayLoadFlowTest {

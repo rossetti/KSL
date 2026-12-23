@@ -32,14 +32,14 @@ import javax.swing.event.DocumentListener
  * Override widget for an `Int?`-valued scenario field.  `null` means
  * "inherit the model default"; non-null is the user's override.
  *
- * Commit policy (scenario workflow §7 OQ 1): the field parses on
+ * Commit policy: the field parses on
  * blur (focus lost) and on Enter.  Blank text commits `null`; a
  * valid integer commits that integer; garbage reverts to the
  * previous committed value and invokes [onParseError] (which by
  * default emits a system beep).
  *
  * Validation is **not** subscribed here — wrap the field with
- * `FieldErrorMarker.attach` to render the §4 outline / icon /
+ * `FieldErrorMarker.attach` to render the error outline / icon /
  * tooltip.  The override field is a pure value widget.
  *
  * **Default surfacing.**  Earlier revisions rendered

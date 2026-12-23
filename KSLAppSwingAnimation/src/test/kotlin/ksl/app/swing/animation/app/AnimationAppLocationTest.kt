@@ -16,7 +16,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * G1: model-declared named locations (an agent `Context.location(...)`) are stamped onto the auto-layout as
+ * Model-declared named locations (an agent `Context.location(...)`) are stamped onto the auto-layout as
  * placed `LocationLayoutElement`s at their coordinates — surfaced with no hand-authored layout.
  */
 class AnimationAppLocationTest {
@@ -45,7 +45,7 @@ class AnimationAppLocationTest {
         }
     }
 
-    // Phase 5: a coordinate-free DistancesModel — its locations are MDS-placed in the inventory.
+    // A coordinate-free DistancesModel — its locations are MDS-placed in the inventory.
     private class DistModel(parent: ModelElement) : ProcessModel(parent, "dist") {
         init {
             val dm = DistancesModel()

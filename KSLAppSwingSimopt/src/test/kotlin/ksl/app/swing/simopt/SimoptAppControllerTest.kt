@@ -35,7 +35,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- *  Controller-level tests for the Phase O3 mutators and bundle /
+ *  Controller-level tests for the model mutators and bundle /
  *  descriptor wiring.  Pure JVM tests — no Swing constructed.  The
  *  MM1 + LK models are assembled into manifest bundle JARs and
  *  injected via `SimoptBundleFixtures` (see the `controller()`
@@ -255,7 +255,7 @@ class SimoptAppControllerTest {
 
     @Test
     fun `currentConfiguration returns non-null after only a model is set`() {
-        // Phase O4.1: partial-save support.  As soon as a model is
+        // Partial-save support.  As soon as a model is
         // selected the controller can snapshot a draft document with
         // null problem / solver.
         controller().use { c ->
@@ -271,8 +271,8 @@ class SimoptAppControllerTest {
 
     @Test
     fun `saveConfiguration writes a partial document after only a model is set`(@TempDir tempDir: Path) {
-        // The previous (pre-O4.1) gate required problem + solver to
-        // be set before save; this test pins the relaxed behaviour.
+        // Save does not require problem + solver to be set; this
+        // test pins that behaviour.
         controller().use { c ->
             c.setModelReference(mm1Ref())
             val target = tempDir.resolve("draft.toml")

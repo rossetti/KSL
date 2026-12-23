@@ -29,7 +29,7 @@ import kotlin.test.assertTrue
  *
  * ### Exemption — `SimoptAppController.kt`
  *
- * Phase O7b makes one principled exception: the controller is the
+ * There is one principled exception: the controller is the
  * integration layer between the persisted document and the substrate.
  * It builds a `Solver` via `OptimizationSolverFactory`, attaches the
  * host-managed CSV / console trackers required by `SolverTrackingSpec`

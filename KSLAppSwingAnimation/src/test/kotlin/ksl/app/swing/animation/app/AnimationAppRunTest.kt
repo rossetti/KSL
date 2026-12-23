@@ -22,7 +22,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * Verifies 9D.1: the controller's run wiring actually produces a `.atf` trace — written into the model's
+ * Verifies that the controller's run wiring actually produces a `.atf` trace — written into the model's
  * own workspace subfolder, honoring the authored capture spec. Headless (a real simulation needs no display).
  */
 class AnimationAppRunTest {

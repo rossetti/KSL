@@ -28,8 +28,7 @@ import javax.swing.JButton
  * (`IntegerOverrideField`, `DoubleOverrideField`,
  * `BooleanTriStateOverrideField`, `DurationOverrideField`).
  *
- * The override-field family models three states per scenario
- * workflow §7:
+ * The override-field family models three states:
  *
  *  - **Inherits default** — underlying value is `null`; the field
  *    displays the model's default in muted color with no clear button.

@@ -1,8 +1,8 @@
 # Module KSLAppSwingCommon
 
-Cross-cutting Swing widgets shared by every Phase-6-era KSL app
-framework (`KSLAppSwingSingle`, `KSLAppSwingScenario`,
-`KSLAppSwingExperiment`, `KSLAppSwingSimopt`).
+Cross-cutting Swing widgets shared by the KSL desktop apps
+(`KSLAppSwingSingle`, `KSLAppSwingScenario`,
+`KSLAppSwingExperiment`, `KSLAppSwingSimopt`, and the others).
 
 # Package ksl.app.swing.common
 
@@ -32,9 +32,4 @@ What does **not** belong here:
 - Anything that imports `KSLExamples`.
 
 This module is upstream of every app and downstream of `KSLCore`
-only.  See workflow-scenario.md §12 (the widget consolidation
-punch list) and workflow-single.md §3 (the Single-vs-Common
-boundary) for the authoritative list of inhabitants.
-
-This file is the bootstrap marker.  Widget code lands in
-subsequent commits, family by family.
+only.

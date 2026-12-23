@@ -5,6 +5,7 @@ import ksl.app.animation.layout.LayoutPoint
 import ksl.app.animation.layout.ResourceLayoutElement
 import ksl.app.animation.layout.NetworkStationLayoutElement
 import ksl.app.animation.layout.withScaffoldOverlapsNudged
+import org.junit.jupiter.api.DisplayName
 import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,7 +18,8 @@ import kotlin.test.assertTrue
 class ScaffoldOverlapTest {
 
     @Test
-    fun `nudge separates a co-located resource and station, keeping the station fixed (item 5)`() {
+    @DisplayName("nudge separates a co-located resource and station, keeping the station fixed")
+    fun nudgeSeparatesColocatedResourceAndStation() {
         val layout = AnimationLayout(
             stations = listOf(NetworkStationLayoutElement("S", LayoutPoint(100.0, 100.0))),
             resources = listOf(ResourceLayoutElement("R", LayoutPoint(100.0, 100.0)))

@@ -25,7 +25,7 @@ import javax.swing.AbstractAction
 
 /**
  * Opens a single report file via the user's default desktop
- * association.  Per scenario workflow §11:
+ * association:
  *
  *  - HTML reports use `Desktop.browse(URI)` so they open in the
  *    user's default browser.

@@ -373,11 +373,11 @@ class SimulationCanvas : JPanel() {
     var editHandles: List<Point2D> = emptyList()
         set(value) { field = value; repaint() }
 
-    /** World points of the currently selected elements, each drawn as a ring (B-polish / P4 multi-select). */
+    /** World points of the currently selected elements, each drawn as a ring (multi-select). */
     var selectionHandles: List<Point2D> = emptyList()
         set(value) { field = value; repaint() }
 
-    /** The live rubber-band selection rectangle in **screen** coordinates, or null when not marqueeing (P4). */
+    /** The live rubber-band selection rectangle in **screen** coordinates, or null when not marqueeing. */
     var marqueeScreen: Rectangle2D? = null
         set(value) { field = value; repaint() }
 
@@ -386,15 +386,15 @@ class SimulationCanvas : JPanel() {
         set(value) { field = value; repaint() }
 
     /** In-progress functional-path preview in **screen** coordinates: the chosen start anchor, then each dropped
-     *  waypoint, then (optionally) the cursor. Drawn live while the path tool is armed (H1); empty when idle. */
+     *  waypoint, then (optionally) the cursor. Drawn live while the path tool is armed; empty when idle. */
     var pathPreviewScreen: List<Point2D> = emptyList()
         set(value) { field = value; repaint() }
 
-    /** Queue rotation grips (at each queue's tail); drag one to rotate that queue's orientation (P3). */
+    /** Queue rotation grips (at each queue's tail); drag one to rotate that queue's orientation. */
     var queueRotateGrips: List<Point2D> = emptyList()
         set(value) { field = value; repaint() }
 
-    /** A world-space rectangle drawn as a highlight outline — the selected storage's footprint (G6). */
+    /** A world-space rectangle drawn as a highlight outline — the selected storage's footprint. */
     var highlightRectWorld: Rectangle2D? = null
         set(value) { field = value; repaint() }
 
@@ -410,7 +410,7 @@ class SimulationCanvas : JPanel() {
     var clockHighlightWorld: Rectangle2D? = null
         set(value) { field = value; repaint() }
 
-    /** Resize grip(s) for the selected storage (far corner); drag to set width/height (item 2). */
+    /** Resize grip(s) for the selected storage (far corner); drag to set width/height. */
     var storageResizeGrips: List<Point2D> = emptyList()
         set(value) { field = value; repaint() }
 
@@ -440,7 +440,7 @@ class SimulationCanvas : JPanel() {
             g2.color = Color(0xff, 0x7f, 0x0e)
             g2.draw(Ellipse2D.Double(p.x - 9, p.y - 9, 18.0, 18.0))
         }
-        highlightRectWorld?.let { wr -> // selected storage footprint (G6): an outline around the whole box
+        highlightRectWorld?.let { wr -> // selected storage footprint: an outline around the whole box
             val a = tx.transform(Point2D.Double(wr.minX, wr.minY), null)
             val b = tx.transform(Point2D.Double(wr.maxX, wr.maxY), null)
             g2.color = Color(0xff, 0x7f, 0x0e)
@@ -468,10 +468,10 @@ class SimulationCanvas : JPanel() {
         }
         for (p in labelGrips) { // handles to drag the selected element's name/value text (screen space); drawn a
             val box = Rectangle2D.Double(p.x - 4, p.y - 4, 8.0, 8.0) //  little larger with a dark outline so they
-            g2.color = Color(0xff, 0x7f, 0x0e); g2.fill(box)          //  stand out and are easy to grab (G3)
+            g2.color = Color(0xff, 0x7f, 0x0e); g2.fill(box)          //  stand out and are easy to grab
             g2.color = Color(0x33, 0x33, 0x33); g2.stroke = BasicStroke(1.0f); g2.draw(box)
         }
-        if (pathPreviewScreen.isNotEmpty()) { // in-progress functional path: start anchor → waypoints → cursor (H1)
+        if (pathPreviewScreen.isNotEmpty()) { // in-progress functional path: start anchor → waypoints → cursor
             g2.color = Color(0xb0, 0xb0, 0xb0); g2.stroke = BasicStroke(1.5f)
             for (i in 0 until pathPreviewScreen.size - 1) {
                 val a = pathPreviewScreen[i]; val b = pathPreviewScreen[i + 1]

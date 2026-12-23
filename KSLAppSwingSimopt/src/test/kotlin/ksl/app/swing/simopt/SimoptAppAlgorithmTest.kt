@@ -39,7 +39,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- *  Phase O6 controller-level tests for the decomposed solver-spec
+ *  Controller-level tests for the decomposed solver-spec
  *  state and the per-piece mutators.  Pure JVM tests — no Swing
  *  constructed.
  */
@@ -360,7 +360,7 @@ class SimoptAppAlgorithmTest {
         }
     }
 
-    // ── R1 lifecycle ───────────────────────────────────────────────────
+    // ── Run lifecycle ──────────────────────────────────────────────────
 
     @Test
     fun `setAlgorithmKind marks dirty and drops lastResult`() {

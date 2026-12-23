@@ -114,7 +114,7 @@ class ExperimentAppControllerTest {
         assertEquals(0, c.selectedFactorIndex.value)
         c.addFactor(factor("B"))
         assertEquals(listOf("A", "B"), c.factors.value.map { it.name })
-        // E6.1 fix: addFactor always moves selection to the newly-
+        // addFactor always moves selection to the newly-
         // added index, not just on the first add.  This is what the
         // Factors panel's Add-mode flow depends on to focus the
         // just-added factor.
@@ -183,7 +183,7 @@ class ExperimentAppControllerTest {
         assertEquals(listOf("B", "A", "C"), c.factors.value.map { it.name })
     }
 
-    // ── Identity-couple (Q2): factor mutations drop runtime artefacts ──────
+    // ── Identity-couple: factor mutations drop runtime artefacts ───────────
 
     @Test
     fun `addFactor drops lastResult and experimentInstance and recentRegressionFits`() {
@@ -241,8 +241,8 @@ class ExperimentAppControllerTest {
     @Test
     fun `setStreamPolicy does NOT drop lastResult`() {
         // Stream policy doesn't invalidate prior results — it's a
-        // preference, not a structural change.  Per the Phase E3
-        // plan, only structural mutators drop runtime artefacts.
+        // preference, not a structural change.  Only
+        // structural mutators drop runtime artefacts.
         val c = fresh()
         c.seedRunStateForTesting(lastResult = fakeBatch())
         c.setStreamPolicy(StreamPolicy.CommonRandomNumbers)

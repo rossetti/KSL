@@ -15,7 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * #15 follow-up: named delays aren't structural, so they never appear in the [AnimationInventory]. After a run,
+ * Named delays aren't structural, so they never appear in the [AnimationInventory]. After a run,
  * [AnimationAppController.suspensionNamesFromLastTrace] harvests them from the produced trace's `DelayStarted`
  * events so the Storage tool can offer them. Example 12 names a delay `"ConversationArea"`.
  */

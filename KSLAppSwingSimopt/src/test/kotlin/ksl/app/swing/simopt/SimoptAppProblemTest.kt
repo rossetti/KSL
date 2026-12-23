@@ -37,7 +37,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- *  Phase O4 controller-level tests for the decomposed problem-spec
+ *  Controller-level tests for the decomposed problem-spec
  *  state and the per-input mutators.  Pure JVM tests — no Swing
  *  constructed.
  */

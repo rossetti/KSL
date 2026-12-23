@@ -7,11 +7,12 @@ import ksl.examples.general.animationbundle.ShippedLayouts
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
 import kotlin.test.Test
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.assertTrue
 import ksl.app.animation.io.load
 
 /**
- * G12: planned-route overlay. The warehouse AGVs report the routes they plan (A* on the grid); those are
+ * The planned-route overlay. The warehouse AGVs report the routes they plan (A* on the grid); those are
  * captured only when the overlay is enabled (off by default = zero cost), and replay can draw them as polylines.
  */
 class PlannedPathOverlayTest {
@@ -23,7 +24,8 @@ class PlannedPathOverlayTest {
     }
 
     @Test
-    fun `planned paths are captured only when enabled and carry usable routes (G12)`() {
+    @DisplayName("planned paths are captured only when enabled and carry usable routes")
+    fun plannedPathsAreCapturedOnlyWhenEnabled() {
         val off = agvReplay("AgvPathsOff", OverlaySpec.OFF)
         assertTrue(off.agentsWithPaths.isEmpty(), "no routes captured by default — zero cost")
 

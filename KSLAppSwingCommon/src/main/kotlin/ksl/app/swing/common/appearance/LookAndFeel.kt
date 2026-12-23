@@ -30,7 +30,7 @@ import javax.swing.SwingUtilities
 import javax.swing.UIManager
 
 /**
- *  Bootstraps FlatLaf as the look-and-feel for every Phase-6 Swing
+ *  Bootstraps FlatLaf as the look-and-feel for every KSL Swing
  *  app, plus applies a small set of global UIManager tweaks for a
  *  more IntelliJ-flavoured look.
  *

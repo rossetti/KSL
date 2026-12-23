@@ -14,7 +14,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 
 /**
- * 9C.2 frame + entry-point checks. The frame assembly requires a display, so the construction smoke
+ * Frame and entry-point checks. The frame assembly requires a display, so the construction smoke
  * test is **skipped when headless** (e.g. this CI) and runs on a developer machine with a display; the
  * entry-point builder-registration checks are display-free.
  */
@@ -38,7 +38,7 @@ class AnimationAppFrameTest {
         val controller = AnimationAppController("FrameApp", builder)
         try {
             val frame = AnimationAppFrame(controller)
-            // Tab titles may carry a guided-workflow "✓" marker (9F.5) for completed stages; compare the base names.
+            // Tab titles may carry a guided-workflow "✓" marker for completed stages; compare the base names.
             assertEquals(
                 listOf("Capture", "Run", "Layout", "Replay"),
                 frame.tabTitlesForTest().map { it.removeSuffix(" ✓") }

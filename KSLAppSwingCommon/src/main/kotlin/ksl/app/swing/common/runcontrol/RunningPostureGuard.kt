@@ -27,8 +27,8 @@ import kotlinx.coroutines.swing.Swing
 import javax.swing.Action
 
 /**
- * Central "edit actions are disabled while a run is active" policy
- * from scenario workflow §10.  Each editor that wants edit
+ * Central "edit actions are disabled while a run is active" policy.
+ * Each editor that wants edit
  * affordances to defer to the running posture creates one guard,
  * registers its actions, and stops worrying about the
  * `addObserver`-on-every-action ceremony.

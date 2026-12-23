@@ -7,11 +7,12 @@ import ksl.examples.general.animationbundle.ShippedLayouts
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
 import kotlin.test.Test
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.assertTrue
 import ksl.app.animation.io.load
 
 /**
- * G10: velocity/force vector overlay — the volume-sensitive one. Captured only when enabled (off by default
+ * The velocity/force vector overlay — the volume-sensitive one. Captured only when enabled (off by default
  * = zero cost), rate-limited by the sampler (not every integration step), and drawable as arrows.
  */
 class VectorOverlayTest {
@@ -23,7 +24,8 @@ class VectorOverlayTest {
     }
 
     @Test
-    fun `vectors are captured only when enabled, sampled, and drawable (G10)`() {
+    @DisplayName("vectors are captured only when enabled, sampled, and drawable")
+    fun vectorsAreCapturedOnlyWhenEnabled() {
         val off = flockReplay("FlockVecOff", OverlaySpec.OFF)
         assertTrue(off.agentsWithVectors.isEmpty(), "no vectors captured by default — zero cost")
 

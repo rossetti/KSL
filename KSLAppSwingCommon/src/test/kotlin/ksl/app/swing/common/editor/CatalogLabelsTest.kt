@@ -23,7 +23,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertSame
 
 /**
- *  Tests for [CatalogLabels.featuredFirst] — the Phase B prioritization helper.
+ *  Tests for [CatalogLabels.featuredFirst] — the prioritization helper.
  *  It must never drop items (only reorder), float nominated items to the top in
  *  catalog priority order, and keep the non-featured tail in its given order.
  */

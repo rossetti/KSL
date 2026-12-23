@@ -73,7 +73,7 @@ import javax.swing.table.AbstractTableModel
 import javax.swing.table.DefaultTableCellRenderer
 
 /**
- *  Regression tab — Phase E9.
+ *  Regression tab.
  *
  *  Browser-first analysis launcher.  The panel itself is a thin form
  *  over the substrate's `DesignedExperimentIfc.regressionResults(...)`

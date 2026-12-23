@@ -94,7 +94,7 @@ class PlaybackPanel(private val controller: PlaybackController) : JPanel(FlowLay
                 ?.toDoubleOrNull()?.let { if (it > 0.0) controller.speed = it }
         }
         loopBox.addActionListener { controller.loop = loopBox.isSelected }
-        // In/out points define a focus sub-range; the slider then zooms to it and Loop loops it (8I.7).
+        // In/out points define a focus sub-range; the slider then zooms to it and Loop loops it.
         inButton.addActionListener { controller.setIn(controller.currentTime); controller.seek(controller.currentTime) }
         outButton.addActionListener { controller.setOut(controller.currentTime); controller.seek(controller.currentTime) }
         clearButton.addActionListener { controller.clearFocus(); controller.seek(controller.currentTime) }

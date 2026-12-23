@@ -38,7 +38,7 @@ import javax.swing.SwingUtilities
  *     modelBuilder(PharmacyBuilder())
  * }
  * ```
- * Bundle-picker mode (omitting `modelBuilder`) is wired in 9C.3.
+ * Omitting `modelBuilder` opens the app in bundle-picker mode.
  */
 fun kslAnimationApp(appName: String, block: KSLAnimationApp.() -> Unit) {
     require(appName.isNotBlank()) { "appName must be non-blank" }
@@ -100,7 +100,7 @@ class KSLAnimationApp(val appName: String) {
     private fun resolveController(): AnimationAppController {
         registeredBuilder?.let { return AnimationAppController(appName, it) }
         // Bundle-picker mode: discover bundles from the app-specific then shared workspace folders
-        // (no classpath/SPI scan — examples ship as a discoverable bundle JAR, Phase 7).
+        // (no classpath/SPI scan — examples ship as a discoverable bundle JAR).
         val activeWorkspace = UserSettingsStore().activeWorkspace()
         // Discover bundles from the app's own working folder — the stable APP_FOLDER ("KSLAnimation"), the same
         // folder the controller writes layouts/traces to — NOT the sanitized display name. Passing the display

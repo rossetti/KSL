@@ -59,7 +59,7 @@ import javax.swing.ListSelectionModel
 import javax.swing.filechooser.FileNameExtensionFilter
 
 /**
- * The **Layout** tab (9F.3): authors *how* a trace is drawn, editing the controller's active layout
+ * The **Layout** tab: authors *how* a trace is drawn, editing the controller's active layout
  * document. Left side — a document toolbar (New / Starter / Open / Save / Save As), canvas-size fields, a
  * per-kind element list (placed/unplaced, from the inventory) with Add / Remove and X/Y move fields, and a
  * live validation strip. Right side — a live [SimulationCanvas] preview of the layout (rendered with no
@@ -92,7 +92,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     private val bgListModel = javax.swing.DefaultListModel<String>()
     private val pathListModel = javax.swing.DefaultListModel<String>()
     private val pathNameField = JTextField(8)
-    // Editable tables (batch 3): one row per discovered entity type / process; edit the selected row in the strip.
+    // Editable tables: one row per discovered entity type / process; edit the selected row in the strip.
     // Object-style rows: the types actually seen animating in the last trace once a run exists (so control-only
     // entities aren't offered), else the structural entity types from the inventory; recomputed on a new run.
     private var styleTypeNames: List<String> = controller.objectStyleTypeNames()
@@ -111,10 +111,10 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     private val spaceListModel = javax.swing.DefaultListModel<String>()
     private val obstacleListModel = javax.swing.DefaultListModel<String>()
 
-    // Click-to-place state (10.3). Declared before `init` so buildElementToolbar() can register buttons.
+    // Click-to-place state. Declared before `init` so buildElementToolbar() can register buttons.
     private var placeArmedKind: ElementKind? = null
     private var placeArmedName: String? = null
-    // Canvas selection set (P4). Declared before `init` so refreshAll()'s updateSelectionHandles() can read it.
+    // Canvas selection set. Declared before `init` so refreshAll()'s updateSelectionHandles() can read it.
     private val selected = LinkedHashSet<Pair<ElementKind, String>>()
     private val toolButtons = mutableMapOf<ElementKind, JButton>()
     private var pathButton: JButton? = null
@@ -126,7 +126,6 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     private val defaultButtonBorder = javax.swing.UIManager.getBorder("Button.border")
     private val armedButtonBorder = BorderFactory.createLineBorder(java.awt.Color(0x1A73E8), 2)
 
-    /** The per-kind element tables + styling tabs (populates [editors]); hosted in the Elements dialog (10.3). */
     /**
      * Held as a field, not built inline, because its enabled state depends on the open model rather than on
      * anything constant: a layout only ships for a model opened from a bundle that has one.
@@ -138,11 +137,12 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
      */
     private val shippedButton = JButton("Shipped")
 
+    /** The per-kind element tables + styling tabs (populates [editors]); hosted in the Elements dialog. */
     private val editorTabs: JComponent = buildEditorTabs()
     private var elementsDialog: javax.swing.JDialog? = null
 
     init {
-        // New paradigm (10.3): the canvas is the dominant area; the element tables live in a side dialog
+        // The canvas is the dominant area; the element tables live in a side dialog
         // (⊞ Elements…), with the document toolbar + the Add ▸ placement toolbar stacked above the canvas.
         add(JPanel(BorderLayout()).apply {
             add(buildToolbar(), BorderLayout.NORTH)
@@ -163,17 +163,17 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         refreshAll()
         // Reflect external layout changes (open/new/scaffold from the menu) live.
         controller.edtScope.launch { controller.layout.collect { refreshAll() } }
-        // Fold the latest trace's entity/agent types into the object-style rows when a run produces one (C3).
+        // Fold the latest trace's entity/agent types into the object-style rows when a run produces one.
         controller.edtScope.launch { controller.lastTraceFile.collect { recomputeStyleTypeNames() } }
     }
 
-    /** Object-style rows = inventory entity types ∪ the last trace's entity/agent types; refreshes the table (C3). */
+    /** Object-style rows = inventory entity types ∪ the last trace's entity/agent types; refreshes the table. */
     private fun recomputeStyleTypeNames() {
         styleTypeNames = controller.objectStyleTypeNames()
         refreshObjectStyles()
     }
 
-    /** Opens (creating once) the Elements dialog that hosts the per-kind tables + styling tabs (10.3). */
+    /** Opens (creating once) the Elements dialog that hosts the per-kind tables + styling tabs. */
     private fun showElementsDialog() {
         val dlg = elementsDialog ?: javax.swing.JDialog(javax.swing.SwingUtilities.getWindowAncestor(this), "Elements").apply {
             defaultCloseOperation = javax.swing.WindowConstants.HIDE_ON_CLOSE
@@ -386,11 +386,11 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         })
     }
 
-    // ── Element toolbar: click-to-place (10.3) ────────────────────────────────────
+    // ── Element toolbar: click-to-place ────────────────────────────────────
 
     /**
-     * Names placeable as [kind]. Network stations and spatial locations are now distinct tools (Phase 6):
-     * STATION offers `inventory.namesOf(STATION)`, LOCATION offers the model's locations — no longer merged.
+     * Names placeable as [kind]. Network stations and spatial locations are distinct tools:
+     * STATION offers `inventory.namesOf(STATION)`, LOCATION offers the model's locations.
      */
     private fun placeableNames(kind: ElementKind): List<String> = controller.inventory.namesOf(kind)
 
@@ -405,7 +405,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
             val label = placeableLabel(kind)
             val btn = JButton(label).apply {
                 toolTipText = "Pick a $label, then click the canvas to place it (Esc to cancel)"
-                // Queues need orientation+length, so they use a two-click head→tail flow (10.4); others single-click.
+                // Queues need orientation+length, so they use a two-click head→tail flow; others single-click.
                 addActionListener { if (kind == ElementKind.QUEUE) armQueuePlacement() else armPlacement(kind) }
             }
             toolButtons[kind] = btn
@@ -420,14 +420,14 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
             pathButton = pb
             add(pb)
         }
-        // Add Image: choose a file, then click-drag a rectangle on the canvas to size/place it (10.4, §6.5).
+        // Add Image: choose a file, then click-drag a rectangle on the canvas to size/place it.
         val bb = JButton("Add Image").apply {
             toolTipText = "Choose an image, then drag a rectangle to place it behind everything. Afterward: click to select, drag to move, corner handle to resize, Delete to remove."
             addActionListener { armBackgroundPlacement() }
         }
         bgButton = bb
         add(bb)
-        // Conveyor: pick a conveyor (from the inventory), set style, and route a segment's waypoints (10.5d, §6.7).
+        // Conveyor: pick a conveyor (from the inventory), set style, and route a segment's waypoints.
         if (controller.inventory.conveyorInfos.isNotEmpty()) {
             val cb = JButton("Conveyor").apply {
                 toolTipText = "Place a conveyor belt and route a segment's waypoints against placed stations (Esc to cancel)"
@@ -448,7 +448,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                 addActionListener { openGuidedTransporterDialog() }
             })
         }
-        // Storage: name a delay/type holding area, pick a style, then drag a rectangle to place it (#15).
+        // Storage: name a delay/type holding area, pick a style, then drag a rectangle to place it.
         val sb = JButton("Storage").apply {
             toolTipText = "Add a storage (named delay / type holding area): pick a name + style, then drag a rectangle (Esc to cancel)"
             addActionListener { openAddStorageDialog() }
@@ -486,7 +486,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                 JOptionPane.QUESTION_MESSAGE, null, unplaced.toTypedArray(), unplaced.first()
             ) as? String ?: return
         }
-        // A movable resource with a placed home base drops there directly (C5); else fall back to click-to-place.
+        // A movable resource with a placed home base drops there directly; else fall back to click-to-place.
         if (kind == ElementKind.MOVABLE_RESOURCE && controller.placeMoverAtHome(name)) { afterEdit(); return }
         armPlace(kind, name)
     }
@@ -534,7 +534,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         highlightTool(null)
     }
 
-    // ── Queue two-click placement: head → tail (10.4) ─────────────────────────────
+    // ── Queue two-click placement: head → tail ─────────────────────────────
 
     private data class QueueArm(val name: String, val spacing: Double, val maxShown: Int)
     private var queueArm: QueueArm? = null
@@ -593,7 +593,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         if (textArm) disarmText()
     }
 
-    // ── Conveyor tool: pick a conveyor, then route a segment's waypoints (10.5d, §6.7) ──
+    // ── Conveyor tool: pick a conveyor, then route a segment's waypoints ──
 
     private var conveyorRouteName: String? = null
     private var conveyorRouteSeg: Int = -1
@@ -801,7 +801,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         return kotlin.math.hypot(px - (ax + t * dx), py - (ay + t * dy))
     }
 
-    // ── Background image: choose file, then click-drag a rectangle (10.4, §6.5) ────
+    // ── Background image: choose file, then click-drag a rectangle ────
 
     private var bgArmRef: String? = null
     private var bgStart: Pair<Double, Double>? = null
@@ -948,7 +948,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         disarmText(); afterEdit()
     }
 
-    // ── Storage tool (#15): name a delay/type, pick a style, then drag a rectangle to place the holding area ──
+    // ── Storage tool: name a delay/type, pick a style, then drag a rectangle to place the holding area ──
 
     private data class StorageArm(
         val name: String, val style: ksl.app.animation.layout.StorageStyle, val spacing: Double,
@@ -1013,7 +1013,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         disarmStorage(); afterEdit()
     }
 
-    // ── Functional path (Phase 6): click the FROM anchor, drop waypoints in open space, double-click the TO anchor ──
+    // ── Functional path: click the FROM anchor, drop waypoints in open space, double-click the TO anchor ──
 
     private var pathArmed: Boolean = false          // is the functional-path tool active?
     private var pathArmName: String? = null         // optional pre-supplied name; null ⇒ derive from the endpoints
@@ -1021,7 +1021,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     private val pathWaypoints = mutableListOf<ksl.app.animation.layout.LayoutPoint>()
 
     /** Toolbar Path tool: pick a from-anchor, drop optional free waypoints, and double-click a to-anchor. The path
-     *  name is derived from the two endpoints on finish — no up-front prompt (H2). */
+     *  name is derived from the two endpoints on finish — no up-front prompt. */
     private fun armPathPlacement() {
         if (pathArmed) { disarmPath(); return } // re-clicking the armed tool cancels
         if (placedAnchorCount() < 2) {
@@ -1046,14 +1046,14 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
             if (anchor == null) { coordLabel.text = "Click a placed station/location to start the path"; return }
             pathFrom = anchor
             coordLabel.text = "From ${anchor.name}: click empty space for waypoints, then click the TO anchor to finish"
-            refreshPathPreview()   // ring the chosen start anchor so the selection is visible (H1)
+            refreshPathPreview()   // ring the chosen start anchor so the selection is visible
         } else if (anchor != null && anchor != pathFrom) {
             onPathFinish(anchor)   // clicking a different placed anchor closes the path — no double-click needed
         } else if (anchor == null) {
             val w = canvas.screenToWorld(sx.toDouble(), sy.toDouble())
             pathWaypoints.add(ksl.app.animation.layout.LayoutPoint(w.x, w.y))
             coordLabel.text = "From ${pathFrom!!.name}: ${pathWaypoints.size} waypoint(s); click the TO anchor to finish"
-            refreshPathPreview()   // draw the new waypoint + segment live (H1)
+            refreshPathPreview()   // draw the new waypoint + segment live
         }
         // else: clicked the start anchor again → ignore
     }
@@ -1080,7 +1080,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     }
 
     /** Rebuilds the on-canvas preview of the in-progress path (start anchor → waypoints → optional [cursor]) so the
-     *  chosen anchor + each waypoint show live; empty when the tool is idle (H1). */
+     *  chosen anchor + each waypoint show live; empty when the tool is idle. */
     private fun refreshPathPreview(cursor: java.awt.Point? = null) {
         val from = pathFrom
         val start = if (pathArmed && from != null) controller.layout.value?.anchorPosition(from) else null
@@ -1141,7 +1141,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         return layout.pickElement(world.x, world.y, radius = HIT_RADIUS_PX / scale)
     }
 
-    /** A small modal editor for a placed element: position plus the kind's editable properties (10.3). */
+    /** A small modal editor for a placed element: position plus the kind's editable properties. */
     private fun showElementEditor(kind: ElementKind, name: String) {
         val layout = controller.layout.value ?: return
         val pos = layout.positionOf(kind, name) ?: return
@@ -1164,19 +1164,19 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         qMax?.let { form.add(JLabel("max shown")); form.add(it) }
         resSize?.let { form.add(JLabel("size")); form.add(it) }
         resShowValue?.let { form.add(JLabel("")); form.add(it) }
-        // Per-state resource images (10.7): each row shows the current ref with Choose…/Clear.
+        // Per-state resource images: each row shows the current ref with Choose…/Clear.
         val resImages = resource?.let {
             mapOf("idle" to it.idleImage, "busy" to it.busyImage, "failed" to it.failedImage, "inactive" to it.inactiveImage)
                 .mapValues { (state, ref) -> imagePickerRow(form, "$state image", ref) }
         } ?: emptyMap()
-        // Response/counter display form (P2): double-clicking a placed response lets you pick how it renders —
+        // Response/counter display form: double-clicking a placed response lets you pick how it renders —
         // value / bar / plot / summary / histogram — and, for a histogram, whether it is a discrete
         // (integer-frequency) chart. Switching form moves the element between the layout's display collections.
         val isResponse = kind == ElementKind.RESPONSE || kind == ElementKind.COUNTER
         val curDisplay = if (!isResponse) null else layout.responseDisplayOf(name) ?: ResponseDisplay.VALUE
         val displayCombo = if (!isResponse) null else JComboBox(ResponseDisplay.entries.toTypedArray()).apply { selectedItem = curDisplay }
         val discreteCheck = if (!isResponse) null else javax.swing.JCheckBox("discrete (frequency)", layout.responseHistogramIsDiscrete(name))
-        // Per-form styling fields (P6 + one-pass create-and-style): all forms' fields are shown, pre-filled from
+        // Per-form styling fields: all forms' fields are shown, pre-filled from
         // the element when it already uses that form, else with sensible defaults — so switching the display and
         // styling it happen in a single OK (the styling for the *selected* form is applied after the switch).
         val barEl = layout.bars.firstOrNull { it.responseName == name }
@@ -1216,7 +1216,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
             displayCombo.addActionListener { syncDiscrete() }
             syncDiscrete()
         }
-        // Label + value annotations (C3/batch 4): the name label and the live value/state are independent —
+        // Label + value annotations: the name label and the live value/state are independent —
         // each can be retitled (name), moved (dx/dy px from the glyph), or hidden on its own.
         val lbl = layout.labelFor(kind, name)
         val labelText = JTextField(lbl?.text ?: "", 12)
@@ -1303,7 +1303,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         return field
     }
 
-    /** Opens a file chooser and writes the chosen image path into [field] (10.7). */
+    /** Opens a file chooser and writes the chosen image path into [field]. */
     private fun chooseImageInto(field: JTextField) {
         val chooser = javax.swing.JFileChooser().apply {
             dialogTitle = "Choose image"
@@ -1314,7 +1314,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         }
     }
 
-    // ── Drag-to-move + selection on the preview canvas (9F.6 / P4) ────────────────
+    // ── Drag-to-move + selection on the preview canvas ────────────────
 
     private var groupDragLast: Pair<Double, Double>? = null // world point, while moving the selection
     private var marqueeStartScreen: java.awt.Point? = null
@@ -1331,7 +1331,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         updateSelectionHandles()
     }
 
-    /** Selects every placed element whose anchor falls within the world rectangle (the marquee, P4). */
+    /** Selects every placed element whose anchor falls within the world rectangle (the marquee). */
     private fun selectInRect(x1: Double, y1: Double, x2: Double, y2: Double) {
         val loX = minOf(x1, x2); val hiX = maxOf(x1, x2); val loY = minOf(y1, y2); val hiY = maxOf(y1, y2)
         val layout = controller.layout.value ?: return
@@ -1436,7 +1436,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
 
     /** The selected element's name/value text under screen ([sx],[sy]) — (kind,name,isValue) or null. The grab area
      *  spans the rendered text (from its anchor rightward, over ascent/descent), so you can grab the label directly
-     *  instead of hunting for the small handle (G3). */
+     *  instead of hunting for the small handle. */
     private fun pickLabelGrip(sx: Int, sy: Int): Triple<ElementKind, String, Boolean>? {
         val sel = selected.singleOrNull() ?: return null
         val (k, n) = sel
@@ -1464,7 +1464,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     private var selectedStorage: String? = null
 
     /** The storage [st]'s clickable footprint in world coordinates: a generous box around the belt/line span
-     *  (anchor → anchor+width along growthDegrees) padded by the height band (label above, glyphs around) — G6. */
+     *  (anchor → anchor+width along growthDegrees) padded by the height band (label above, glyphs around). */
     private fun storageFootprint(st: ksl.app.animation.layout.StorageLayoutElement): java.awt.geom.Rectangle2D.Double {
         val p = st.position
         val rad = Math.toRadians(st.growthDegrees)
@@ -1501,7 +1501,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     }
 
     /** The storage whose footprint contains screen point ([sx],[sy]), or null — clicking anywhere on the box
-     *  selects it, rather than requiring a hit near the anchor point (G6, was #15). */
+     *  selects it, rather than requiring a hit near the anchor point. */
     private fun pickStorage(sx: Int, sy: Int): String? {
         val world = canvas.screenToWorld(sx.toDouble(), sy.toDouble())
         return controller.layout.value?.storages?.firstOrNull { storageFootprint(it).contains(world.x, world.y) }?.suspensionName
@@ -1532,7 +1532,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         return turnAbout(st.position.x + dx * st.width + px * st.height, st.position.y + dy * st.width + py * st.height, storageMiddle(st), storageTurn(st))
     }
 
-    /** The selected storage if its resize grip is within grab radius of screen ([sx],[sy]), else null (item 2). */
+    /** The selected storage if its resize grip is within grab radius of screen ([sx],[sy]), else null. */
     private fun pickStorageGrip(sx: Int, sy: Int): String? {
         val st = selectedStorage?.let { sn -> controller.layout.value?.storages?.firstOrNull { it.suspensionName == sn } } ?: return null
         val world = canvas.screenToWorld(sx.toDouble(), sy.toDouble())
@@ -1555,7 +1555,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         )
     }
 
-    /** Double-click editor for a storage (G6): position, style, size, direction, and member-layout properties. */
+    /** Double-click editor for a storage: position, style, size, direction, and member-layout properties. */
     private fun showStorageEditor(name: String) {
         val st = controller.layout.value?.storages?.firstOrNull { it.suspensionName == name } ?: return
         val x = JTextField(trimNum(st.position.x), 6); val y = JTextField(trimNum(st.position.y), 6)
@@ -1839,7 +1839,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         }
     }
 
-    // ── Queue rotation grip: drag the tail to set orientation (P3, §6 #9) ──
+    // ── Queue rotation grip: drag the tail to set orientation ──
 
     private var qRotateDrag: String? = null
 
@@ -1866,7 +1866,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     /**
      * Drags queue [name]'s tail grip to world ([wx],[wy]): the angle sets the growth direction and the distance
      * from the head sets **maxShown** (`round(distance / spacing)`) — so pulling the tail toward the head shows
-     * fewer members and pushing it out shows more (P3 + batch 2 #3).
+     * fewer members and pushing it out shows more.
      */
     private fun rotateQueueTo(name: String, wx: Double, wy: Double) {
         val q = controller.layout.value?.queues?.firstOrNull { it.queueName == name } ?: return
@@ -1893,7 +1893,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                     placeClock(w.x, w.y)
                     return
                 }
-                if (bgArmRef != null) { // background: press starts the rectangle (10.4)
+                if (bgArmRef != null) { // background: press starts the rectangle
                     bgStart = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble()).let { it.x to it.y }
                     return
                 }
@@ -1901,17 +1901,17 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                     areaStart = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble()).let { it.x to it.y }
                     return
                 }
-                if (storageArm != null) { // storage: press starts the rectangle (#15)
+                if (storageArm != null) { // storage: press starts the rectangle
                     storageStart = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble()).let { it.x to it.y }
                     return
                 }
-                // Queue head→tail two-click flow takes priority while armed (10.4).
+                // Queue head→tail two-click flow takes priority while armed.
                 if (queueArm != null) {
                     val w = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble())
                     placeQueueClick(w.x, w.y)
                     return
                 }
-                // Click-to-place takes priority over drag/pan: an armed tool places at the clicked point (10.3).
+                // Click-to-place takes priority over drag/pan: an armed tool places at the clicked point.
                 val pk = placeArmedKind; val pn = placeArmedName
                 if (pk != null && pn != null) {
                     val w = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble())
@@ -1922,11 +1922,11 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                 if (panMode) return // Pan mode: let the canvas pan; don't grab elements.
                 pickLabelGrip(e.x, e.y)?.let { labelDrag = it; return } // grab the selected element's name/value text grip
                 pickQueueGrip(e.x, e.y)?.let { qRotateDrag = it; return } // grab a queue rotation grip
-                pickStorageGrip(e.x, e.y)?.let { storageResizeDrag = it; return } // grab the selected storage's resize grip (item 2)
+                pickStorageGrip(e.x, e.y)?.let { storageResizeDrag = it; return } // grab the selected storage's resize grip
                 pickShapeResizeGrip(e.x, e.y)?.let { shapeResizeDrag = it; return } // grab the selected shape's resize grip
                 canvas.requestFocusInWindow() // so the Delete key targets the canvas selection
                 val hit = pickPlaced(e.x, e.y)
-                if (hit == null) pickStorage(e.x, e.y)?.let { storageMoveDrag = it; selectStorage(it); return } // select+drag a storage (G6)
+                if (hit == null) pickStorage(e.x, e.y)?.let { storageMoveDrag = it; selectStorage(it); return } // select+drag a storage
                 if (hit == null) pickShape(e.x, e.y)?.let { idx -> // select+drag a background shape (rect/line/text/image)
                     shapeMoveDrag = idx; shapeDragLast = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble()).let { it.x to it.y }
                     selectShape(idx); return
@@ -1948,18 +1948,18 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
             }
             override fun mouseClicked(e: java.awt.event.MouseEvent) {
                 // Path tool: first click sets the from-anchor, single clicks add waypoints, a double-click on an
-                // anchor sets the destination and finishes (Phase 6).
+                // anchor sets the destination and finishes.
                 if (pathArmed) {
                     if (e.clickCount >= 2) onPathFinish(pickAnchor(e.x, e.y)) else onPathClick(e.x, e.y)
                     return
                 }
-                // Conveyor tool: single clicks collect segment waypoints; a double-click finishes (10.5d).
+                // Conveyor tool: single clicks collect segment waypoints; a double-click finishes.
                 if (conveyorRouteName != null) {
                     if (e.clickCount >= 2) finishConveyorRoute()
                     else canvas.screenToWorld(e.x.toDouble(), e.y.toDouble()).let { addConveyorWaypoint(it.x, it.y) }
                     return
                 }
-                // Double-click re-routes a placed conveyor belt, else edits the element under the cursor (10.3).
+                // Double-click re-routes a placed conveyor belt, else edits the element under the cursor.
                 if (e.clickCount == 2 && !panMode && placeArmedName == null && queueArm == null) {
                     val w = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble())
                     val seg = nearestConveyorSegment(w.x, w.y, HIT_RADIUS_PX / canvas.worldTransform().scaleX.coerceAtLeast(1e-6))
@@ -1967,7 +1967,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                     else {
                         val hp = pickPlaced(e.x, e.y)
                         if (hp != null) showElementEditor(hp.first, hp.second)
-                        else { // G6: edit a storage in place; else edit a background shape (color/stroke/text)
+                        else { // edit a storage in place; else edit a background shape (color/stroke/text)
                             val st = pickStorage(e.x, e.y)
                             if (st != null) showStorageEditor(st)
                             else pickShape(e.x, e.y)?.let { showShapeEditor(it) } ?: pickClock(e.x, e.y)?.let { showClockEditor(it) }
@@ -1981,7 +1981,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                     applyLabelOffset(k, n, isValue, e.x - a.x, e.y - a.y)
                     return
                 }
-                storageResizeDrag?.let { name -> // resizing a storage by dragging its corner grip (item 2)
+                storageResizeDrag?.let { name -> // resizing a storage by dragging its corner grip
                     val w = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble())
                     resizeStorageTo(name, w.x, w.y)
                     return
@@ -1991,7 +1991,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                     resizeShapeTo(idx, w.x, w.y)
                     return
                 }
-                storageMoveDrag?.let { name -> // moving a storage by dragging it (#15)
+                storageMoveDrag?.let { name -> // moving a storage by dragging it
                     val w = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble())
                     controller.moveStorage(name, w.x, w.y)
                     return
@@ -2010,7 +2010,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                     refreshClockHighlight()
                     return
                 }
-                qRotateDrag?.let { name -> // rotating a queue by dragging its tail grip (P3)
+                qRotateDrag?.let { name -> // rotating a queue by dragging its tail grip
                     val w = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble())
                     rotateQueueTo(name, w.x, w.y)
                     return
@@ -2022,7 +2022,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                     )
                     return
                 }
-                groupDragLast?.let { last -> // move the whole selection by the drag delta (P4)
+                groupDragLast?.let { last -> // move the whole selection by the drag delta
                     val w = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble())
                     val dx = w.x - last.first; val dy = w.y - last.second
                     val layout = controller.layout.value
@@ -2036,14 +2036,14 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
             override fun mouseReleased(e: java.awt.event.MouseEvent) {
                 if (maybePopup(e)) return // popup trigger fires on release on some platforms
                 val start = bgStart
-                if (bgArmRef != null && start != null) { // background: release completes the rectangle (10.4)
+                if (bgArmRef != null && start != null) { // background: release completes the rectangle
                     val w = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble())
                     placeBackgroundRect(start.first, start.second, w.x, w.y)
                 }
                 areaStart?.let { s -> // an area's boundary: release completes the rectangle
                     if (areaArm != null) { val w = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble()); placeAreaBoundary(s.first, s.second, w.x, w.y) }
                 }
-                storageStart?.let { s -> // storage: release completes the rectangle (#15)
+                storageStart?.let { s -> // storage: release completes the rectangle
                     if (storageArm != null) { val w = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble()); placeStorageRect(s.first, s.second, w.x, w.y) }
                 }
                 marqueeStartWorld?.let { startW -> // finish the marquee: select every placed element inside it
@@ -2058,7 +2058,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                 marqueeStartScreen = null; marqueeStartWorld = null; canvas.marqueeScreen = null
             }
             override fun mouseMoved(e: java.awt.event.MouseEvent) {
-                if (pathArmed) refreshPathPreview(e.point) // live rubber-band from the last point to the cursor (H1)
+                if (pathArmed) refreshPathPreview(e.point) // live rubber-band from the last point to the cursor
                 val w = canvas.screenToWorld(e.x.toDouble(), e.y.toDouble())
                 val base = "x = ${trimNum(w.x)}, y = ${trimNum(w.y)}"
                 val hit = pickPlaced(e.x, e.y) // name the element under the cursor (hover read-out)
@@ -2125,13 +2125,13 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         for (kind in SUPPORTED_LAYOUT_KINDS) {
             val names = placeableNames(kind)
             if (names.isEmpty()) continue
-            if (kind == ElementKind.RESPONSE) { // split tally vs time-weighted (V4)
+            if (kind == ElementKind.RESPONSE) { // split tally vs time-weighted
                 val tally = names.filterNot { controller.inventory.isTimeWeighted(it) }
                 val tw = names.filter { controller.inventory.isTimeWeighted(it) }
                 if (tally.isNotEmpty()) addEditorTab(tabs, "Responses", kind, tally)
                 if (tw.isNotEmpty()) addEditorTab(tabs, "Time-Weighted Responses", kind, tw)
             } else {
-                addEditorTab(tabs, kind.label(), kind, names) // Station and Location are now distinct tabs (Phase 6)
+                addEditorTab(tabs, kind.label(), kind, names) // Station and Location are separate tabs
             }
         }
         tabs.addTab("Background & Paths", buildBackgroundPathsTab())
@@ -2143,7 +2143,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         return tabs
     }
 
-    // ── Agents & Spaces tab (V7): agent state colors + spatial spaces ─────────────
+    // ── Agents & Spaces tab: agent state colors + spatial spaces ─────────────
 
     private fun buildAgentsSpacesTab(): JComponent {
         val stateColors = javax.swing.JList(stateColorListModel)
@@ -2182,7 +2182,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                 })
             }, BorderLayout.SOUTH)
         }
-        // Obstacle overlays (P5c/G2): import the model's grid obstacles into the layout, or remove an overlay.
+        // Obstacle overlays: import the model's grid obstacles into the layout, or remove an overlay.
         val obstacles = javax.swing.JList(obstacleListModel)
         val obstaclePanel = JPanel(BorderLayout()).apply {
             border = BorderFactory.createTitledBorder("Obstacle overlays (from model grid geometry)")
@@ -2204,7 +2204,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         return JPanel(java.awt.GridLayout(3, 1)).apply { add(agentPanel); add(spacePanel); add(obstaclePanel) }
     }
 
-    /** Grid-space dialog (P7): collects cols/rows/cellSize plus origin and the torus (edge-wrap) flag. */
+    /** Grid-space dialog: collects cols/rows/cellSize plus origin and the torus (edge-wrap) flag. */
     private fun onAddGridSpace() {
         val name = JTextField(10); val cols = JTextField("20", 5); val rows = JTextField("20", 5)
         val cell = JTextField("1.0", 5); val ox = JTextField("0.0", 5); val oy = JTextField("0.0", 5)
@@ -2225,7 +2225,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         ); afterEdit()
     }
 
-    /** Continuous-space dialog (P7): bounds plus the torus (edge-wrap) flag. */
+    /** Continuous-space dialog: bounds plus the torus (edge-wrap) flag. */
     private fun onAddContinuousSpace() {
         val name = JTextField(10); val xMin = JTextField("0.0", 5); val xMax = JTextField("100.0", 5)
         val yMin = JTextField("0.0", 5); val yMax = JTextField("100.0", 5)
@@ -2244,7 +2244,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         ); afterEdit()
     }
 
-    /** Network-space dialog (P8): nodes as "id x y" lines and edges as "from to [weight]" lines. */
+    /** Network-space dialog: nodes as "id x y" lines and edges as "from to [weight]" lines. */
     private fun onAddNetworkSpace() {
         val name = JTextField(10)
         val nodesArea = javax.swing.JTextArea(6, 20)
@@ -2280,7 +2280,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         }
     }
 
-    /** A legible one-line summary of a spatial space — name + kind + dimensions (10.8, §7.1). */
+    /** A legible one-line summary of a spatial space — name + kind + dimensions. */
     private fun describeSpace(d: ksl.app.animation.layout.SpatialSpaceDescriptor): String = when (d) {
         is ksl.app.animation.layout.SpatialSpaceDescriptor.Grid ->
             "${d.name}  (grid ${d.cols}×${d.rows}, cell ${trimNum(d.cellSize)}${if (d.torus) ", torus" else ""})"
@@ -2290,7 +2290,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
             "${d.name}  (network: ${d.nodes.size} nodes, ${d.edges.size} edges)"
     }
 
-    // ── Conveyors tab (10.5/P1): placed via the Conveyor tool; edit style or remove here ──
+    // ── Conveyors tab: placed via the Conveyor tool; edit style or remove here ──
 
     private fun buildConveyorsTab(): JComponent {
         val list = javax.swing.JList(conveyorListModel)
@@ -2337,7 +2337,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         }
     }
 
-    // ── Storages tab (#15): placed via the Storage tool; change style or remove here ──
+    // ── Storages tab: placed via the Storage tool; change style or remove here ──
 
     private fun buildStoragesTab(): JComponent {
         val list = javax.swing.JList(storageListModel)
@@ -2367,7 +2367,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         }
     }
 
-    // ── Object Styles tab (batch 3): a table of the model's entity/agent types, edited below ─────────
+    // ── Object Styles tab: a table of the model's entity/agent types, edited below ─────────
 
     /** A table cell renderer that paints a hex color value as a filled swatch (hex as tooltip) — used by the
      *  object-styles and process-colors color columns so a row shows the color, not raw hex text (I). */
@@ -2429,7 +2429,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         }
         styleTableModel = model
         val table = javax.swing.JTable(model).apply { setSelectionMode(ListSelectionModel.SINGLE_SELECTION) }
-        // A glyph preview in the leading column, so the modeler sees the shape/color a type draws as (C3).
+        // A glyph preview in the leading column, so the modeler sees the shape/color a type draws as.
         table.columnModel.getColumn(0).apply {
             cellRenderer = GlyphSwatchRenderer(); minWidth = 34; maxWidth = 34; preferredWidth = 34
         }
@@ -2474,7 +2474,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         }
     }
 
-    /** Paints a small shape+color preview of an object-style row's type, for the style table's glyph column (C3). */
+    /** Paints a small shape+color preview of an object-style row's type, for the style table's glyph column. */
     private inner class GlyphSwatchRenderer : javax.swing.JComponent(), javax.swing.table.TableCellRenderer {
         private var shape: ksl.app.animation.layout.LayoutShape = ksl.app.animation.layout.LayoutShape.CIRCLE
         private var fill: java.awt.Color = java.awt.Color.LIGHT_GRAY
@@ -2514,7 +2514,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     }
 
 
-    // ── Process Colors tab (batch 3): a table of the model's processes, edited below ─────────────────
+    // ── Process Colors tab: a table of the model's processes, edited below ─────────────────
 
     private fun buildProcessColorsTab(): JComponent {
         val model = object : javax.swing.table.AbstractTableModel() {
@@ -2557,7 +2557,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         procTableModel?.fireTableDataChanged()
     }
 
-    // ── Background & Paths tab (V5d) ──────────────────────────────────────────────
+    // ── Background & Paths tab ──────────────────────────────────────────────
 
     private fun buildBackgroundPathsTab(): JComponent {
         val bgList = javax.swing.JList(bgListModel)
@@ -2645,7 +2645,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
 
         private val isResponseKind = kind == ElementKind.RESPONSE || kind == ElementKind.COUNTER
 
-        // Property editors (V4): queue direction/spacing/max-shown, resource size — operate on the
+        // Property editors: queue direction/spacing/max-shown, resource size — operate on the
         // single selected row.
         val qDir = JTextField(4); val qSpacing = JTextField(4); val qMax = JTextField(4)
         val resSize = JTextField(4)
@@ -2759,11 +2759,11 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
                     0 -> when {
                         isResponseKind -> {
                             val stat = if (controller.inventory.isTimeWeighted(name)) "time-weighted" else "tally"
-                            // Show the current graphical display (value/bar/plot/summary/histogram) so it's discoverable (#13).
+                            // Show the current graphical display (value/bar/plot/summary/histogram) so it's discoverable.
                             val disp = layout?.responseDisplayOf(name)?.name?.lowercase()
                             "$name  ($stat${disp?.let { ", shown as $it" } ?: ""})"
                         }
-                        // Flag non-reporting queues (not auto-placed; still placeable here) — P5.
+                        // Flag non-reporting queues (not auto-placed; still placeable here).
                         kind == ElementKind.QUEUE && !controller.inventory.queueReports(name) -> "$name  (not reported)"
                         else -> name
                     }
@@ -2935,7 +2935,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     }
 
     /** Object-class legend + a hint that agents are dynamic — clarifies why the editor canvas shows no agents
-     *  even though Replay does (item 7). */
+     *  even though Replay does. */
     private fun refreshLegend() {
         legendLabel.text = legendTextFor(controller.layout.value?.objectClasses ?: emptyList())
     }
@@ -3188,7 +3188,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         // the layout is still untitled — so imported background images render in the editor preview, not just replay.
         val imageBase = controller.layoutFile.value?.toAbsolutePath()?.parent ?: controller.layoutsDir
         // Seed the preview with synthetic ConveyorDefined events from the inventory so the belt cells show on the
-        // static Layout tab (they otherwise only appear during replay, which carries the real ConveyorDefined) — E2.
+        // static Layout tab (they otherwise only appear during replay, which carries the real ConveyorDefined).
         // Guide paths likewise: their geometry is the model's, so the preview draws them from the inventory, with
         // each transporter at its home base, through the same replay and scene a run uses.
         val previewEvents = conveyorDefinedEvents(controller.inventory.conveyorInfos) +
@@ -3221,7 +3221,6 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
 
     // ── Test hooks (headless smoke test) ──────────────────────────────────────────
 
-    /** Inventory names offered for [kind] across its tab(s). */
     /** The Shipped-layout button as a user meets it: label and whether it can be clicked. */
     internal fun shippedButtonForTest(): Pair<String, Boolean> = shippedButton.text to shippedButton.isEnabled
 
@@ -3236,6 +3235,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
 
     internal fun clickShippedForTest() = shippedButton.doClick()
 
+    /** Inventory names offered for [kind] across its tab(s). */
     internal fun namesShownForTest(kind: ElementKind): List<String> =
         editors.filter { it.kind == kind }.flatMap { it.names }
 
@@ -3271,7 +3271,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         controller.setQueueProperties(name, dir, spacing, maxShown); afterEdit()
     }
 
-    /** Queue [name]'s current rotation-grip world point, or null (P3). */
+    /** Queue [name]'s current rotation-grip world point, or null. */
     internal fun queueGripForTest(name: String): Pair<Double, Double>? =
         controller.layout.value?.queues?.firstOrNull { it.queueName == name }?.let { queueGrip(it).let { g -> g.x to g.y } }
 
@@ -3287,20 +3287,20 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     /** The selected element's name when exactly one is selected, else null. */
     internal fun selectedNameForTest(): String? = selected.singleOrNull()?.second
 
-    /** The set of selected (kind,name) pairs (P4 multi-select). */
+    /** The set of selected (kind,name) pairs (the multi-selection). */
     internal fun selectionForTest(): Set<Pair<ElementKind, String>> = selected.toSet()
 
-    /** Selects every placed element within the world rectangle, as the marquee does (P4). */
+    /** Selects every placed element within the world rectangle, as the marquee does. */
     internal fun marqueeSelectForTest(x1: Double, y1: Double, x2: Double, y2: Double) = selectInRect(x1, y1, x2, y2)
 
-    /** Moves the whole selection by ([dx],[dy]) in world units, as a group drag does (P4). */
+    /** Moves the whole selection by ([dx],[dy]) in world units, as a group drag does. */
     internal fun moveSelectionForTest(dx: Double, dy: Double) {
         val layout = controller.layout.value ?: return
         selected.forEach { (k, n) -> layout.positionOf(k, n)?.let { controller.moveLayoutElement(k, n, it.x + dx, it.y + dy) } }
         updateSelectionHandles(); afterEdit()
     }
 
-    /** Removes the selected element(s), as the Delete key does (P1). */
+    /** Removes the selected element(s), as the Delete key does. */
     internal fun removeSelectedForTest() = removeSelected()
 
     /** Selects the background shape at [index] (as a canvas click would); returns whether its outline is shown. */
@@ -3342,7 +3342,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     internal fun dragLabelForTest(kind: ElementKind, name: String, isValue: Boolean, dx: Double, dy: Double) =
         applyLabelOffset(kind, name, isValue, dx, dy)
 
-    /** Sets the name-label + value-annotation overrides as the element editor would (P7/C3, batch 4). */
+    /** Sets the name-label + value-annotation overrides as the element editor would. */
     internal fun setElementLabelForTest(
         kind: ElementKind, name: String, text: String?, dx: Double, dy: Double, visible: Boolean,
         valueDx: Double = 0.0, valueDy: Double = 14.0, valueVisible: Boolean = true
@@ -3359,7 +3359,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     /** The hover read-out for the element under a pick (name + kind), as mouseMoved composes it, or null. */
     internal fun hoverNameForTest(kind: ElementKind, name: String): String = "$name (${kind.label()})"
 
-    /** Arms click-to-place for ([kind], [name]) as the "Add ▸" toolbar would (10.3). */
+    /** Arms click-to-place for ([kind], [name]) as the "Add ▸" toolbar would. */
     internal fun armPlaceForTest(kind: ElementKind, name: String) = armPlace(kind, name)
 
     /** True while a placement is armed (awaiting a canvas click). */
@@ -3381,7 +3381,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     /** Cancels an armed placement, as Esc does. */
     internal fun cancelPlaceForTest() = cancelPlacement()
 
-    /** Arms the queue two-click flow for [name] (bypassing the Add Queue dialog) — 10.4. */
+    /** Arms the queue two-click flow for [name] (bypassing the Add Queue dialog). */
     internal fun armQueueForTest(name: String, spacing: Double, maxShown: Int) = armQueue(name, spacing, maxShown)
 
     /** Simulates one canvas click of the queue flow at world ([x], [y]). */
@@ -3390,12 +3390,12 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     /** True while the queue head→tail flow is armed. */
     internal fun isQueueArmedForTest(): Boolean = queueArm != null
 
-    /** Arms the path tool with an explicit [name] override (bypassing the auto-derive) — 10.4. */
+    /** Arms the path tool with an explicit [name] override (bypassing the auto-derive). */
     internal fun armPathForTest(name: String) {
         clearArmState(); pathArmed = true; pathArmName = name; highlightTool(null); pathButton?.border = armedButtonBorder
     }
 
-    /** Arms the path tool with auto-derived naming — the toolbar behavior (no explicit name) — H2. */
+    /** Arms the path tool with auto-derived naming — the toolbar behavior (no explicit name). */
     internal fun armPathAutoForTest() {
         clearArmState(); pathArmed = true; pathArmName = null; highlightTool(null); pathButton?.border = armedButtonBorder
     }
@@ -3412,7 +3412,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     /** True while the path tool is armed. */
     internal fun isPathArmedForTest(): Boolean = pathArmed
 
-    /** Arms the background tool with [imageRef] (bypassing the file chooser) — 10.4. */
+    /** Arms the background tool with [imageRef] (bypassing the file chooser). */
     internal fun armBackgroundForTest(imageRef: String) = armBackground(imageRef)
 
     /** Simulates a click-drag rectangle from ([x1],[y1]) to ([x2],[y2]) for the background tool. */
@@ -3430,13 +3430,13 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     /** True while the text tool is armed. */
     internal fun isShapeArmedForTest(): Boolean = textArm
 
-    /** The Save As base name for a bound file name — strips the layout extension (item 1). */
+    /** The Save As base name for a bound file name — strips the layout extension. */
     internal fun stripLayoutExtForTest(name: String): String = stripLayoutExt(name)
 
-    /** The object-class legend text for the given classes — the layout-editor hint (item 7). */
+    /** The object-class legend text for the given classes — the layout-editor hint. */
     internal fun legendTextForTest(classes: List<ksl.app.animation.layout.ObjectClassDefinition>): String = legendTextFor(classes)
 
-    /** Applies per-state resource images as the double-click editor's OK would (10.7). */
+    /** Applies per-state resource images as the double-click editor's OK would. */
     internal fun setResourceImagesForTest(name: String, idle: String?, busy: String?, failed: String?, inactive: String?) {
         controller.setResourceImages(name, idle, busy, failed, inactive); afterEdit()
     }
@@ -3459,7 +3459,7 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
     internal fun objectStyleListForTest(): List<String> =
         controller.layout.value?.objectClasses?.map { "${it.typeName}  (${it.shape}, ${it.color}, ${it.size})" } ?: emptyList()
 
-    /** Discovered entity-type / process rows shown in the Object Styles / Process Colors tables (batch 3). */
+    /** Discovered entity-type / process rows shown in the Object Styles / Process Colors tables. */
     internal fun objectStyleTypesForTest(): List<String> = styleTypeNames
     internal fun processNamesForTest(): List<String> = processNames
 
@@ -3469,41 +3469,41 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
         editObjectStyle(type, image = image.ifBlank { null })
     }
 
-    /** Applies a process tint color, as the Process Colors tab's in-row color pick would (batch 3). */
+    /** Applies a process tint color, as the Process Colors tab's in-row color pick would. */
     internal fun setProcessColorForTest(process: String, color: String) {
         controller.setProcessColor(process, color); afterEdit()
     }
 
-    /** Conveyor entries shown in the Conveyors tab (P1). */
+    /** Conveyor entries shown in the Conveyors tab. */
     internal fun conveyorTabListForTest(): List<String> = (0 until conveyorListModel.size()).map { conveyorListModel.getElementAt(it) }
 
-    /** Adds a storage spanning the given rectangle, as the Storage tool would (#15). */
+    /** Adds a storage spanning the given rectangle, as the Storage tool would. */
     internal fun addStorageForTest(name: String, x: Double, y: Double, w: Double, h: Double, style: ksl.app.animation.layout.StorageStyle) {
         controller.addStorage(name, x, y, w, h, style, 14.0, 30, 0, true, null); afterEdit()
     }
 
-    /** Storage entries shown in the Storages tab (#15). */
+    /** Storage entries shown in the Storages tab. */
     internal fun storageTabListForTest(): List<String> = (0 until storageListModel.size()).map { storageListModel.getElementAt(it) }
 
-    /** Drags storage [name] (grabbed at its corner) to world ([x],[y]) — the canvas move (#15). */
+    /** Drags storage [name] (grabbed at its corner) to world ([x],[y]) — the canvas move. */
     internal fun dragStorageToForTest(name: String, x: Double, y: Double) { storageMoveDrag = name; controller.moveStorage(name, x, y); storageMoveDrag = null; afterEdit() }
 
-    /** The storage whose footprint contains world point ([wx],[wy]), or null — the G6 rectangle hit test. */
+    /** The storage whose footprint contains world point ([wx],[wy]), or null — the footprint hit test. */
     internal fun storageAtWorldForTest(wx: Double, wy: Double): String? =
         controller.layout.value?.storages?.firstOrNull { storageFootprint(it).contains(wx, wy) }?.suspensionName
 
-    /** Selects/deselects a storage as a click would (G6); returns whether its highlight outline is now shown. */
+    /** Selects/deselects a storage as a click would; returns whether its highlight outline is now shown. */
     internal fun selectStorageForTest(name: String?): Boolean { selectStorage(name); return canvas.highlightRectWorld != null }
 
-    /** Drags the selected storage [name]'s resize grip to world ([x],[y]) — the canvas resize (item 2). */
+    /** Drags the selected storage [name]'s resize grip to world ([x],[y]) — the canvas resize. */
     internal fun resizeStorageForTest(name: String, x: Double, y: Double) { resizeStorageTo(name, x, y); afterEdit() }
 
-    /** Creates the (straight) conveyor belt for [name] from its inventory structure, as the dialog would (10.5d). */
+    /** Creates the (straight) conveyor belt for [name] from its inventory structure, as the dialog would. */
     internal fun addConveyorForTest(name: String) {
         controller.setConveyorLayout(ksl.app.animation.layout.ConveyorLayoutElement(name, straightSegmentsFor(name))); afterEdit()
     }
 
-    /** Arms waypoint routing for [name]'s segment [segmentIndex] (10.5d). */
+    /** Arms waypoint routing for [name]'s segment [segmentIndex]. */
     internal fun armConveyorRouteForTest(name: String, segmentIndex: Int) = armConveyorRoute(name, segmentIndex)
 
     /** Collects a waypoint at world ([x],[y]) for the armed conveyor segment. */

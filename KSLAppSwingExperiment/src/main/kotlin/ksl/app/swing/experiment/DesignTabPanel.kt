@@ -67,20 +67,18 @@ private sealed class WordParseResult {
 
 /**
  *  *Design* tab — choose the design family, configure its settings,
- *  and set the document-level replications + random-stream policy.
- *  Phase E7.1 redesign (per plan, re-aligned to the substrate's
- *  construction API in `ksl.controls.experiments`).
+ *  and set the document-level replications.  The widgets follow the
+ *  substrate's construction API in `ksl.controls.experiments`.
  *
- *  Layout (top to bottom, all sections visible at once):
+ *  Layout (top to bottom):
  *
- *  1. **Design family** — radio row picking one of:
+ *  1. **Design family** — one sub-tab per family:
  *     `Full factorial`, `Two-level factorial`, `Central composite`,
- *     `Custom design points`.  Switching the radio swaps the
- *     family-specific strip below.
+ *     `Custom design points`.  Switching sub-tabs switches the
+ *     family.
  *
- *  2. **Family settings** — a compact inline strip whose widgets
- *     match the substrate's construction surface for the chosen
- *     family:
+ *  2. **Family settings** — each sub-tab holds the widgets that
+ *     match the substrate's construction surface for its family:
  *
  *     - Full factorial: a one-line summary ("k = N factors -> P
  *       design points x R reps = T runs").  No inputs; reps come
@@ -97,17 +95,15 @@ private sealed class WordParseResult {
  *       reps; Add / Delete row.
  *
  *  3. **Replications** — Uniform / PerPoint radio + default-reps
- *     spinner.  PerPoint's index-keyed overrides will be edited
- *     on the Phase E8 *Design Points* tab when it lands.  Hidden
- *     when the family is CentralComposite (which carries its own
- *     three-way split).
+ *     spinner.  PerPoint's index-keyed overrides are edited in the
+ *     design points preview dialog (*View design points...*).
+ *     Hidden when the family is CentralComposite (which carries its
+ *     own three-way split).
  *
- *  4. **Random streams** — Independent / CRN radio with the
- *     Advanced disclosure exposing startingStreamAdvance +
- *     streamAdvanceSpacing.
+ *  The random-stream policy is set on the Simulate tab.
  *
  *  Synchronisation: every section observes the relevant controller
- *  flow (`designSpec`, `replications`, `streamPolicy`, `factors`).
+ *  flow (`designSpec`, `replications`, `factors`).
  *  Widget -> controller writes are guarded by a `suppressEvents`
  *  flag so flow callbacks don't trigger feedback loops.
  *
@@ -122,7 +118,7 @@ class DesignTabPanel(
     private val notifier: NotificationSink
 ) : JPanel(BorderLayout(0, 8)) {
 
-    // -- Design family — sub-tabs (E7.10).  Each sub-tab IS the
+    // -- Design family — sub-tabs.  Each sub-tab IS the
     //    settings for one design family; switching tabs IS switching
     //    the family.  Replaces the prior radio bar + CardLayout +
     //    "Family settings" titled border.
@@ -149,13 +145,13 @@ class DesignTabPanel(
 
     // -- Stream-policy panel --
 
-    // Random streams widgets moved to SimulateTabPanel in E7.10 —
-    // stream policy is a runtime execution choice (variance-
-    // reduction technique), not a design specification.
+    // The random-stream widgets live on SimulateTabPanel: stream
+    // policy is a runtime execution choice (variance-reduction
+    // technique), not a design specification.
 
-    // perPointSubdirsCheckbox moved to SimulateTabPanel's Run options
-    // box in E7.10 — per-point output layout is a runtime/output
-    // preference, not a design specification.
+    // perPointSubdirsCheckbox lives in SimulateTabPanel's Run options
+    // box: per-point output layout is a runtime/output preference,
+    // not a design specification.
 
     @Volatile private var suppressEvents: Boolean = false
 
@@ -176,9 +172,9 @@ class DesignTabPanel(
             replicationsPanel.alignmentX = LEFT_ALIGNMENT
             add(replicationsPanel)
             add(Box.createVerticalStrut(6))
-            // Materialize button moved here in E7.10 — one button at
-            // the bottom of the Design tab, OUTSIDE the family sub-
-            // tabs (per-tab placement would have been awkward).
+            // One preview button at the bottom of the Design tab,
+            // OUTSIDE the family sub-tabs (per-tab placement would
+            // have been awkward).
             buildPreviewBar().also { it.alignmentX = LEFT_ALIGNMENT }.let { add(it) }
             // A glue at the bottom keeps the stack top-anchored when
             // the scroll pane has more vertical space than the content
@@ -309,8 +305,8 @@ class DesignTabPanel(
         val next: ReplicationSpec = if (repsPerPointRadio.isSelected) {
             // Keep any existing overrides intact when only the
             // default changed.  When switching from Uniform, start
-            // with an empty overrides map (the Design Points tab
-            // will let the user populate it once E8 lands).
+            // with an empty overrides map (the design points preview
+            // dialog lets the user populate it).
             val cur = controller.replications.value
             val overrides = (cur as? ReplicationSpec.PerPoint)?.overrides ?: emptyMap()
             ReplicationSpec.PerPoint(default = n, overrides = overrides)
@@ -388,8 +384,8 @@ class DesignTabPanel(
                 refreshFamilyEnablement(factors)
             }
         }
-        // experimentOutput collector moved to SimulateTabPanel in
-        // E7.10 along with the perPointSubdirsCheckbox widget.
+        // The experimentOutput collector lives in SimulateTabPanel
+        // with the perPointSubdirsCheckbox widget.
     }
 
     private fun refreshFamilyEnablement(factors: List<FactorSpec>) {
@@ -451,8 +447,8 @@ class DesignTabPanel(
                     repsSpinner.value = rep.default
                     val n = rep.overrides.size
                     repsHelp.text = if (n == 0) {
-                        "<html><i>No per-point overrides yet — edit them on the " +
-                            "<b>Design Points</b> tab once it lands (Phase E8).</i></html>"
+                        "<html><i>No per-point overrides yet.  Edit them with " +
+                            "<b>View design points...</b> below.</i></html>"
                     } else {
                         "<html><i>$n per-point override${if (n == 1) "" else "s"} active.</i></html>"
                     }
@@ -463,7 +459,7 @@ class DesignTabPanel(
         }
     }
 
-    // applyStreamPolicyToUI moved to SimulateTabPanel (E7.10).
+    // The stream policy is applied to the UI by SimulateTabPanel.
 
     // ===============================================================
     // Family cards
@@ -706,8 +702,8 @@ class DesignTabPanel(
     }
 
     /** Central composite: axial spacing + three rep spinners + summary.
-     *  Always uses a full 2^k factorial core; fractional cores are a
-     *  substrate capability deferred to Phase E11 polish. */
+     *  Always uses a full 2^k factorial core; the substrate's
+     *  fractional cores are not offered here. */
     private inner class CentralCompositeCard : JPanel(GridBagLayout()) {
         private val rotatableRadio = JRadioButton("Rotatable", true)
         private val explicitRadio = JRadioButton("Explicit")
@@ -836,7 +832,6 @@ class DesignTabPanel(
         private val table = JTable(tableModel)
         private val addRowBtn = JButton("Add point")
         private val delRowBtn = JButton("Delete point")
-        // E7.11 #4 — moved from the Materialize preview dialog.
         // Import is naturally a Custom-design-editor concern.
         private val importCsvBtn = JButton("Import CSV...").apply {
             toolTipText = "Replace the manual point list with values from a CSV file.  " +
@@ -1007,7 +1002,7 @@ class DesignTabPanel(
 
     /** Table model for the Manual design points editor.
      *
-     *  Per-cell validation (Phase E7.3 follow-up):
+     *  Per-cell validation:
      *  - **Hard reject** if the value is outside the factor's
      *    [min, max] interval — silently reverts the edit and surfaces
      *    a notification.  Mirrors substrate's `enforceRange = true`.
