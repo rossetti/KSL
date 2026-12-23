@@ -19,12 +19,14 @@
 package ksl.utilities.distributions.fitting.mixture
 
 import ksl.utilities.distributions.ContinuousDistributionIfc
+import ksl.utilities.distributions.Gamma
 import ksl.utilities.distributions.Normal
 import ksl.utilities.distributions.Uniform
 import ksl.utilities.random.rvariable.RVParametersTypeIfc
 import ksl.utilities.random.rvariable.RVType
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
@@ -219,5 +221,43 @@ class RecoveryMatchingTest {
             RecoveryMeasures.matchComponents(far, far.take(2))
         }
         assertTrue(error.message!!.contains("equal number")) { "unexpected message: ${error.message}" }
+    }
+
+    @Test
+    @DisplayName("A component distance that cannot be measured is NaN, not zero")
+    fun unmeasuredComponentDistanceIsNaN() {
+        // the gamma's tail quantile underflows to its limit, so the grid cannot follow its density
+        assertTrue(RecoveryMeasures.componentHellinger(Normal(0.0, 1.0), Gamma(0.01, 1.0)).isNaN())
+        assertEquals(0.0, RecoveryMeasures.componentHellinger(Normal(0.0, 1.0), Normal(0.0, 1.0)), 1.0e-9)
+    }
+
+    @Test
+    @DisplayName("A matching made through an unmeasured pair is counted")
+    fun unmeasuredPairsAreCounted() {
+        val types = listOf<RVParametersTypeIfc>(RVType.Normal, RVType.Normal)
+        val w = doubleArrayOf(0.5, 0.5)
+        val result = RecoveryMeasures.compare(
+            w, listOf(Normal(0.0, 1.0), Normal(10.0, 1.0)), types,
+            w, listOf(Gamma(0.01, 1.0), Normal(10.0, 1.0)), listOf(RVType.Gamma, RVType.Normal)
+        )
+        assertEquals(1, result.numUnmeasuredComponentPairs)
+        assertArrayEquals(intArrayOf(0, 1), result.matching)
+    }
+
+    @Test
+    @DisplayName("Recovery results are equal only when every field is")
+    fun equalityCoversEveryField() {
+        val a = RecoveryResult(0.1, 0.2, 0.3, true, 1.0, 0.05, intArrayOf(0, 1), 1.0e-5, 0)
+        assertEquals(a, a.copy(matching = intArrayOf(0, 1)))
+        assertEquals(a.hashCode(), a.copy(matching = intArrayOf(0, 1)).hashCode())
+        assertNotEquals(a, a.copy(kolmogorov = 0.4))
+        assertNotEquals(a, a.copy(numComponentsCorrect = false))
+        assertNotEquals(a, a.copy(familyAccuracy = 0.5))
+        assertNotEquals(a, a.copy(weightMeanAbsoluteError = 0.01))
+        assertNotEquals(a, a.copy(matching = intArrayOf(1, 0)))
+        assertNotEquals(a, a.copy(quadratureError = 1.0e-4))
+        assertNotEquals(a, a.copy(numUnmeasuredComponentPairs = 1))
+        val nan = a.copy(hellinger = Double.NaN)
+        assertEquals(nan, nan.copy())
     }
 }

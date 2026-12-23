@@ -29,6 +29,7 @@ import ksl.utilities.distributions.fitting.mixture.PartitionCutPlot
 import ksl.utilities.distributions.fitting.mixture.SampleDotPlot
 import ksl.utilities.distributions.fitting.mixture.EntryGuidance
 import ksl.utilities.distributions.fitting.mixture.GainVersusPenaltyPlot
+import ksl.utilities.distributions.fitting.mixture.BootstrapFailure
 import ksl.utilities.distributions.fitting.mixture.MixtureBootstrapResults
 import ksl.utilities.distributions.fitting.mixture.MixtureDataDescription
 import ksl.utilities.distributions.fitting.mixture.MixtureModelingResults
@@ -970,6 +971,14 @@ fun ReportBuilder.mixtureReliability(
             listOf(
                 listOf("Resamples requested", "${bootstrap.numSamples}"),
                 listOf("Resamples that fitted", "${bootstrap.numFitted}"),
+                listOf(
+                    "Resamples with no count feasible",
+                    "${bootstrap.failuresByKind[BootstrapFailure.INFEASIBLE] ?: 0}"
+                ),
+                listOf(
+                    "Resamples fitted to no mixture",
+                    "${bootstrap.failuresByKind[BootstrapFailure.NO_MIXTURE] ?: 0}"
+                ),
                 listOf("Modal component count", "${bootstrap.modalComponentCount ?: "—"}"),
                 listOf("Stability of the modal count", "%.4f".format(bootstrap.stabilityOfModalCount)),
                 listOf("Distinct values in the original", "${bootstrap.originalDistinctValues}"),
@@ -1007,14 +1016,58 @@ fun ReportBuilder.mixtureReliability(
     }
 }
 
+/**
+ *  How the fit was made: the procedure the results record, which every diagnostic that refits
+ *  repeats. The criterion; the counts and whether they were forced or searched; the generators, and
+ *  for a multi-start fit the one that won each count; the refiner; the family selector; the
+ *  minimums; and the component fitter. The reasons a generator did not fit a count follow the table.
+ *
+ *  @param results the fitting results
+ *  @param title the section title
+ */
+fun ReportBuilder.mixtureProcedure(
+    results: MixtureModelingResults,
+    title: String = "How this was fitted"
+) {
+    val procedure = results.procedure
+    section(title) {
+        val rows = mutableListOf(
+            listOf("Ranking criterion", procedure.criterion.name),
+            listOf(
+                if (procedure.isSpecified) "Component counts (forced)" else "Component counts (searched)",
+                procedure.componentCounts.joinToString(", ") +
+                        if (procedure.isSpecified) ", with one component fitted alongside" else ""
+            ),
+            listOf("Partition generators", procedure.generators.joinToString(", ") { it.name }),
+            listOf("Refiner", procedure.refiner.name),
+            listOf("Family selector", procedure.selector.name),
+            listOf("Minimum group size", "${procedure.minimumGroupSize}"),
+            listOf("Minimum distinct values per group", "${procedure.minimumDistinctValues}"),
+            listOf("Component fitter", procedure.fitter.description)
+        )
+        if (results.generatorByGroupCount.isNotEmpty()) {
+            rows.add(
+                listOf(
+                    "Winning generator by count",
+                    results.generatorByGroupCount.toSortedMap().entries.joinToString(", ") { "k = ${it.key}: ${it.value}" }
+                )
+            )
+        }
+        dataTable(listOf("Setting", "Value"), rows, "The fit procedure")
+        for ((k, notes) in results.generatorNotesByGroupCount.toSortedMap()) {
+            paragraph("At k = $k: " + notes.joinToString("; ") + ".")
+        }
+    }
+}
+
 // -------------------------------------------------------------------------------- assembly
 
 /**
  *  The standard mixture modeling report.
  *
  *  Sections are ordered to answer questions in the order a reader asks them: what the data are,
- *  whether a mixture was worth having, what was recommended, how the criteria behaved, and what
- *  should make you doubt it.
+ *  whether a mixture was worth having, what was recommended, how the criteria behaved, what
+ *  should make you doubt it, and how the fit was made.
  *
  *  The bootstrap section appears only when results are supplied. This function never runs the
  *  resampling itself — expensive work started by a call that looks like formatting is a surprise,
@@ -1112,6 +1165,7 @@ fun MixtureModelingResults.toReport(
         )
     }
     bootstrap?.let { mixtureReliability(it) }
+    mixtureProcedure(this@toReport)
     if (includePlots) mixtureDiagnosticPlots(this@toReport, variableName = variableName)
     content()
 }

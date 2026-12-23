@@ -212,21 +212,61 @@ class HistogramValleyPartitionGenerator : PartitionGeneratorIfc {
         /**
          *  The fewest bins used when searching for valleys. Below three there is no interior
          *  bin and no valley can be detected.
+         *
+         *  @throws IllegalArgumentException when set below three or above `maximumBins`; see
+         *  `binLimitsProblem`, and `setBinLimits` to change both
          */
         var minimumBins: Int = 8
             set(value) {
-                require(value >= 3) { "The minimum number of bins must be >= 3" }
+                val problem = binLimitsProblem(value, maximumBins)
+                require(problem == null) { problem!! }
                 field = value
             }
 
         /**
          *  The most bins used when searching for valleys. Bounding this keeps sampling noise
          *  from producing spurious troughs in large samples.
+         *
+         *  @throws IllegalArgumentException when set below three or below `minimumBins`; see
+         *  `binLimitsProblem`, and `setBinLimits` to change both
          */
         var maximumBins: Int = 50
             set(value) {
-                require(value >= 3) { "The maximum number of bins must be >= 3" }
+                val problem = binLimitsProblem(minimumBins, value)
+                require(problem == null) { problem!! }
                 field = value
             }
+
+        /**
+         *  Why the bin limits would be refused, or null when they are consistent: each at least
+         *  three, and the minimum no more than the maximum.
+         *
+         *  @param minimum the fewest bins
+         *  @param maximum the most bins
+         */
+        @JvmStatic
+        fun binLimitsProblem(minimum: Int, maximum: Int): String? = when {
+            minimum < 3 -> "The minimum number of bins must be >= 3, but was $minimum"
+            maximum < 3 -> "The maximum number of bins must be >= 3, but was $maximum"
+            minimum > maximum -> "The minimum number of bins ($minimum) must not exceed the maximum ($maximum)"
+            else -> null
+        }
+
+        /**
+         *  Sets both bin limits at once, so that a pair inconsistent with the current values can
+         *  be reached.
+         *
+         *  @param minimum the fewest bins
+         *  @param maximum the most bins
+         *  @throws IllegalArgumentException when `binLimitsProblem` gives a reason
+         */
+        @JvmStatic
+        fun setBinLimits(minimum: Int, maximum: Int) {
+            val problem = binLimitsProblem(minimum, maximum)
+            require(problem == null) { problem!! }
+            minimumBins = minOf(minimumBins, minimum)
+            maximumBins = maximum
+            minimumBins = minimum
+        }
     }
 }

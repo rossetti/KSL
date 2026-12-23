@@ -71,6 +71,16 @@ interface MixtureCriterionIfc {
         get() = true
 
     /**
+     *  Whether the criterion scores a candidate on the data it was fitted to. True for the
+     *  information criteria. False for a criterion bound to a sample of its own, such as a held-out
+     *  log-likelihood: such a criterion is not used to place the cuts (the default refiner refines by
+     *  BIC instead), and a diagnostic that repeats a fit on simulated data refuses it, since each
+     *  replicate would be ranked against the real data's held-out sample.
+     */
+    val scoresFittedData: Boolean
+        get() = true
+
+    /**
      *  A metric describing this criterion, for use with the library's multi-objective decision
      *  analysis machinery. The direction is taken from this interface.
      *

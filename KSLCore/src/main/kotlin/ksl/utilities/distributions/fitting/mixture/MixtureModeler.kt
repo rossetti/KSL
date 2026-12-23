@@ -23,6 +23,7 @@ import ksl.utilities.statistic.Statistic
 import kotlin.math.sqrt
 import ksl.utilities.distributions.fitting.mixture.partition.HistogramValleyPartitionGenerator
 import ksl.utilities.distributions.fitting.mixture.partition.JenksPartitionGenerator
+import ksl.utilities.distributions.fitting.mixture.partition.LogJenksPartitionGenerator
 import ksl.utilities.distributions.fitting.mixture.partition.PartitionGeneratorIfc
 import ksl.utilities.distributions.fitting.mixture.partition.QuantilePartitionGenerator
 import ksl.utilities.distributions.fitting.mixture.refine.BreakShiftRefiner
@@ -154,7 +155,8 @@ data class MixtureCoverage(
  *  @param groupFitsByGroupCount the fit results per group, keyed by number of components
  *  @param rejectedGroupCounts the requested numbers of components that were not attempted,
  *  with the reason
- *  @param cacheHitRate the fraction of group fits answered from the cache
+ *  @param hits the group fits of this fit answered from the modeler's cache
+ *  @param misses the group fits of this fit that required fitting
  *  @param truncatedGroupCounts the numbers of components whose family search was cut short, with
  *  what was cut. These were attempted and produced an answer; that answer may simply not be the
  *  best available, which is a different fact from the count being unusable and is reported
@@ -169,22 +171,40 @@ data class MixtureCoverage(
  *  asked rather than letting the criterion choose. Null after an ordinary search. It changes what
  *  the results mean: the recommendation comes from the caller's counts, and the criterion values
  *  are evidence about that choice rather than a selection over a searched range.
- *  @param generatorByGroupCount after a multi-start fit, the name of the partition generator whose
- *  candidate won each number of components; empty after a single-generator fit
+ *  @param generatorByGroupCount after a fit with several partition generators, the name of the
+ *  generator whose candidate won each number of components; empty after a single-generator fit
+ *  @param generatorNotesByGroupCount for a number of components that some generator fitted, why the
+ *  other generators did not: the generator does not apply to the data, or its own rejection
+ *  @param procedure everything the fit did, so that a diagnostic can repeat it on other data
  */
 class MixtureModelingResults(
     val results: List<RankedMixture>,
     val certificate: AdmissibilityCertificate,
     val groupFitsByGroupCount: Map<Int, List<GroupFitResult>>,
     val rejectedGroupCounts: Map<Int, String>,
-    val cacheHitRate: Double,
+    val hits: Int,
+    val misses: Int,
     val truncatedGroupCounts: Map<Int, String> = emptyMap(),
     val refinementsByGroupCount: Map<Int, RefinementResult> = emptyMap(),
-    private val sortedData: DoubleArray = DoubleArray(0),
+    internal val sortedData: DoubleArray = DoubleArray(0),
     val criterion: MixtureCriterionIfc = MixtureBICCriterion(),
     val specifiedComponentCounts: Set<Int>? = null,
-    val generatorByGroupCount: Map<Int, String> = emptyMap()
+    val generatorByGroupCount: Map<Int, String> = emptyMap(),
+    val generatorNotesByGroupCount: Map<Int, List<String>> = emptyMap(),
+    val procedure: MixtureFitProcedure
 ) {
+
+    /**
+     *  The fraction of this fit's group fits answered from the modeler's cache, or zero when there
+     *  were none. Counts this fit only, not the modeler's earlier fits. For results combined from
+     *  several workers it is computed from their summed hits and misses, which is lower than one
+     *  sequential fit would give, since separate workers cannot share group fits.
+     */
+    val cacheHitRate: Double
+        get() {
+            val total = hits + misses
+            return if (total == 0) 0.0 else hits.toDouble() / total
+        }
 
     /**
      *  The observations the mixtures were fitted to, in order.
@@ -1000,6 +1020,133 @@ class MixtureModelingResults(
             }
         }
     }
+
+    companion object {
+
+        /** Orders comparable values first, in the criterion's direction; incomparable ones follow. */
+        internal fun rankOrder(criterion: MixtureCriterionIfc): Comparator<RankedMixture> =
+            compareByDescending<RankedMixture> { it.criterionValue.isComparable }
+                .thenBy { if (criterion.smallerIsBetter) it.criterionValue.value else -it.criterionValue.value }
+
+        /**
+         *  Why `combine` would refuse the parts and procedure, or null when it would accept them.
+         *
+         *  @param parts the per-worker results
+         *  @param procedure the procedure of the whole
+         */
+        @JvmStatic
+        fun combineProblem(parts: List<MixtureModelingResults>, procedure: MixtureFitProcedure): String? {
+            if (parts.isEmpty()) return "there are no parts to combine"
+            val first = parts.first()
+            for ((i, part) in parts.withIndex()) {
+                if (!part.sortedData.contentEquals(first.sortedData)) return "part $i was fitted to different data"
+                if (part.certificate.minimumGroupSize != first.certificate.minimumGroupSize ||
+                    part.certificate.minimumDistinctValues != first.certificate.minimumDistinctValues
+                ) return "part $i was fitted with other minimums"
+                if (part.criterion.name != first.criterion.name) return "part $i was ranked by ${part.criterion.name}, not ${first.criterion.name}"
+                if (part.numComponentsWasSpecified != first.numComponentsWasSpecified) {
+                    return "some parts forced their counts and others searched"
+                }
+            }
+            if (procedure.criterion.name != first.criterion.name) {
+                return "the procedure's criterion ${procedure.criterion.name} is not the parts' ${first.criterion.name}"
+            }
+            if (procedure.minimumGroupSize != first.certificate.minimumGroupSize ||
+                procedure.minimumDistinctValues != first.certificate.minimumDistinctValues
+            ) return "the procedure's minimums are not the parts'"
+            if (procedure.isSpecified != first.numComponentsWasSpecified) {
+                return if (procedure.isSpecified) "the procedure forces its counts but the parts searched"
+                else "the procedure searches but the parts forced their counts"
+            }
+            val names = procedure.generators.map { it.name }
+            for ((i, part) in parts.withIndex()) {
+                val p = part.procedure
+                if (p.generators.map { it.name } != names) {
+                    return "part $i used the generators ${p.generators.map { it.name }}, not $names"
+                }
+                if (p.refiner.name != procedure.refiner.name) return "part $i was refined by ${p.refiner.name}, not ${procedure.refiner.name}"
+                if (p.selector.name != procedure.selector.name) return "part $i selected families by ${p.selector.name}, not ${procedure.selector.name}"
+                if (p.fitter.description != procedure.fitter.description) {
+                    return "part $i was fitted by ${p.fitter.description}, not ${procedure.fitter.description}"
+                }
+            }
+            val attempted = mutableSetOf<Int>()
+            for ((i, part) in parts.withIndex()) {
+                for (k in part.procedure.componentCounts) {
+                    if (!attempted.add(k)) return "the count $k was attempted by more than one part (part $i among them)"
+                    if (k !in procedure.componentCounts) return "part $i attempted the count $k, which the procedure does not name"
+                }
+            }
+            if (attempted != procedure.componentCounts.toSet()) {
+                return "the procedure names counts no part attempted: ${procedure.componentCounts.filter { it !in attempted }}"
+            }
+            return null
+        }
+
+        /**
+         *  One result made of fits run separately, typically one worker per count on its own modeler over
+         *  the same data, as if one fit had run over all their counts with the supplied procedure.
+         *
+         *  The parts must have been fitted to the same data, with the same minimums and criteria of the same
+         *  name, their attempted counts disjoint and together exactly the procedure's counts (a specified
+         *  part's one-component fit may appear in several and is kept once), and the procedure must agree
+         *  with them: its criterion, minimums and whether forced, and, by name, its generators, refiner,
+         *  selector and the fitter's description. See `combineProblem`.
+         *
+         *  The result equals one sequential fit over all the counts with that procedure in everything but
+         *  the cache figures: a sequential fit reuses group fits across counts and separate workers cannot,
+         *  so the combined hits and misses are the workers' sums. The equality holds for a fitter that draws
+         *  no random numbers (shifting off, the default); with automatic shifting each worker draws its own
+         *  shifts.
+         *
+         *  @param parts the per-worker results
+         *  @param procedure the procedure of the whole, recorded as the result's procedure
+         *  @throws IllegalArgumentException when `combineProblem` gives a reason
+         */
+        @JvmStatic
+        fun combine(parts: List<MixtureModelingResults>, procedure: MixtureFitProcedure): MixtureModelingResults {
+            val reason = combineProblem(parts, procedure)
+            require(reason == null) { "The results cannot be combined: $reason" }
+            val first = parts.first()
+            val order = procedure.componentCounts +
+                    if (procedure.isSpecified && 1 !in procedure.componentCounts) listOf(1) else emptyList()
+            // the parts in the order of their first attempted count, so the first copy of a shared
+            // one-component fit is the one a sequential fit would have made first
+            val ordered = parts.sortedBy { p -> p.procedure.componentCounts.minOf { order.indexOf(it) } }
+            fun <V> merged(of: (MixtureModelingResults) -> Map<Int, V>): Map<Int, V> {
+                val out = LinkedHashMap<Int, V>()
+                for (k in order) {
+                    for (p in ordered) {
+                        val v = of(p)[k]
+                        if (v != null) {
+                            out[k] = v
+                            break
+                        }
+                    }
+                }
+                return out
+            }
+            val byCount = merged { p -> p.results.associateBy { it.candidate.numComponents } }
+            return MixtureModelingResults(
+                results = order.mapNotNull { byCount[it] }.sortedWith(rankOrder(first.criterion)),
+                certificate = first.certificate,
+                groupFitsByGroupCount = merged { it.groupFitsByGroupCount },
+                rejectedGroupCounts = merged { it.rejectedGroupCounts },
+                hits = parts.sumOf { it.hits },
+                misses = parts.sumOf { it.misses },
+                truncatedGroupCounts = merged { it.truncatedGroupCounts },
+                refinementsByGroupCount = merged { it.refinementsByGroupCount },
+                sortedData = first.sortedData,
+                criterion = first.criterion,
+                specifiedComponentCounts = if (procedure.isSpecified) {
+                    parts.flatMap { it.specifiedComponentCounts.orEmpty() }.toSet()
+                } else null,
+                generatorByGroupCount = merged { it.generatorByGroupCount },
+                generatorNotesByGroupCount = merged { it.generatorNotesByGroupCount },
+                procedure = procedure
+            )
+        }
+    }
 }
 
 /**
@@ -1016,35 +1163,38 @@ class MixtureModelingResults(
  *  support before anything is fitted, so an impossible request is reported rather than
  *  discovered as a failure part-way through.
  *
- *  **Which entry point to use.** `fitSpecified` is the documented path and `fit` over a range is
- *  the sensitivity tool, which is the opposite of what a distribution-fitting facade usually
- *  implies. The reason is measured rather than stylistic: across the designed experiment the
- *  criterion recovers the true number of components on about 36% of attempts, under-selects eight
- *  times more often than it over-selects, and is *confidently* wrong when it is wrong — the median
- *  criterion gap to the truth is around 19, so the size of the gap is not a signal that the choice
- *  is reliable. An analyst who has a mechanism in mind, or who has read a count off a plot, holds
- *  better information than the search does, and this class should not silently overrule them.
+ *  **The fits.** `fit` over a range, and `fitMultiStart`, search: the ranking criterion chooses the
+ *  count from those the sample supports. `fit(numComponents)`, `fitSpecified` and
+ *  `fitSpecifiedMultiStart` force the counts the analyst names, fitting one component alongside for
+ *  comparison, and the recommendation is the best of the named counts. Treat a searched count as a
+ *  suggestion: across the designed experiment the criterion recovers the true number of components
+ *  on about 36% of attempts and under-selects far more often than it over-selects. An analyst who
+ *  has a mechanism in mind, or has read a count off a plot, can force it, and use a search to ask how
+ *  sensitive the answer is to that choice.
  *
- *  So: name the count when you have one, and use the range form to ask how sensitive the answer is
- *  to that choice. Neither is more supported than the other computationally; the difference is
- *  which question is being asked.
+ *  **Every fit records its procedure** (`MixtureModelingResults.procedure`), and the diagnostics
+ *  that refit (the count test, plausible counts, fit adequacy, partition stability and the
+ *  bootstraps) repeat it, so they diagnose the fit that was made. Every long call takes a
+ *  `MixtureFitMonitor` for progress and stop.
  *
  *  @param data the observations, which need not be sorted; a sorted copy is taken
- *  @param fitter the component fitter, wrapped in a cache by this class
+ *  @param fitter the component fitter. The modeler fits with a cache around its `forNewSample`, so a
+ *  fitter holding anything of another sample (a cache passed to two modelers, say) starts empty here;
+ *  this property is the object passed, which the fits record in their procedure.
  *  @param criterion the criterion used to rank assembled mixtures
  *  @param minimumGroupSize the least number of observations permitted in a group
  *  @param minimumDistinctValues the least number of distinct values permitted in a group
  */
 class MixtureModeler(
     data: DoubleArray,
-    fitter: ComponentFitterIfc = PDFComponentFitter(),
+    val fitter: ComponentFitterIfc = PDFComponentFitter(),
     val criterion: MixtureCriterionIfc = MixtureBICCriterion(),
     minimumGroupSize: Int = AdmissibilityCertificate.defaultMinimumGroupSize,
     minimumDistinctValues: Int = AdmissibilityCertificate.defaultMinimumDistinctValues
 ) {
 
     private val mySortedData: DoubleArray = data.sortedArray()
-    private val myCache = ComponentFitCache(fitter)
+    private val myCache = ComponentFitCache(fitter.forNewSample())
 
     /**
      *  The structural facts of the sample, computed once.
@@ -1097,15 +1247,34 @@ class MixtureModeler(
      *  @param numBootstrapSamples how many resamples the test draws
      *  @param streamNumber the random number stream, so the result is reproducible
      *  @param streamProvider the provider of that stream
+     *  @param monitor the monitor for progress (one event per bootstrap sample) and stop, or null
      */
     fun assessModality(
         numBootstrapSamples: Int = ModalityAnalyzer.defaultNumBootstrapSamples,
         streamNumber: Int = 0,
-        streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider
-    ): ModalityAssessment =
-        ModalityAnalyzer(
+        streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider,
+        monitor: MixtureFitMonitor? = null
+    ): ModalityAssessment {
+        val m = monitor?.forCall(MixtureFitStage.MODALITY)
+        // the analyzer calls back before each sample: check for a stop there, and report the sample
+        // before it as done
+        val onSample: ((Int) -> Unit)? = m?.let { mon ->
+            { b ->
+                mon.checkStop()
+                if (b > 1) {
+                    mon.emit { MixtureFitProgress(mon.stage, null, null, b - 1, numBootstrapSamples, b - 1, numBootstrapSamples, null) }
+                }
+            }
+        }
+        val assessment = ModalityAnalyzer(
             mySortedData, ModalityAnalyzer.defaultNumBins, streamNumber, streamProvider
-        ).assess(numBootstrapSamples)
+        ).assess(numBootstrapSamples, onSample)
+        // the last sample, which no callback follows
+        m?.emit {
+            MixtureFitProgress(m.stage, null, null, numBootstrapSamples, numBootstrapSamples, numBootstrapSamples, numBootstrapSamples, null)
+        }
+        return assessment
+    }
 
     /**
      *  Everything worth knowing about the sample before fitting anything to it.
@@ -1117,17 +1286,62 @@ class MixtureModeler(
      *  @param numBootstrapSamples how many resamples the modality test draws
      *  @param streamNumber the random number stream, so the result is reproducible
      *  @param streamProvider the provider of that stream
+     *  @param monitor the monitor for progress (one event per bootstrap sample of the modality analysis)
+     *  and stop, or null
      */
     fun describe(
         numBootstrapSamples: Int = ModalityAnalyzer.defaultNumBootstrapSamples,
         streamNumber: Int = 0,
-        streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider
+        streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider,
+        monitor: MixtureFitMonitor? = null
     ): MixtureDataDescription = MixtureDataDescription(
         numObservations = certificate.numObservations,
         numDistinctValues = certificate.numDistinctValues,
         statistics = statistics,
         maximumFeasibleComponents = maximumFeasibleComponents,
-        modality = assessModality(numBootstrapSamples, streamNumber, streamProvider)
+        modality = assessModality(numBootstrapSamples, streamNumber, streamProvider, monitor)
+    )
+
+    /**
+     *  Whether the supplied results were fitted to this modeler's data (compared by content), which
+     *  every diagnostic taking a baseline requires.
+     *
+     *  @param baseline the results to check
+     */
+    fun isBaselineFor(baseline: MixtureModelingResults): Boolean = baseline.sortedData.contentEquals(mySortedData)
+
+    private fun requireBaseline(baseline: MixtureModelingResults) {
+        require(isBaselineFor(baseline)) {
+            "The baseline results were fitted to different data than this modeler holds"
+        }
+    }
+
+    private fun requireSimulatable(procedure: MixtureFitProcedure) {
+        require(procedure.canRepeatOnSimulatedData) {
+            "The criterion ${procedure.criterion.name} does not score the fitted data, so the fit cannot be " +
+                    "repeated on simulated data: each replicate would be ranked against the real data's held-out sample"
+        }
+    }
+
+    /**
+     *  A procedure on this modeler's fitter, criterion and minimums, with the same defaults as the fit
+     *  functions. The default is the default single-start search over `defaultNumComponentsRange`.
+     *
+     *  @param componentCounts the counts, in the order to search them
+     *  @param isSpecified true for forced counts, false for a search
+     *  @param generators the partition generators tried at each count
+     *  @param refiner the refiner
+     *  @param selector the family selector
+     */
+    fun procedure(
+        componentCounts: Iterable<Int> = defaultNumComponentsRange,
+        isSpecified: Boolean = false,
+        generators: List<PartitionGeneratorIfc> = listOf(defaultGenerator()),
+        refiner: PartitionRefinerIfc = defaultRefiner(criterion),
+        selector: FamilySelectorIfc = defaultSelector()
+    ): MixtureFitProcedure = MixtureFitProcedure(
+        fitter, criterion, certificate.minimumGroupSize, certificate.minimumDistinctValues,
+        generators, refiner, selector, componentCounts.toList(), isSpecified
     )
 
     /**
@@ -1142,31 +1356,27 @@ class MixtureModeler(
      *  **The displacement is in data units and the refits are not refined.** Both matter. Moving a
      *  cut by a fixed number of observations, or widening each component's estimation window,
      *  always reassigns data across the boundary, and disturbs a genuinely well-separated fit the
-     *  most — the observations that cross are then the most alien available. That inverts the
-     *  reading, which is why this does not use `WindowedComponentFitter` as the plan's Phase E
-     *  first proposed. And re-refining a displaced partition would walk the cuts straight back to
-     *  where they came from, measuring nothing.
+     *  most: the observations that cross are then the most alien available. That inverts the
+     *  reading, which is why this does not use `WindowedComponentFitter`. And re-refining a
+     *  displaced partition would walk the cuts straight back to where they came from, measuring
+     *  nothing.
      *
-     *  **On the modeler rather than on the results, and that is a deviation from the plan.** The
-     *  plan put this on `MixtureModelingResults`, which carries the data and the criterion but not
-     *  the fitter, the generator or the selector. An extension there would have to refit with
-     *  defaults, so for anyone who fitted with anything else the measured movement would be the sum
-     *  of two changes — the displaced cuts, and a different estimator — reported as if it were the
-     *  first. Here the modeler's own fitter and cache do the refitting, so the cuts are the only
-     *  thing that differs and the number means what it says.
+     *  **The baseline's own procedure does the refitting.** Its fitter (on a new sample), criterion
+     *  and selector refit the displaced groups, and its certificate decides which displaced groups
+     *  are valid, so the cuts are the only thing that differs from the fit and the number means what
+     *  it says.
      *
      *  **Nothing fitted here is returned.** Each alternative is measured against the baseline and
      *  dropped; the answer is a distance, not another density to choose from.
      *
      *  @param baseline the results whose density is being tested. Must have been fitted to this
-     *  modeler's data.
+     *  modeler's data (`isBaselineFor`).
      *  @param displacements how far to move each cut, as fractions of the span of the two groups it
      *  separates. Each is applied in both directions.
-     *  @param selector the family selector to use for the refits, which should be the one that
-     *  produced the baseline
      *  @param gapShare the share of the sample that may change group and still count as none
      *  @param gapMovement the movement permitted alongside that share
      *  @param followsShare the share above which the density is taken to follow the cuts
+     *  @param monitor the monitor for progress (one event per displacement) and stop, or null
      *  @return the measurement, or null when the baseline fitted nothing, or fitted a single
      *  component and so has no cut to move
      *  @throws IllegalArgumentException when the baseline was fitted to different data, or when a
@@ -1175,18 +1385,17 @@ class MixtureModeler(
     fun partitionStability(
         baseline: MixtureModelingResults,
         displacements: List<Double> = PartitionStability.defaultDisplacements,
-        selector: FamilySelectorIfc = defaultSelector(),
         gapShare: Double = PartitionStability.defaultGapShare,
         gapMovement: Double = PartitionStability.defaultGapMovement,
-        followsShare: Double = PartitionStability.defaultFollowsShare
+        followsShare: Double = PartitionStability.defaultFollowsShare,
+        monitor: MixtureFitMonitor? = null
     ): PartitionStability? {
         require(displacements.isNotEmpty()) { "At least one cut displacement must be given" }
         require(displacements.all { it > 0.0 && it.isFinite() }) {
             "Every cut displacement must be a positive finite fraction"
         }
-        require(baseline.observations.contentEquals(mySortedData)) {
-            "The baseline results were fitted to different data than this modeler holds"
-        }
+        requireBaseline(baseline)
+        val m = monitor?.forCall(MixtureFitStage.PARTITION_STABILITY)
         val best = baseline.best ?: return null
         val k = best.candidate.numComponents
         if (k < 2) return null
@@ -1194,37 +1403,36 @@ class MixtureModeler(
         // the displaced partitions differ from it only by the displacement.
         val partition = baseline.refinementsByGroupCount[k]?.partition ?: return null
         if (partition.numGroups != k) return null
+        val procedure = baseline.procedure
+        val refitter = ComponentFitCache(procedure.fitter.forNewSample())
         val signed = displacements.flatMap { listOf(-it, it) }
         val movements = mutableListOf<Double?>()
         val reassigned = mutableListOf<Int?>()
-        for (fraction in signed) {
-            val displaced = displace(partition, fraction)
+        for ((index, fraction) in signed.withIndex()) {
+            m?.checkStop()
+            val displaced = displace(partition, fraction, baseline.certificate)
             if (displaced == null) {
                 movements.add(null)
                 reassigned.add(null)
-                continue
-            }
-            reassigned.add(numReassigned(partition, displaced))
-            val fits = myCache.fitAll(mySortedData, displaced)
-            if (fits.any { !it.hasCandidates }) {
-                movements.add(null)
-                continue
-            }
-            val alternative = selector.select(mySortedData, displaced, fits, criterion).candidate
-            if (alternative == null) {
-                movements.add(null)
-                continue
-            }
-            movements.add(
-                DensityQuadrature.hellinger(
-                    best.candidate.weights,
-                    best.candidate.distributions,
-                    alternative.weights,
-                    alternative.distributions
+            } else {
+                reassigned.add(numReassigned(partition, displaced))
+                val fits = refitter.fitAll(mySortedData, displaced)
+                val alternative = if (fits.any { !it.hasCandidates }) null else {
+                    procedure.selector.select(mySortedData, displaced, fits, procedure.criterion, m).candidate
+                }
+                movements.add(
+                    alternative?.let {
+                        DensityQuadrature.hellinger(
+                            best.candidate.weights, best.candidate.distributions, it.weights, it.distributions
+                        )
+                    }
                 )
-            )
-            // `alternative` goes out of scope here, which is the whole discipline: the refits exist
-            // to be measured and must not become results the analyst is invited to prefer.
+                // `alternative` goes out of scope here, which is the whole discipline: the refits exist
+                // to be measured and must not become results the analyst is invited to prefer.
+            }
+            m?.emit {
+                MixtureFitProgress(m.stage, k, null, null, null, index + 1, signed.size, null)
+            }
         }
         return PartitionStability(
             k, mySortedData.size, signed, movements, reassigned,
@@ -1243,9 +1451,10 @@ class MixtureModeler(
      *  its marginal gain.
      *
      *  The null is drawn by sampling from the fitted mixture at the hypothesised count and running
-     *  the same fitting procedure on each sample. See `ComponentCountTest` for why that, rather
-     *  than a chi-square, is the only legitimate reference here, and for why the result must not be
-     *  called a likelihood-ratio test.
+     *  the same fitting procedure on each sample: the supplied procedure with the counts forced to
+     *  the hypothesised count and one more. See `ComponentCountTest` for why that, rather than a
+     *  chi-square, is the only legitimate reference here, and for why the result must not be called
+     *  a likelihood-ratio test.
      *
      *  **Never called automatically.** Each replicate is a refit, so a test at the default
      *  replicate count costs roughly two hundred times a fit. It is a question the analyst asks,
@@ -1256,40 +1465,41 @@ class MixtureModeler(
      *  @param hypothesisedNumComponents the count under test
      *  @param numReplicates how many samples to draw from the fitted hypothesised model
      *  @param level the level at which the verdict is read
-     *  @param fitter a factory for the component fitter, fresh per replicate because the fitter is
-     *  wrapped in a cache keyed by group range, and a cache carried across replicates would answer
-     *  with another replicate's fits
-     *  @param refiner a factory for the refiner, fresh per replicate for the same reason
-     *  @param selector a factory for the family selector
+     *  @param procedure the fit to repeat, with its counts replaced by the hypothesised count and one
+     *  more; by default the default single-start fit on this modeler's fitter, criterion and minimums.
+     *  Its criterion must score the fitted data (`MixtureFitProcedure.canRepeatOnSimulatedData`).
      *  @param streamNum the stream to draw replicates with
      *  @param streamProvider the stream provider
+     *  @param monitor the monitor for progress (one event per replicate) and stop, or null
      *  @return the test, or null when the hypothesised count or the count above it cannot be fitted
-     *  to this sample at all, in which case the question does not arise
+     *  to this sample under the procedure's minimums, in which case the question does not arise
+     *  @throws IllegalArgumentException when the procedure's criterion does not score the fitted data
      */
     fun testComponentCount(
         hypothesisedNumComponents: Int,
         numReplicates: Int = ComponentCountTest.defaultNumReplicates,
         level: Double = ComponentCountTest.defaultLevel,
-        fitter: () -> ComponentFitterIfc = { PDFComponentFitter() },
-        refiner: () -> PartitionRefinerIfc = defaultRefiner,
-        selector: () -> FamilySelectorIfc = defaultSelector,
+        procedure: MixtureFitProcedure = procedure(),
         streamNum: Int = 0,
-        streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider
+        streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider,
+        monitor: MixtureFitMonitor? = null
     ): ComponentCountTest? {
         require(hypothesisedNumComponents >= 1) { "The hypothesised count must be at least 1" }
         require(numReplicates >= 1) { "There must be at least one replicate" }
+        requireSimulatable(procedure)
+        val m = monitor?.forCall(MixtureFitStage.COMPONENT_COUNT_TEST)
+        val inner = m?.stopOnly(m.stage)
         val k0 = hypothesisedNumComponents
         val k1 = k0 + 1
-        if (certificate.infeasibilityReason(k0) != null) return null
-        if (certificate.infeasibilityReason(k1) != null) return null
+        val test = procedure.withComponentCounts(listOf(k0, k1), isSpecified = true)
+        if (test.infeasibleCounts(mySortedData, setOf(k0, k1)).isNotEmpty()) return null
 
-        val observed = improvementStatistic(mySortedData, k0, fitter, refiner, selector)
-
-        // The mixture the null is drawn from. Fitted at k0 alone: the question is what an extra
-        // component buys on data that genuinely has k0, so the null's truth must be a k0 model.
-        val fittedAtK0 = MixtureModeler(mySortedData, fitter(), criterion)
-            .fitSpecified(setOf(k0), refiner = refiner(), selector = selector())
-            .bestByNumComponents()[k0]
+        // The fit at k0 and k0 + 1 on the original data, done once: it gives the observed statistic,
+        // and its k0 mixture is the null's truth, since the question is what an extra component buys
+        // on data that genuinely has k0.
+        val original = test.fit(mySortedData, inner)
+        val observed = improvementStatistic(original, mySortedData, k0)
+        val fittedAtK0 = original.bestByNumComponents()[k0]
             ?: return ComponentCountTest(
                 k0, k1, mySortedData.size, observed, DoubleArray(0), numReplicates, level
             )
@@ -1297,11 +1507,15 @@ class MixtureModeler(
 
         val nulls = mutableListOf<Double>()
         for (b in 1..numReplicates) {
+            m?.checkStop()
             val sample = rv.sample(mySortedData.size)
-            val statistic = improvementStatistic(sample, k0, fitter, refiner, selector)
-            // A replicate that produced nothing is counted by its absence rather than dropped
-            // silently: the usable share is what decides whether the null can be trusted.
-            if (statistic != null) nulls.add(statistic)
+            // A replicate on which either count cannot be fitted is unusable: it is counted by its
+            // absence, since the usable share is what decides whether the null can be trusted.
+            if (test.infeasibleCounts(sample, setOf(k0, k1)).isEmpty()) {
+                val statistic = improvementStatistic(test.fit(sample, inner), sample, k0)
+                if (statistic != null) nulls.add(statistic)
+            }
+            m?.emit { MixtureFitProgress(m.stage, k0, null, b, numReplicates, b, numReplicates, null) }
         }
         return ComponentCountTest(
             k0, k1, mySortedData.size, observed, nulls.toDoubleArray(), numReplicates, level
@@ -1327,25 +1541,26 @@ class MixtureModeler(
      *  @param numComponentsRange the counts to test
      *  @param numReplicates how many samples to draw per count
      *  @param level the level at which each verdict is read
-     *  @param fitter a factory for the component fitter
-     *  @param refiner a factory for the refiner
-     *  @param selector a factory for the family selector
+     *  @param procedure the fit each test repeats, as `testComponentCount` uses it
      *  @param streamNum the first stream to draw with, or zero for next-available
      *  @param streamProvider the stream provider
+     *  @param monitor the monitor for progress (one event per replicate of each count, naming the count)
+     *  and stop, or null
      */
     fun plausibleComponentCounts(
         numComponentsRange: Iterable<Int> = defaultNumComponentsRange,
         numReplicates: Int = ComponentCountTest.defaultNumReplicates,
         level: Double = ComponentCountTest.defaultLevel,
-        fitter: () -> ComponentFitterIfc = { PDFComponentFitter() },
-        refiner: () -> PartitionRefinerIfc = defaultRefiner,
-        selector: () -> FamilySelectorIfc = defaultSelector,
+        procedure: MixtureFitProcedure = procedure(),
         streamNum: Int = 0,
-        streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider
+        streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider,
+        monitor: MixtureFitMonitor? = null
     ): PlausibleComponentCounts {
         val considered = numComponentsRange.distinct().sorted()
-        require(considered.isNotEmpty()) { "At least one count must be considered" }
+        require(considered.isNotEmpty()) { emptyRangeMessage }
         require(considered.all { it >= 1 }) { "Every count must be at least 1" }
+        requireSimulatable(procedure)
+        val m = monitor?.forCall(MixtureFitStage.PLAUSIBLE_COUNTS)
         val tests = LinkedHashMap<Int, ComponentCountTest>()
         for ((index, k) in considered.withIndex()) {
             val stream = if (streamNum == 0) 0 else streamNum + index
@@ -1353,15 +1568,29 @@ class MixtureModeler(
                 hypothesisedNumComponents = k,
                 numReplicates = numReplicates,
                 level = level,
-                fitter = fitter,
-                refiner = refiner,
-                selector = selector,
+                procedure = procedure,
                 streamNum = stream,
-                streamProvider = streamProvider
+                streamProvider = streamProvider,
+                monitor = m
             )
             if (test != null) tests[k] = test
         }
         return PlausibleComponentCounts(considered, tests, level)
+    }
+
+    /**
+     *  The procedure a diagnostic repeats for a baseline: the baseline's procedure with its counts cut
+     *  to the ones the baseline fitted, or null when it has nothing to repeat (a specified baseline
+     *  whose best is not one of its forced counts, because every forced count was rejected).
+     */
+    private fun repeatedProcedure(baseline: MixtureModelingResults): MixtureFitProcedure? {
+        val procedure = baseline.procedure
+        val fitted = baseline.bestByNumComponents().keys
+        val best = baseline.best ?: return null
+        if (procedure.isSpecified && best.candidate.numComponents !in procedure.componentCounts) return null
+        val counts = procedure.componentCounts.filter { it in fitted }
+        if (counts.isEmpty()) return null
+        return procedure.withComponentCounts(counts, procedure.isSpecified)
     }
 
     /**
@@ -1373,60 +1602,57 @@ class MixtureModeler(
      *  See `FitAdequacy` for why the goodness-of-fit p-value is bootstrapped rather than taken at
      *  face value, and why a two-sample comparison against the fitting data is not offered.
      *
+     *  **Each replicate repeats the baseline's procedure** on a sample drawn from the fitted density,
+     *  over the counts the baseline fitted: a searched baseline searches, so the null carries the same
+     *  advantage of having chosen the count; a specified baseline stays specified. A replicate on
+     *  which the procedure cannot run is unusable and is counted by its absence.
+     *
      *  **Opt-in, like every other resampling step here.** Each replicate is a refit.
      *
      *  @param baseline the results whose density is being tested; must have been fitted to this
-     *  modeler's data
+     *  modeler's data (`isBaselineFor`), with a criterion that scores the fitted data
      *  @param numReplicates how many samples to draw from the fitted density
      *  @param level the level at which the verdict is read
-     *  @param fitter a factory for the component fitter, fresh per replicate because the cache is
-     *  keyed by group range and one carried across replicates would answer with another's fits
-     *  @param refiner a factory for the refiner, fresh per replicate for the same reason
-     *  @param selector a factory for the family selector
      *  @param streamNum the stream to draw replicates with
      *  @param streamProvider the stream provider
-     *  @return the assessment, or null when nothing was fitted
+     *  @param monitor the monitor for progress (one event per replicate) and stop, or null
+     *  @return the assessment, or null when nothing was fitted, or when a specified baseline's best
+     *  is not one of its forced counts and so there is nothing to repeat
      */
     fun assessFitAdequacy(
         baseline: MixtureModelingResults,
         numReplicates: Int = FitAdequacy.defaultNumReplicates,
         level: Double = FitAdequacy.defaultLevel,
-        fitter: () -> ComponentFitterIfc = { PDFComponentFitter() },
-        refiner: () -> PartitionRefinerIfc = defaultRefiner,
-        selector: () -> FamilySelectorIfc = defaultSelector,
         streamNum: Int = 0,
-        streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider
+        streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider,
+        monitor: MixtureFitMonitor? = null
     ): FitAdequacy? {
         require(numReplicates >= 1) { "There must be at least one replicate" }
-        require(baseline.observations.contentEquals(mySortedData)) {
-            "The baseline results were fitted to different data than this modeler holds"
-        }
+        requireBaseline(baseline)
+        requireSimulatable(baseline.procedure)
+        val m = monitor?.forCall(MixtureFitStage.FIT_ADEQUACY)
+        val inner = m?.stopOnly(m.stage)
         val best = baseline.best ?: return null
-        val k = best.candidate.numComponents
+        val repeated = repeatedProcedure(baseline) ?: return null
         val fitted = best.distribution
 
         val observed = Statistic.ksTestStatistic(mySortedData, fitted)
         val rv = fitted.randomVariable(streamNum, streamProvider)
 
-        // The null: draw from the fit, refit, and measure the refit against its own draw. Refitting
-        // is what makes this comparable -- the observed distance is between a sample and a density
-        // fitted to that same sample, so the reference must carry the same advantage.
-        // The counts the baseline actually fitted. A replicate must repeat the *whole* procedure,
-        // the search over the count included: the observed distance enjoys the advantage of having
-        // selected the count that fits best, so a null whose replicates are handed that count
-        // rather than choosing it is not measuring the same quantity.
-        val searchedCounts = baseline.bestByNumComponents().keys.sorted()
+        // The null: draw from the fit, refit by the baseline's procedure, and measure the refit
+        // against its own draw. Refitting is what makes this comparable -- the observed distance is
+        // between a sample and a density fitted to that same sample, so the reference must carry the
+        // same advantage.
         val nulls = mutableListOf<Double>()
         for (b in 1..numReplicates) {
+            m?.checkStop()
             val sample = rv.sample(mySortedData.size)
-            val refit = MixtureModeler(sample, fitter(), criterion)
-            val feasible = searchedCounts.filter { refit.certificate.infeasibilityReason(it) == null }
-            if (feasible.isEmpty()) continue
-            val best = refit
-                .fit(feasible, refiner = refiner(), selector = selector())
-                .best ?: continue
-            val d = Statistic.ksTestStatistic(sample.sortedArray(), best.distribution)
-            if (d.isFinite()) nulls.add(d)
+            val refit = repeatProcedureOn(repeated, sample, inner).first
+            if (refit != null) {
+                val d = Statistic.ksTestStatistic(sample.sortedArray(), refit.distribution)
+                if (d.isFinite()) nulls.add(d)
+            }
+            m?.emit { MixtureFitProgress(m.stage, null, null, b, numReplicates, b, numReplicates, null) }
         }
 
         return FitAdequacy(
@@ -1436,6 +1662,78 @@ class MixtureModeler(
             numReplicates = numReplicates,
             functionals = functionalAgreement(fitted),
             level = level
+        )
+    }
+
+    /**
+     *  Whether `bootstrapComponentCount` accepts the baseline: it was fitted to this modeler's data and
+     *  its counts were searched rather than forced, since every resample of a forced fit would report the
+     *  forced count.
+     *
+     *  @param baseline the results to bootstrap
+     */
+    fun canBootstrapComponentCount(baseline: MixtureModelingResults): Boolean =
+        isBaselineFor(baseline) && !baseline.numComponentsWasSpecified && repeatedProcedure(baseline) != null
+
+    private fun requireBootstrappable(baseline: MixtureModelingResults) {
+        requireBaseline(baseline)
+        require(!baseline.numComponentsWasSpecified) {
+            "The baseline's counts were forced, so every resample would report the forced count; bootstrap a search"
+        }
+        require(repeatedProcedure(baseline) != null) { "The baseline fitted no mixture, so there is nothing to repeat" }
+    }
+
+    /**
+     *  How often each number of components is recommended when the baseline's procedure is repeated on
+     *  resamples of this modeler's data. The documented way to bootstrap a fit: each resample repeats
+     *  the whole procedure (fitter, criterion, minimums, generators, refiner, selector) over the counts
+     *  the baseline fitted, keeping those feasible on the resample. See `MixtureBootstrap` for the
+     *  caution about the repeated values resampling produces.
+     *
+     *  @param baseline the results to bootstrap; fitted to this modeler's data by a search, not forced
+     *  counts (`canBootstrapComponentCount`)
+     *  @param numBootstrapSamples how many resamples to draw
+     *  @param streamNum the stream to resample with
+     *  @param streamProvider the stream provider
+     *  @param monitor the monitor for progress (one event per resample) and stop, or null
+     */
+    fun bootstrapComponentCount(
+        baseline: MixtureModelingResults,
+        numBootstrapSamples: Int = MixtureBootstrap.defaultNumBootstrapSamples,
+        streamNum: Int = 0,
+        streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider,
+        monitor: MixtureFitMonitor? = null
+    ): MixtureBootstrapResults {
+        requireBootstrappable(baseline)
+        return MixtureBootstrap.componentCountFrequency(
+            mySortedData, repeatedProcedure(baseline)!!, numBootstrapSamples, streamNum, streamProvider, monitor
+        )
+    }
+
+    /**
+     *  How often each number of components is recommended when the baseline's procedure is repeated on
+     *  samples drawn from the baseline's best mixture, of this modeler's sample size. The optimistic
+     *  bound beside `bootstrapComponentCount`; see `MixtureBootstrap.parametricComponentCountFrequency`.
+     *
+     *  @param baseline the results to bootstrap; fitted to this modeler's data by a search
+     *  (`canBootstrapComponentCount`), with a criterion that scores the fitted data
+     *  @param numBootstrapSamples how many samples to draw
+     *  @param streamNum the stream to draw with
+     *  @param streamProvider the stream provider
+     *  @param monitor the monitor for progress (one event per sample) and stop, or null
+     */
+    fun parametricBootstrapComponentCount(
+        baseline: MixtureModelingResults,
+        numBootstrapSamples: Int = MixtureBootstrap.defaultNumBootstrapSamples,
+        streamNum: Int = 0,
+        streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider,
+        monitor: MixtureFitMonitor? = null
+    ): MixtureBootstrapResults {
+        requireBootstrappable(baseline)
+        requireSimulatable(baseline.procedure)
+        return MixtureBootstrap.parametricComponentCountFrequency(
+            baseline.best!!.distribution, mySortedData.size, repeatedProcedure(baseline)!!,
+            numBootstrapSamples, streamNum, streamProvider, monitor
         )
     }
 
@@ -1479,25 +1777,11 @@ class MixtureModeler(
     }
 
     /**
-     *  Twice the gain in log-likelihood from fitting one more component than the given count, or
-     *  null when either count cannot be fitted to this sample or either fit has an unusable
-     *  log-likelihood.
+     *  Twice the gain in log-likelihood from one more component than the given count, read from a fit
+     *  of the two counts, or null when either was not fitted or has an unusable log-likelihood.
      */
-    private fun improvementStatistic(
-        sample: DoubleArray,
-        numComponents: Int,
-        fitter: () -> ComponentFitterIfc,
-        refiner: () -> PartitionRefinerIfc,
-        selector: () -> FamilySelectorIfc
-    ): Double? {
-        val counts = setOf(numComponents, numComponents + 1)
-        val modeler = MixtureModeler(sample, fitter(), criterion)
-        for (k in counts) {
-            if (modeler.certificate.infeasibilityReason(k) != null) return null
-        }
-        val byCount = modeler
-            .fitSpecified(counts, refiner = refiner(), selector = selector())
-            .bestByNumComponents()
+    private fun improvementStatistic(results: MixtureModelingResults, sample: DoubleArray, numComponents: Int): Double? {
+        val byCount = results.bestByNumComponents()
         val lower = byCount[numComponents] ?: return null
         val upper = byCount[numComponents + 1] ?: return null
         val lowerLogLikelihood = lower.candidate.logLikelihood(sample)
@@ -1514,7 +1798,7 @@ class MixtureModeler(
      *  question, and nudging it back to the nearest legal cut would report a movement smaller than
      *  the one that was asked for.
      */
-    private fun displace(partition: DataPartition, fraction: Double): DataPartition? {
+    private fun displace(partition: DataPartition, fraction: Double, validity: AdmissibilityCertificate): DataPartition? {
         val cuts = partition.cutPositions
         val moved = IntArray(cuts.size)
         for (c in cuts.indices) {
@@ -1532,7 +1816,7 @@ class MixtureModeler(
         }
         val displaced = DataPartition(mySortedData.size, moved)
         for (g in 0 until displaced.numGroups) {
-            if (!certificate.isValidGroup(displaced.startIndex(g), displaced.endIndex(g))) return null
+            if (!validity.isValidGroup(displaced.startIndex(g), displaced.endIndex(g))) return null
         }
         return displaced
     }
@@ -1562,23 +1846,6 @@ class MixtureModeler(
     }
 
     /**
-     *  Fits and ranks mixtures over the requested numbers of components.
-     *
-     *  The defaults reproduce the configuration the designed experiment measured as best: a Jenks
-     *  initial partition, refinement by local search over the cut positions, and separable family
-     *  selection. A user who supplies nothing therefore gets the best-performing configuration
-     *  rather than a baseline, and the alternatives remain available for comparison.
-     *
-     *  @param numComponentsRange the numbers of components to consider
-     *  @param generator the partition generator supplying the initial partition
-     *  @param refiner improves the generated partition. Supply `NoRefinement` to fit the
-     *  partition exactly as generated, which is the baseline the experiment measures refinement
-     *  against.
-     *  @param selector chooses one family per group. The default is separable: it optimizes the
-     *  classification objective, which decomposes across groups, and so assembles one mixture per
-     *  candidate count instead of the product of the per-group candidate counts.
-     */
-    /**
      *  Fits a mixture with the number of components the caller has chosen.
      *
      *  For the analyst who has looked at a histogram and decided how many groups there are. That
@@ -1588,9 +1855,9 @@ class MixtureModeler(
      *  expressed as a one-element range.
      *
      *  **One component is always fitted alongside the requested count**, at the cost of the
-     *  cheapest candidate there is, so that the comparison against a single distribution — which
+     *  cheapest candidate there is, so that the comparison against a single distribution (which
      *  is the question the analyst still has, and arguably has more sharply having committed to a
-     *  structure — remains available. The requested count is what gets recommended; the baseline
+     *  structure) remains available. The requested count is what gets recommended; the baseline
      *  cannot displace it.
      *
      *  @param numComponents the number of components to fit. Must be feasible for this sample;
@@ -1598,21 +1865,23 @@ class MixtureModeler(
      *  @param generator the partition generator supplying the initial partition
      *  @param refiner improves the generated partition
      *  @param selector chooses one family per group
+     *  @param monitor the monitor for progress (one event per count) and stop, or null
      *  @throws IllegalArgumentException when the count cannot be fitted to this sample, naming the
      *  constraint that refuses it
      */
     fun fit(
         numComponents: Int,
-        generator: PartitionGeneratorIfc = JenksPartitionGenerator(mySortedData, maxRequested(listOf(numComponents))),
-        refiner: PartitionRefinerIfc = defaultRefiner(),
-        selector: FamilySelectorIfc = defaultSelector()
-    ): MixtureModelingResults = fitSpecified(setOf(numComponents), generator, refiner, selector)
+        generator: PartitionGeneratorIfc = defaultGenerator(),
+        refiner: PartitionRefinerIfc = defaultRefiner(criterion),
+        selector: FamilySelectorIfc = defaultSelector(),
+        monitor: MixtureFitMonitor? = null
+    ): MixtureModelingResults = fitSpecified(setOf(numComponents), generator, refiner, selector, monitor)
 
     /**
      *  Fits the numbers of components the caller is choosing between.
      *
      *  The generalization of `fit(numComponents)` to an analyst weighing more than one reading of
-     *  a histogram — two plausible groupings, say — who wants the criteria's opinion between them
+     *  a histogram (two plausible groupings, say) who wants the criteria's opinion between them
      *  without pretending a range was searched. The recommendation is the best of the specified
      *  counts; one component is fitted alongside them for the comparison, as above.
      *
@@ -1624,17 +1893,50 @@ class MixtureModeler(
      *  @param generator the partition generator supplying the initial partition
      *  @param refiner improves the generated partition
      *  @param selector chooses one family per group
+     *  @param monitor the monitor for progress (one event per count) and stop, or null
      *  @throws IllegalArgumentException when the set is empty or holds a count that cannot be
      *  fitted to this sample, naming the constraint that refuses it
      */
     fun fitSpecified(
         numComponents: Set<Int>,
-        generator: PartitionGeneratorIfc = JenksPartitionGenerator(mySortedData, maxRequested(numComponents)),
-        refiner: PartitionRefinerIfc = defaultRefiner(),
-        selector: FamilySelectorIfc = defaultSelector()
+        generator: PartitionGeneratorIfc = defaultGenerator(),
+        refiner: PartitionRefinerIfc = defaultRefiner(criterion),
+        selector: FamilySelectorIfc = defaultSelector(),
+        monitor: MixtureFitMonitor? = null
+    ): MixtureModelingResults = fitSpecifiedWith(numComponents, listOf(generator), refiner, selector, monitor, null)
+
+    /**
+     *  Fits the numbers of components the caller is choosing between, once per generator, keeping for
+     *  each count the candidate the ranking criterion prefers, as `fitMultiStart` does for a search.
+     *  The results record which generator won each count when there are several.
+     *
+     *  @param numComponents the counts to fit. Every one must be feasible for this sample.
+     *  @param generators the generators to try at each count; by default `defaultMultiStartGenerators`
+     *  @param refiner improves each generated partition
+     *  @param selector chooses one family per group
+     *  @param monitor the monitor for progress (one event per count) and stop, or null
+     *  @throws IllegalArgumentException when the set or the generator list is empty, or a count cannot
+     *  be fitted to this sample, naming the constraint that refuses it
+     */
+    fun fitSpecifiedMultiStart(
+        numComponents: Set<Int>,
+        generators: List<PartitionGeneratorIfc> = defaultMultiStartGenerators(),
+        refiner: PartitionRefinerIfc = defaultRefiner(criterion),
+        selector: FamilySelectorIfc = defaultSelector(),
+        monitor: MixtureFitMonitor? = null
+    ): MixtureModelingResults = fitSpecifiedWith(numComponents, generators, refiner, selector, monitor, null)
+
+    internal fun fitSpecifiedWith(
+        numComponents: Set<Int>,
+        generators: List<PartitionGeneratorIfc>,
+        refiner: PartitionRefinerIfc,
+        selector: FamilySelectorIfc,
+        monitor: MixtureFitMonitor?,
+        procedure: MixtureFitProcedure?
     ): MixtureModelingResults {
         require(numComponents.isNotEmpty()) { "At least one number of components must be given" }
         require(numComponents.all { it >= 1 }) { "Every number of components must be at least one" }
+        require(generators.isNotEmpty()) { "At least one partition generator must be given" }
         // Checked here rather than left to accumulate in rejectedGroupCounts: the caller named
         // these counts, so refusing one is an answer to their question and not a detail of a
         // search. Every count is checked before any fitting, so a bad set fails before the work.
@@ -1644,21 +1946,38 @@ class MixtureModeler(
                 "$k components cannot be fitted to this sample: $reason"
             }
         }
-        val results = fit(numComponents + 1, generator, refiner, selector)
-        return MixtureModelingResults(
-            results.results, results.certificate, results.groupFitsByGroupCount,
-            results.rejectedGroupCounts, results.cacheHitRate, results.truncatedGroupCounts,
-            results.refinementsByGroupCount, mySortedData, criterion,
-            specifiedComponentCounts = numComponents
-        )
+        val recorded = procedure ?: procedureFor(numComponents.toList(), true, generators, refiner, selector)
+        return fitCounts((numComponents + 1).toList(), generators, refiner, selector, monitor, recorded, numComponents)
     }
 
+    /**
+     *  Fits and ranks mixtures over the requested numbers of components: a search, in which the
+     *  ranking criterion chooses the count. Counts the sample cannot support are recorded in
+     *  `rejectedGroupCounts` rather than refused.
+     *
+     *  The defaults are the configuration the designed experiment measured as best: a Jenks
+     *  initial partition, refinement by local search over the cut positions by the modeler's
+     *  criterion, and separable family selection. Every one of those is a parameter, so the
+     *  alternatives remain available for comparison.
+     *
+     *  @param numComponentsRange the numbers of components to consider, read once; must not be empty
+     *  @param generator the partition generator supplying the initial partition
+     *  @param refiner improves the generated partition. Supply `NoRefinement` to fit the
+     *  partition exactly as generated, which is the baseline the experiment measures refinement
+     *  against.
+     *  @param selector chooses one family per group. The default is separable: it optimizes the
+     *  classification objective, which decomposes across groups, and so assembles one mixture per
+     *  candidate count instead of the product of the per-group candidate counts.
+     *  @param monitor the monitor for progress (one event per count) and stop, or null
+     *  @throws IllegalArgumentException when the range is empty or holds a count below one
+     */
     fun fit(
         numComponentsRange: Iterable<Int> = defaultNumComponentsRange,
-        generator: PartitionGeneratorIfc = JenksPartitionGenerator(mySortedData, maxRequested(numComponentsRange)),
-        refiner: PartitionRefinerIfc = defaultRefiner(),
-        selector: FamilySelectorIfc = defaultSelector()
-    ): MixtureModelingResults = fitWith(numComponentsRange, listOf(generator), refiner, selector)
+        generator: PartitionGeneratorIfc = defaultGenerator(),
+        refiner: PartitionRefinerIfc = defaultRefiner(criterion),
+        selector: FamilySelectorIfc = defaultSelector(),
+        monitor: MixtureFitMonitor? = null
+    ): MixtureModelingResults = fitWithProcedure(searchedCounts(numComponentsRange), listOf(generator), refiner, selector, monitor, null)
 
     /**
      *  Fits each count once per generator and keeps, for each count, the candidate the ranking
@@ -1667,31 +1986,63 @@ class MixtureModeler(
      *  A generator only supplies the starting partition for a non-convex search, so the choice of
      *  generator can decide the result: on skewed samples the generators fail in different places
      *  (Jenks spends its cuts in the tail, Quantile is scale-free, HistogramValley finds gaps in
-     *  density). Running several and keeping the best by criterion makes that choice a much smaller
-     *  decision, at the cost of fitting each count once per generator. The results record which
-     *  generator won each count.
+     *  density, LogJenks cuts by relative spread). Running several and keeping the best by criterion
+     *  makes that choice a much smaller decision, at the cost of fitting each count once per
+     *  generator. A tie between generators goes to the first in the list. A generator that does not
+     *  apply to the data (LogJenks on data with a value that is not positive) is skipped and noted in
+     *  `generatorNotesByGroupCount`. The results record which generator won each count.
      *
      *  A separate name rather than a `fit` overload, so that a plain `fit()` call stays unambiguous.
      *
-     *  @param numComponentsRange the counts to fit
-     *  @param generators the generators to try at each count; by default Jenks, Quantile and
-     *  HistogramValley
+     *  @param numComponentsRange the counts to fit, read once; must not be empty
+     *  @param generators the generators to try at each count; by default `defaultMultiStartGenerators`:
+     *  Jenks, Quantile, HistogramValley and LogJenks
      *  @param refiner improves each generated partition
      *  @param selector chooses one family per group
+     *  @param monitor the monitor for progress (one event per count) and stop, or null
+     *  @throws IllegalArgumentException when the range or the generator list is empty
      */
     fun fitMultiStart(
         numComponentsRange: Iterable<Int> = defaultNumComponentsRange,
-        generators: List<PartitionGeneratorIfc> = listOf(
-            JenksPartitionGenerator(mySortedData, maxRequested(numComponentsRange)),
-            QuantilePartitionGenerator(),
-            HistogramValleyPartitionGenerator()
-        ),
-        refiner: PartitionRefinerIfc = defaultRefiner(),
-        selector: FamilySelectorIfc = defaultSelector()
+        generators: List<PartitionGeneratorIfc> = defaultMultiStartGenerators(),
+        refiner: PartitionRefinerIfc = defaultRefiner(criterion),
+        selector: FamilySelectorIfc = defaultSelector(),
+        monitor: MixtureFitMonitor? = null
     ): MixtureModelingResults {
         require(generators.isNotEmpty()) { "At least one partition generator must be given" }
-        return fitWith(numComponentsRange, generators, refiner, selector)
+        return fitWithProcedure(searchedCounts(numComponentsRange), generators, refiner, selector, monitor, null)
     }
+
+    /** The counts of a search, read once, in order and without repeats. */
+    private fun searchedCounts(range: Iterable<Int>): List<Int> {
+        val counts = range.distinct()
+        require(counts.isNotEmpty()) { emptyRangeMessage }
+        require(counts.all { it >= 1 }) { "Every number of components must be at least one" }
+        return counts
+    }
+
+    internal fun fitWithProcedure(
+        counts: List<Int>,
+        generators: List<PartitionGeneratorIfc>,
+        refiner: PartitionRefinerIfc,
+        selector: FamilySelectorIfc,
+        monitor: MixtureFitMonitor?,
+        procedure: MixtureFitProcedure?
+    ): MixtureModelingResults {
+        val recorded = procedure ?: procedureFor(counts, false, generators, refiner, selector)
+        return fitCounts(counts, generators, refiner, selector, monitor, recorded, null)
+    }
+
+    private fun procedureFor(
+        counts: List<Int>,
+        isSpecified: Boolean,
+        generators: List<PartitionGeneratorIfc>,
+        refiner: PartitionRefinerIfc,
+        selector: FamilySelectorIfc
+    ): MixtureFitProcedure = MixtureFitProcedure(
+        fitter, criterion, certificate.minimumGroupSize, certificate.minimumDistinctValues,
+        generators, refiner, selector, counts, isSpecified
+    )
 
     /** The outcome of fitting one count with one generator. */
     private class CountOutcome(
@@ -1706,11 +2057,12 @@ class MixtureModeler(
         k: Int,
         generator: PartitionGeneratorIfc,
         refiner: PartitionRefinerIfc,
-        selector: FamilySelectorIfc
+        selector: FamilySelectorIfc,
+        monitor: MixtureFitMonitor?
     ): CountOutcome {
-        val initial = generator.generate(mySortedData, k, certificate)
+        val initial = generator.generate(mySortedData, k, certificate, monitor)
             ?: return CountOutcome(rejection = "The generator ${generator.name} produced no valid partition")
-        val refinement = refiner.refine(mySortedData, initial, certificate, myCache)
+        val refinement = refiner.refine(mySortedData, initial, certificate, myCache, monitor)
         val partition = refinement.partition
         val fits = myCache.fitAll(mySortedData, partition)
         val unfittable = fits.withIndex().filter { !it.value.hasCandidates }
@@ -1721,7 +2073,7 @@ class MixtureModeler(
                 rejection = "No family fitted group(s) " + unfittable.joinToString { it.index.toString() }
             )
         }
-        val selection = selector.select(mySortedData, partition, fits, criterion)
+        val selection = selector.select(mySortedData, partition, fits, criterion, monitor)
         // A capped search was truncated, not refused. The reported best for this count may not
         // be its best, which is a different fact from the count being unusable.
         val truncation = if (selection.wasCapped) {
@@ -1740,60 +2092,86 @@ class MixtureModeler(
         )
     }
 
-    /** Orders comparable values first, in the criterion's direction; incomparable ones follow. */
-    private val rankOrder: Comparator<RankedMixture>
-        get() = compareByDescending<RankedMixture> { it.criterionValue.isComparable }
-            .thenBy { if (criterion.smallerIsBetter) it.criterionValue.value else -it.criterionValue.value }
+    /** Why a generator that does not apply to this data was skipped. */
+    private fun notApplicable(generator: PartitionGeneratorIfc): String =
+        if (generator is LogJenksPartitionGenerator) LogJenksPartitionGenerator.notApplicableReason
+        else "the generator ${generator.name} does not apply to this data"
 
-    private fun fitWith(
-        numComponentsRange: Iterable<Int>,
+    private fun fitCounts(
+        counts: List<Int>,
         generators: List<PartitionGeneratorIfc>,
         refiner: PartitionRefinerIfc,
-        selector: FamilySelectorIfc
+        selector: FamilySelectorIfc,
+        monitor: MixtureFitMonitor?,
+        procedure: MixtureFitProcedure,
+        specified: Set<Int>?
     ): MixtureModelingResults {
+        val m = monitor?.forCall(MixtureFitStage.FIT)
+        val hitsBefore = myCache.hits
+        val missesBefore = myCache.misses
         val ranked = mutableListOf<RankedMixture>()
         val fitsByK = mutableMapOf<Int, List<GroupFitResult>>()
         val rejected = mutableMapOf<Int, String>()
         val truncated = mutableMapOf<Int, String>()
         val refinements = mutableMapOf<Int, RefinementResult>()
         val generatorByK = mutableMapOf<Int, String>()
+        val notesByK = mutableMapOf<Int, List<String>>()
+        val applicable = generators.filter { it.isApplicable(mySortedData) }
+        val skipped = generators.filter { it !in applicable }.map { notApplicable(it) }
 
-        for (k in numComponentsRange) {
+        for ((index, k) in counts.withIndex()) {
+            m?.checkStop()
+            var bestForCount: RankedMixture? = null
+            var winnerName: String? = null
             val reason = certificate.infeasibilityReason(k)
             if (reason != null) {
                 rejected[k] = reason
-                continue
-            }
-            val outcomes = generators.map { it to fitCount(k, it, refiner, selector) }
-            val successes = outcomes.filter { it.second.ranked != null }
-            if (successes.isEmpty()) {
-                // With one generator this is exactly the old behaviour: its own reason, and its
-                // fits and refinement kept for diagnosis. With several, every reason is kept.
-                val (_, only) = outcomes.first()
-                if (generators.size == 1) {
-                    only.fits?.let { fitsByK[k] = it }
-                    only.refinement?.let { refinements[k] = it }
-                    only.truncation?.let { truncated[k] = it }
+            } else if (applicable.isEmpty()) {
+                rejected[k] = skipped.joinToString("; ")
+            } else {
+                val outcomes = applicable.map { generator ->
+                    m?.checkStop()
+                    generator to fitCount(k, generator, refiner, selector, m)
                 }
-                rejected[k] = outcomes.joinToString("; ") { it.second.rejection ?: "no mixture" }
-                continue
+                val successes = outcomes.filter { it.second.ranked != null }
+                if (successes.isEmpty()) {
+                    // With one generator this is exactly the old behaviour: its own reason, and its
+                    // fits and refinement kept for diagnosis. With several, every reason is kept.
+                    val (_, only) = outcomes.first()
+                    if (generators.size == 1) {
+                        only.fits?.let { fitsByK[k] = it }
+                        only.refinement?.let { refinements[k] = it }
+                        only.truncation?.let { truncated[k] = it }
+                    }
+                    rejected[k] = (outcomes.map { it.second.rejection ?: "no mixture" } + skipped).joinToString("; ")
+                } else {
+                    val order = MixtureModelingResults.rankOrder(criterion)
+                    val (winner, outcome) = successes.minWith(compareBy(order) { it.second.ranked!! })
+                    ranked.add(outcome.ranked!!)
+                    outcome.fits?.let { fitsByK[k] = it }
+                    outcome.refinement?.let { refinements[k] = it }
+                    outcome.truncation?.let { truncated[k] = it }
+                    if (generators.size > 1) {
+                        generatorByK[k] = winner.name
+                        winnerName = winner.name
+                    }
+                    val notes = outcomes.filter { it.first !== winner && it.second.ranked == null }
+                        .map { "${it.first.name}: ${it.second.rejection ?: "no mixture"}" } + skipped
+                    if (notes.isNotEmpty()) notesByK[k] = notes
+                    bestForCount = outcome.ranked
+                }
             }
-            val (winner, outcome) = successes.minWith(compareBy(rankOrder) { it.second.ranked!! })
-            ranked.add(outcome.ranked!!)
-            outcome.fits?.let { fitsByK[k] = it }
-            outcome.refinement?.let { refinements[k] = it }
-            outcome.truncation?.let { truncated[k] = it }
-            if (generators.size > 1) generatorByK[k] = winner.name
+            m?.emit {
+                MixtureFitProgress(m.stage, k, winnerName, null, null, index + 1, counts.size, bestForCount)
+            }
         }
         return MixtureModelingResults(
-            ranked.sortedWith(rankOrder), certificate, fitsByK, rejected, myCache.hitRate, truncated,
-            refinements, mySortedData, criterion, generatorByGroupCount = generatorByK
+            ranked.sortedWith(MixtureModelingResults.rankOrder(criterion)), certificate, fitsByK, rejected,
+            hits = myCache.hits - hitsBefore, misses = myCache.misses - missesBefore,
+            truncatedGroupCounts = truncated, refinementsByGroupCount = refinements, sortedData = mySortedData,
+            criterion = criterion, specifiedComponentCounts = specified, generatorByGroupCount = generatorByK,
+            generatorNotesByGroupCount = notesByK, procedure = procedure
         )
-    }
-
-    private fun maxRequested(range: Iterable<Int>): Int {
-        val m = range.maxOrNull() ?: 1
-        return maxOf(1, minOf(m, mySortedData.size))
     }
 
     override fun toString(): String {
@@ -1802,11 +2180,17 @@ class MixtureModeler(
 
     companion object {
 
+        /** The message an empty range of component counts is refused with. */
+        internal const val emptyRangeMessage: String = "At least one number of components must be given"
+
         /**
          *  The numbers of components considered when none are specified.
+         *
+         *  @throws IllegalArgumentException when set to an empty range or one starting below 1
          */
         var defaultNumComponentsRange: IntRange = 1..5
             set(value) {
+                require(!value.isEmpty()) { emptyRangeMessage }
                 require(value.first >= 1) { "The range must start at >= 1" }
                 field = value
             }
@@ -1840,17 +2224,40 @@ class MixtureModeler(
         }
 
         /**
-         *  The refiner used when none is supplied.
-         *
-         *  A factory rather than a shared instance: refiners carry per-run state such as guard
-         *  rejection counts, so handing the same object to two concurrent fits would let one run's
-         *  diagnostics contaminate the other's.
-         *
-         *  The default is local search over the cut positions, which the designed experiment
-         *  measured as the best of the available refinements. Pass `NoRefinement()` for the
-         *  unrefined baseline.
+         *  The partition generator a single-start fit uses when none is supplied: Jenks, built with no
+         *  data of its own, so it partitions whatever data it is given and can be read before any data
+         *  is loaded.
          */
-        var defaultRefiner: () -> PartitionRefinerIfc = { BreakShiftRefiner() }
+        @JvmStatic
+        fun defaultGenerator(): PartitionGeneratorIfc = JenksPartitionGenerator()
+
+        /**
+         *  The generators a multi-start fit tries when none are supplied, in order: Jenks, Quantile,
+         *  HistogramValley and LogJenks. LogJenks is last because a tie between generators goes to the
+         *  first, so a fit where it only ties keeps the others' result; on data with a value that is not
+         *  positive it is skipped and noted.
+         */
+        @JvmStatic
+        fun defaultMultiStartGenerators(): List<PartitionGeneratorIfc> = listOf(
+            JenksPartitionGenerator(),
+            QuantilePartitionGenerator(),
+            HistogramValleyPartitionGenerator(),
+            LogJenksPartitionGenerator()
+        )
+
+        /**
+         *  The refiner used when none is supplied, given the modeler's criterion.
+         *
+         *  The default is local search over the cut positions (`BreakShiftRefiner`), which the designed
+         *  experiment measured as the best of the available refinements, refining by the modeler's
+         *  criterion when that criterion scores the fitted data, so a fit refines its cuts by the
+         *  criterion it ranks by. A criterion that does not (a held-out log-likelihood) is never used to
+         *  place the cuts; the refiner then refines by BIC. Pass `NoRefinement()` for the unrefined
+         *  baseline.
+         */
+        var defaultRefiner: (MixtureCriterionIfc) -> PartitionRefinerIfc = { c ->
+            if (c.scoresFittedData) BreakShiftRefiner(criterion = c) else BreakShiftRefiner()
+        }
 
         /**
          *  The family selector used when none is supplied.
@@ -1860,16 +2267,5 @@ class MixtureModeler(
          *  candidate counts, which is exponential in the number of components.
          */
         var defaultSelector: () -> FamilySelectorIfc = { SeparableCMLSelector() }
-
-        /**
-         *  The most assembled mixtures evaluated for a single number of components when no
-         *  bound is specified. Retained for selectors that enumerate combinations; the separable
-         *  selector does not, and ignores it.
-         */
-        var defaultMaxCandidatesPerGroupCount: Int = 5000
-            set(value) {
-                require(value > 0) { "The default maximum candidates must be > 0" }
-                field = value
-            }
     }
 }

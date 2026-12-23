@@ -390,10 +390,13 @@ class ModalityAnalyzer(
      *
      *  @param maxModes the hypothesis
      *  @param numBootstrapSamples how many resamples to draw
+     *  @param onSample called before each resample with its number, counted from 1, so that a caller
+     *  can report progress or stop the test by throwing; null calls nothing
      */
     fun test(
         maxModes: Int,
-        numBootstrapSamples: Int = defaultNumBootstrapSamples
+        numBootstrapSamples: Int = defaultNumBootstrapSamples,
+        onSample: ((Int) -> Unit)? = null
     ): ModalityTestResult {
         require(maxModes >= 1) { "The mode count hypothesis must be at least one" }
         require(numBootstrapSamples > 0) { "There must be at least one resample" }
@@ -403,7 +406,8 @@ class ModalityAnalyzer(
         val variance = myStatistic.variance
         val rescale = 1.0 / sqrt(1.0 + observed * observed / variance)
         var atLeastAsLarge = 0
-        repeat(numBootstrapSamples) {
+        repeat(numBootstrapSamples) { index ->
+            onSample?.invoke(index + 1)
             val drawn = myPopulation.sample(n)
             val resample = DoubleArray(n) { i ->
                 mean + rescale * (drawn[i] + observed * myNoise.value - mean)
@@ -443,9 +447,12 @@ class ModalityAnalyzer(
      *  Everything the pre-fit description needs about modality, in one object.
      *
      *  @param numBootstrapSamples how many resamples the test draws
+     *  @param onSample called before each of the test's resamples with its number, counted from 1;
+     *  null calls nothing
      */
     fun assess(
-        numBootstrapSamples: Int = defaultNumBootstrapSamples
+        numBootstrapSamples: Int = defaultNumBootstrapSamples,
+        onSample: ((Int) -> Unit)? = null
     ): ModalityAssessment {
         val trace = modeTrace()
         val counts = trace.map { it.numModes }.distinct()
@@ -456,7 +463,7 @@ class ModalityAnalyzer(
         } ?: 1
         return ModalityAssessment(
             apparentModes = apparent,
-            unimodalityTest = test(1, numBootstrapSamples),
+            unimodalityTest = test(1, numBootstrapSamples, onSample),
             modePersistence = trace.persistence(apparent),
             binSensitivity = binSensitivity(),
             modeTrace = trace

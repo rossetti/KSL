@@ -68,6 +68,11 @@ class PDFComponentFitter(
     val estimators: Set<ParameterEstimatorIfc>
         get() = myEstimators.toSet()
 
+    /** The number of families in the catalog and whether a shift is estimated. */
+    override val description: String
+        get() = "PDF fitter, ${myEstimators.size} families, " +
+                if (automaticShifting) "shift estimated" else "no shift"
+
     override fun fitGroup(sortedData: DoubleArray, startIndex: Int, endIndex: Int): GroupFitResult {
         require(startIndex >= 0) { "The start index must be >= 0. It was $startIndex" }
         require(endIndex <= sortedData.size) {
@@ -86,6 +91,9 @@ class PDFComponentFitter(
                 bootstrapStreamNumber = bootstrapStreamNumber,
                 bootstrapStreamProvider = bootstrapStreamProvider
             ).estimateParameters(myEstimators, automaticShifting)
+        } catch (e: java.util.concurrent.CancellationException) {
+            // A stop request, or a cancelled coroutine, is not a failed group: it passes through.
+            throw e
         } catch (e: Exception) {
             // Deliberately broad, and deliberately not narrowed. This wraps the whole estimation
             // subsystem for one group rather than a single call, so the set of exceptions it can

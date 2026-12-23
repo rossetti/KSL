@@ -321,6 +321,9 @@ class HeldOutLogLikelihoodCriterion(
 
     override val smallerIsBetter: Boolean = false
 
+    /** False: the criterion scores the held-out sample, not the data a candidate was fitted to. */
+    override val scoresFittedData: Boolean = false
+
     override fun metric(): MetricIfc {
         val m = Metric(name, Interval(-worstValue, worstValue))
         m.direction = MetricIfc.Direction.BiggerIsBetter

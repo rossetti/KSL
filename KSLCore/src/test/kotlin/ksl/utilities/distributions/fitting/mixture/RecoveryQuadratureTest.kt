@@ -23,6 +23,7 @@ import ksl.utilities.distributions.Normal
 import ksl.utilities.random.rvariable.RVType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import kotlin.math.abs
 import kotlin.math.exp
@@ -120,19 +121,18 @@ class RecoveryQuadratureTest {
     }
 
     @Test
-    fun `an unbounded density is refused rather than integrated`() {
-        // A gamma of shape below one has a density that diverges at the origin. Such a mixture is
-        // perfectly integrable in principle and not integrable by any grid that includes the
-        // singularity, so the honest answer is to report that the measurement did not happen. The
-        // design does not currently build such a component; the guard on the measure does not
-        // depend on the design continuing not to.
+    @DisplayName("An unbounded density is integrated")
+    fun unboundedDensityIsIntegrated() {
+        // A gamma of shape below one has a density that diverges at the origin. The grid places the
+        // component's points at its quantiles and brackets the limit, so the mixture integrates and
+        // the measurement happens.
         val components = listOf(Gamma(0.5, 0.01), Normal(500.0, 2500.0))
         val w = doubleArrayOf(0.5, 0.5)
         val types = listOf(RVType.Gamma, RVType.Normal)
         val result = RecoveryMeasures.compare(w, components, types, w, components, types)
         assertTrue(
-            result.quadratureError > RecoveryMeasures.maxQuadratureError,
-            "a divergent density must fail the check, the error was ${result.quadratureError}"
+            result.quadratureError <= RecoveryMeasures.maxQuadratureError,
+            "a divergent but integrable density must pass the check, the error was ${result.quadratureError}"
         )
     }
 

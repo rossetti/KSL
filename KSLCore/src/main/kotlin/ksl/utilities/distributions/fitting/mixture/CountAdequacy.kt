@@ -166,7 +166,8 @@ data class CountAdequacy(
          */
         var insufficientBelow: Double = 1.0
             set(value) {
-                require(value > 0.0) { "The insufficiency threshold must be positive" }
+                val problem = thresholdsProblem(value, ampleAtOrAbove)
+                require(problem == null) { problem!! }
                 field = value
             }
 
@@ -178,19 +179,64 @@ data class CountAdequacy(
          */
         var ampleAtOrAbove: Double = 10.0
             set(value) {
-                require(value > 0.0) { "The ample threshold must be positive" }
+                val problem = thresholdsProblem(insufficientBelow, value)
+                require(problem == null) { problem!! }
                 field = value
             }
+
+        /**
+         *  Why the thresholds would be refused, or null when they are consistent: both positive,
+         *  and the insufficiency threshold below the ample one, so that `MARGINAL` can be reached.
+         *
+         *  @param insufficient the value below which the sample is `INSUFFICIENT`
+         *  @param ample the value at or above which it is `AMPLE`
+         */
+        @JvmStatic
+        fun thresholdsProblem(insufficient: Double, ample: Double): String? = when {
+            !(insufficient > 0.0) -> "The insufficiency threshold must be positive, but was $insufficient"
+            !(ample > 0.0) -> "The ample threshold must be positive, but was $ample"
+            !(insufficient < ample) -> "The insufficiency threshold ($insufficient) must be below the ample threshold ($ample)"
+            else -> null
+        }
+
+        /**
+         *  Sets both thresholds at once, so that a pair inconsistent with the current values can be
+         *  reached.
+         *
+         *  @param insufficient the value below which the sample is `INSUFFICIENT`
+         *  @param ample the value at or above which it is `AMPLE`
+         *  @throws IllegalArgumentException when `thresholdsProblem` gives a reason
+         */
+        @JvmStatic
+        fun setThresholds(insufficient: Double, ample: Double) {
+            val problem = thresholdsProblem(insufficient, ample)
+            require(problem == null) { problem!! }
+            insufficientBelow = minOf(insufficientBelow, insufficient)
+            ampleAtOrAbove = ample
+            insufficientBelow = insufficient
+        }
+
+        /**
+         *  Whether a ratio can be read against the curve: a number at least zero.
+         *
+         *  @param adequacyRatio the sample size times the squared separability
+         */
+        @JvmStatic
+        fun isValidRatio(adequacyRatio: Double): Boolean = adequacyRatio >= 0.0
 
         /**
          *  Reads a ratio against the measured curve.
          *
          *  @param adequacyRatio the sample size times the squared separability
+         *  @throws IllegalArgumentException when the ratio is NaN or negative; see `isValidRatio`
          */
-        fun verdictFor(adequacyRatio: Double): AdequacyVerdict = when {
-            adequacyRatio < insufficientBelow -> AdequacyVerdict.INSUFFICIENT
-            adequacyRatio < ampleAtOrAbove -> AdequacyVerdict.MARGINAL
-            else -> AdequacyVerdict.AMPLE
+        fun verdictFor(adequacyRatio: Double): AdequacyVerdict {
+            require(isValidRatio(adequacyRatio)) { "The adequacy ratio must be a number >= 0, but was $adequacyRatio" }
+            return when {
+                adequacyRatio < insufficientBelow -> AdequacyVerdict.INSUFFICIENT
+                adequacyRatio < ampleAtOrAbove -> AdequacyVerdict.MARGINAL
+                else -> AdequacyVerdict.AMPLE
+            }
         }
 
         /**
@@ -198,7 +244,7 @@ data class CountAdequacy(
          *
          *  Returns null when the question does not arise — a single-component fit has no count to
          *  settle — or when the separability could not be computed, which is reported as absent
-         *  rather than as an adequate or inadequate verdict.
+         *  rather than as an adequate or inadequate verdict, as is a ratio that is not a number.
          *
          *  @param weights the fitted mixing weights
          *  @param components the fitted components
@@ -217,6 +263,7 @@ data class CountAdequacy(
                 "fitted mixture", weights, components, types
             ) ?: return null
             val ratio = sampleSize * bound.hellinger * bound.hellinger
+            if (!isValidRatio(ratio)) return null
             return CountAdequacy(
                 components.size, bound.hellinger, sampleSize, verdictFor(ratio)
             )

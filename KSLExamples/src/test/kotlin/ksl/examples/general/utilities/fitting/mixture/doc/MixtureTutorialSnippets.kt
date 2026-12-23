@@ -9,8 +9,10 @@ import ksl.utilities.distributions.fitting.PDFModeler
 import ksl.utilities.distributions.fitting.mixture.AdmissibilityCertificate
 import ksl.utilities.distributions.fitting.mixture.ComponentFitCache
 import ksl.utilities.distributions.fitting.mixture.DataPartition
-import ksl.utilities.distributions.fitting.mixture.MixtureBootstrap
+import ksl.utilities.distributions.fitting.mixture.MixtureFitMonitor
+import ksl.utilities.distributions.fitting.mixture.MixtureFitStoppedException
 import ksl.utilities.distributions.fitting.mixture.MixtureModeler
+import ksl.utilities.distributions.fitting.mixture.MixtureModelingResults
 import ksl.utilities.distributions.fitting.mixture.PDFComponentFitter
 import ksl.utilities.distributions.fitting.mixture.RecoveryMeasures
 import ksl.utilities.distributions.fitting.mixture.partition.JenksPartitionGenerator
@@ -168,7 +170,7 @@ private object MixtureTutorialSnippets {
             description = modeler.describe(),
             stability = modeler.partitionStability(results),
             adequacy = modeler.assessFitAdequacy(results),
-            bootstrap = MixtureBootstrap.componentCountFrequency(data, numBootstrapSamples = 100),
+            bootstrap = modeler.bootstrapComponentCount(results, numBootstrapSamples = 100),
             variableName = "service time (minutes)"
         )
         println(report.absolutePath)
@@ -191,24 +193,59 @@ private object MixtureTutorialSnippets {
     // -- Part VII: how much to believe it -------------------------------------
 
     fun resampleTheData() {
-        val data = receptionDeskData()
-        val boot = MixtureBootstrap.componentCountFrequency(
-            data,
-            numBootstrapSamples = 100,
-            numComponentsRange = 1..6
-        )
+        val modeler = MixtureModeler(receptionDeskData())
+        val results = modeler.fit(numComponentsRange = 1..6)
+        val boot = modeler.bootstrapComponentCount(results, numBootstrapSamples = 100)
         println(boot)
     }
 
     fun resampleTheFit() {
+        val modeler = MixtureModeler(receptionDeskData())
+        val results = modeler.fit(numComponentsRange = 1..6)
+        val parametric = modeler.parametricBootstrapComponentCount(results, numBootstrapSamples = 100)
+        println(parametric)
+    }
+
+    // -- the package guide's recipes --------------------------------------------
+
+    fun fitSkewedData() {
+        val results = MixtureModeler(receptionDeskData()).fitMultiStart(numComponentsRange = 1..6)
+        println(results.generatorByGroupCount)
+        println(results.generatorNotesByGroupCount)
+    }
+
+    fun watchTheProgress() {
+        val monitor = MixtureFitMonitor()
+        monitor.progress.attach { println("${it.stage}: ${it.completedUnits} of ${it.totalUnits}") }
+        val modeler = MixtureModeler(receptionDeskData())
+        val results = modeler.fit(numComponentsRange = 1..6, monitor = monitor)
+    }
+
+    fun stopALongCall() {
+        val modeler = MixtureModeler(receptionDeskData())
+        val results = modeler.fit(numComponentsRange = 1..6)
+        val monitor = MixtureFitMonitor()
+        monitor.progress.attach { if (it.completedUnits == 50) monitor.requestStop("enough for now") }
+        try {
+            modeler.bootstrapComponentCount(results, numBootstrapSamples = 400, monitor = monitor)
+        } catch (e: MixtureFitStoppedException) {
+            println("stopped during ${e.stage}: ${e.reason}")
+        }
+    }
+
+    fun repeatTheFit() {
         val data = receptionDeskData()
         val results = MixtureModeler(data).fit(numComponentsRange = 1..6)
-        val parametric = MixtureBootstrap.parametricComponentCountFrequency(
-            results.best!!.distribution,
-            sampleSize = data.size,
-            numBootstrapSamples = 100,
-            numComponentsRange = 1..6
-        )
-        println(parametric)
+        println(results.procedure)
+        val again = results.procedure.fit(data)
+    }
+
+    fun oneWorkerPerCount() {
+        val data = receptionDeskData()
+        val whole = MixtureModeler(data).procedure(1..6)
+        val parts = (1..6).toList().parallelStream()
+            .map { k -> whole.withComponentCounts(listOf(k), isSpecified = false).fit(data) }
+            .toList()
+        val results = MixtureModelingResults.combine(parts, whole)
     }
 }

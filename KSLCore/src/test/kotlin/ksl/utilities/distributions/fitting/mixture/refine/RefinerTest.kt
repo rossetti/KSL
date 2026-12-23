@@ -108,8 +108,10 @@ class RefinerTest {
     fun `the guard rejection count is reported`() {
         val (data, cert) = twoNormals(61)
         val refiner = ClassificationEMRefiner()
-        refiner.refine(data, DataPartition(data.size, intArrayOf(200)), cert, fitter())
-        assertTrue(refiner.guardRejections >= 0, "the count must be available after a run")
+        val first = refiner.refine(data, DataPartition(data.size, intArrayOf(200)), cert, fitter())
+        val second = refiner.refine(data, DataPartition(data.size, intArrayOf(200)), cert, fitter())
+        assertTrue(first.guardRejections >= 0, "the count must be reported with the result")
+        assertEquals(first.guardRejections, second.guardRejections, "the count is per refinement, not accumulated")
     }
 
     @Test

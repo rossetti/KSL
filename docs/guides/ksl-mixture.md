@@ -44,15 +44,21 @@ Five pieces, assembled in order. `MixtureModeler` supplies a default for each, a
 interface you can replace:
 
 1. **Partition generator** (`PartitionGeneratorIfc`) — cuts the sorted data into k contiguous
-   groups. Jenks natural breaks by default; quantile and histogram-valley are also provided.
-2. **Refiner** (`PartitionRefinerIfc`) — improves the cuts. Break-shift local search by default.
+   groups. Jenks natural breaks by default; quantile, histogram-valley and log-Jenks (Jenks on the
+   logarithms of positive data) are also provided.
+2. **Refiner** (`PartitionRefinerIfc`) — improves the cuts. Break-shift local search by default,
+   refining by the modeler's criterion.
 3. **Component fitter** (`ComponentFitterIfc`) — fits candidate families to a group. Delegates to
    `PDFModeler` by default.
 4. **Family selector** (`FamilySelectorIfc`) — chooses one family per group from those that fitted.
 5. **Criterion** (`MixtureCriterionIfc`) — ranks assembled mixtures. BIC by default.
 
 The whole pipeline runs once per component count in the range you ask for, and the results object
-holds all of them, not just the winner.
+holds all of them, not just the winner. It also records the procedure that made them
+(`MixtureFitProcedure`): the counts and whether they were forced or searched, the five pieces, and
+the minimum group sizes. Every diagnostic that refits (the count test, plausible counts, fit
+adequacy, partition stability and the bootstraps) repeats that procedure, so it diagnoses the fit
+you made.
 
 **Two consequences worth internalising.** The partition is *contiguous*: components are separated
 by cut points along the number line, not assigned observation by observation. That is what makes
@@ -109,14 +115,85 @@ Refit on resampled data. If one count wins nearly every resample, the data deter
 close, the recommendation is nearly a coin toss.
 
 ```kotlin
-val data = receptionDeskData()
-val boot = MixtureBootstrap.componentCountFrequency(
-    data,
-    numBootstrapSamples = 100,
-    numComponentsRange = 1..6
-)
+val modeler = MixtureModeler(receptionDeskData())
+val results = modeler.fit(numComponentsRange = 1..6)
+val boot = modeler.bootstrapComponentCount(results, numBootstrapSamples = 100)
 println(boot)
 ```
+
+Each resample repeats the fit's procedure over the counts the resample can support. A resample
+that yields no recommendation is counted by kind (`failuresByKind`). A fit whose counts were forced
+is refused (`canBootstrapComponentCount`), since every resample would report the forced count.
+`parametricBootstrapComponentCount` draws from the fitted mixture instead of the data.
+
+### ...fit skewed data?
+
+Use several starting partitions and keep the best by the criterion:
+
+```kotlin
+val results = MixtureModeler(receptionDeskData()).fitMultiStart(numComponentsRange = 1..6)
+println(results.generatorByGroupCount)
+println(results.generatorNotesByGroupCount)
+```
+
+The generators fail in different places on skewed data: Jenks spends its cuts in a long right tail,
+and log-Jenks, which cuts the logarithms, does not. The default list is Jenks, quantile,
+histogram-valley and log-Jenks. Log-Jenks applies only to positive data; on data with a value that
+is not positive it is skipped, and the reason is recorded for each count. The densities of skewed
+components integrate on the quadrature the distances use, which places each component's points at
+its own quantiles.
+
+### ...watch the progress of a long call, or stop it?
+
+Pass a `MixtureFitMonitor`. Its `progress` emitter reports each unit of work: a count for a fit, a
+replicate for a test, a resample for a bootstrap.
+
+```kotlin
+val monitor = MixtureFitMonitor()
+monitor.progress.attach { println("${it.stage}: ${it.completedUnits} of ${it.totalUnits}") }
+val modeler = MixtureModeler(receptionDeskData())
+val results = modeler.fit(numComponentsRange = 1..6, monitor = monitor)
+```
+
+`requestStop`, from the callback or from another thread, ends the call at its next check, which
+throws `MixtureFitStoppedException` naming the stage:
+
+```kotlin
+val monitor = MixtureFitMonitor()
+monitor.progress.attach { if (it.completedUnits == 50) monitor.requestStop("enough for now") }
+try {
+    modeler.bootstrapComponentCount(results, numBootstrapSamples = 400, monitor = monitor)
+} catch (e: MixtureFitStoppedException) {
+    println("stopped during ${e.stage}: ${e.reason}")
+}
+```
+
+### ...repeat a fit, or split it across workers?
+
+The results carry the procedure that made them, and running it again on the same data reproduces
+the fit:
+
+```kotlin
+val data = receptionDeskData()
+val results = MixtureModeler(data).fit(numComponentsRange = 1..6)
+println(results.procedure)
+val again = results.procedure.fit(data)
+```
+
+To fit each count on its own worker, give each a procedure for its count and combine the parts:
+
+```kotlin
+val data = receptionDeskData()
+val whole = MixtureModeler(data).procedure(1..6)
+val parts = (1..6).toList().parallelStream()
+    .map { k -> whole.withComponentCounts(listOf(k), isSpecified = false).fit(data) }
+    .toList()
+val results = MixtureModelingResults.combine(parts, whole)
+```
+
+The combined results are the ones a single fit over all the counts gives, apart from the cache
+figures. `combineProblem` says why parts would be refused: other data, other minimums or criterion,
+or counts that overlap or do not cover the procedure's.
 
 ### ...build the pipeline myself?
 
@@ -180,13 +257,14 @@ val report = results.showHTMLInBrowser(
     description = modeler.describe(),
     stability = modeler.partitionStability(results),
     adequacy = modeler.assessFitAdequacy(results),
-    bootstrap = MixtureBootstrap.componentCountFrequency(data, numBootstrapSamples = 100),
+    bootstrap = modeler.bootstrapComponentCount(results, numBootstrapSamples = 100),
     variableName = "service time (minutes)"
 )
 println(report.absolutePath)
 ```
 
-Each optional argument adds a section; omitting one omits that section. `asHTML` and `asMarkdown`
+Each optional argument adds a section; omitting one omits that section. Every report also says how the
+fit was made (`mixtureProcedure`), after the doubts and any resampling. `asHTML` and `asMarkdown`
 return the text instead of opening it, and `toReport` takes a trailing block for sections of your
 own.
 
@@ -206,15 +284,17 @@ println(results.criterionProfileAsDataFrame())
 |---|---|
 | `MixtureModeler` | The entry point. Holds the data, runs the pipeline, produces the analyses |
 | `MixtureModelingResults` | Everything one run produced, across all component counts |
+| `MixtureFitProcedure` | How a fit was made; repeat it on other data, or combine parts fitted apart |
+| `MixtureFitMonitor` | Progress and stop for a fit or any diagnostic |
 | `RankedMixture` | One evaluated candidate: the mixture and its criterion value |
 | `MixtureCandidate` | One assembled mixture — partition, components, weights |
-| `PartitionGeneratorIfc` | Cuts sorted data into k groups; Jenks, quantile, histogram-valley |
+| `PartitionGeneratorIfc` | Cuts sorted data into k groups; Jenks, quantile, histogram-valley, log-Jenks |
 | `PartitionRefinerIfc` | Improves the cuts; break-shift or classification EM |
 | `ComponentFitterIfc` | Fits families to one group; `PDFComponentFitter`, `WindowedComponentFitter` |
 | `ComponentFitCache` | A memoizing decorator for any fitter. Use it |
 | `FamilySelectorIfc` | Picks one family per group; separable or exhaustive |
 | `MixtureCriterionIfc` | Ranks mixtures; BIC, AIC, Hannan-Quinn, ICL-BIC, EBIC, held-out |
-| `MixtureBootstrap` | Refits on resampled data to test how firm the component count is |
+| `MixtureBootstrap` | Refits on resampled data to test how firm the component count is; the modeler's `bootstrapComponentCount` repeats a fit's own procedure |
 | `RecoveryMeasures` | Compares a fit against a known truth |
 | `ModalityAnalyzer` | How many modes the data appears to have, before anything is fitted |
 | `AdmissibilityCertificate` | The structural facts of a sample that decide which partitions exist |

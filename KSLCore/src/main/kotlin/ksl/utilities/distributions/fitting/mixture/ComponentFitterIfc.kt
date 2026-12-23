@@ -94,8 +94,31 @@ data class GroupFitResult(
  *  The interface is stated over an index range into the caller's sorted data rather than over a
  *  distribution type, so that a discrete implementation over probability mass functions can be
  *  added later without disturbing the partition, refinement, or search layers above it.
+ *
+ *  **Used again on other data.** A fit records its fitter so that a diagnostic can repeat the fit on
+ *  simulated or resampled data. A fit's result may depend only on the arguments of the call, on the
+ *  fitter's own configuration, and on random streams it was given (a fitter with automatic shifting
+ *  draws its shift bootstrap from a stream that advances, so a repetition on the same data can give
+ *  different shifts). A fitter that holds anything tied to one sample, such as a cache keyed by index
+ *  range, overrides `forNewSample`, and a fitter that wraps another delegates to what it wraps.
  */
 interface ComponentFitterIfc {
+
+    /**
+     *  A short description of the fitter and its settings, shown in the mixture report and the
+     *  apps. A wrapper gives its own setting followed by the description of what it wraps. The class
+     *  name unless an implementation says more.
+     */
+    val description: String
+        get() = this::class.simpleName ?: "ComponentFitter"
+
+    /**
+     *  A fitter to use on a new sample: one holding nothing of any sample fitted before, with the
+     *  same settings. Every modeler calls this before it fits, so a fitter passed to two modelers,
+     *  or recorded in a fit and used again by a diagnostic, never answers with another sample's fits.
+     *  This fitter itself unless it holds something tied to one sample.
+     */
+    fun forNewSample(): ComponentFitterIfc = this
 
     /**
      *  Fits every candidate family to the observations in the index range from `startIndex`
