@@ -34,7 +34,7 @@ import kotlin.math.min
 
 /**
  *  A first worked example of the agent-layer's spatial Context /
- *  Projection model (Phase 3): pedestrians traverse a 100-unit-long
+ *  Projection model: pedestrians traverse a 100-unit-long
  *  corridor at constant velocity. The example demonstrates:
  *
  *   - A `Context<Pedestrian>` holding all live pedestrians.

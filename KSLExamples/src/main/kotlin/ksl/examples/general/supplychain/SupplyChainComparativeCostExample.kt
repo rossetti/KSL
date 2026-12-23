@@ -6,8 +6,7 @@ import ksl.modeling.supplychain.spec.fromToml
 import ksl.simulation.Model
 
 /**
- * A comparative cost study authored as data (DSL plan Phase D5 /
- * cost-redesign Phase 6).  The TOML resource
+ * A comparative cost study authored as data.  The TOML resource
  * `comparative-cost-network.toml` attaches **three** cost formulations
  * to one network — `standard`, `highCarrying`, and a per-node
  * `warehouseHeavy` — so a single simulation run reports all three side

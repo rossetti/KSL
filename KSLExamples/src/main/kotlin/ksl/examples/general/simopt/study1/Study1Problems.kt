@@ -12,7 +12,7 @@ import ksl.simopt.benchmark.ProblemCase
 /**
  *  The Study-1 problem grid: 24 toy problems, every one with a KNOWN_OPTIMUM reference
  *  so optimality gaps are exact and success rates are measured against ground truth.
- *  The grid is curated (not fully crossed) into three tiers (see the study plan §3):
+ *  The grid is curated (not fully crossed) into three tiers:
  *
  *  - **Tier A — scaling × noise (unconstrained):** noisy sphere, Rosenbrock, Rastrigin
  *    at dimensions {2, 5} × noise {LOW, MED, HIGH} — 18 problems.

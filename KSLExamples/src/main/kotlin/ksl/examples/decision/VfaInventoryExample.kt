@@ -11,7 +11,6 @@ import kotlin.math.max
  * themselves, and supply their own `V̄` — using only the interfaces that exist?
  *
  * This file answers that by doing it, on the (s, S) inventory model of [SsInventory].
- * §4.4.6.4 in the proposal reports what it cost.
  */
 
 /**
@@ -41,9 +40,8 @@ internal fun expectedLeftover(y: Double, mu: Double): Double {
  *
  * over the feasible actions.
  *
- * **This class is the §8.2.11 rewrite.** The first version inlined four things inside one
- * `action` method: the enumeration loop, the feasibility filter, the argmin, and the
- * empty-set fallback. All four are model-independent and now live in [LookaheadPolicy] and
+ * **The search is not written here.** The enumeration loop, the feasibility filter, the
+ * argmin, and the empty-set fallback are all model-independent and live in [LookaheadPolicy] and
  * [ExhaustiveSearch], leaving three overrides that are nothing but this problem's economics:
  *
  * ```
@@ -122,11 +120,10 @@ class NewsvendorVfaPolicy(
  *
  * [ManagedPolicyIfc] declares the hooks an adaptive rule needs: set up per experiment, reset per
  * episode, observe each completed transition, finish the episode, tear down per experiment. The
- * interface exists, a policy can implement it, and the epoch loop now calls it — which is what
- * `VfaInventoryTest.theLearningHooksAreCalledWithOneEpisodePerReplication` measures. It counted
- * zeros until M1 steps 7b and 7c landed.
+ * interface exists, a policy can implement it, and the epoch loop calls it, which is what
+ * `VfaInventoryTest.theLearningHooksAreCalledWithOneEpisodePerReplication` measures.
  *
- * [closes] and [actionsAfterClose] are the §4.7 ownership assertions: the element must NOT close a
+ * [closes] and [actionsAfterClose] are the ownership assertions: the element must NOT close a
  * policy it did not open, and a policy must never be asked to decide after it has been closed.
  */
 class LearningProbePolicy(
@@ -160,7 +157,7 @@ class LearningProbePolicy(
 
     override fun action(observation: DoubleArray, ctx: DecisionContext): DoubleArray {
         actionsTaken++
-        // §4.7. A rule asked to decide after its resources were released is the defect this
+        // A rule asked to decide after its resources were released is the defect this
         // probe exists to catch; counting it is cheaper than reasoning about when it cannot happen.
         if (closed) actionsAfterClose++
         return inner.action(observation, ctx)

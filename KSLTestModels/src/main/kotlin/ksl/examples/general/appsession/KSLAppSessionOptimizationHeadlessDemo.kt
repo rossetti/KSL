@@ -57,8 +57,8 @@ import java.nio.file.Path
  *  Swing / AWT dependency.  Rounds out the four-workflow set of
  *  headless reference implementations (Single, Scenario,
  *  Experiment, Optimization) by adding the optimization analogue
- *  of the report-write + sink-integration shape established by
- *  E.1.1 through E.1.4:
+ *  of the report-write + sink-integration shape the other three
+ *  demos share:
  *
  *  1. Build an [OptimizationRunConfiguration] in memory (LK
  *     inventory problem — Stochastic Hill Climbing over
@@ -91,7 +91,7 @@ import java.nio.file.Path
  *     solver directly via `ksl.simopt.solvers.Solver.runAllIterations`
  *     and call `ResultsArtifactWriter.writeCompleted` with the
  *     live instance, or upgrade the session pipeline to surface
- *     a `SolverResult` attachment.  Out of scope for E.1.5; the
+ *     a `SolverResult` attachment.  Out of scope for this demo; the
  *     three text artifacts above are the substrate's session-
  *     reachable subset and exercise the full
  *     `OptimizationPaths` → writers path.)
@@ -104,8 +104,8 @@ import java.nio.file.Path
  *  Swing or AWT imports — the test asserts both invariants by
  *  reading this source.
  *
- *  Part of Phase E.1.5 — substrate-validation reference demos.
- *  Closes the four-workflow parity.
+ *  One of the substrate-validation reference demos; it completes
+ *  the set across the four workflows.
  */
 suspend fun main() {
     val workspace = Files.createTempDirectory("ksl-optimization-headless-demo-")

@@ -27,7 +27,7 @@ import ksl.simulation.ModelElement
 import ksl.utilities.random.rvariable.ExponentialRV
 
 /**
- *  A two-class single-station model built with the Phase-0 multi-class primitives.
+ *  A two-class single-station model built with the multi-class primitives.
  *  Each class carries its own service-time random variable as its value object, and
  *  the station is told to use the instance's value object for its activity time. The
  *  network collects per-class time-in-system and throughput automatically.

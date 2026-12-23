@@ -32,7 +32,7 @@ import ksl.utilities.random.rvariable.TriangularRV
 import ksl.utilities.random.rvariable.UniformRV
 
 /**
- *  Test and Repair Shop (book chapter 8), reimplemented with Phase-3 station
+ *  Test and Repair Shop (book chapter 8), reimplemented with the station
  *  primitives. The Arena-style atomic seize/release showcase: every test step
  *  holds a tester *and* a test machine concurrently — the canonical nested
  *  hold pattern that `SingleQStation` (welded seize+delay+release) cannot

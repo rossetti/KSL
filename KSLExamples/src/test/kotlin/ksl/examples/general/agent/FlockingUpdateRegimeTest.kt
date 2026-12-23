@@ -25,7 +25,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  Phase C11 — `FlockingExample`'s update regime.
+ *  `FlockingExample`'s update regime.
  *
  *  The example previously stepped each boid in its own loop, applying immediately:
  *  a Gauss-Seidel update, where boids visited later in a tick steer against

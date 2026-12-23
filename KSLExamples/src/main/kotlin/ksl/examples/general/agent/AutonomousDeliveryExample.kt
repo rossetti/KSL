@@ -38,23 +38,23 @@ import ksl.simulation.ModelElement
 import ksl.utilities.random.rvariable.ExponentialRV
 
 /**
- *  A worked example combining every piece of Phase 4 (and most of
- *  the preceding agent-layer work) in a single coherent model:
+ *  A worked example combining the movement and travel layer (and most
+ *  of the rest of the agent layer) in a single coherent model:
  *  autonomous delivery agents on a road network.
  *
  *  ## What's exercised
  *
- *  | Capability | Source phase | Role in this model |
- *  |---|---|---|
- *  | `Context<A>` | 3 | Two contexts: intersections, trucks |
- *  | `ContinuousProjection<AgentLike>` | 3 | Truck positions in 2D space |
- *  | `NetworkProjection<Intersection>` | 3.2 | Road graph with weighted edges |
- *  | `NetworkProjection.shortestPath` | 3.5 | Routing trucks through the network |
- *  | `MovableAgentResource` | 4.4 | Trucks: seizable, positioned, drivable |
- *  | `travelThrough(waypoints)` | 4.2 | Path-following over a sequence of intersections |
- *  | Runtime `Agent` construction | 2.5 | Couriers spawned per-order at runtime |
- *  | `PermanentAgent` + `Statechart` | 2 + 1b | Dispatcher reacts to order arrivals |
- *  | Message passing via mailbox | 1a | Dispatcher receives orders from generator |
+ *  | Capability | Role in this model |
+ *  |---|---|
+ *  | `Context<A>` | Two contexts: intersections, trucks |
+ *  | `ContinuousProjection<AgentLike>` | Truck positions in 2D space |
+ *  | `NetworkProjection<Intersection>` | Road graph with weighted edges |
+ *  | `NetworkProjection.shortestPath` | Routing trucks through the network |
+ *  | `MovableAgentResource` | Trucks: seizable, positioned, drivable |
+ *  | `travelThrough(waypoints)` | Path-following over a sequence of intersections |
+ *  | Runtime `Agent` construction | Couriers spawned per-order at runtime |
+ *  | `PermanentAgent` + `Statechart` | Dispatcher reacts to order arrivals |
+ *  | Message passing via mailbox | Dispatcher receives orders from generator |
  *
  *  ## Topology
  *
@@ -81,8 +81,8 @@ import ksl.utilities.random.rvariable.ExponentialRV
  *     to the Dispatcher via mailbox.
  *  2. The `Dispatcher` (a `PermanentAgent` with a statechart) reacts
  *     to each incoming order by spawning a `Courier` agent at
- *     runtime — possible because Phase 2.5 lifted the
- *     ModelElement-at-construction restriction for transient Agents.
+ *     runtime, possible because transient Agents are not bound by
+ *     the ModelElement-at-construction restriction.
  *  3. Each `Courier` runs an end-to-end delivery process:
  *     - Pick a truck (closest idle, else closest period).
  *     - Seize it.
@@ -105,7 +105,7 @@ import ksl.utilities.random.rvariable.ExponentialRV
  *    (continuous projection, network projection, movable agent
  *    resource, travel primitive) in one coherent model.
  *  - **Per-order runtime agent creation** at scale — every Order
- *    spawns a Courier. With Phase 2.5's POJO mailbox, this is the
+ *    spawns a Courier. With a plain-object mailbox, this is the
  *    natural pattern.
  *  - **Mixed graph and continuous geometry**: routing decisions
  *    use the graph (`shortestPath`); the actual movement happens in

@@ -22,10 +22,10 @@ import ksl.examples.general.agent.FlockingExample
 import ksl.simulation.Model
 
 /**
- * Example 11 — flocking on a **torus** (8F.7). Boids steer by Reynolds forces in a continuous 100×100
+ * Example 11 — flocking on a **torus**. Boids steer by Reynolds forces in a continuous 100×100
  * space that **wraps at the edges**. Exercises (a) wrap-aware interpolation — a boid crossing an edge
  * is drawn taking the short way across the seam rather than streaking across the whole world; (b)
- * heading ticks (8F.5) on many continuously-moving agents; and (c) trace volume (80 agents at a small
+ * heading ticks on many continuously-moving agents; and (c) trace volume (80 agents at a small
  * `dt`).
  */
 object Example11Flocking {

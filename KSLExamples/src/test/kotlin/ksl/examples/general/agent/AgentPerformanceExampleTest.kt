@@ -26,7 +26,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- *  Phase C8 — `PermanentAgent.collectPerformance`.
+ *  `PermanentAgent.collectPerformance`.
  *
  *  `AgentPerformance` had no example. It is the reason `PermanentAgent` exists as a
  *  tier distinct from the transient `Agent`, so leaving it unexampled left the

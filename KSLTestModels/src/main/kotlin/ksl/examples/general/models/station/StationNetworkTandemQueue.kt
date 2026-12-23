@@ -25,7 +25,7 @@ import ksl.simulation.ModelElement
 import ksl.utilities.random.rvariable.ExponentialRV
 
 /**
- *  The classic two-station tandem queue, built with the Phase-0 [StationNetwork]
+ *  The classic two-station tandem queue, built with the [StationNetwork]
  *  primitives. Compare with `ksl.examples.book.chapter4.TandemQueue`, which builds
  *  the identical model by hand: this version has no hand-rolled arrival event,
  *  number-in-system bookkeeping, or exit receiver — the network owns all of it.

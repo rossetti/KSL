@@ -86,7 +86,7 @@ import java.time.LocalDateTime
  *  imports — the test asserts both invariants by reading this
  *  source.
  *
- *  Part of Phase E.1.3 — substrate-validation reference demos.
+ *  One of the substrate-validation reference demos.
  */
 suspend fun main() {
     val workspace = Files.createTempDirectory("ksl-experiment-headless-demo-")

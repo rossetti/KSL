@@ -69,7 +69,7 @@ fun main() {
             verificationReplications = 200
         ), db
     )
-    // D3: the trace-enabled rerun appends into the same database under a fresh id
+    // The trace-enabled rerun appends into the same database under a fresh id
     val tracedId = runAndReport(
         BenchmarkExperiment(
             name = "pilotTraceRerun",

@@ -9,8 +9,8 @@ import ksl.utilities.io.report.toMarkdown
 import ksl.utilities.io.report.writeHtml
 
 /**
- * Demonstrates structured results reporting for a multi-echelon network
- * (DSL plan follow-up).  A supply-chain run emits hundreds of flat
+ * Demonstrates structured results reporting for a multi-echelon network.
+ * A supply-chain run emits hundreds of flat
  * responses; `network.resultsReport()` organizes the same numbers into a
  * few focused tables — a topology overview, a compact tier × line cost
  * matrix per formulation (plus a comparison when several are attached),

@@ -34,7 +34,7 @@ import kotlin.math.min
 
 /**
  *  A first worked example of the agent-layer's spatial Context /
- *  Projection model (Phase 3): pedestrians traverse a 100-unit-long
+ *  Projection model: pedestrians traverse a 100-unit-long
  *  corridor at constant velocity. The example demonstrates:
  *
  *   - A `Context<Pedestrian>` holding all live pedestrians.
@@ -42,7 +42,7 @@ import kotlin.math.min
  *   - Pedestrians arriving from a Poisson process at the left end
  *     and walking toward a randomly-chosen y-coordinate on the right
  *     end at uniform velocity (no social forces, no collisions —
- *     that's social-force pedestrian models, deferred).
+ *     those come with social-force pedestrian models).
  *   - Time-stepped motion via a process body that takes a small step
  *     toward the destination every dt and updates the projection.
  *   - Standard KSL responses: crossing time, instantaneous count of

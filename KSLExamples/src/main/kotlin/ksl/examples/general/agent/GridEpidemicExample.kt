@@ -118,7 +118,7 @@ class GridEpidemicExample(parent: ModelElement, name: String? = null) :
             state = HealthState.INFECTED
             timeOfInfection = currentTime
             numSusceptible.decrement(); numInfected.increment()
-            reportAnimationState("Infected") // 8I.2: drive state-based coloring (no statechart here)
+            reportAnimationState("Infected") // drive state-based coloring (no statechart here)
         }
 
         private fun recover() {
@@ -167,8 +167,8 @@ class GridEpidemicExample(parent: ModelElement, name: String? = null) :
      *  Population for the current replication. Filled in [initialize]
      *  using the user-configurable [population] field, so tests can
      *  override [population] before calling `simulate()`. Person
-     *  construction at runtime is safe because the Phase 2.5
-     *  refactor made AgentMailbox a POJO.
+     *  construction at runtime is safe because AgentMailbox is a
+     *  plain object.
      */
     val population_list: MutableList<Person> = mutableListOf()
 
@@ -191,7 +191,7 @@ class GridEpidemicExample(parent: ModelElement, name: String? = null) :
             val r = stream.randInt(0, gridSize - 1)
             grid.placeAt(p, c, r)
             numSusceptible.increment()
-            p.reportAnimationState("Susceptible") // 8I.2: initial state for coloring
+            p.reportAnimationState("Susceptible") // initial state for coloring
             activate(p.script)
             if (i < initialInfected) p.infect()
         }

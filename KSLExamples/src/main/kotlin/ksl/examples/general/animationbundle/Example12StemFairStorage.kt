@@ -22,7 +22,7 @@ import ksl.examples.general.animationbundle.models.AnimatedStemFairMixer
 import ksl.simulation.Model
 
 /**
- * Example 12 — **storages for bare `delay()`s** (8K.4), on a venue students actually walk through.
+ * Example 12 — **storages for bare `delay()`s**, on a venue students actually walk through.
  *
  * The STEM-fair mixer is a `DistancesModel`: five named locations (Entrance, NameTags, ConversationArea,
  * Recruiting, Exit) with students walking between them at a sampled speed. Two things then have to be

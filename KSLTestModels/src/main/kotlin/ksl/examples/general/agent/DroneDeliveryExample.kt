@@ -43,13 +43,12 @@ import ksl.simulation.ModelElement
 import ksl.utilities.random.rvariable.ExponentialRV
 
 /**
- *  Phase 6.6 worked example — autonomous drone delivery over a 3D
- *  airspace with no-fly zones, demonstrating the full agent-layer 3D
- *  stack from Phase 6.1–6.5.
+ *  A worked example of autonomous drone delivery over a 3D airspace
+ *  with no-fly zones, demonstrating the full agent-layer 3D stack.
  *
  *  ## Scope
  *
- *  "Demonstrably plausible drone simulation," per §13.6 Q6. Not a
+ *  A demonstrably plausible drone simulation, not a
  *  research-grade UAS Traffic Management testbed — no Detect-and-
  *  Avoid, no FAA Part 107 rules, no continuous-conflict resolution.
  *  What's modeled:
@@ -69,20 +68,18 @@ import ksl.utilities.random.rvariable.ExponentialRV
  *
  *  ## What's exercised
  *
- *  | Capability | Source phase | Role in this model |
- *  |---|---|---|
- *  | `Voxel` + `Point3D` | 6.1 | airspace coordinates |
- *  | `ContinuousVolume<AgentLike>` | 6.2 | continuous drone positions |
- *  | `Context.attachGeometry` with the `VoxelGraph` | animation | the no-fly zones, with their heights, in the trace |
- *  | `VoxelGraph` + `shortestPath` + `VoxelHeuristics.OCTILE` | 6.3 | route planning around no-fly zones |
- *  | `travelThrough3D` | 6.4 | continuous-time motion along the planned path |
- *  | `AgentMessage` / mailbox | 1a | order dispatch |
- *  | `Defaults` companion with property delegates | core convention | all tunables validated |
+ *  | Capability | Role in this model |
+ *  |---|---|
+ *  | `Voxel` + `Point3D` | airspace coordinates |
+ *  | `ContinuousVolume<AgentLike>` | continuous drone positions |
+ *  | `Context.attachGeometry` with the `VoxelGraph` | the no-fly zones, with their heights, in the trace |
+ *  | `VoxelGraph` + `shortestPath` + `VoxelHeuristics.OCTILE` | route planning around no-fly zones |
+ *  | `travelThrough3D` | continuous-time motion along the planned path |
+ *  | `AgentMessage` / mailbox | order dispatch |
+ *  | `Defaults` companion with property delegates | all tunables validated |
  *
- *  Not exercised here (would suit extensions): `FlowField3D`,
- *  `Dynamics3D` + 3D forces, Contract-Net for bidding. The
- *  walkthrough (`design/drone-delivery-walkthrough.md`) discusses
- *  each as a natural next step.
+ *  Not exercised here (each would be a natural extension):
+ *  `FlowField3D`, `Dynamics3D` + 3D forces, Contract-Net for bidding.
  *
  *  ## Topology
  *
@@ -234,7 +231,7 @@ class DroneDeliveryExample(parent: ModelElement, name: String? = null) :
     )
 
     init {
-        // Name the depot and drop-off points so the animation surfaces and auto-places them (G1) — no
+        // Name the depot and drop-off points so the animation surfaces and auto-places them — no
         // hand-authored layout. Positions are the voxel centers, with their heights; extraction-only.
         sky.location("Depot", voxelCenter(depot))
         deliveryPoints.forEachIndexed { i, v -> sky.location("Drop ${i + 1}", voxelCenter(v)) }
@@ -263,11 +260,10 @@ class DroneDeliveryExample(parent: ModelElement, name: String? = null) :
      *
      *  Drones are plain [AgentModel.Agent]s — they don't extend
      *  `MovableAgentResource` because (a) no entity outside the
-     *  drone ever needs `seize` semantics on it and (b)
-     *  `MovableAgentResource3D` doesn't exist yet (was deferred to
-     *  Phase 7+). If a future model needs drone seize/release (e.g.,
-     *  a maintenance worker taking a drone offline), that's the
-     *  signal to build the 3D resource type.
+     *  drone ever needs `seize` semantics on it and (b) there is no
+     *  `MovableAgentResource3D`. If a future model needs drone
+     *  seize/release (e.g., a maintenance worker taking a drone
+     *  offline), that's the signal to build the 3D resource type.
      */
     inner class Drone(aName: String) : Agent(aName) {
         var battery: Double = 1.0

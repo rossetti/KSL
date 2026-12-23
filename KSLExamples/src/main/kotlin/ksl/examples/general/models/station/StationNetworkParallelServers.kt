@@ -27,7 +27,7 @@ import ksl.utilities.random.rvariable.ExponentialRV
 
 /**
  *  Two parallel single-server stations fed by a join-shortest-queue dispatcher,
- *  built with the Phase-0 routing primitives. Arrivals are dispatched to whichever
+ *  built with the routing primitives. Arrivals are dispatched to whichever
  *  server currently has the least work in process.
  */
 class StationNetworkParallelServers(

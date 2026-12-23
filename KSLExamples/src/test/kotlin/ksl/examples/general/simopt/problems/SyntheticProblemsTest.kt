@@ -60,7 +60,7 @@ class SyntheticProblemsTest {
                     assertEquals(problem.trueObjective(problem.optimum), reference.objectiveValue)
                     assertEquals(dimension.toString(), case.tags["dimension"])
                     assertEquals(noiseLevel.name, case.tags["noiseLevel"])
-                    // a fresh starting point can be drawn (the harness's D7 policy works)
+                    // a fresh starting point can be drawn from a stream, as the benchmark harness does
                     assertNotNull(pd.startingPoint(RNStreamProvider().rnStream(1)))
                 }
             }

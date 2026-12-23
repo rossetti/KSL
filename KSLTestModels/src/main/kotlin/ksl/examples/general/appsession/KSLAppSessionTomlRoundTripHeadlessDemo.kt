@@ -87,7 +87,7 @@ import java.nio.file.Path
  *  (`ksl.app.orchestrator.*`), no Swing or AWT imports — the test
  *  asserts both invariants by reading this source.
  *
- *  Part of Phase E.1.4 — substrate-validation reference demos.
+ *  One of the substrate-validation reference demos.
  */
 suspend fun main() {
     val workspace = Files.createTempDirectory("ksl-toml-roundtrip-demo-")

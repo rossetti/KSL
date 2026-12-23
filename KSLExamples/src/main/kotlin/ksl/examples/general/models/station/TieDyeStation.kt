@@ -29,7 +29,7 @@ import ksl.utilities.random.rvariable.TriangularRV
 import ksl.utilities.random.rvariable.UniformRV
 
 /**
- *  Tie-Dye T-Shirts (book chapter 6), reimplemented with Phase-3 station
+ *  Tie-Dye T-Shirts (book chapter 6), reimplemented with the station
  *  primitives. The fork-join showcase: an Order spawns N Shirts (N = the
  *  order's size, 3 or 5), the Order does paperwork while the Shirts go through
  *  the shirt makers concurrently, then the Order waits for *its* shirts at the

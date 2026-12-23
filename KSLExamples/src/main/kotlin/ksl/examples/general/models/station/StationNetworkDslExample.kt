@@ -23,7 +23,7 @@ import ksl.simulation.Model
 import ksl.utilities.random.rvariable.ExponentialRV
 
 /**
- *  The tandem queue, expressed with the Phase-1 builder DSL. Compare with the
+ *  The tandem queue, expressed with the builder DSL. Compare with the
  *  hand-built `StationNetworkTandemQueue`: the topology reads top to bottom and
  *  the wiring is declarative.
  */

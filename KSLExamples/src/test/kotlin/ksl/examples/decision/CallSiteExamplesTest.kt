@@ -14,7 +14,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
- *  S§C.11.4 — the R2b examples, asserted.
+ *  The call-site examples of the decision guide (a decision must read a consistent state), asserted.
  *
  *  **The negative cases are the point.** An example that shows only the correct call site teaches
  *  nothing about why the position matters, so each wrong one is run here and its wrongness is
@@ -82,12 +82,12 @@ class CallSiteExamplesTest {
         println("state the rule was shown — TORN: $torn   EARLY: $early   (position, onHand)")
 
         // TORN: position says 10, on hand says 0. Those two cannot both be true of any moment; the
-        // line that reconciles them had not run. This is the R2b violation proper.
+        // line that reconciles them had not run. This is the consistency violation proper.
         assertEquals(listOf(10.0, 0.0), torn,
             "a torn read is exactly this: two observations that disagree with each other")
 
         // EARLY: position 10 with on hand 10 is perfectly consistent -- it is simply the state
-        // before the demand. R2b does not catch this and no rule could, because deciding on
+        // before the demand. The consistency rule does not catch this and no rule could, because deciding on
         // pre-event state is sometimes precisely right.
         assertEquals(listOf(10.0, 10.0), early,
             "the early call is consistent and about the wrong moment, which is a different fault")

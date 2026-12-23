@@ -14,13 +14,13 @@ import kotlin.test.assertTrue
  *  determined by what a modeler may declare, not by which have been used here.
  *
  *  The shipment depot declares three integer levers with state-dependent bounds and a
- *  state-dependent joint total. §8.2.10 measured the consequence: the feasible set ranges
+ *  state-dependent joint total. Measured on that model, the feasible set ranges
  *  from 60 to 999,698 actions and exceeds the enumeration ceiling in 97% of epochs. So on
  *  a model this design already permits, `ExhaustiveSearch` is not merely slow — it throws.
  */
 class SearchStrategyCoverageTest {
 
-    /** A policy that is a ModelElement so it can own its randomness, per §4.5.6. */
+    /** A policy that is a ModelElement so it can own its randomness. */
     private class SamplingAllocator(
         parent: ModelElement,
         private val rates: DoubleArray,
@@ -73,8 +73,8 @@ class SearchStrategyCoverageTest {
 
         // The honest claim: sampling searches this set successfully and the set is far too
         // large to want to walk. Whether it CROSSES the ceiling depends on the policy — a
-        // competent allocator keeps backlogs small, a do-nothing one lets them explode
-        // (§8.2.10). That the regime depends on the rule is precisely why the library
+        // competent allocator keeps backlogs small, a do-nothing one lets them explode.
+        // That the regime depends on the rule is precisely why the library
         // cannot pick a search strategy on the modeler's behalf.
         assertTrue(rule.maxSize > 1_000,
             "the largest set was only ${rule.maxSize}; this model does not exercise sampling")

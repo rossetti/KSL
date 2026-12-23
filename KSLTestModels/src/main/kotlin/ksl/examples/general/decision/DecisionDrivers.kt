@@ -9,7 +9,7 @@ import ksl.simulation.ModelElement
 /**
  *  Callers that drive a [DecisionElement] on a schedule.
  *
- *  **These live outside KSLCore on purpose** (plan D4). The element no longer owns its epoch timing:
+ *  **These live outside KSLCore on purpose**. The element does not own its epoch timing:
  *  a modeler decides when a decision is due and calls `decide(reason)`. The commonest thing they will
  *  want is a periodic review, and something has to provide it — but if that something lived in
  *  KSLCore, the library would still contain a timing concept and the claim that it does not would be
@@ -24,9 +24,8 @@ import ksl.simulation.ModelElement
 /**
  *  Calls [element] every [interval] time units.
  *
- *  Replaces the `every(interval)` declaration the element used to carry, and reproduces it exactly:
- *  the first review is at [interval] unless [firstAtTimeZero], and reviews continue for the length of
- *  the replication. [priority] is the priority of the *review* event, which is what now decides the
+ *  The first review is at [interval] unless [firstAtTimeZero], and reviews continue for the length of
+ *  the replication. [priority] is the priority of the *review* event, which is what decides the
  *  order against other events at a coinciding instant -- the element's own `myEpochPriority` still
  *  orders its deferred epochs, but a review taken through `decide` is taken inside this event.
  */
@@ -45,11 +44,10 @@ class PeriodicReview @JvmOverloads constructor(
      *  How often this caller asks for a decision.
      *
      *  **A `@KSLControl`, so `simopt` can search it through the path it already uses.** A review
-     *  period is an ordinary decision variable, and it used to be one on the decision element. With
-     *  timing owned by the caller it is a parameter of the caller instead — which is where it
-     *  belongs, and which `simopt` reaches identically.
+     *  period is an ordinary decision variable. With timing owned by the caller it is a parameter of
+     *  the caller, which is where it belongs, and which `simopt` reaches identically.
      *
-     *  The declared bounds are the exact domain of the setter (R16): a numeric control clamps, so a
+     *  The declared bounds are the exact domain of the setter: a numeric control clamps, so a
      *  bound outside the domain would deliver a value the setter refuses. `Double.MIN_VALUE` and
      *  `Double.MAX_VALUE` are precisely the smallest and largest values satisfying "finite and
      *  `> 0.0`".
@@ -101,10 +99,8 @@ class PeriodicReview @JvmOverloads constructor(
 /**
  *  Calls [element] at each of [times], in order.
  *
- *  Replaces `onCalendar(times)`. The declaration used to reject duplicate instants at construction,
- *  because two epochs at one instant bound a zero-length interval and the second decision would be
- *  taken and never recorded. That refusal is kept here rather than lost: the same hazard exists, it
- *  is still checkable at construction, and this is where the calendar now lives.
+ *  Duplicate instants are rejected at construction, because two epochs at one instant bound a
+ *  zero-length interval and the second decision would be taken and never recorded.
  */
 class CalendarReview @JvmOverloads constructor(
     parent: ModelElement,
@@ -146,13 +142,12 @@ class CalendarReview @JvmOverloads constructor(
 /**
  *  Attach a periodic caller to this element, and return the element.
  *
- *  This is what `every(interval)` becomes. It reads as one line at the end of a declaration, which is
- *  deliberate: the migration away from element-owned timing should be a substitution, not five
- *  hand-written lines per site, because twenty-odd call sites of hand-written boilerplate is where a
- *  copy-paste error hides.
+ *  It reads as one line at the end of a declaration, which is deliberate: a periodic review should
+ *  not take five hand-written lines per site, because hand-written boilerplate repeated across many
+ *  call sites is where a copy-paste error hides.
  *
  *  [parent] is explicit because `ModelElement.parent` is `internal` to KSLCore and these drivers live
- *  outside it (D4) -- which is the point, and worth the extra argument.
+ *  outside it -- which is the point, and worth the extra argument.
  */
 fun DecisionElement.reviewEvery(
     parent: ModelElement,
@@ -166,7 +161,7 @@ fun DecisionElement.reviewEvery(
     return this
 }
 
-/** Attach a calendar caller to this element, and return the element. Replaces `onCalendar(times)`. */
+/** Attach a calendar caller to this element, and return the element. */
 fun DecisionElement.reviewOn(
     parent: ModelElement,
     times: List<Double>,

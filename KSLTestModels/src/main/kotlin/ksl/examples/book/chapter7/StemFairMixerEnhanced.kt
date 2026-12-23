@@ -226,7 +226,7 @@ class StemFairMixerEnhanced(parent: ModelElement, name: String? = null) : Proces
                     } else {
                         // start the conversation
                         myNumInConversationArea.increment()
-                        delay(myInteractionTimeRV, suspensionName = "ConversationArea") // 8K.4 storage key
+                        delay(myInteractionTimeRV, suspensionName = "ConversationArea") // animation storage key
                         myNumInConversationArea.decrement()
                         if (isClosed) {
                             // closed during conversation, must leave

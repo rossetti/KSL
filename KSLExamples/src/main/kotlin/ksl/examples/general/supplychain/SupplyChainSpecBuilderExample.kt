@@ -16,11 +16,11 @@ import ksl.simulation.Model
 
 /**
  * Builds and runs a multi-echelon network described entirely as a
- * [NetworkSpec] — the data-driven authoring path (DSL plan Phase D2).
+ * [NetworkSpec] — the data-driven authoring path.
  *
  * The same warehouse-serves-two-retailers topology could instead be
- * authored as a `.toml`/`.json` file (Phase D3) or via the Kotlin DSL
- * (Phase D4); all three produce a [NetworkSpec] that this one
+ * authored as a `.toml`/`.json` file or via the Kotlin DSL;
+ * all three produce a [NetworkSpec] that this one
  * [SupplyChainBuilder.build] call turns into a running model.
  *
  * Run via

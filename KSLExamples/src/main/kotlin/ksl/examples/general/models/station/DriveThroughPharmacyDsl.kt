@@ -23,7 +23,7 @@ import ksl.simulation.Model
 import ksl.utilities.random.rvariable.ExponentialRV
 
 /**
- *  Drive-Through Pharmacy expressed with the Phase-1 builder DSL. Compare with
+ *  Drive-Through Pharmacy expressed with the builder DSL. Compare with
  *  [DriveThroughPharmacyStation]: the topology reads top-to-bottom declaratively.
  */
 fun main() {

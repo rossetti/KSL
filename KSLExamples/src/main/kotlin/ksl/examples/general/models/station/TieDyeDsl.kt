@@ -27,7 +27,7 @@ import ksl.utilities.random.rvariable.TriangularRV
 import ksl.utilities.random.rvariable.UniformRV
 
 /**
- *  Tie-Dye T-Shirts expressed with the Phase-1 builder DSL. Same topology as
+ *  Tie-Dye T-Shirts expressed with the builder DSL. Same topology as
  *  [TieDyeStation], but the network reads top-to-bottom as a declarative recipe
  *  for the fork-join + shared-resource pattern.
  */
