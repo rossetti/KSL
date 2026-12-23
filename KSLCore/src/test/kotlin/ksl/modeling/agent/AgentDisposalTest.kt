@@ -27,7 +27,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- *  Phase B2 — `AgentLike.dispose`, the "this agent is finished" operation.
+ *  `AgentLike.dispose`, the "this agent is finished" operation.
  *
  *  A statechart holds scheduled timeout and condition events, so an agent that has
  *  left the population keeps running: a pending trigger still fires, transitions its
@@ -113,7 +113,7 @@ class AgentDisposalTest {
      *  agent may leave one context for another.
      */
     @Test
-    @DisplayName("B2: context removal alone leaves the statechart running")
+    @DisplayName("Context removal alone leaves the statechart running")
     fun contextRemovalDoesNotStopBehaviour() {
         val m = run(TeardownModel(Model("removeOnly"), removeAt = 3.0, disposeAt = null))
         assertFalse(m.walker in m.ctx.members, "the agent did leave the context")
@@ -126,7 +126,7 @@ class AgentDisposalTest {
 
     /** Disposal cancels the pending trigger, so nothing fires after departure. */
     @Test
-    @DisplayName("B2: dispose stops the statechart and cancels pending triggers")
+    @DisplayName("dispose stops the statechart and cancels pending triggers")
     fun disposeStopsPendingTriggers() {
         val m = run(TeardownModel(Model("disposed"), removeAt = 3.0, disposeAt = 3.0))
         assertTrue(m.fired.isEmpty(), "no trigger should fire after disposal; got ${m.fired}")
@@ -135,7 +135,7 @@ class AgentDisposalTest {
 
     /** Disposal also clears the mailbox, so later traffic does not pile up unread. */
     @Test
-    @DisplayName("B2: dispose clears the mailbox")
+    @DisplayName("dispose clears the mailbox")
     fun disposeClearsTheMailbox() {
         val m = TeardownModel(Model("disposedMailbox"), removeAt = 3.0, disposeAt = 3.0)
         run(m)
@@ -149,7 +149,7 @@ class AgentDisposalTest {
      *  in a cleanup pass should not fail or double-cancel.
      */
     @Test
-    @DisplayName("B2: dispose is idempotent")
+    @DisplayName("dispose is idempotent")
     fun disposeIsIdempotent() {
         val model = Model("disposeTwice")
         val m = object : AgentModel(model, "twice") {
@@ -177,7 +177,7 @@ class AgentDisposalTest {
      *  `AgentModel.initialize()` on the next one.
      */
     @Test
-    @DisplayName("B2: a disposed statechart can be restarted")
+    @DisplayName("A disposed statechart can be restarted")
     fun disposedStatechartCanBeRestarted() {
         val model = Model("disposeRestart")
         val m = object : AgentModel(model, "restart") {

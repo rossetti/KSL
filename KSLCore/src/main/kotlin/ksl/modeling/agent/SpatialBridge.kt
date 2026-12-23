@@ -78,8 +78,8 @@ fun LocationIfc.toPoint2D(): Point2D? = when (this) {
  *     projection and created on first use.
  *
  *  Deeper integration — including a `MovableResource` whose
- *  position is the projection's source of truth — is a separate
- *  future track (Phase 4.4 in the design doc).
+ *  position is the projection's source of truth — is not
+ *  provided.
  */
 class ProjectionSpatialModel(
     val projection: ContinuousProjection<*>,

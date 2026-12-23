@@ -163,7 +163,7 @@ class TabularSink(
         for (o in myDescriptor.observations) put(successorCol(o.name), DataType.NUMERIC, "successor ${o.name}")
         for (n in listOf("terminated", "truncated")) put(n, DataType.NUMERIC, n)
         put("source", DataType.TEXT, "source")
-        // S§C.11.3. Both belong to the epoch that OPENED the interval, and both are recorded
+        // Both belong to the epoch that OPENED the interval, and both are recorded
         // rather than left to be inferred: under caller-owned timing the interval length is
         // nearly a giveaway for which entry point was used, and inferring from a near-giveaway
         // is how a subtle bias enters a learner.
@@ -274,6 +274,6 @@ class StoredTransition(
     val repaired: Boolean,
     /** Why the decision that opened this interval was taken. */
     val reason: String = "",
-    /** Where the state on this row was read (S§C.11.3). */
+    /** Where the state on this row was read. */
     val provenance: EpochProvenance = EpochProvenance.IMMEDIATE
 )

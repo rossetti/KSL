@@ -32,8 +32,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  §11.10 invariant 2: the detector observes and changes nothing, so a run with detection enabled
- *  and the same run with it disabled are the same experiment.
+ *  The detector observes and changes nothing, so a run with detection enabled and the same run
+ *  with it disabled are the same experiment.
  *
  *  This is not a nicety. Detection is optional -- a study may switch it off for throughput -- and
  *  if switching it off changed any number, then the two settings would be two different models and

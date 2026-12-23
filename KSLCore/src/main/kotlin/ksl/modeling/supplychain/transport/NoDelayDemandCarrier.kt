@@ -10,8 +10,7 @@ import ksl.modeling.supplychain.*
  * role on the original class).
  *
  * Singleton — replaces Java's static
- * `NoDelayDemandCarrier.DefaultNoDelayDemandCarrier` per porting plan
- * §4.2.
+ * `NoDelayDemandCarrier.DefaultNoDelayDemandCarrier`.
  *
  * See `sc.transportlayer.NoDelayDemandCarrier`
  */

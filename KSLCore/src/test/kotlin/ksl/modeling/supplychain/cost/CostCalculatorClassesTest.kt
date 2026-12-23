@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertSame
 
 /**
- * Phase-3 (cost redesign) — confirms each of the six concrete
+ * Confirms each of the six concrete
  * [CostCalculator] subclasses computes the right line-item values
  * from its source's stabilized within-replication statistics.
  *
@@ -24,8 +24,8 @@ import kotlin.test.assertSame
  * `simulate()`, and asserts the calculator's `lineResponses[*]`
  * values against analytic expectations.  The calculators are
  * exercised individually here; the integration with
- * [DefaultMultiEchelonCostFormulation.buildCalculators] is the
- * subject of Phase-3 Commit B's tests.
+ * [DefaultMultiEchelonCostFormulation.buildCalculators] is tested
+ * separately.
  */
 class CostCalculatorClassesTest {
 

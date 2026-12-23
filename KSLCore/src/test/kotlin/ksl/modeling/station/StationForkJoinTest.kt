@@ -7,7 +7,7 @@ import org.junit.jupiter.api.TestInstance
 import ksl.utilities.random.rvariable.ConstantRV
 
 /**
- * Phase-3 extension tests for [ForkStation] + [JoinStation]: a parent forks a
+ * Tests for [ForkStation] + [JoinStation]: a parent forks a
  * variable number of children, the parent and the children traverse independent
  * sub-paths, and the join releases the parent only after all of *its* children
  * arrive — regardless of arrival order.

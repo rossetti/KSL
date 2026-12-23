@@ -39,24 +39,21 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- *  Benchmark §16.3(d), second half, and the subsystem's clearest improvement over the reference
- *  tool: a run that stops moving because an idle vehicle is standing in the way must say so, and
- *  must **not** be called a deadlock.
+ *  The subsystem's clearest improvement over the reference tool: a run that stops moving because an
+ *  idle vehicle is standing in the way must say so, and must **not** be called a deadlock.
  *
- *  This is the harder half and the more valuable one. A circular wait is at least detectable in
- *  principle, and the source text records the reference tool detecting some cases of it. The idle
- *  vehicle is the case that tool cannot detect at all, and it is also the one a modeller is far
- *  more likely to create: nobody sets out to build a cycle, but everybody leaves a vehicle parked
- *  where it finished its last job. The symptom is a replication that completes, reports no error,
- *  and quietly contains a fleet that stopped working halfway through.
+ *  This is harder than detecting a circular wait, and more valuable. A circular wait is at least
+ *  detectable in principle, and the source text records the reference tool detecting some cases of
+ *  it. The idle vehicle is the case that tool cannot detect at all, and it is also the one a
+ *  modeller is far more likely to create: nobody sets out to build a cycle, but everybody leaves a
+ *  vehicle parked where it finished its last job. The symptom is a replication that completes,
+ *  reports no error, and quietly contains a fleet that stopped working halfway through.
  *
  *  The classification has to be exact in both directions. Reporting an obstruction as a deadlock
  *  would end runs that are merely inefficient and are often perfectly valid -- an obstruction can
  *  clear itself the moment something dispatches the idle vehicle. Reporting a deadlock as an
  *  obstruction would let a run continue that cannot. So these tests assert not only that the right
  *  report is produced but that the wrong one is not.
- *
- *  Domain rules exercised: `R14`, goal `G5`, open issue `OI-5` as closed in v0.2.
  */
 class IdleObstructionTest {
 
@@ -202,7 +199,7 @@ class IdleObstructionTest {
     // ---- the same thing in the shape a modeller will actually meet it -------------------------
 
     /**
-     *  The Phase 5 shop with its carts left to park wherever they finish. The first delivery ends
+     *  A shop whose carts are left to park wherever they finish. The first delivery ends
      *  at the exit station, which is the only way off the exit spur, so every later delivery stops
      *  at the spur mouth. The run completes and reports nothing wrong.
      */

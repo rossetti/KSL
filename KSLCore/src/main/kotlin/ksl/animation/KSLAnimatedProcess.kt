@@ -20,7 +20,7 @@ package ksl.animation
 
 /**
  * Marks a process-valued property of a `ProcessModel.Entity` subclass as animatable, mirroring the
- * `@KSLControl` idiom (Phase 10.1b). Applied to the `val` that holds a `process("…"){ }` result:
+ * `@KSLControl` idiom. Applied to the `val` that holds a `process("…"){ }` result:
  *
  * ```
  * @KSLAnimatedProcess(name = "Triage")                  val visit  = process("Triage") { … }

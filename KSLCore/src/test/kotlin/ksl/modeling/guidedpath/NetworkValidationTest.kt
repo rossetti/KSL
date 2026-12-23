@@ -44,7 +44,7 @@ class NetworkValidationTest {
         }
     }
 
-    // ---- link geometry, domain rule R13 -------------------------------------------------------
+    // ---- link geometry ------------------------------------------------------------------------
 
     @Test
     fun `a length that is not a whole number of zones is rejected with its remainder`() {

@@ -94,15 +94,15 @@ class AgentAnimationCoordinator(
     private var spacesEmitted = false
 
     // A NetworkProjection's graph is wired in the model's initialize() (after beforeReplication), and it has no
-    // per-move emission to capture later — so its backdrop must be snapshotted right after initialize() (G7).
+    // per-move emission to capture later — so its backdrop must be snapshotted right after initialize().
     private val networkSnapshotObserver = object : ModelElementObserver() {
         override fun initialize(modelElement: ModelElement) {
             snapshotNetworks()
-            if (overlays.flowField) snapshotFlowFields() // G11: one-time gradient snapshot per replication
+            if (overlays.flowField) snapshotFlowFields() // one-time gradient snapshot per replication
         }
     }
 
-    /** Emit a one-time flow-field gradient snapshot per linked field (G11 overlay, gated by OverlaySpec). */
+    /** Emit a one-time flow-field gradient snapshot per linked field (an overlay, gated by OverlaySpec). */
     private fun snapshotFlowFields() {
         val sink = model.animationSink
         if (!sink.isActive) return
@@ -113,9 +113,9 @@ class AgentAnimationCoordinator(
     fun attach() {
         agentModel.attachRegistryObserver(this)
         agentModel.attachModelElementObserver(networkSnapshotObserver)
-        agentModel.setCapturePlannedPaths(overlays.plannedPaths) // G12: gate reportPlannedPath emissions
-        agentModel.setCaptureMarkerPulses(overlays.markerPulses) // G-animated: gate reportMarkerPulse emissions
-        // G10: one rate-limited vector sampler for the model when the velocity/force overlay is on (it looks up
+        agentModel.setCapturePlannedPaths(overlays.plannedPaths) // gate reportPlannedPath emissions
+        agentModel.setCaptureMarkerPulses(overlays.markerPulses) // gate reportMarkerPulse emissions
+        // One rate-limited vector sampler for the model when the velocity/force overlay is on (it looks up
         // the linked dynamics at fire time, since models link them in initialize() — after this runs).
         if (overlays.velocities || overlays.forces) DynamicsVectorSampler(agentModel, overlays)
     }
@@ -131,12 +131,12 @@ class AgentAnimationCoordinator(
     /** Announce and wire every already-registered agent. Call at replication start. */
     fun snapshotExistingAgents() {
         // snapshotAgents() covers the public registry (Agent/PermanentAgent) plus setup-time
-        // AgentResources, which are kept out of `agents` by design but still need wiring (8F.3).
+        // AgentResources, which are kept out of `agents` by design but still need wiring.
         for (agent in agentModel.snapshotAgents()) wire(agent)
         emitSpacesOnce()
     }
 
-    /** Emit each projection's spatial dimensions once, so the renderer can draw the space from the trace (8K.6a). */
+    /** Emit each projection's spatial dimensions once, so the renderer can draw the space from the trace. */
     private fun emitSpacesOnce() {
         if (spacesEmitted) return
         val sink = model.animationSink

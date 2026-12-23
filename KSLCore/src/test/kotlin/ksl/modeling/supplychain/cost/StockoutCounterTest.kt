@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 /**
- * Phase-1 (cost redesign) — confirms that [Inventory] fires the
+ * Confirms that [Inventory] fires the
  * stockout-event counters at the right places and that a
  * [ModelElementObserver] attached to the inventory sees stabilized
  * values in its `replicationEnded` callback.
@@ -35,8 +35,8 @@ class StockoutCounterTest {
         val (m, inv) = buildStockoutScenario(name = "Stockout")
 
         // Observer captures the stockout counters at the source's
-        // REPLICATION_ENDED.  Phase 1 exercises the observer pattern
-        // even though no CostFormulation yet exists.
+        // REPLICATION_ENDED.  The observer pattern is exercised
+        // without any CostFormulation.
         var capturedStockouts = -1.0
         var capturedUnitsShort = -1.0
         inv.attachModelElementObserver(object : ModelElementObserver() {

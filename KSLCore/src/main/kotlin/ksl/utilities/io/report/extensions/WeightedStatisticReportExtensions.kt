@@ -36,23 +36,6 @@ import ksl.utilities.statistic.WeightedStatistic
  */
 
 /**
- * Appends a [ksl.utilities.io.report.ast.ReportNode.WeightedStatPropertyTable] — a
- * vertical `Property | Value` table for a **single** [WeightedStatistic].
- *
- * Properties displayed: Count, Weighted Average, Unweighted Average, Weighted Sum,
- * Sum of Weights, Weighted Sum of Squares, Min, Max, Missing.
- *
- * Usage:
- * ```kotlin
- * val doc = report("Resource Utilization") {
- *     weightedStatistic(serverUtilization)
- * }
- * ```
- *
- * @param ws      the weighted statistic to report
- * @param caption optional table caption; defaults to [ws.name][WeightedStatistic.name]
- */
-/**
  * Builds a [ReportNode.Document] whose default content is a vertical property-sheet
  * section for this weighted statistic.
  *
@@ -79,6 +62,23 @@ fun WeightedStatistic.toReport(
     block: ReportBuilder.() -> Unit = { weightedStatistic(this@toReport) }
 ): ReportNode.Document = report(title, block)
 
+/**
+ * Appends a [ksl.utilities.io.report.ast.ReportNode.WeightedStatPropertyTable] — a
+ * vertical `Property | Value` table for a **single** [WeightedStatistic].
+ *
+ * Properties displayed: Count, Weighted Average, Unweighted Average, Weighted Sum,
+ * Sum of Weights, Weighted Sum of Squares, Min, Max, Missing.
+ *
+ * Usage:
+ * ```kotlin
+ * val doc = report("Resource Utilization") {
+ *     weightedStatistic(serverUtilization)
+ * }
+ * ```
+ *
+ * @param ws      the weighted statistic to report
+ * @param caption optional table caption; defaults to [ws.name][WeightedStatistic.name]
+ */
 fun ReportBuilder.weightedStatistic(
     ws: WeightedStatistic,
     caption: String? = null

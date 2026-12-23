@@ -192,13 +192,13 @@ class VoxelPathPropertyTest {
     }
 
     /**
-     *  Regression guard mirroring the 2D case (gate D7). Under `MOORE_26` a corner
+     *  Regression guard mirroring the 2D case. Under `MOORE_26` a corner
      *  step costs √3 while Manhattan charges it 3, so Manhattan distance is not a
      *  lower bound and `VoxelHeuristics` no longer offers it as a heuristic. The
      *  metric itself is retained — it is exact under `VON_NEUMANN_6`.
      */
     @Test
-    @DisplayName("D7 guard: Manhattan distance over-estimates true MOORE_26 cost")
+    @DisplayName("Manhattan distance over-estimates true MOORE_26 cost")
     fun manhattanDistanceIsNotAdmissibleUnderMoore26() {
         val g = VoxelGraph(6, 6, 6, movementRule = VoxelMovementRule.MOORE_26)
         val from = Voxel(0, 0, 0)

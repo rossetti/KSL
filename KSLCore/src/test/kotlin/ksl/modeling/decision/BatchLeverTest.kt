@@ -11,12 +11,10 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- *  §4.4.5 — the model-authored atomic multi-lever write.
+ *  The model-authored atomic multi-lever write.
  *
- *  ADR-6 promises the ordering rule and the endpoint guarantee and explicitly does **not** promise
- *  cross-lever atomicity, naming this as the escape hatch where atomicity is genuinely required.
- *  Until now the escape hatch threw at the declaration, so a model needing it had no route at all
- *  and the coverage matrix carried it as REFUSED.
+ *  Lever writes keep the ordering rule and the endpoint guarantee but explicitly do **not** promise
+ *  cross-lever atomicity; `batchLever` is the escape hatch where atomicity is genuinely required.
  *
  *  The case it exists for is a group under an equality budget. Writing `(3, 3)` to a pair currently
  *  at `(4, 2)` under `sum == 6` passes through `(3, 2)` — sum 5 — between the two writes. Nothing

@@ -237,8 +237,8 @@ class CompassSolver @JvmOverloads constructor(
         neighborhood.neighborhood(center, this).filter { it != center && it.isInputFeasible() }
 
     override fun initializeIterations() {
-        // D1: begin each run with a fresh evaluation/penalty clock (the base Solver contract) so a
-        // re-run of the same instance is reproducible; this override otherwise never reset it. Each
+        // Begin each run with a fresh evaluation/penalty clock (the base Solver contract) so a
+        // re-run of the same instance is reproducible; this override must do it itself. Each
         // COMPASS local search (standalone or per ISC niche seed) thus starts its penalty ramp fresh.
         evaluator.resetEvaluationClock()
         visited.clear()

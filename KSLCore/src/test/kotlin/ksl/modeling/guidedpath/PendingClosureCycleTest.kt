@@ -32,15 +32,15 @@ import kotlin.test.assertTrue
 /**
  *  Two closures that trap each other, and the ordering that stops them.
  *
- *  §18.2 of the design record concluded that all-or-nothing acquisition keeps a non-vehicle holder
- *  a sink in the wait-for graph, so no cycle could run through one. That conflated two different
- *  things: **having no `awaitedZone`** with **having no outgoing edge**. A closure that is still
- *  *pending* waits on every vehicle occupying the zones it has reserved, and the reservation is what
- *  a refused vehicle waits on. Neither edge is removed by holding nothing.
+ *  It is tempting to conclude that all-or-nothing acquisition keeps a non-vehicle holder a sink in
+ *  the wait-for graph, so no cycle could run through one. That conflates two different things:
+ *  **having no `awaitedZone`** with **having no outgoing edge**. A closure that is still *pending*
+ *  waits on every vehicle occupying the zones it has reserved, and the reservation is what a
+ *  refused vehicle waits on. Neither edge is removed by holding nothing.
  *
- *  §18.3's termination argument failed on the same point: "the zones beyond the region are not
- *  reserved, so a vehicle inside can always continue" is true of one pending closure and false of
- *  two abutting ones.
+ *  The same point defeats the argument that "the zones beyond the region are not reserved, so a
+ *  vehicle inside can always continue": it is true of one pending closure and false of two
+ *  abutting ones.
  *
  *  Both halves of the answer are tested here. **The escape rule** orders the closures strictly and
  *  lets a vehicle out of an older reservation through a younger one, which makes the trap
@@ -83,10 +83,10 @@ class PendingClosureCycleTest {
      *
      *  Note what this arrangement necessarily *also* contains. The trap needs the two regions to
      *  cover the whole loop between them -- otherwise one cart simply drives out through unreserved
-     *  space and the trap never forms -- so there is nowhere for a journey to end that is not inside
-     *  a reservation. A vehicle parked inside a pending region keeps it from draining, which is the
-     *  separate hazard §18.3 already names. So the older closure gets its region here and the
-     *  younger one does not, and the test says so rather than leaving it to be wondered about.
+     *  space and the trap never forms -- so there is nowhere for a journey to end that is not
+     *  inside a reservation. A vehicle parked inside a pending region keeps it from draining, which
+     *  is a separate hazard. So the older closure gets its region here and the younger one does
+     *  not, and the test says so rather than leaving it to be wondered about.
      */
     private class Loop(parent: ModelElement) : ModelElement(parent, "Loop") {
         val network: GuidedPathNetwork = GuidedPathNetwork.builder("Loop")
@@ -163,9 +163,9 @@ class PendingClosureCycleTest {
 
         // And what it does not guarantee, for a reason that is a modelling error rather than a
         // mechanism defect. Cart1's journey *ends* on I1, which is inside CrewB's region, so that
-        // region never empties and CrewB waits out the run. §18.3 names this case: it is the same
-        // trap as sending a vehicle to a junction another vehicle is parked on. It is reported at
-        // the end of the replication rather than silently, which is the difference that matters.
+        // region never empties and CrewB waits out the run. This is the same trap as sending a
+        // vehicle to a junction another vehicle is parked on. It is reported at the end of the
+        // replication rather than silently, which is the difference that matters.
         assertTrue(
             loop.system.isWaitingForZones(loop.crewB),
             "CrewB still waits, because a vehicle finished its journey inside its region"

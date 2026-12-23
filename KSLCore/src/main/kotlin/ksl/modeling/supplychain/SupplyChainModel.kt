@@ -606,8 +606,6 @@ open class SupplyChainModel(
      * delivery endpoint then transitions either to [stored] (the
      * normal storing case) or back to [shipped] (multi-hop pass-
      * through, e.g. a cross-dock re-shipping toward the next hop).
-     *
-     * See `docs/supply-chain-framework-design.md` §3.1.
      */
     val delivered: DemandState = Delivered()
     private inner class Delivered : DemandState(DemandStateId.Delivered) {
@@ -628,8 +626,6 @@ open class SupplyChainModel(
      * (or otherwise finalised at the destination).  Terminal state.
      * Accounting listeners (e.g. an `Inventory`'s replenishment
      * handler) fire on this transition rather than on [delivered].
-     *
-     * See `docs/supply-chain-framework-design.md` §3.1.
      */
     val stored: DemandState = Stored()
     private inner class Stored : DemandState(DemandStateId.Stored)
@@ -678,8 +674,7 @@ open class SupplyChainModel(
         // -- demand collection -----------------------------------------------
 
         private val myDemands: MutableList<Demand> = mutableListOf()
-        // Preserve insertion order to honor porting-plan §4.3 (no
-        // HashSet iteration-order reliance). Java used HashSet here.
+        // Preserve insertion order so iteration is deterministic.
         private val myItemTypes: MutableSet<ItemType> = linkedSetOf()
 
         /** Read-only view of the demands on this order, in insertion order. */
@@ -1150,8 +1145,7 @@ open class SupplyChainModel(
         loadName: String? = null,
     ) : QObject(loadName) {
 
-        // LinkedHashSet preserves insertion order (porting plan §4.3 —
-        // Java used HashSet).
+        // LinkedHashSet preserves insertion order.
         private val myDemands: MutableSet<Demand> = linkedSetOf()
 
         private var myDestination: DemandSenderIfc? = null

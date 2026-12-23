@@ -72,7 +72,7 @@ open class TimeBasedOrderCarrier @JvmOverloads constructor(
     /**
      * Register (or replace) the transport-time distribution used for
      * [sender]. The supplied [distribution] is wrapped in a new
-     * [RandomVariable] (per porting plan §4.1) the first time the
+     * [RandomVariable] the first time the
      * sender is added; subsequent calls swap the underlying source.
      */
     fun setTransportTime(

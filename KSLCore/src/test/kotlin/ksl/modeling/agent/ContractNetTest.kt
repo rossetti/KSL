@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertTrue
 
 /**
- *  Regression tests for the Phase 1c Contract-Net helper plus a smoke
+ *  Regression tests for the Contract-Net helper plus a smoke
  *  test of the JobShopExample worked example.
  */
 class ContractNetTest {

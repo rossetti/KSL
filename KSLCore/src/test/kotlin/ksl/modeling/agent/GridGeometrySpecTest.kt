@@ -25,7 +25,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  Phase C5 — the `GridGeometrySpec` round-trip.
+ *  The `GridGeometrySpec` round-trip.
  *
  *  `GridGraph.toSpec`, `GridGeometrySpec.toGridGraph`, `toFlattenedGridGraph` and
  *  `CellCost` had **no test and no example** — nothing anywhere constructed a
@@ -71,7 +71,7 @@ class GridGeometrySpecTest {
     // ── Round-trip ───────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("C5: graph -> spec -> graph preserves every structural feature")
+    @DisplayName("Graph -> spec -> graph preserves every structural feature")
     fun graphSurvivesRoundTrip() {
         val original = richGraph()
         val rebuilt = original.toSpec("floor").toGridGraph()
@@ -84,7 +84,7 @@ class GridGeometrySpecTest {
      *  round-trips as data yet is not applied when the graph is rebuilt.
      */
     @Test
-    @DisplayName("C5: a rebuilt graph produces identical shortest paths")
+    @DisplayName("A rebuilt graph produces identical shortest paths")
     fun rebuiltGraphPathsIdentically() {
         val original = richGraph()
         val rebuilt = original.toSpec("floor").toGridGraph()
@@ -110,7 +110,7 @@ class GridGeometrySpecTest {
      *  saved without placement has to rebuild just as well.
      */
     @Test
-    @DisplayName("C5: placement fields ride on the spec but are not part of the graph")
+    @DisplayName("Placement fields ride on the spec but are not part of the graph")
     fun placementFieldsAreCarriedButNotStructural() {
         val g = richGraph()
         val placed = g.toSpec("floor", originX = 5.0, originY = -2.0, cellSize = 0.25)
@@ -132,7 +132,7 @@ class GridGeometrySpecTest {
      *  must match the original.
      */
     @Test
-    @DisplayName("C5: the spec survives a JSON round-trip and still rebuilds the graph")
+    @DisplayName("The spec survives a JSON round-trip and still rebuilds the graph")
     fun specSurvivesJsonRoundTrip() {
         val original = richGraph()
         val spec = original.toSpec("floor", originX = 1.0, originY = 2.0, cellSize = 0.5)
@@ -150,7 +150,7 @@ class GridGeometrySpecTest {
      *  save.
      */
     @Test
-    @DisplayName("C5: blocked cells and costs are emitted in a stable order")
+    @DisplayName("Blocked cells and costs are emitted in a stable order")
     fun specOrderingIsDeterministic() {
         val a = GridGraph(4, 4).also {
             it.block(Cell(3, 3)); it.block(Cell(0, 1)); it.block(Cell(2, 0))
@@ -175,7 +175,7 @@ class GridGeometrySpecTest {
      *  (col,row) is blocked if **any** layer at (col,row) is blocked.
      */
     @Test
-    @DisplayName("C5: a voxel graph flattens to its 2D no-fly footprint")
+    @DisplayName("A voxel graph flattens to its 2D no-fly footprint")
     fun voxelGraphFlattensToFootprint() {
         val v = VoxelGraph(columns = 4, rows = 3, layers = 5, torus = true)
         // A tower: one blocked voxel high up at (1,1) should block that whole cell.
@@ -196,7 +196,7 @@ class GridGeometrySpecTest {
 
     /** A voxel graph with nothing blocked flattens to a fully passable grid. */
     @Test
-    @DisplayName("C5: an unobstructed voxel graph flattens to an empty footprint")
+    @DisplayName("An unobstructed voxel graph flattens to an empty footprint")
     fun unobstructedVoxelGraphFlattensEmpty() {
         val flat = VoxelGraph(3, 3, 3).toFlattenedGridGraph()
         assertTrue(flat.blockedCellSet.isEmpty(), "nothing blocked means nothing blocked")

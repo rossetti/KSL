@@ -3,7 +3,7 @@ package ksl.modeling.decision
 import ksl.simulation.ModelElement
 import ksl.utilities.GetValueIfc
 
-/** §4.3.1 — name resolution for one element's surface. Built only by DecisionElementBuilder. */
+/** Name resolution for one element's surface. Built only by DecisionElementBuilder. */
 class DecisionCatalog internal constructor(
     val owner: ModelElement,
     private val observations: Map<String, GetValueIfc>,

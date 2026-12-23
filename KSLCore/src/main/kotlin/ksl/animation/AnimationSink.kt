@@ -21,12 +21,12 @@ package ksl.animation
 /**
  * The destination for [AnimationEvent]s produced during a simulation run.
  *
- * The model holds a single sink (reached as `model.animationSink`, decision D1).
+ * The model holds a single sink (reached as `model.animationSink`).
  * When animation is not configured the sink is [NullAnimationSink], whose
  * [isActive] is `false`.
  *
  * Every emission site in the simulation follows the same guarded pattern so that
- * no event object is constructed when animation is off (requirement F4):
+ * no event object is constructed when animation is off:
  *
  * ```kotlin
  * val sink = model.animationSink
@@ -39,8 +39,8 @@ package ksl.animation
  * The lifecycle callbacks ([onReplicationStart], [onReplicationEnd],
  * [onExperimentEnd]) let a sink manage per-run resources — for example,
  * `MemoryBufferedAnimationSink` flushes accumulated events on [onReplicationEnd],
- * and an asynchronous sink closes its writer on [onExperimentEnd] (requirement
- * F12). They default to no-ops so simple sinks need not implement them.
+ * and an asynchronous sink closes its writer on [onExperimentEnd].
+ * They default to no-ops so simple sinks need not implement them.
  *
  * Threading note: [emit] is called on the simulation thread. Implementations
  * that hand work to another thread are responsible for their own safe publication.

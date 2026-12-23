@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 /**
  * Serializable twin of the framework's `CostParams`.  Kept separate
  * from the runtime type so the runtime `CostParams` stays free of
- * serialization annotations.  The builder (D5) constructs a
+ * serialization annotations.  The builder constructs a
  * `CostParams` from these fields.
  *
  * Field meanings (and the time-unit convention for the two rates) are
@@ -31,19 +31,18 @@ data class CostParamsSpec(
 /**
  * Serializable description of a cost formulation to attach to the
  * network.  A [NetworkSpec] may carry several (a comparative study on
- * one simulation — see the cost-redesign doc's multi-attach support).
+ * one simulation, since a network supports several attached formulations).
  * The builder constructs and attaches each one **last**, after the
  * topology is final, satisfying the cost-formulation ordering and
  * coverage guards.
  *
- * v1 variants:
+ * Variants:
  * - [Default] — one [CostParamsSpec] applied network-wide
  *   (`DefaultMultiEchelonCostFormulation`).
  * - [PerNodeIHP] — a default [CostParamsSpec] with per-node overrides
- *   keyed by node name.  Requires a small new framework type, landing
- *   with the cost-spec phase (D5).
+ *   keyed by node name (`PerNodeIHPCostFormulation`).
  *
- * Custom user formulations are a v1 escape hatch (attach in Kotlin
+ * Custom user formulations are an escape hatch (attach in Kotlin
  * after building).
  */
 @Serializable

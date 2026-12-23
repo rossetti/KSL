@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
- *  The vertical slice of §8.1. It tests exactly one claim: that a decision element under
+ *  Level 1 compatibility. It tests exactly one claim: that a decision element under
  *  NeutralPolicy reproduces the same model with no decision element, response for
  *  response and counter for counter.
  *
@@ -27,11 +27,10 @@ import org.junit.jupiter.api.Test
  *   FIXED_TRANSACTION the same mis-declaration under FixedPolicy(4, 4) — the values the
  *                     model already has — so that every epoch issues a redundant write
  *
- *  There is no "hold, but the lever cannot be read" arm any more, and its absence is the
- *  result of §8.2.3: a SETTING carries its reader inside `Neutral.Current`, so a setting
- *  without one cannot be written down. What used to be an omission a modeler could make
- *  silently is now a choice between two spellings, and the two arms below are those
- *  spellings applied to the same clinic.
+ *  There is no "hold, but the lever cannot be read" arm: a SETTING carries its reader inside
+ *  `Neutral.Current`, so a setting without one cannot be written down. What could otherwise be
+ *  an omission a modeler makes silently is a choice between two spellings, and the two arms
+ *  below are those spellings applied to the same clinic.
  */
 class Level1CompatibilityTest {
 
@@ -114,7 +113,7 @@ class Level1CompatibilityTest {
      *  Two grains, deliberately separated.
      *
      *  REPORTED is what a user sees: the across-replication statistics behind
-     *  model.print(). This is the grain §6's Level 1 is written at.
+     *  model.print(). This is the grain Level 1 is written at.
      *
      *  FINE adds the within-replication observation counts of the last replication.
      *  Those do not appear in the default report, but they are visible to anyone who
@@ -179,7 +178,7 @@ class Level1CompatibilityTest {
      *  Doing nothing to a transaction is acting with its declared amount, so `NeutralPolicy`
      *  over `Neutral.Value(4.0)` must write exactly what `FixedPolicy(4, 4)` writes — every
      *  epoch, with nothing elided. If the two arms ever diverge, `neutralAction` is not being
-     *  honoured and the generic baseline of §6.2 is not generic after all.
+     *  honoured and the generic neutral baseline is not generic after all.
      */
     @Test
     fun theNeutralOfATransactionIsAnAction() {
@@ -198,7 +197,7 @@ class Level1CompatibilityTest {
      *  Where the elision in DefaultActionBinding.prepare actually matters. This arm
      *  writes the capacity the resource already has, at every epoch. It turns out that
      *  every REPORTED statistic is unchanged — the time-weighted area is the same however
-     *  many break points it is computed over — so Level 1 as §6 defines it survives a
+     *  many break points it is computed over — so Level 1 survives a
      *  redundant write. The FINE grain does not: the extra assignments are counted.
      */
     @Test
@@ -324,8 +323,8 @@ class Level1CompatibilityTest {
      *
      *  Read this as a statement about safety limits, not about rule quality: the fixed
      *  ProportionalStaffing in KSLExamples scores the same narrowed or not. Narrowing is
-     *  worth having because rules are sometimes wrong, which is exactly the claim §4.3.3
-     *  makes for declared limits.
+     *  worth having because rules are sometimes wrong, which is exactly the claim made for
+     *  declared limits.
      */
     @Test
     fun narrowingCapsTheDamageFromABadlyConditionedRule() {
@@ -365,17 +364,16 @@ class Level1CompatibilityTest {
     }
 
     /**
-     *  What used to be the HOLD_NO_READ arm, and why there is no arm any more.
+     *  Why there is no arm for a lever that cannot be read.
      *
-     *  A write-only lever cannot answer "what is the current value?", so `currentAction` was
-     *  `NaN` in that position and `HoldCurrentPolicy` failed at the first epoch. The old test
-     *  here documented that failure. §8.2.3 removes the arm rather than the failure: a lever
-     *  with no reader is a TRANSACTION, and `neutralAction` answers for it.
+     *  A write-only lever cannot answer "what is the current value?", so `currentAction` is
+     *  `NaN` in that position and a policy that holds the current value would fail at the first
+     *  epoch. A lever with no reader is a TRANSACTION, and `neutralAction` answers for it.
      *
      *  Both facts are asserted together, because the second is only interesting given the
      *  first — `currentAction` is still `NaN` for a transaction, and still should be. Inventing
-     *  a current value for something that has none would be the conflation §8.2.2 measured,
-     *  reintroduced one layer down.
+     *  a current value for something that has none would conflate a setting with a transaction,
+     *  one layer down.
      */
     @Test
     fun aTransactionHasNoCurrentValueButAlwaysHasANeutralOne() {

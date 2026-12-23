@@ -232,13 +232,9 @@ class QueueStatisticsBaselineTest {
      *  the observation *count*, because pre-empting the statistic-bearing removal shows up as a
      *  count of zero whether or not anybody waited.
      *
-     *  Contention cannot be used, because a `MovableResourcePool` does not resume its queued waiters
-     *  when an allocation is released. `release(allocation)` processes the queue for
-     *  `allocation.myResource`, which is the individual movable resource, while a
-     *  `MovableResourcePoolRequest` reports the *pool* as its resource — so the request never
-     *  matches and the waiter is stranded. Measured on this code: with N trucks and 3 jobs, exactly
-     *  N jobs complete. That is a pre-existing defect unrelated to termination and is out of scope
-     *  here; it is recorded in the plan document.
+     *  Contention is left out so that this baseline does not depend on the pool waking its queued
+     *  waiters when an allocation is released; that path is a separate concern from termination and
+     *  is tested in `PoolWaiterWakeupTest`.
      */
     @Test
     @DisplayName("Baseline: seize on a MovableResourcePoolWithQ records one time-in-queue observation per seize")

@@ -14,16 +14,12 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- *  §4.1.9 — several decision elements in one model, which the design supported structurally and
- *  nothing exercised. Written by an interrogation pass before the port (§7.2.0), on the reasoning
- *  that the marginal cost of finding a defect on a working copy is a commit and the cost of finding
- *  it after the port is a commit against the library's real history.
+ *  Several decision elements in one model.
  *
- *  It found nothing wrong with the subsystem and one thing wrong with a shipped example, which is
- *  recorded here because the cause is an ergonomic property of the DSL rather than a typo:
- *  `decisionElement("Review")` reads as though the name were local to the subsystem, while every
- *  other KSL child construction — `TWResponse(this, name = …)` — visibly demands a model-wide
- *  identifier. `SsInventory` qualified every one of its other children and left this one bare.
+ *  One ergonomic property of the DSL is worth stating here: `decisionElement("Review")` reads as
+ *  though the name were local to the subsystem, while every other KSL child construction
+ *  (`TWResponse(this, name = …)`) visibly demands a model-wide identifier. A subsystem that
+ *  qualifies every one of its other children can easily leave this one bare.
  */
 class MultipleElementsTest {
 
@@ -122,16 +118,15 @@ class MultipleElementsTest {
         assertEquals("B:Review", db.name)
         assertEquals(listOf("A:Level"), da.observations.map { it.name })
         assertEquals(listOf("B:Level"), db.observations.map { it.name })
-        // Epoch timing left the descriptor with D5: the element no longer owns it, so there is
-        // nothing about it for a description to carry. What still distinguishes two elements is
-        // everything they actually declare, asserted above and below.
+        // The element does not own epoch timing, so there is nothing about it for a description
+        // to carry. What still distinguishes two elements is everything they actually declare,
+        // asserted above and below.
     }
 
     /**
-     *  §4.10.2's descriptor is `@Serializable`, and this is the assertion that it actually is —
-     *  the JSON and TOML *codecs* are unwritten (§7.3.0 step 4), but whether the types round-trip
-     *  is a separate question from whether the convenience API exists, and it is the one that
-     *  would invalidate the design rather than merely delay it.
+     *  The descriptor is `@Serializable`, and this is the assertion that it actually is. Whether
+     *  the types round-trip is a separate question from whether the JSON and TOML convenience API
+     *  behaves (`DescriptorCodecTest`), and it is the one that would invalidate the design.
      */
     @Test
     fun theDescriptorRoundTripsThroughJsonWithoutLoss() {
@@ -155,7 +150,7 @@ class MultipleElementsTest {
         println("descriptor round trip: ${text.length} chars, equal = ${back == d}")
         assertEquals(d, back,
             "the descriptor must survive a round trip exactly — it is the authority that gives a " +
-                "positional action vector its meaning (§4.2.3), so a lossy encoding would make a " +
+                "positional action vector its meaning, so a lossy encoding would make a " +
                 "stored trajectory uninterpretable")
 
         // And it really carries the things a consumer needs, rather than round-tripping an empty shell.

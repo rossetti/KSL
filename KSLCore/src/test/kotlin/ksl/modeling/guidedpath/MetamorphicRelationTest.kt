@@ -909,9 +909,10 @@ class MetamorphicRelationTest {
     @Tag("slow")
     @DisplayName("the passive and active paradigms agree on every generated network, one cart each")
     fun theTwoParadigmsAgreeOnGeneratedNetworks() = withoutHorizonDiagnostics {
-        // The prize. This generalizes Gate A from the one hand-built shop it was written against to
-        // networks nobody designed. Fleet size one, so dispatching cannot differ -- there is only
-        // ever one candidate -- and any difference that survives is a difference of paradigm.
+        // The prize. This generalizes the fleet package's passive-versus-active equivalence check
+        // from the one hand-built shop it was written against to networks nobody designed. Fleet
+        // size one, so dispatching cannot differ -- there is only ever one candidate -- and any
+        // difference that survives is a difference of paradigm.
         var exact = 0
         var worst = 0.0
         var worstWhere = "nothing"

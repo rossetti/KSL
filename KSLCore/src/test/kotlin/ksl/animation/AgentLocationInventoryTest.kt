@@ -12,7 +12,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * G1: an agent `Context.location(...)` declaration is extracted into the inventory with its position, so
+ * An agent `Context.location(...)` declaration is extracted into the inventory with its position, so
  * auto-layout can surface and place it — no hand-authored layout or DSL.
  */
 class AgentLocationInventoryTest {
@@ -35,7 +35,7 @@ class AgentLocationInventoryTest {
         assertEquals(LocationInfo("Drop", 30.0, 40.0), inv.locationInfos.first { it.name == "Drop" })
     }
 
-    /** G3: an agent type is tagged [EntityTypeInfo.isAgent]; a plain process entity is not. */
+    /** An agent type is tagged [EntityTypeInfo.isAgent]; a plain process entity is not. */
     private class MixedModel(parent: ModelElement) : AgentModel(parent, "mixed") {
         @Suppress("unused") inner class Drone : Agent("d")   // AgentModel.Agent subclass -> isAgent
         @Suppress("unused") inner class Widget : Entity()    // plain process entity     -> not

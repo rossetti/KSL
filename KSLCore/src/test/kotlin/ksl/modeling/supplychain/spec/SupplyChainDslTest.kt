@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Tests for the Kotlin DSL (DSL plan Phase D4): a DSL-authored spec
+ * Tests for the Kotlin DSL: a DSL-authored spec
  * must equal the equivalent hand-built [NetworkSpec], the helpers
  * (`star`, `tier`, `tierFromTables`, `autoStream`, `StreamRange`) must
  * expand correctly, and a tier-generated network must simulate.

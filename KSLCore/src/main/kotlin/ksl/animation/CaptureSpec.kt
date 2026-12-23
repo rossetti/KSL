@@ -21,8 +21,8 @@ package ksl.animation
 import kotlinx.serialization.Serializable
 
 /**
- * Whether the animation trace captures **all** animatable elements (the default, today's behavior) or
- * only a **selected** subset (the `include`/`exclude` lists of a [CaptureSpec]). Part of Phase 9's
+ * Whether the animation trace captures **all** animatable elements (the default) or
+ * only a **selected** subset (the `include`/`exclude` lists of a [CaptureSpec]). Part of the
  * capture/presentation split: this is the *what to capture* control, separate from the layout.
  */
 enum class CaptureMode { ALL, SELECTED }
@@ -55,7 +55,7 @@ data class ElementSelector(val kind: ElementKind, val name: String) {
 /**
  * The simulated-time interval `[startTime, endTime]` during which the animation trace records events
  * (the modeler's "start at X, stop at Y"). Enforced at capture time by the `WindowedAnimationSink`; a
- * full-state keyframe is emitted at [startTime] so the window's opening frame is correct (Phase 9B).
+ * full-state keyframe is emitted at [startTime] so the window's opening frame is correct.
  * `null` (no window) means the whole run is captured.
  */
 @Serializable
@@ -67,16 +67,17 @@ data class CaptureWindow(val startTime: Double, val endTime: Double) {
 }
 
 /**
- * The animation **capture** configuration (Phase 9): *what* and *when* to record, separate from the
+ * The animation **capture** configuration: *what* and *when* to record, separate from the
  * presentation/layout. Two axes:
- *  - **WHAT** — [mode] is [CaptureMode.ALL] (default; every animatable element, today's behavior) or
+ *  - **WHAT**: [mode] is [CaptureMode.ALL] (the default; every animatable element) or
  *    [CaptureMode.SELECTED] (only [include], minus [exclude]).
- *  - **WHEN** — [captureWindow] bounds capture to `[startTime, endTime]`; `null` = whole run.
+ *  - **WHEN**: [captureWindow] bounds capture to the interval from `startTime` to `endTime`;
+ *    `null` = whole run.
  *
  * Defaults reproduce current behavior exactly (capture-all, no window), so embedding this in
  * `TracingConfig` is additive. The selectors are *not* matched against a model here — that author-time
- * validation is Phase 9A.5; the attachment consumes this spec to register emitters selectively (9A.4)
- * and to compose the windowed sink + opening-frame snapshot (9B).
+ * validation is done separately, when the capture is authored; the attachment consumes this spec to
+ * register emitters selectively and to compose the windowed sink + opening-frame snapshot.
  */
 @Serializable
 data class CaptureSpec(
@@ -89,7 +90,7 @@ data class CaptureSpec(
      * Whether the element identified by [kind] and [name] should be captured: in [CaptureMode.ALL]
      * everything is captured except [exclude]; in [CaptureMode.SELECTED] only [include] is captured,
      * minus [exclude]. (`exclude` always wins.) Used by the trace attachment to register emitters
-     * selectively (9A.4).
+     * selectively.
      */
     fun captures(kind: ElementKind, name: String): Boolean {
         if (exclude.any { it.kind == kind && it.name == name }) return false

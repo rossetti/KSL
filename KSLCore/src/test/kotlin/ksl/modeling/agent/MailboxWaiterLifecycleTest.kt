@@ -27,7 +27,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  Phase B1 — lifecycle of a `receiveMessage` waiter.
+ *  Lifecycle of a `receiveMessage` waiter.
  *
  *  A process suspended in `receiveMessage` registers a waiter on the mailbox.
  *  `deliver` removes that waiter when it hands over a message, but that only covers
@@ -115,7 +115,7 @@ class MailboxWaiterLifecycleTest {
      *  the resume attempt aborted the run.
      */
     @Test
-    @DisplayName("B1: a terminated receiver's waiter no longer swallows the next message")
+    @DisplayName("A terminated receiver's waiter does not swallow the next message")
     fun terminatedReceiverDoesNotConsumeMessage() {
         val m = HubModel(Model("waiterLeak"), terminateAt = 1.0, deliverAt = 2.0, liveReceiver = false)
         run(m)
@@ -132,7 +132,7 @@ class MailboxWaiterLifecycleTest {
      *  first and the live receiver starved.
      */
     @Test
-    @DisplayName("B1: a live receiver still gets the message after a peer is terminated")
+    @DisplayName("A live receiver still gets the message after a peer is terminated")
     fun liveReceiverStillReceivesAfterPeerTerminated() {
         val m = HubModel(Model("waiterLive"), terminateAt = 1.0, deliverAt = 2.0, liveReceiver = true)
         run(m)
@@ -142,7 +142,7 @@ class MailboxWaiterLifecycleTest {
 
     /** Terminating a suspended receiver must not abort the replication. */
     @Test
-    @DisplayName("B1: terminating a suspended receiver does not abort the simulation")
+    @DisplayName("Terminating a suspended receiver does not abort the simulation")
     fun terminationDoesNotAbortTheRun() {
         val m = HubModel(Model("waiterNoThrow"), terminateAt = 1.0, deliverAt = 2.0, liveReceiver = false)
         run(m)
@@ -159,7 +159,7 @@ class MailboxWaiterLifecycleTest {
      *  delivery must be untouched.
      */
     @Test
-    @DisplayName("B1: normal delivery still resumes the receiver exactly once")
+    @DisplayName("Normal delivery still resumes the receiver exactly once")
     fun normalDeliveryIsUnaffected() {
         val m = HubModel(Model("waiterNormal"), terminateAt = null, deliverAt = 2.0, liveReceiver = false)
         run(m)
@@ -173,7 +173,7 @@ class MailboxWaiterLifecycleTest {
      *  survive the fix: replication 2 behaves exactly like replication 1.
      */
     @Test
-    @DisplayName("B1: waiter cleanup composes with per-replication reset")
+    @DisplayName("Waiter cleanup composes with per-replication reset")
     fun cleanupComposesWithReplicationReset() {
         val m = HubModel(Model("waiterReset"), terminateAt = 1.0, deliverAt = 2.0, liveReceiver = true)
         run(m, replications = 3)

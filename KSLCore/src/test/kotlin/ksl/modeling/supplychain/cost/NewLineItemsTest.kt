@@ -12,15 +12,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Phase-5 (cost redesign) — dedicated regression tests for the
- * four new line items: Backorder, Stockout, LostSale, UnitShortage.
+ * Dedicated regression tests for the
+ * four event- and backlog-driven line items: Backorder, Stockout, LostSale, UnitShortage.
  *
  * Each test drives a scenario that exercises one specific line and
  * asserts the network-level accessor produces the analytic value
  * computed from the underlying observables.  These complement the
  * broader analytic-equivalence tests
  * ([CostFormulationAnalyticEquivalenceTest],
- * [CostFormulationNetworkTimeBasedTest]) by isolating each new line
+ * [CostFormulationNetworkTimeBasedTest]) by isolating each line
  * so a regression that affects only one of them surfaces with a
  * clearer error message.
  */

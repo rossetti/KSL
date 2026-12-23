@@ -28,7 +28,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- *  Phase 6.3 tests for [VoxelGraph] — the 3D analog of [GridGraph].
+ *  Tests for [VoxelGraph] — the 3D analog of [GridGraph].
  *  Verifies movement-rule neighbor counts, edge weights for the three
  *  step types, Dijkstra and A* shortest-path correctness (including
  *  routing around 3D obstacles), distance fields, and reachability.
@@ -241,7 +241,7 @@ class VoxelGraphTest {
      *  over-estimates still lands on the shortest path. This test previously
      *  included `VoxelHeuristics.MANHATTAN` and passed, while a randomized sweep
      *  with obstacles showed MANHATTAN returning sub-optimal paths on ~45% of
-     *  MOORE_26 instances; the heuristic has since been withdrawn (gate D7).
+     *  MOORE_26 instances; the heuristic has since been withdrawn.
      *  `VoxelPathPropertyTest` carries the randomized differential coverage.
      */
     @Test

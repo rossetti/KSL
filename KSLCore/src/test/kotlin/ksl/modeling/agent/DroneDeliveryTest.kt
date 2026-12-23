@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertTrue
 
 /**
- *  Phase 6.6 smoke test for [DroneDeliveryExample]. Verifies the 3D
+ *  Smoke test for [DroneDeliveryExample]. Verifies the 3D
  *  agent stack end-to-end: drones receive orders, plan paths around
  *  no-fly zones via `VoxelGraph.shortestPath`, fly along 3D
  *  waypoints via `travelThrough3D`, recharge at the depot when

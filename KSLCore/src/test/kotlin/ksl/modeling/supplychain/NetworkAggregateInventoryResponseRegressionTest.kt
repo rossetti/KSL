@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 
 /**
  * Regression coverage for the network-level inventory-aggregate
- * wiring (bug-diagnosis report dated post-Phase-5).  Two underlying
+ * wiring.  Two underlying
  * defects together caused every network-level aggregate to report
  * 0.0 or NaN at simulation end:
  *

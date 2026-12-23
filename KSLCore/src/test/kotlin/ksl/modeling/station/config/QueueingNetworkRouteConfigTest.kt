@@ -11,7 +11,7 @@ import ksl.utilities.random.rvariable.parameters.RVData
 import kotlin.test.assertTrue
 
 /**
- * Phase-4 DTO/TOML coverage for first-class Routes (gap 9). A spec declares
+ * DTO/TOML coverage for first-class Routes. A spec declares
  * named routes by listing the node names of each step; the builder constructs
  * and registers them after all nodes exist. A marking hook can look up routes
  * by name via `network.route(name)` (the second parameter to MarkingHookIfc)

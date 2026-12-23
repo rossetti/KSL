@@ -8,12 +8,11 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 /**
- * Phase-2 (cost redesign) — with the Phase-2 skeleton
- * [DefaultMultiEchelonCostFormulation] (empty calculator list), every
+ * On a network with no nodes, a skeleton
+ * [DefaultMultiEchelonCostFormulation] has an empty calculator list, so every
  * pre-allocated rollup Response sums an empty list and reports 0.0
- * at replication end.  Phase 3 fills the calculator list and the
- * rollups start carrying real values; until then, this test
- * documents the no-op-but-wired baseline.
+ * at replication end.  This test documents that no-op-but-wired
+ * baseline.
  */
 class CostFormulationSkeletonRollupTest {
 

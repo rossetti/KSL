@@ -142,7 +142,7 @@ class Dynamics<A : AgentLike> @JvmOverloads constructor(
         get() = forces.size
 
     /**
-     * The summed net steering force on [agent] right now, without integrating — for the force overlay (G10).
+     * The summed net steering force on [agent] right now, without integrating, for the animation's force overlay.
      * [dt] is passed through to the force factories (most are dt-independent). Returns ORIGIN if the agent has
      * no position.
      */
@@ -154,7 +154,7 @@ class Dynamics<A : AgentLike> @JvmOverloads constructor(
     }
 
     /**
-     * Type-erased per-agent velocity/force samples for the animation overlay (G10). Computing the members here
+     * Type-erased per-agent velocity/force samples for the animation overlay. Computing the members here
      * (typed [A]) avoids leaking the generic to the (non-generic) sampler. NaN marks an uncaptured component.
      */
     fun overlaySample(wantVelocity: Boolean, wantForce: Boolean): List<AgentVectorSample> =

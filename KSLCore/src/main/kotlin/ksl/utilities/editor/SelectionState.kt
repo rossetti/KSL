@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Observable single + multi selection model used by the editor's
- * master pane (scenario workflow §6) and any other list-or-table
+ * master pane and any other list-or-table
  * surface that wants standard click semantics:
  *
  *  - **Click** → [select] — replaces the selection with the

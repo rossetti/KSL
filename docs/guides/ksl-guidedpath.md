@@ -1551,7 +1551,7 @@ and every cart has a private spur, which is what rules out the
 stalls that would otherwise falsify these relations for reasons that are
 correct behaviour.
 
-The last row is worth a second look. `GateAEquivalenceTest` compares the
+The last row is worth a second look. `PassiveActiveEquivalenceTest` compares the
 two paradigms on one hand-built shop and accepts agreement within 2%.
 Over sixty generated networks with a single cart, they agree to the
 digit.

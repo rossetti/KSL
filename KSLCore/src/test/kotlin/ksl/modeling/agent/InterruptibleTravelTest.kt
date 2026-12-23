@@ -27,7 +27,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- *  Phase 12.6 regression tests for interruptible 2D and 3D travel:
+ *  Regression tests for interruptible 2D and 3D travel:
  *  `startTravel` / `awaitTravel` plus `TravelHandle.cancel` and
  *  `redirect`.
  */

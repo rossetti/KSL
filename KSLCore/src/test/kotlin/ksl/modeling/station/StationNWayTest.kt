@@ -7,7 +7,7 @@ import org.junit.jupiter.api.TestInstance
 import ksl.utilities.random.rvariable.ConstantRV
 
 /**
- * Phase-3 (slice D) tests for [NWayStation]: several input queues sharing one
+ * Tests for [NWayStation]: several input queues sharing one
  * server, with a cross-queue selection rule.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

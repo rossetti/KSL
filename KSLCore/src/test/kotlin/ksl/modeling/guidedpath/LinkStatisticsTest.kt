@@ -28,7 +28,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  `UC-6`: what the opt-in congestion statistics actually say.
+ *  What the opt-in congestion statistics actually say.
  *
  *  Registering the responses is one thing and was settled in `ResponseCardinalityTest`. What
  *  matters here is that the numbers are right, and the way to know that is to build a model whose

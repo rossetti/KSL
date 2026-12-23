@@ -28,7 +28,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  Phase C2 — `AgentModel.AgentGenerator`.
+ *  `AgentModel.AgentGenerator`.
  *
  *  The construct had **no instantiation anywhere in the repository** — no example,
  *  no test, no fixture — despite being the agent layer's mirror of
@@ -91,7 +91,7 @@ class AgentGeneratorTest {
     // ── Generation and activation ────────────────────────────────────────────
 
     @Test
-    @DisplayName("C2: generates on schedule and activates each agent's default process")
+    @DisplayName("Generates on schedule and activates each agent's default process")
     fun generatesOnScheduleAndActivates() {
         val m = run(GenModel(Model("basic")))
         // First at t = 1, then every 1.0 through t = 10 within a 10.5 run.
@@ -103,7 +103,7 @@ class AgentGeneratorTest {
     }
 
     @Test
-    @DisplayName("C2: maxAgents caps the number created")
+    @DisplayName("maxAgents caps the number created")
     fun maxAgentsIsHonoured() {
         val m = run(GenModel(Model("capped"), maxAgents = 3))
         assertEquals(3, m.created)
@@ -111,14 +111,14 @@ class AgentGeneratorTest {
     }
 
     @Test
-    @DisplayName("C2: timeOfLast stops generation")
+    @DisplayName("timeOfLast stops generation")
     fun timeOfLastIsHonoured() {
         val m = run(GenModel(Model("untilTime"), timeOfLast = 4.0))
         assertTrue(m.created in 3..4, "generation should stop around t = 4; got ${m.created}")
         assertTrue(m.ran.all { it <= 4.0 }, "nothing should run after timeOfLast; got ${m.ran}")
     }
 
-    // ── The placement contract (A-5 / gate D3) ───────────────────────────────
+    // ── The placement contract ───────────────────────────────────────────────
 
     /**
      *  Without a `context`, the generator creates and activates but the agent joins
@@ -127,7 +127,7 @@ class AgentGeneratorTest {
      *  agent has no projection position and is invisible to `Population` queries.
      */
     @Test
-    @DisplayName("C2: with no context, generated agents join nothing")
+    @DisplayName("With no context, generated agents join nothing")
     fun withoutContextAgentsJoinNothing() {
         val m = run(GenModel(Model("noContext"), useContext = false))
         assertTrue(m.created > 0, "agents were generated")
@@ -136,7 +136,7 @@ class AgentGeneratorTest {
 
     /** With a `context`, every generated agent is a member. */
     @Test
-    @DisplayName("C2: with a context, every generated agent joins it")
+    @DisplayName("With a context, every generated agent joins it")
     fun withContextAgentsJoinIt() {
         val m = run(GenModel(Model("withContext"), useContext = true))
         assertEquals(m.created, m.ctx.size, "every generated agent should be a member")
@@ -149,7 +149,7 @@ class AgentGeneratorTest {
      *  immediately.
      */
     @Test
-    @DisplayName("C2: an agent is in its context before its process starts")
+    @DisplayName("An agent is in its context before its process starts")
     fun agentIsInContextBeforeItsProcessRuns() {
         val model = Model("orderCheck")
         val m = object : AgentModel(model, "order") {
@@ -189,7 +189,7 @@ class AgentGeneratorTest {
      *  inside the process machinery.
      */
     @Test
-    @DisplayName("C2: an agent with no default process fails with a message that names the fix")
+    @DisplayName("An agent with no default process fails with a message that names the fix")
     fun missingDefaultProcessIsReportedClearly() {
         val model = Model("noProcess")
         GenModel(model, withDefaultProcess = false)
@@ -217,7 +217,7 @@ class AgentGeneratorTest {
      *  examples, so it is worth asserting rather than assuming.
      */
     @Test
-    @DisplayName("C2: a field-held generator works across replications")
+    @DisplayName("A field-held generator works across replications")
     fun generatorSurvivesMultipleReplications() {
         val m = run(GenModel(Model("multiRep"), useContext = true), length = 5.5, reps = 3)
         assertEquals(15, m.created, "5 agents per replication across 3 replications")

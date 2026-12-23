@@ -22,7 +22,7 @@ import kotlin.math.sqrt
 
 /**
  *  A 3D point, used by the agent layer's volumetric projections
- *  (introduced in Phase 6 for UAV / drone modeling).
+ *  (for example, in UAV / drone modeling).
  *
  *  Mirrors [Point2D] in shape — same arithmetic operators, same
  *  `magnitude` / `normalized()` / distance helpers — extended to a
@@ -33,9 +33,9 @@ import kotlin.math.sqrt
  *  Defined as a lightweight data class independent of KSL's
  *  existing [ksl.modeling.spatial.LocationIfc] hierarchy, matching
  *  the design decision in [Point2D]. Integration with a 3D
- *  spatial-layer model is deferred (see §13.5 of the agent-based-
- *  modeling design doc — the GPS / lat-lon use case is unsupported
- *  by this phase).
+ *  spatial-layer model is not provided. A Point3D is Cartesian, not
+ *  geographic; for latitude and longitude use
+ *  [ksl.modeling.spatial.GreatCircleBasedSpatialModel].
  *
  *  Equality note: as a `data class`, `==` uses `Double.equals` per
  *  component, which follows IEEE-754 corner cases — `-0.0` is not equal

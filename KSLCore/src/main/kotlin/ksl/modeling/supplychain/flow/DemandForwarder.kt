@@ -1,7 +1,5 @@
 /*
- * Phase 0 — flow substrate.
- *
- * Helper C: DemandForwarder — a demand-forwarding policy.
+ * Flow substrate: DemandForwarder, a demand-forwarding policy.
  *
  * Consolidates the demand-forwarding pattern that's duplicated
  * three times in production code:

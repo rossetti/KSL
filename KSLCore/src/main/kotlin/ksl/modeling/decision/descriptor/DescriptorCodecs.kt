@@ -5,15 +5,15 @@ import kotlinx.serialization.json.jsonObject
 import net.peanuuutz.tomlkt.Toml
 
 /**
- *  §14.1 — JSON and TOML codecs for [DecisionSurfaceDescriptor].
+ *  JSON and TOML codecs for [DecisionSurfaceDescriptor].
  *
  *  Thin wrappers over `kotlinx.serialization` and `tomlkt`, following the shape KSL already uses for
  *  `NetworkSpec` and `QueueingNetworkSpec`: the same `@Serializable` types drive both formats, both
  *  directions are provided, and the round trip is lossless. Both formats are offered because KSL
  *  already uses both — JSON for tooling and interchange, TOML for anything a person reads or edits.
  *
- *  **Reading a descriptor is not a way to configure a model.** ADR-4 rejected an authored descriptor
- *  as a second source of truth, and that decision is unchanged by these functions. A descriptor is
+ *  **Reading a descriptor is not a way to configure a model.** An authored descriptor would be a
+ *  second source of truth, and these functions do not make one. A descriptor is
  *  *derived* from a declaration ([ksl.modeling.decision.DecisionElement.descriptor]) and travels
  *  outward: to a rule author who needs to know the shape of a surface, to an application that offers
  *  a list of levers, to an offline analysis that must interpret a stored trajectory's positional

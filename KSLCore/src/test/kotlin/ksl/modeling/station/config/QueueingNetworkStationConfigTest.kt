@@ -9,19 +9,19 @@ import ksl.utilities.random.rvariable.parameters.RVData
 import kotlin.test.assertTrue
 
 /**
- * Phase-4 DTO/TOML coverage for the Phase-3 station archetypes: pools, pooled,
+ * DTO/TOML coverage for the station archetypes: pools, pooled,
  * batch, separate, gate, blocking, NWay, and match stations. Multi-input stations
  * are addressed in routing with the "name#index" target syntax.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class QueueingNetworkPhase3ConfigTest {
+class QueueingNetworkStationConfigTest {
 
     private fun const(x: Double) = RVData(RVType.Constant, mapOf("value" to doubleArrayOf(x)))
 
     @Test
-    fun tomlRoundTripStableForPhase3Stations() {
+    fun tomlRoundTripStableForStations() {
         val spec = QueueingNetworkSpec(
-            name = "phase3",
+            name = "stations",
             sources = listOf(SourceSpec("Arrivals", const(1.0), routing = RoutingSpec.Direct("Batch"))),
             sinks = listOf(SinkSpec("Exit")),
             pools = listOf(PoolSpec("Servers", capacity = 2)),
@@ -35,7 +35,7 @@ class QueueingNetworkPhase3ConfigTest {
         )
         val t1 = QueueingNetworkToml.encode(spec)
         val t2 = QueueingNetworkToml.encode(QueueingNetworkToml.decode(t1))
-        assertEquals(t1, t2, "Phase-3 TOML re-encode should be stable")
+        assertEquals(t1, t2, "Station archetype TOML re-encode should be stable")
         assertTrue(t1.contains("batchStations"))
         assertTrue(t1.contains("blockingStations"))
         assertTrue(t1.contains("ROUND_ROBIN"))

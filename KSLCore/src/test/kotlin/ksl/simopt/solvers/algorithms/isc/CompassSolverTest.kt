@@ -141,9 +141,9 @@ class CompassSolverTest {
 
     @Test
     fun localOptimalityTestDoesNotDoubleCountReplications() {
-        // Regression (A3): after the Kim local-optimality test, the winner was merged back into
-        // `visited` even though it already carried its accumulated replications, doubling its
-        // pre-test count (2*prior + additional). Invariant: no visited solution may carry more
+        // After the Kim local-optimality test, the winner must not be merged back into `visited`
+        // with its accumulated replications added again, which would double its pre-test count
+        // (2*prior + additional). Invariant: no visited solution may carry more
         // replications than the evaluator actually served for that point. deltaL > 0 forces the
         // local-optimality test to run (and write a winner back). A wrapping evaluator records the
         // per-point served counts.
@@ -176,9 +176,9 @@ class CompassSolverTest {
 
     @Test
     fun standaloneDeltaLDefaultsToTheProblemIndifferenceZone() {
-        // A4: a directly-constructed CompassSolver must default deltaL to the problem's
-        // indifference-zone parameter (ISC appendix Table III: delta_L default = delta_C), not the
-        // old hardcoded 0.0 which silently ran degraded mode on a positive-IZ problem.
+        // A directly-constructed CompassSolver must default deltaL to the problem's
+        // indifference-zone parameter (ISC appendix Table III: delta_L default = delta_C), not
+        // 0.0, which would silently run degraded mode on a positive-IZ problem.
         val pd = IscTestSupport.boxProblem(dim = 2, lb = 0.0, ub = 10.0, granularity = 1.0)
         pd.indifferenceZoneParameter = 2.0
         val evaluator = IscTestSupport.FunctionEvaluator(pd, IscTestSupport.sphere(target))
@@ -191,8 +191,8 @@ class CompassSolverTest {
 
     @Test
     fun initializeResetsTheEvaluationClock() {
-        // D1: initializeIterations must reset the evaluator's clock (the base Solver contract this
-        // override otherwise bypassed) so a re-run of the same instance is reproducible.
+        // initializeIterations must reset the evaluator's clock (the base Solver contract, which an
+        // override can bypass) so a re-run of the same instance is reproducible.
         val pd = IscTestSupport.boxProblem(dim = 2, lb = 0.0, ub = 10.0, granularity = 1.0)
         val base = IscTestSupport.FunctionEvaluator(pd, IscTestSupport.sphere(target))
         var resets = 0
@@ -204,7 +204,7 @@ class CompassSolverTest {
             maxIterations = 5, replicationsPerEvaluation = 3
         )
         solver.runAllIterations()
-        assertTrue(resets >= 1, "CompassSolver.initializeIterations must reset the evaluation clock (D1)")
+        assertTrue(resets >= 1, "CompassSolver.initializeIterations must reset the evaluation clock")
     }
 
     @Test

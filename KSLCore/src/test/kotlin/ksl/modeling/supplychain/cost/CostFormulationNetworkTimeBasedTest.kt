@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 /**
- * Phase-3.5 (cost redesign) — analytic-equivalence gate for the
+ * Analytic-equivalence check for the
  * `NetworkTimeBased` transport strategy: with the shared
  * [TimeBasedNetworkDemandCarrier] carrying every edge in the network,
  * [DefaultMultiEchelonCostFormulation] must instantiate the

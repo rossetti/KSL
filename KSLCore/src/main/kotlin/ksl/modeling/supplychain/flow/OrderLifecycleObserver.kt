@@ -1,7 +1,5 @@
 /*
- * Phase 0 — flow substrate.
- *
- * Helper B (Order variant): named lifecycle hooks for orders.
+ * Flow substrate: named lifecycle hooks for orders.
  *
  * Mirrors DemandLifecycleObserver for the 12-state Order state
  * machine.

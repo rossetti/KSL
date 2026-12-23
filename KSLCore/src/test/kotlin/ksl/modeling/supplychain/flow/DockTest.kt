@@ -22,7 +22,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- * Tests for [Dock] (Phase 1.E) — the default discrete-event
+ * Tests for [Dock] — the default discrete-event
  * delivery endpoint that interposes a service time between
  * Delivered and the terminal action (store or re-ship).
  */

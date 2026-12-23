@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertFailsWith
 
 /**
- * Phase A: `RNStream.advanceSubStreams(n)` must be bit-identical to `n` calls of
+ * `RNStream.advanceSubStreams(n)` must be bit-identical to `n` calls of
  * `advanceToNextSubStream()`, while running in O(log n) rather than O(n).
  *
  * Equivalence is checked by comparing the random draws produced after positioning — if two

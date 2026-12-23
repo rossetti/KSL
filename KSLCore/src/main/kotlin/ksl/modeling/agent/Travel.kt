@@ -44,8 +44,6 @@ object Travel {
          *  Default interpolation step size in *coordinate units of
          *  travel* for [travelTo] and [travelThrough] when the caller
          *  doesn't pass an explicit `stepSize`. Must be positive.
-         *  See §11.5 of the agent-based-modeling design doc for the
-         *  distance-vs-time rationale.
          */
         var stepSize: Double by positive(1.0)
     }
@@ -105,12 +103,10 @@ data class TravelResult(
  *     `space.distance` measures. Positions part way may lie outside the ranges, which the
  *     projection stores as given; the final position is [destination].
  *
- *  Limitations (deliberate v1 scope):
+ *  Limitations:
  *   - **Uninterruptible.** Once started, the travel runs to
- *     completion. To support "change direction mid-travel," wrap
- *     the call site in your own logic (e.g., short travels chained
- *     together) or use the existing `delay` + manual `moveTo`
- *     pattern.
+ *     completion. To change direction mid-travel, use [startTravel]
+ *     and [awaitTravel] instead.
  *   - **No collision detection.** The agent passes through other
  *     agents and obstacles. For obstacle-aware navigation use
  *     [GridGraph] to plan a path of waypoints, then `travelTo`
@@ -224,7 +220,7 @@ suspend fun <A : AgentLike> KSLProcessBuilder.travelThrough(
     )
 }
 
-// ── Interruptible travel (§12.6) ────────────────────────────────────────────
+// ── Interruptible travel ─────────────────────────────────────────────────────
 
 /**
  *  Mutable handle representing an in-progress interruptible travel
@@ -239,9 +235,8 @@ suspend fun <A : AgentLike> KSLProcessBuilder.travelThrough(
  *  control loops should use a smaller [stepSize] at the cost of
  *  more events.
  *
- *  See §12.6 of the agent-based-modeling design doc for the
- *  motivating use cases (AGV recall, mid-trip rerouting, low-battery
- *  divert, danger-signal pedestrian reroute, etc.).
+ *  Typical uses: AGV recall, mid-trip rerouting, low-battery divert,
+ *  danger-signal pedestrian reroute.
  */
 class TravelHandle<A : AgentLike> internal constructor(
     val agent: A,

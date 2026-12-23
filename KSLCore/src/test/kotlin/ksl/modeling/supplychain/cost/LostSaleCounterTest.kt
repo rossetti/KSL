@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 /**
- * Phase-1 (cost redesign) — confirms that [Inventory] fires the
+ * Confirms that [Inventory] fires the
  * lost-sale counter on the reject branch of `receive`.  Uses a
  * `DemandGenerator` with `permitBackLogging = false` so every
  * stockout demand is rejected at the inventory, becoming a lost

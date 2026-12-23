@@ -10,7 +10,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- * Phase-2 (cost redesign) — verifies the multi-attach mechanism on
+ * Verifies the multi-attach mechanism on
  * [MultiEchelonNetwork].  Two distinct
  * [DefaultMultiEchelonCostFormulation]s are constructed against the
  * same network with different [CostParams]; both must register

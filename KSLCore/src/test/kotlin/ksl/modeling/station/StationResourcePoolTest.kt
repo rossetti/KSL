@@ -9,7 +9,7 @@ import ksl.utilities.random.rvariable.ExponentialRV
 import kotlin.test.assertTrue
 
 /**
- * Phase-2 (slice 4a) tests for a shared [SResourcePool] used by several
+ * Tests for a shared [SResourcePool] used by several
  * [ResourcePoolStation]s.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

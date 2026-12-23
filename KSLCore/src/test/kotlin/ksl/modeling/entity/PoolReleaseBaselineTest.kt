@@ -31,11 +31,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  A baseline for the release paths that the F-1 fix changes.
+ *  A baseline for the release paths that the fix for unwoken pool waiters changes.
  *
- *  F-1 is that a `MovableResourcePool` never wakes its queued waiters, because
- *  `MovableResourcePool.allocate` hands back the *member's* allocation and `release(allocation)`
- *  therefore processes the queue on behalf of the individual truck, while the waiting requests name
+ *  The defect was that a `MovableResourcePool` never woke its queued waiters, because
+ *  `MovableResourcePool.allocate` handed back the *member's* allocation and `release(allocation)`
+ *  therefore processed the queue on behalf of the individual truck, while the waiting requests name
  *  the *pool*. The fix teaches the allocation which level it was requested at, which means changing
  *  the one release overload that every other release path funnels through.
  *

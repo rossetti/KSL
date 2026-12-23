@@ -21,7 +21,7 @@ package ksl.animation
 import kotlinx.serialization.Serializable
 
 /**
- * Opt-in "agent debugging / teaching" overlays (G10–G12): they record *internal computation* that drives
+ * Opt-in "agent debugging / teaching" overlays: they record *internal computation* that drives
  * agent behavior — velocity/force vectors, the flow-field gradient, and planned routes — rather than the
  * observable state the base animation already shows. All flags default **off**, so a normal run pays zero
  * cost. These are the *capture* gates (whether the trace contains the data); the viewer has its own *display*
@@ -32,15 +32,15 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data class OverlaySpec(
-    /** Record per-agent velocity vectors (G10). */
+    /** Record per-agent velocity vectors. */
     val velocities: Boolean = false,
-    /** Record per-agent net steering force vectors (G10). */
+    /** Record per-agent net steering force vectors. */
     val forces: Boolean = false,
-    /** Record the flow-field distance gradient as a one-time snapshot per replication (G11). */
+    /** Record the flow-field distance gradient as a one-time snapshot per replication. */
     val flowField: Boolean = false,
-    /** Record routes the model reports via reportPlannedPath (G12). */
+    /** Record routes the model reports via reportPlannedPath. */
     val plannedPaths: Boolean = false,
-    /** Record transient location highlights the model reports via reportMarkerPulse (G-animated). */
+    /** Record transient location highlights the model reports via reportMarkerPulse. */
     val markerPulses: Boolean = false,
     /** Sample interval (model time) for the per-step vector overlays; null ⇒ 5 samples / simulated second. */
     val vectorSampleInterval: Double? = null,

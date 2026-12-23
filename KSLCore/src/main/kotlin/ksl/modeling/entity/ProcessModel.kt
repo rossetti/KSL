@@ -114,7 +114,7 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
      * in-flight entity is suspended — the only running coroutine, if any, has already been removed by
      * `Suspended.resume()` before its continuation runs — so when read from a plain scheduled action
      * (not entity-process code) this is exactly the set of live in-flight entities. Consumed by the
-     * animation opening-frame snapshotter (9B); module-internal, not part of the public modeling API.
+     * animation opening-frame snapshotter; module-internal, not part of the public modeling API.
      */
     internal val suspendedEntitiesSnapshot: Set<Entity>
         get() = suspendedEntities.toSet()
@@ -643,7 +643,7 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
         /**
          *  Takes this entity off every crossing it is waiting for or standing on.
          *
-         *  The population edge the design record calls the single most likely hand-rolling error: a
+         *  The population edge is the most likely error in hand-rolled crossing code: a
          *  walker that is interrupted or destroyed must still leave the count, or the crossing
          *  stays shut to vehicles for the rest of the replication with nobody on it and nothing
          *  coming to say so.
@@ -3970,7 +3970,7 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
                 logger.trace { "r = ${model.currentReplicationNumber} : $time > entity_id = ${entity.id} is moving ${spatialElement.spatialName} from ${fromLoc.name} to ${toLoc.name} suspending process, ($this) ..." }
                 // Animate the spatial element itself (e.g. a movable/transport resource). The mover's own state
                 // flags say why it is moving — transporting an entity, repositioning empty, or returning home —
-                // so the renderer can style it and draw the carried entity (10.8/C2). Guarded; no cost without a sink.
+                // so the renderer can style it and draw the carried entity. Guarded; no cost without a sink.
                 // A selected capture that leaves this mover out omits its motion.
                 val moverCaptured = model.animationSink.captureSpec?.captures(
                     ksl.animation.ElementKind.MOVABLE_RESOURCE, spatialElement.spatialName
@@ -4422,7 +4422,7 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
                 )
                 emitAnimation { AnimationEvent.ConveyorAccessRequested(time, entity.id, conveyor.name, entryLocation) }
                 // Animation: if the entry cell can't be entered now (occupied/blocked), the entity will
-                // wait at the entry location — emit a blocked event so a renderer can show it (8G.8).
+                // wait at the entry location — emit a blocked event so a renderer can show it.
                 if (conveyor.entryCells[entryLocation]?.isUnavailable == true) {
                     emitAnimation { AnimationEvent.ConveyorEntryBlocked(time, entity.id, conveyor.name, entryLocation) }
                 }

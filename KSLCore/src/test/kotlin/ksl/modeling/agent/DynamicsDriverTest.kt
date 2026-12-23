@@ -27,7 +27,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  Phase C4 — the `runDynamics*` process drivers.
+ *  The `runDynamics*` process drivers.
  *
  *  `Dynamics.step` and `Dynamics.stepAll` were tested; the four
  *  `KSLProcessBuilder` drivers that wrap them for real models had **no test
@@ -113,7 +113,7 @@ class DynamicsDriverTest {
     // ── The property runDynamicsAll exists for ───────────────────────────────
 
     @Test
-    @DisplayName("C4: runDynamicsAll gives the same result regardless of agent order")
+    @DisplayName("runDynamicsAll gives the same result regardless of agent order")
     fun batchDriverIsOrderIndependent() {
         val forward = run(DriverModel(Model("batchFwd"), useBatchDriver = true, reversed = false))
         val backward = run(DriverModel(Model("batchRev"), useBatchDriver = true, reversed = true))
@@ -129,7 +129,7 @@ class DynamicsDriverTest {
      *  separate.
      */
     @Test
-    @DisplayName("C4: runDynamicsAll actually integrates — peers separate under repulsion")
+    @DisplayName("runDynamicsAll actually integrates — peers separate under repulsion")
     fun batchDriverIntegrates() {
         val m = DriverModel(Model("batchMoves"), useBatchDriver = true)
         val (pa, pb) = run(m)
@@ -140,7 +140,7 @@ class DynamicsDriverTest {
     // ── The per-agent driver ─────────────────────────────────────────────────
 
     @Test
-    @DisplayName("C4: runDynamics advances a single agent under its forces")
+    @DisplayName("runDynamics advances a single agent under its forces")
     fun perAgentDriverIntegrates() {
         val m = DriverModel(Model("perAgent"), useBatchDriver = false)
         val (pa, pb) = run(m)
@@ -154,7 +154,7 @@ class DynamicsDriverTest {
      *  stop early would silently keep integrating.
      */
     @Test
-    @DisplayName("C4: the until predicate stops the driver")
+    @DisplayName("The until predicate stops the driver")
     fun untilPredicateStopsTheLoop() {
         val stopped = DriverModel(Model("stopped"), useBatchDriver = true, stopAfter = 2)
         val (pa, _) = run(stopped, length = 20.0)
@@ -203,7 +203,7 @@ class DynamicsDriverTest {
     }
 
     @Test
-    @DisplayName("C4: both 3D drivers integrate on every axis")
+    @DisplayName("Both 3D drivers integrate on every axis")
     fun threeDDriversIntegrateOnEveryAxis() {
         for (batch in listOf(false, true)) {
             val m = Driver3DModel(Model("d3d-$batch"), batch)

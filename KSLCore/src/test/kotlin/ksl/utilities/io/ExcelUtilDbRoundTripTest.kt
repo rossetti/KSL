@@ -16,7 +16,7 @@ import java.sql.Time
 import java.sql.Timestamp
 
 /**
- * Phase 4 — End-to-end DB round trip via [ExcelUtil].
+ * End-to-end DB round trip via [ExcelUtil].
  *
  * Creates an H2 table with one column of each SQL type KSL supports,
  * inserts a known row, exports the table to xlsx via

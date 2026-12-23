@@ -255,8 +255,8 @@ open class GuidedPathSpace @JvmOverloads constructor(
      * transporter blocks, which in a well-designed network is rare, and it is proportional to the
      * fleet rather than to the number of events.
      *
-     * Turning it off buys throughput and gives up `G5`. A run that then deadlocks stops advancing
-     * and finishes normally, with nothing but the end-of-replication warning to say so.
+     * Turning it off buys throughput and gives up the promise that a deadlock is reported. A run that
+     * then deadlocks stops advancing and finishes normally, with nothing but the end-of-replication warning to say so.
      */
     @set:KSLControl(controlType = ControlType.BOOLEAN)
     var deadlockDetectionEnabled: Boolean = true

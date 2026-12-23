@@ -10,14 +10,14 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * Phase-0 regression tests for the [StationNetwork] substrate.
+ * Regression tests for the [StationNetwork] substrate.
  *
  * Three tiers:
  *  - Smoke      : the network model runs and its system-level responses exist.
  *  - Analytical : the two-station tandem M/M/1 results obey queueing-theory
  *                 sign/ordering constraints.
  *  - Equivalence: the network-built tandem queue reproduces the hand-built
- *                 legacy [TandemQueue] (chapter 4) bit-for-bit, proving the new
+ *                 legacy [TandemQueue] (chapter 4) bit-for-bit, proving the network
  *                 primitives are a faithful, lower-boilerplate substitute.
  *
  * Config: 30 reps, 20000 length, 5000 warm-up, default KSL seed.

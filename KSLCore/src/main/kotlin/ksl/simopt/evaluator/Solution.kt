@@ -19,22 +19,6 @@ class SolutionEmitter : SolutionEmitterIfc {
 }
 
 /**
- *  A solution represents the evaluated inputs for on a problem definition.
- *  Solution also implements the [EstimatedResponseIfc] interface by delegating to the supplied
- *  estimated objective function. The [FeasibilityIfc] interface is implemented by delegating
- *  to the supplied input map.
- *
- *  @param inputMap the inputs (name,value) pairs associated with the solution
- *  @param estimatedObjFnc the estimated objective function from the simulation oracle
- *  @param responseEstimates the estimates of the responses associated with the response constraints
- *  @param evaluationNumber the iteration number of the solver request. That is, the number of times that
- *  the simulation oracle has been asked to evaluate (any) input.
- *  @param penaltyMemory per-constraint memory accumulated by memoryful penalty functions, keyed by the
- *  constraint's response name. Empty for memoryless penalties. Excluded from value-equality (derived state).
- *  @param searchState an optional snapshot of solver-level search state for self-scaling penalties. Null
- *  unless such a penalty populates it. Excluded from value-equality (derived state).
- */
-/**
  *  One response constraint's assessment for a particular solution: what the constraint was judged
  *  on, by how much it is violated, and whether it can be declared feasible.
  *
@@ -56,6 +40,22 @@ data class ResponseConstraintAssessment(
     val isFeasibleAtCI: Boolean
 )
 
+/**
+ *  A solution represents the evaluated inputs for on a problem definition.
+ *  Solution also implements the [EstimatedResponseIfc] interface by delegating to the supplied
+ *  estimated objective function. The [FeasibilityIfc] interface is implemented by delegating
+ *  to the supplied input map.
+ *
+ *  @param inputMap the inputs (name,value) pairs associated with the solution
+ *  @param estimatedObjFnc the estimated objective function from the simulation oracle
+ *  @param responseEstimates the estimates of the responses associated with the response constraints
+ *  @param evaluationNumber the iteration number of the solver request. That is, the number of times that
+ *  the simulation oracle has been asked to evaluate (any) input.
+ *  @param penaltyMemory per-constraint memory accumulated by memoryful penalty functions, keyed by the
+ *  constraint's response name. Empty for memoryless penalties. Excluded from value-equality (derived state).
+ *  @param searchState an optional snapshot of solver-level search state for self-scaling penalties. Null
+ *  unless such a penalty populates it. Excluded from value-equality (derived state).
+ */
 data class Solution(
     val inputMap: InputMap,
     val estimatedObjFnc: EstimatedResponse,
@@ -182,12 +182,9 @@ data class Solution(
         get() = problemDefinition.granularObjFncValue(this)
 
     /**
-     *  The penalized objective function.  That is, the estimated objective function plus
-     *  the total penalty associated with violating the constraints.
-     */
-    /**
      *  The penalized objective function value **as recorded** — computed at this solution's own
-     *  [evaluationNumber].
+     *  [evaluationNumber]. The penalized objective function is the estimated objective function plus
+     *  the total penalty associated with violating the constraints.
      *
      *  The penalized objective is not a property of a solution; it is a property of a solution and
      *  a clock. With a dynamic penalty, `f + M0 * k * v` at `k = 1` and at `k = 500` differ by five
@@ -334,11 +331,6 @@ data class Solution(
     }
 
     /**
-     *  Returns this solution stamped at the supplied [evaluationNumber] — the iteration at which
-     *  it is being used for selection. The simulation estimates and [id] are unchanged; only the
-     *  penalty clock advances. Returns this instance when it is already at that iteration.
-     */
-    /**
      *  The penalized objective function value judged at the supplied [evaluationNumber] rather
      *  than at this solution's own.
      *
@@ -349,6 +341,11 @@ data class Solution(
     fun penalizedObjFncValueAt(evaluationNumber: Int): Double =
         atEvaluation(evaluationNumber).recordedPenalizedObjFncValue
 
+    /**
+     *  Returns this solution stamped at the supplied [evaluationNumber] — the iteration at which
+     *  it is being used for selection. The simulation estimates and [id] are unchanged; only the
+     *  penalty clock advances. Returns this instance when it is already at that iteration.
+     */
     fun atEvaluation(evaluationNumber: Int): Solution =
         if (this.evaluationNumber == evaluationNumber) this
         else copy(evaluationNumber = evaluationNumber)

@@ -140,7 +140,7 @@ class SpecifiedComponentCountTest {
 
     @Test
     fun theSummaryLeadsWithTheCountThatWasAskedFor() {
-        // Gate D: the requested count is the headline, and the reader meets it before any
+        // The requested count is the headline, and the reader meets it before any
         // criterion opinion. A summary that led with the criterion's preference would restore
         // exactly the interaction this workflow exists to invert.
         val summary = MixtureModeler(data).fit(numComponents = 3).summary()

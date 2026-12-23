@@ -25,17 +25,17 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- *  Phase 0 tests for the guided path exception types.
+ *  Tests for the guided path exception types.
  *
- *  Two things are pinned here. First, the priority ordering decided by open issue OI-3, which the
- *  contention path in a later phase depends on and which nothing else would catch if it drifted.
- *  Second, the message contract every specification error promises: that a modeler can act on the
- *  message alone, without reading a stack trace. The network validation tests of the next phase
- *  assert against these same factory functions, so the wording is fixed in one place.
+ *  Two things are pinned here. First, the priority ordering of a zone claim, which the contention
+ *  path depends on and which nothing else would catch if it drifted. Second, the message contract
+ *  every specification error promises: that a modeler can act on the message alone, without
+ *  reading a stack trace. The network validation tests assert against these same factory
+ *  functions, so the wording is fixed in one place.
  */
 class GuidedPathExceptionTest {
 
-    // ---- OI-3: the zone claim priority sits between resume and move ----
+    // ---- the zone claim priority sits between resume and move ----
 
     @Test
     fun `zone claim outranks a move so a woken claim settles before traversals at the same time`() {

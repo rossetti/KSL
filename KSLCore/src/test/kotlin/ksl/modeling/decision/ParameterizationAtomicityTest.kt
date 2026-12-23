@@ -14,14 +14,14 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- *  §4.1.3.1 — a parameterization call either takes full effect or none of it.
+ *  A parameterization call either takes full effect or none of it.
  *
  *  The property is per **call**, and it is achieved by ordering rather than by rollback: everything
  *  that can fail is done before anything is committed, and the one irreversible act — closing a
  *  superseded policy — happens after every fallible step has succeeded.
  *
- *  This matters more than the usual tidiness argument because §4.9's paired comparison is only
- *  meaningful if two runs differ in exactly one parameter (§4.1.3). A half-applied parameterization
+ *  This matters more than the usual tidiness argument because a paired comparison of rules is only
+ *  meaningful if two runs differ in exactly one parameter. A half-applied parameterization
  *  produces a run nobody specified, and the comparison it feeds reads as though they had.
  */
 class ParameterizationAtomicityTest {
@@ -82,7 +82,7 @@ class ParameterizationAtomicityTest {
                 "has been shown to fit this declaration")
         assertEquals(0, incumbent.closes,
             "and must not have closed it. Closing is irreversible, so it has to happen after " +
-                "everything that can fail, not before (§4.1.3.1)")
+                "everything that can fail, not before")
     }
 
     /** The same, through the ordinary documented path rather than a bespoke policy. */
@@ -104,13 +104,13 @@ class ParameterizationAtomicityTest {
     }
 
     /**
-     *  The case §4.1.3.1's rule did not cover, found by an interrogation pass before the port.
+     *  A superseded policy whose `close()` fails.
      *
-     *  `close()` is irreversible **and fallible**, and it used to sit immediately before the
-     *  commit — so a superseded policy whose `close` threw left the element holding an incumbent
-     *  it had already closed, with the assignment never made. Worse, it was unrecoverable: every
-     *  retry re-closed the same incumbent and threw again, so the element could never take a new
-     *  policy. The replacement is the primary act and closing the superseded rule is a courtesy;
+     *  `close()` is irreversible **and fallible**. Were it to run immediately before the commit, a
+     *  superseded policy whose `close` threw would leave the element holding an incumbent it had
+     *  already closed, with the assignment never made. Worse, it would be unrecoverable: every
+     *  retry would re-close the same incumbent and throw again, so the element could never take a
+     *  new policy. The replacement is the primary act and closing the superseded rule is a courtesy;
      *  the courtesy failing must not undo the act.
      */
     @Test
@@ -190,7 +190,7 @@ class ParameterizationAtomicityTest {
         assertEquals(5.0, rate(), 1e-9)
 
         // A reference issued by the other element. It resolves perfectly well — just not here,
-        // which is the case D.15 found and §4.1.2.2 closed.
+        // because a reference names the element that issued it.
         assertFailsWith<BindingException> { a.rewardRate(foreign, 99.0) }
         assertEquals(5.0, rate(), "a reference from another element must change nothing here")
 
@@ -202,7 +202,7 @@ class ParameterizationAtomicityTest {
     // ---------------------------------------------------------------- the guard itself
 
     /**
-     *  Every parameterization entry point refuses while the model is running (§4.1.3), which is the
+     *  Every parameterization entry point refuses while the model is running, which is the
      *  other half of the property: a call that cannot happen mid-run cannot be half-applied by a
      *  replication starting underneath it.
      */
@@ -245,7 +245,7 @@ class ParameterizationAtomicityTest {
             listOf("policy", "feasibilityPolicy", "maxEpochs", "policyLabel",
                 "narrow", "rewardRate"),
             attempts.distinct(),
-            "every parameterization entry point must refuse while running (§4.1.3)"
+            "every parameterization entry point must refuse while running"
         )
         assertEquals(capBefore, e.maxEpochs, "and none of them took effect")
     }

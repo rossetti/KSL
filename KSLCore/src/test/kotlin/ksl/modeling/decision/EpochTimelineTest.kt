@@ -12,22 +12,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  §4.10.4's timeline matrix — M1 step 7d.
+ *  The epoch timeline matrix: each case is a timeline with an expected sequence of *emitted rows*.
  *
- *  **This matrix has never run.** It was written as the acceptance criteria for step 7, and every
- *  row is a timeline with an expected sequence of *emitted rows*, while emission sat in a later
- *  milestone that M1's scope paragraph excluded. §7.1.1 is the correction; this is what it bought.
- *
- *  The tests below cover **nine of the matrix's fourteen rows** — the ones that are statements about
- *  the epoch timeline, which is what this class is for. Several cover more than one row, because
- *  rows 1, 4 and 5 are the same arithmetic seen from three ends. The other five rows are assertions
- *  about action validation and about Level 2, and they are asserted where those live:
- *  `ConstructionValidationTest` and `DeclarationSurfaceCoverageTest` for the three infeasible-action
- *  rows and the categorical neutral, `Level1CompatibilityTest` and `SsInventoryBenchmarkTest` for
- *  the two `NeutralPolicy` rows.
+ *  The tests below cover the cases that are statements about the epoch timeline, which is what
+ *  this class is for. Several cover more than one case, because a normal replication, a horizon on
+ *  an epoch boundary and the closing partial interval are the same arithmetic seen from three ends.
+ *  The cases about action validation and about Level 2 are asserted where those live:
+ *  `ConstructionValidationTest` and `DeclarationSurfaceCoverageTest` for the infeasible actions
+ *  and the categorical neutral, `Level1CompatibilityTest` and `SsInventoryBenchmarkTest` for the
+ *  `NeutralPolicy` cases.
  *
  *  They are written against a [MemorySink] because the question is what the loop produces, not
- *  where it is stored — which is exactly the split that makes M3 separable.
+ *  where it is stored, which is exactly the split that keeps capture separable.
  */
 class EpochTimelineTest {
 
@@ -79,13 +75,13 @@ class EpochTimelineTest {
         return Timeline(sink.records, e, model)
     }
 
-    // ------------------------------------------------------------------ rows 1, 4 and 5
+    // ------------------------------------------------------------------ a normal replication
 
     /**
-     *  Row 1, and the arithmetic behind its wording. *n* epochs bound *n* − 1 inter-epoch
+     *  A normal replication, and the arithmetic behind it. *n* epochs bound *n* − 1 inter-epoch
      *  intervals; the interval from the last epoch to the horizon is closed by `replicationEnded`.
      *  So a horizon off an epoch boundary yields *n* rows and one on a boundary yields *n* − 1 —
-     *  which is rows 4 and 5, and they are the same statement seen from two ends.
+     *  the same statement seen from two ends.
      */
     @Test
     fun aNormalReplicationEmitsOneRowPerBoundedInterval() {
@@ -99,10 +95,10 @@ class EpochTimelineTest {
 
         assertEquals(5, offBoundary.rows.size, "4 inter-epoch intervals plus the partial closer")
         assertEquals(listOf(10.0, 10.0, 10.0, 10.0, 5.0), offBoundary.taus)
-        assertEquals(4, onBoundary.rows.size, "row 4: the final transition has tau == 0 and is discarded")
+        assertEquals(4, onBoundary.rows.size, "on a boundary, the final transition has tau == 0 and is discarded")
         assertTrue(onBoundary.taus.all { it == 10.0 })
 
-        // Row 5: the closer is truncated by the run length, not terminated by the model.
+        // The closer is truncated by the run length, not terminated by the model.
         val last = offBoundary.rows.last()
         assertTrue(last.truncated && !last.terminated)
         assertEquals(TerminationSource.RUN_LENGTH, last.source)
@@ -132,19 +128,19 @@ class EpochTimelineTest {
             "the estimand is the sum over the MEASURED intervals; [0,10] is not one of them")
         assertEquals(-2.0 * 45.0, t.rows.sumOf { it.reward }, 1e-9,
             "and it agrees with the rows, which is what makes a trajectory auditable against the " +
-                "reported number (§4.8.4)")
+                "reported number")
     }
 
-    // ------------------------------------------------------------------ rows 2 and 3
+    // ------------------------------------------------------------------ warm-up
 
     /**
-     *  Rows 2 and 3. A warm-up discards the transition in flight and invalidates the baseline, so
+     *  A warm-up discards the transition in flight and invalidates the baseline, so
      *  the interval straddling it is never reported — reporting it would credit the estimand with
      *  reward the run is meant to forget.
      *
-     *  Row 3 says a warm-up coinciding with an epoch gives "results identical to the previous row".
-     *  It cannot mean the same rows, since the warm-up falls at a different place; what is
-     *  identical is the *effect* — exactly one interval lost, and the next epoch emitting nothing.
+     *  A warm-up coinciding with an epoch gives the same result as one between epochs. That cannot
+     *  mean the same rows, since the warm-up falls at a different place; what is identical is the
+     *  *effect*: exactly one interval lost, and the next epoch emitting nothing.
      */
     @Test
     fun aWarmUpDiscardsExactlyOneIntervalWhereverItFalls() {
@@ -158,11 +154,11 @@ class EpochTimelineTest {
         println("  warm-up at 25   : $between")
         println("  warm-up at 30   : $coinciding")
 
-        assertEquals(none.rows.size - 1, between.rows.size, "row 2: exactly one transition discarded")
-        assertEquals(none.rows.size - 1, coinciding.rows.size, "row 3: the same effect on an epoch instant")
+        assertEquals(none.rows.size - 1, between.rows.size, "a warm-up between epochs discards exactly one transition")
+        assertEquals(none.rows.size - 1, coinciding.rows.size, "a warm-up on an epoch has the same effect")
 
         // Which one is lost differs, and that is not a discrepancy: at 25 the interval [20,30] is
-        // in flight, and at 30 the epoch runs first (§4.6.4.1) so [20,30] completes and [30,40] is
+        // in flight, and at 30 the epoch runs first so [20,30] completes and [30,40] is
         // the one discarded.
         assertTrue(between.rows.none { it.time == 30.0 }, "[20,30] straddles a warm-up at 25")
         assertTrue(coinciding.rows.any { it.time == 30.0 },
@@ -175,9 +171,9 @@ class EpochTimelineTest {
                 "against ${none.element.estimand.value}")
     }
 
-    // ------------------------------------------------------------------ rows 6 and 7
+    // ------------------------------------------------------------------ ending an episode
 
-    /** Row 6. A terminal condition ends the episode: the row is `terminated`, and nothing follows. */
+    /** A terminal condition ends the episode: the row is `terminated`, and nothing follows. */
     @Test
     fun aTerminalConditionEndsTheEpisodeAndNothingIsDecidedAtThatEpoch() {
         var decisions = 0
@@ -190,7 +186,7 @@ class EpochTimelineTest {
 
         val last = t.rows.last()
         assertEquals(30.0, last.time, 1e-9)
-        assertTrue(last.terminated && !last.truncated, "row 6: terminated, not truncated")
+        assertTrue(last.terminated && !last.truncated, "a terminal condition: terminated, not truncated")
         assertEquals(TerminationSource.NATURAL, last.source)
         assertEquals(TerminationSource.NATURAL, t.element.lastTermination)
         assertEquals(2, decisions, "epochs at 10 and 20 decided; the epoch at 30 must not")
@@ -198,7 +194,7 @@ class EpochTimelineTest {
         assertTrue(t.rows.none { it.time > 30.0 }, "no further epochs are scheduled")
     }
 
-    /** Row 7. A cap on decision count is an external limit, so the row is truncated, not terminated. */
+    /** A cap on decision count is an external limit, so the row is truncated, not terminated. */
     @Test
     fun maxEpochsTruncatesRatherThanTerminates() {
         val t = runTimeline(horizon = 100.0, maxEpochs = 3)
@@ -206,15 +202,15 @@ class EpochTimelineTest {
         println("maxEpochs(3), horizon 100: $t")
         val last = t.rows.last()
         assertTrue(last.truncated && !last.terminated,
-            "a cap on decision count is not a property of the modeled system (§4.6.3)")
+            "a cap on decision count is not a property of the modeled system")
         assertEquals(TerminationSource.MAX_EPOCHS, last.source)
         assertEquals(3, t.element.epochCount)
         assertEquals(40.0, last.time, 1e-9, "the capping epoch is the one that emits and stops")
     }
 
-    // ------------------------------------------------------------------ row 11
+    // ------------------------------------------------------------------ a failing rule
 
-    /** Row 11. A rule that fails fails the replication; it is not absorbed (§4.9.2). */
+    /** A rule that fails fails the replication; it is not absorbed. */
     @Test
     fun aPolicyThatThrowsRecordsPolicyErrorAndPropagates() {
         val boom = PolicyIfc { _, ctx ->
@@ -230,12 +226,12 @@ class EpochTimelineTest {
         assertTrue(failure != null, "the exception must propagate and end the replication")
     }
 
-    // ------------------------------------------------------------------ the last row
+    // ------------------------------------------------------------------ the machinery acts
 
     /**
-     *  The row §4.10.4 added because the slice proved it necessary in the cheapest possible way:
-     *  an epoch loop that never fires and a policy never called satisfies every assertion above
-     *  about *not* changing things. One test must assert that the machinery changes something.
+     *  An epoch loop that never fires and a policy never called would satisfy every assertion
+     *  above about *not* changing things. One test must assert that the machinery changes
+     *  something.
      */
     @Test
     fun aRuleThatMovesLeversMovesTheModel() {

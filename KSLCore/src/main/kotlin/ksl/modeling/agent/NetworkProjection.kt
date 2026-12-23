@@ -188,12 +188,7 @@ class NetworkProjection<A : AgentLike> @JvmOverloads constructor(
     fun inDegreeOf(agent: A): Int = inAdjacency[agent]?.size ?: 0
 
     /**
-     *  All edges in the network. For undirected networks each
-     *  logical edge appears once, in the original `connect` argument
-     *  ordering.
-     */
-    /**
-     * Snapshots the graph for animation (G7): assigns each member a position via a deterministic circular
+     * Snapshots the graph for animation: assigns each member a position via a deterministic circular
      * layout (by membership order), emits a [AnimationEvent.NetworkDefined] (positioned nodes + weighted
      * edges), and emits an [AnimationEvent.AgentPositionChanged] per member so agents render — with their
      * state colors — at their node slots, on top of the edges. A [NetworkProjection] is non-spatial, so the
@@ -221,6 +216,11 @@ class NetworkProjection<A : AgentLike> @JvmOverloads constructor(
         }
     }
 
+    /**
+     *  All edges in the network. For undirected networks each
+     *  logical edge appears once, in the original `connect` argument
+     *  ordering.
+     */
     fun edges(): List<Edge<A>> {
         if (directed) {
             val out = mutableListOf<Edge<A>>()

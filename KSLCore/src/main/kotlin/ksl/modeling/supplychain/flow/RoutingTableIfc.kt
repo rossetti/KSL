@@ -1,5 +1,5 @@
 /*
- * Phase 1.E support: routing-table contract for multi-hop docks.
+ * Routing-table contract for multi-hop docks.
  *
  * A receiving dock configured to re-ship demands (the pass-through
  * cross-dock case) consults a routing table to map each demand's

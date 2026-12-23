@@ -40,12 +40,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  **Gate 6: one fleet, two substrates, swept over vehicle capacity.**
+ *  **One fleet, two substrates, swept over vehicle capacity.**
  *
  *  The same dispatcher, the same tour policy, the same consolidation, the same demand and the same
  *  distances — run once over a guide path and once over a free path. **Everything above the
  *  substrate is literally the same code**; the fixtures below differ only in which `FleetSystem`
- *  and which `FleetVehicle` they build, which is what seven phases of seam work were for.
+ *  and which `FleetVehicle` they build, which is what the substrate seam is for.
  *
  *  ### What the experiment isolates
  *
@@ -67,9 +67,8 @@ import kotlin.test.assertTrue
  *  nothing to wait for, so no journey can take longer. That is asserted.
  *
  *  The **question** — does the optimism shrink as capacity rises, because consolidation puts fewer
- *  vehicles on the floor for the same work? — is reported rather than asserted. Phase 3 taught this
- *  subsystem the difference the hard way: a direction that sounds inevitable is a fact about a
- *  regime, and asserting it turns a study into a fixture.
+ *  vehicles on the floor for the same work? — is reported rather than asserted. A direction that
+ *  sounds inevitable is a fact about a regime, and asserting it turns a study into a fixture.
  */
 class SubstrateParityTest {
 
@@ -334,15 +333,15 @@ class SubstrateParityTest {
     @Test
     @DisplayName("Capacity buys nothing on a fleet that is not the constraint, on either substrate")
     fun capacityBuysNothingWhereThereIsNothingToConsolidate() {
-        // The other half of the question Gate 6 was posed to answer, and the answer is a fact about
+        // The other half of the question this class asks, and the answer is a fact about
         // a regime rather than a law. Consolidation fires when a dispatching pass has more work in
         // front of it than vehicles to give it to. This fixture has eight vehicles and a five-unit
         // batching window, so a pass almost never has a second load for a vehicle that has room --
         // and a bigger vehicle is therefore exactly as good as a smaller one.
         //
-        // Phase 3 reached the same conclusion from the other side: whether capacity is worth
-        // anything is a property of how loaded the fleet is, not of the capacity. Engineering this
-        // fixture until capacity appeared to matter would have replaced a finding with a fixture.
+        // Whether capacity is worth anything is a property of how loaded the fleet is, not of the
+        // capacity. Engineering this fixture until capacity appeared to matter would have replaced a
+        // finding with a fixture.
         val byCapacity = (1..3).associateWith { guided(it) }
         val times = byCapacity.values.map { it.timeInSystem }.distinct()
         assertEquals(

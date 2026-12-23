@@ -46,11 +46,9 @@ import kotlin.test.assertTrue
  *  zone, an interpolation step, a network or a projection. The two fixtures below hand it different
  *  worlds and it does not notice.
  *
- *  **What this is not.** A `Line`, a `Stop` and a `Dispatcher` still require an `AgvSystem`, which
- *  is built on a `GuidedPathNetwork` and reads its vehicles' manifests off `GuidedTransporter`.
- *  Running a *declared service* on a projection therefore waits on the fleet layer being lifted
- *  onto the seam, which is Phase 7. What is demonstrated here is the property that lift depends on:
- *  the tour-walking itself has no substrate in it.
+ *  **What this is not.** Running a *declared service* (a `Line`, a `Stop` and a `Dispatcher`) over a
+ *  free path is tested in `FreePathFleetTest`. What is demonstrated here is the property that
+ *  depends on: the tour-walking itself has no substrate in it.
  */
 class SeamPortabilityTest {
 

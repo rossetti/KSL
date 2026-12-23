@@ -29,7 +29,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- *  Phase 7 tests: selectable statecharts (`buildStatechart` /
+ *  Tests of selectable statecharts (`buildStatechart` /
  *  `useStatechart` / `isStarted` / `stopStatechart`) and final-state
  *  semantics (`final` / `onCompletion`).
  */

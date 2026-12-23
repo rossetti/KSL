@@ -11,21 +11,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  What "the accumulated quantity" actually is, for each of the three reward kinds (§4.2.5).
+ *  What "the accumulated quantity" actually is, for each of the three reward kinds.
  *
- *  §4.2.5 said, for several revisions, that *all three* read `weightedSum` from the source's
- *  within-replication statistic and differ only in what the weights mean. That is true of
- *  `Response` and `TWResponse` and **false of `Counter`**, which has no `withinReplicationStatistic`
- *  at all — `CounterCIfc` is `ValueIfc` plus `acrossReplicationStatistic`, and the running total is
- *  `value`.
+ *  It is tempting to say that *all three* read `weightedSum` from the source's within-replication
+ *  statistic and differ only in what the weights mean. That is true of `Response` and `TWResponse`
+ *  and **false of `Counter`**, which has no `withinReplicationStatistic` at all: `CounterCIfc` is
+ *  `ValueIfc` plus `acrossReplicationStatistic`, and the running total is `value`.
  *
- *  This is the same shape as §8.1.1's defect 2, where the design assumed `ResponseIfc` was a
- *  `GetValueIfc` and it was not. Both were assumptions about a KSL interface that a reading could
- *  not settle and a compile could. So this test pins the three accessors against real objects
- *  before M2's `RewardBinding` is written on top of them, rather than after.
+ *  That is an assumption about a KSL interface that a reading cannot settle and a compile can. So
+ *  this test pins the three accessors against real objects, beneath `RewardBinding`.
  *
  *  `RewardSourceCIfc.accumulated()` is the abstraction that makes the difference invisible to
- *  everything downstream — the design already had it; only the prose disagreed.
+ *  everything downstream.
  */
 class RewardSourceAccessorTest {
 
@@ -57,15 +54,14 @@ class RewardSourceAccessorTest {
     }
 
     /**
-     *  The accumulated quantity, read **during** the run — which is the only reading that matters,
-     *  and the one an earlier version of this test did not take.
+     *  The accumulated quantity, read **during** the run, which is the only reading that matters.
      *
-     *  It read after the replication ended, when KSL has flushed a time-weighted statistic's final
-     *  area, and so it asserted the right numbers while being blind to the defect §4.10.4's matrix
-     *  later found: `TimeWeightedStatistic` banks the previous value's area only when a NEW value
-     *  arrives, so mid-run `weightedSum` lags by everything accrued since `timeOfChange`. On a
-     *  quantity that changes rarely — on-hand inventory, a capacity, a queue empty for a shift —
-     *  that lag is the whole interval, and every interval reward reads as zero.
+     *  Read after the replication ends, when KSL has flushed a time-weighted statistic's final
+     *  area, it would show the right numbers while being blind to a lag: `TimeWeightedStatistic`
+     *  banks the previous value's area only when a NEW value arrives, so mid-run `weightedSum` lags
+     *  by everything accrued since `timeOfChange`. On a quantity that changes rarely (on-hand
+     *  inventory, a capacity, a queue empty for a shift), that lag is the whole interval, and every
+     *  interval reward reads as zero.
      *
      *  The lesson is narrower than "test more": a test that samples only at the one instant the
      *  system tidies itself up cannot see a lag, and end-of-run is exactly that instant.
@@ -119,7 +115,7 @@ class RewardSourceAccessorTest {
         println()
         println("Counter exposes: ${members.filter { "eplication" in it || it == "value" }.sorted()}")
         assertTrue("withinReplicationStatistic" !in members,
-            "a Counter now has a within-replication statistic; §4.2.5 may be simplified to read " +
+            "a Counter now has a within-replication statistic; the reward sources may be simplified to read " +
                 "one accessor for all three reward kinds after all")
         assertTrue("value" in members, "a Counter's running total is its value")
         assertTrue("acrossReplicationStatistic" in members)

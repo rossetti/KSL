@@ -36,7 +36,7 @@ open class TimeBasedDemandCarrier @JvmOverloads constructor(
     name: String? = null,
 ) : DemandCarrierAbstract(parent, name) {
 
-    // LinkedHashMap so iteration order is deterministic (porting plan §4.3).
+    // LinkedHashMap so iteration order is deterministic.
     private val myTransportTimes: MutableMap<DemandSenderIfc, RandomVariable> =
         linkedMapOf()
 
@@ -67,8 +67,7 @@ open class TimeBasedDemandCarrier @JvmOverloads constructor(
     private val myShipmentCounters: MutableMap<DemandSenderIfc, Counter> =
         linkedMapOf()
 
-    // Phase-1 (cost redesign) per-destination weight and cube
-    // accumulators.  Counter (rather than TWResponse) because these
+    // Per-destination weight and cube accumulators.  Counter (rather than TWResponse) because these
     // are cumulative totals over the post-warmup window — KSL's
     // Counter.warmUp resets via resetCounter(0.0, false), matching
     // the desired "since-warmup total" semantics.
@@ -152,7 +151,7 @@ open class TimeBasedDemandCarrier @JvmOverloads constructor(
     /**
      * Register (or replace) the transport-time distribution used for
      * [sender]. The supplied [distribution] is wrapped in a new
-     * [RandomVariable] (per porting plan §4.1) the first time the
+     * [RandomVariable] the first time the
      * sender is added; subsequent calls swap the underlying source.
      */
     fun setTransportTime(

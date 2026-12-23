@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 
 /**
  * Tests for the per-edge shipment-formation policy on
- * [MultiEchelonNetwork] (Phase 1.3). Verifies opt-in, carrier
+ * [MultiEchelonNetwork]. Verifies opt-in, carrier
  * selection, builder configuration, end-to-end load shipment, and
  * the error cases.
  */

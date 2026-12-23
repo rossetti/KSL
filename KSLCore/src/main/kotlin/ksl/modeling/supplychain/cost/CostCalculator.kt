@@ -8,8 +8,8 @@ import ksl.simulation.ModelElement
  * produces one or more line-item Responses populated at the source's
  * `REPLICATION_ENDED` notification.
  *
- * **Implementation pattern** (canonical shape — see Phase 3's
- * concrete calculators):
+ * **Implementation pattern** (the canonical shape the concrete
+ * calculators in this package follow):
  *
  * 1. Declare the source as a constructor parameter; read any other
  *    context the calculator needs from the source's public surface
@@ -29,8 +29,7 @@ import ksl.simulation.ModelElement
  * (and post-warmup) at that point.  The calculator performs pure
  * multiplication on those observables; the framework does no
  * time-unit conversion and makes no presumption about a rate's time
- * basis (see `docs/supply-chain-cost-redesign.md` §2 "Note on
- * warmup handling" and §1 "Goals and non-goals").
+ * basis.
  *
  * @see ksl.observers.ModelElementObserver
  * @see CostFormulation

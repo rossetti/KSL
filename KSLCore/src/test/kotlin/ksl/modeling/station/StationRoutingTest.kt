@@ -10,7 +10,7 @@ import kotlin.math.abs
 import kotlin.test.assertTrue
 
 /**
- * Phase-0 Step B tests for the QObject-aware routers and the first-class [Route].
+ * Tests for the QObject-aware routers and the first-class [Route].
  *
  * Most routing tests are made deterministic (constant inter-arrivals, zero service,
  * a single replication) so exact routed counts can be asserted; the join-shortest-

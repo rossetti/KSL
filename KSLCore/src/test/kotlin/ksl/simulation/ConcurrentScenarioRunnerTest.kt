@@ -48,7 +48,7 @@ class ConcurrentScenarioRunnerTest {
         private const val FAST_REPS   = 5
         private const val FAST_LENGTH = 1000.0
         private const val FAST_WARMUP = 200.0
-        private const val INTENTIONAL_FAILURE_MESSAGE = "Intentional failure for Phase 4"
+        private const val INTENTIONAL_FAILURE_MESSAGE = "Intentional failure for testing"
 
         // Streams chosen to be far from the default range used elsewhere in the test suite.
         private const val STREAM_S1_ARRIVE = 11

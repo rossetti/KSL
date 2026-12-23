@@ -125,14 +125,14 @@ class AnimationCapture(
             Mode.MEMORY -> MemoryBufferedAnimationSink { _, batch -> output.writeAll(batch) }
             Mode.ASYNC -> AsyncAnimationSink(capacity = asyncCapacity) { event -> output.write(event) }
         }
-        // Gate by the capture window (9A.4) when one is set, then by replication. The opening-frame
-        // keyframe at the window start is the snapshotter's job (9B).
+        // Gate by the capture window when one is set, then by replication. The opening-frame
+        // keyframe at the window start is the snapshotter's job.
         var sink: AnimationSink = base
         captureSpec.captureWindow?.let { w ->
             sink = WindowedAnimationSink(sink, w.startTime, w.endTime, currentTime = { model.time })
         }
         if (capturedReplications != null) sink = ReplicationSelectingSink(sink, capturedReplications)
-        // Exclude entity types / processes from capture (10.1d). The excluded set is the manifest's
+        // Exclude entity types / processes from capture. The excluded set is the manifest's
         // include=false entries (@KSLAnimatedEntity / @KSLAnimatedProcess) merged with any explicit
         // CaptureSpec excludes; processes are keyed by the composite "Type.process" identity. Exclusion-only,
         // so the default (nothing excluded) captures everything and structural SELECTED mode is unaffected.
@@ -164,7 +164,7 @@ class AnimationCapture(
 
         registerEmitters(model)
 
-        // Opening-frame keyframe (9B): when a capture window is set, an AnimationStateSnapshotter emits
+        // Opening-frame keyframe: when a capture window is set, an AnimationStateSnapshotter emits
         // the model's state at the window start, so a mid-run window opens with a correct frame instead of
         // a blank one. It parents to the model and self-schedules; nothing is installed when no window is
         // set (the default), so the common case is unaffected.
@@ -187,7 +187,7 @@ class AnimationCapture(
     private fun registerEmitters(model: Model) {
         val stationEmitter = StationAnimationEmitter() // shared across all stations (stateless)
         for (element in model.animatableModelElements()) {
-            // Selective capture (9A.4): skip non-structural elements and any the CaptureSpec excludes.
+            // Selective capture: skip non-structural elements and any the CaptureSpec excludes.
             val kind = elementKindOf(element) ?: continue
             if (!captureSpec.captures(kind, element.name)) continue
             when (element) {
@@ -224,7 +224,7 @@ class AnimationCapture(
                     // Coordinates per-agent animation: announces each agent and wires its
                     // statechart/mailbox emitters. Transient agents are caught as they register;
                     // permanent agents are snapshotted at replication start (see the lifecycle
-                    // observer's beforeReplication). Position sampling is still opt-in (D6).
+                    // observer's beforeReplication). Position sampling is still opt-in.
                     val coordinator = AgentAnimationCoordinator(element, overlays)
                     coordinator.attach()
                     agentCoordinators.add(coordinator)

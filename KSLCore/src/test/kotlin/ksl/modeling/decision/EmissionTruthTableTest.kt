@@ -11,12 +11,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  §4.10.2.1 — the emission truth table, asserted rather than documented.
+ *  The emission truth table, asserted rather than documented.
  *
- *  §4.10.4's timeline matrix asserts the *sequence* of emitted rows. This class asserts the
- *  *count*, which is a different property and was the one that kept going wrong: the prose
- *  describing how many rows a run emits was written five times and was wrong twice, in two
- *  different ways, while the code was right throughout. A count that lives in sentences drifts.
+ *  [EpochTimelineTest]'s timeline matrix asserts the *sequence* of emitted rows. This class asserts
+ *  the *count*, which is a different property and an easy one to get wrong in prose. A count that
+ *  lives in sentences drifts.
  *
  *  Three things are asserted, and the third is the reason this class exists.
  *
@@ -92,8 +91,8 @@ class EmissionTruthTableTest {
     }
 
     /**
-     *  The identity and the per-rule counts, over the configurations §4.10.2.1 tabulates. Each
-     *  expectation is the number written in that table, per replication.
+     *  The identity and the per-rule counts, over the configurations of the truth table. Each
+     *  expectation is the number that table gives, per replication.
      */
     @Test
     fun theCensusMatchesTheTruthTable() {
@@ -124,7 +123,7 @@ class EmissionTruthTableTest {
         )
 
         println()
-        println("§4.10.2.1 census — expected counts are per replication:")
+        println("Emission census (expected counts are per replication):")
         for (c in cases) {
             val r = c.run
             println("  %-24s D=%-5d %s".format(c.label, r.decisions, r.myCensus))
@@ -140,7 +139,7 @@ class EmissionTruthTableTest {
             assertEquals(r.decisions + r.reps, r.myCensus.attempts,
                 "${c.label}: attempts must be D + 1 per episode — every epoch attempts one emit, " +
                     "and replicationEnded() attempts one more exactly when the episode did not " +
-                    "already end at an epoch (§4.10.2.1)")
+                    "already end at an epoch")
             assertEquals(r.myCensus.attempts - r.myCensus.discards, r.myCensus.emitted,
                 "${c.label}: every attempt either emits or is discarded for exactly one reason")
             assertEquals(r.myCensus.emitted, r.rows,
@@ -149,7 +148,7 @@ class EmissionTruthTableTest {
             // The gap a reader is most likely to get wrong: it is one *less* than the discards.
             assertEquals(r.myCensus.discards - r.reps, r.decisions - r.rows,
                 "${c.label}: the gap between decisions and rows is discards - 1 per episode, not " +
-                    "the discard count — this is the arithmetic §8.2.9 got wrong twice")
+                    "the discard count")
         }
     }
 
@@ -181,10 +180,10 @@ class EmissionTruthTableTest {
             assertEquals(0, r.myCensus.noBaseline,
                 "$label: discard rule 2 fired. It is unreachable by construction — every site " +
                     "that calls rewards.invalidate() also clears the pending transition, so rule " +
-                    "1 claims the discard first (§4.10.2.1). If this fails, that two-site " +
+                    "1 claims the discard first. If this fails, that two-site " +
                     "invariant has been broken: the guard just caught a transition whose reward " +
                     "could not be measured, and the fix is to restore the invariant or to make " +
-                    "the rule's reachability deliberate and update §4.10.2.1.")
+                    "the rule's reachability deliberate and update the truth table.")
         }
 
         // And the warm-up discards really are being counted somewhere — otherwise the assertion

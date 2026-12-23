@@ -19,9 +19,9 @@ import kotlin.test.assertTrue
 /**
  *  The same shop, in KSL and in the reference implementation, compared number by number.
  *
- *  This is the cross-check the guided-path plan called Gate B, and it is the only evidence in the
- *  repository that this subsystem means the same thing by an automated guided vehicle as the tool
- *  the field already uses. Everything else the suite asserts, it asserts against itself.
+ *  This cross-check is the only evidence in the repository that this subsystem means the same thing
+ *  by an automated guided vehicle as the tool the field already uses. Everything else the suite
+ *  asserts, it asserts against itself.
  *
  *  ## Why it can be exact
  *
@@ -29,9 +29,8 @@ import kotlin.test.assertTrue
  *  load and unload delays are 20 minutes apiece, and the carts travel at a constant 10. There is
  *  nothing random in it, so there is no confidence interval to hide inside. Either the two tools
  *  produce the same timeline or they do not, and a discrepancy is a discrepancy rather than
- *  sampling noise. That is a much stronger gate than the plan's original "within one standard
- *  error", and it is available only because the source model happens to have been built without
- *  randomness.
+ *  sampling noise. That is a much stronger check than "within one standard error", and it is
+ *  available only because the source model happens to have been built without randomness.
  *
  *  ## What had to be matched
  *
@@ -53,7 +52,7 @@ import kotlin.test.assertTrue
  *  `guidedTransport` precisely so that the instant of allocation is visible and the same three
  *  quantities can be formed here.
  *
- *  ## Gate B passes
+ *  ## The cross-check passes
  *
  *  Every quantity the reference implementation reports is reproduced to floating-point noise -- the
  *  largest difference is 4e-13 on a mean of 131.9, and most are nearer 1e-15. Not "within a
@@ -260,7 +259,7 @@ class SimpleAgvCrossCheckTest {
         println("  queue observations: ksl=%.0f".format(
             shop.carts.waitingQ.timeInQ.withinReplicationStatistic.count))
         println()
-        println("Gate B: the simple AGV example, KSL against the reference implementation (deterministic, 1 rep of 480)")
+        println("The simple AGV example, KSL against the reference implementation (deterministic, 1 rep of 480)")
         println()
         println("  %-28s %20s %20s %14s".format("quantity", "reference", "KSL", "difference"))
         for ((name, referenceValue) in reference) {

@@ -201,12 +201,6 @@ class Binomial(pSuccess: Double = 0.5, nTrials: Int = 1, name: String? = null) :
         }
     }
 
-    /** Returns the sum of the complementary CDF
-     * from 0 up to but not including x
-     *
-     * @param x the value to evaluate
-     * @return the sum of the complementary CDF
-     */
     /**
      * G3(x) = (1/6) * E[max(X - x, 0) * max(X - x - 1, 0) * max(X - x - 2, 0)].
      *
@@ -228,6 +222,12 @@ class Binomial(pSuccess: Double = 0.5, nTrials: Int = 1, name: String? = null) :
         return accumulatedThirdOrderLoss(this, x, tbm)
     }
 
+    /** Returns the sum of the complementary CDF
+     * from 0 up to but not including x
+     *
+     * @param x the value to evaluate
+     * @return the sum of the complementary CDF
+     */
     private fun sumCCDF(x: Double): Double {
         if (x <= 0.0) {
             return 0.0

@@ -7,7 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * Phase 3b — Map round trip for [ExcelUtil.writeToExcel] / [ExcelUtil.readToMap].
+ * Map round trip for [ExcelUtil.writeToExcel] / [ExcelUtil.readToMap].
  *
  * Exercises ordinary doubles plus the three "problematic" double values
  * (NaN, +Infinity, -Infinity) that the implementation encodes as strings.

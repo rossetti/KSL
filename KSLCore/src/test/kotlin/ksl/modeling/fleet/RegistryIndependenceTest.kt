@@ -30,7 +30,7 @@ import kotlin.test.assertTrue
  *  be given any work -- silently, in a model that still runs. This test is here to make that a
  *  failing test rather than a puzzling afternoon.
  *
- *  It also pins the constraint the Phase 0 verification turned up: the agent handle is **replaced**
+ *  It also pins a constraint of runtime agents: the agent handle is **replaced**
  *  each replication, never reused. Nothing resets a runtime agent's mailbox, so a retained agent
  *  would read the previous replication's traffic.
  */

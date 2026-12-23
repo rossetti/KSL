@@ -21,8 +21,8 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- * Tests for the Phase 1.C/1.D state-machine extension:
- *  - new `Stored` terminal state
+ * Tests for the delivery side of the demand state machine:
+ *  - the `Stored` terminal state
  *  - Delivered → Stored via the framework's default
  *    `PassThroughStorageEndpoint`
  *  - Delivered → Shipped re-ship transition (multi-hop pass-through)

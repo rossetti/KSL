@@ -28,20 +28,14 @@ import kotlin.test.assertEquals
  *  Tests for the validation delegates in `PropertyValidation.kt` and their
  *  integration with the agent package's mutable defaults.
  *
- *  **Phase C10.** This suite used to exercise the delegates through
- *  `PedestrianCrowdExample` and `WarehouseAGVExample` — a `KSLCore` unit test that
- *  broke whenever an *example* changed a default value, and conceptually inverted
- *  the dependency direction, since examples are meant to be a sink. Those cases are
- *  now driven through [Fixture], a stand-in owned by this test that reproduces the
- *  same shape: a mutable `Defaults` companion plus instance properties initialised
- *  from it.
+ *  The delegates are driven through [Fixture], a stand-in owned by this test with
+ *  the shape the agent package uses: a mutable `Defaults` companion plus instance
+ *  properties initialised from it. Tests do not go through the examples, so a change
+ *  to an example's default value cannot break them, and examples stay a sink.
  *
- *  **Phase C9.** The fixture also exercises every factory the family offers.
- *  `atLeast` and `inRange` previously had no use anywhere — main, examples or tests.
- *  Unlike a construct that is wrong, these are correct and complete the family, so
- *  they are wired up rather than withdrawn; the inclusive/exclusive pairing of
- *  `atLeast` against `greaterThan` is precisely why both earn their place, and that
- *  boundary is what the tests below pin.
+ *  The fixture also exercises every factory the family offers. The
+ *  inclusive/exclusive pairing of `atLeast` against `greaterThan` is why both are
+ *  kept, and that boundary is what the tests below pin.
  *
  *  Each test that mutates a global `Defaults` value restores it in `@AfterEach`, so
  *  other tests in the same JVM see consistent values.
@@ -146,10 +140,10 @@ class PropertyValidationTest {
         val b: Agent = Agent("b").also { ctx.add(it) }
     }
 
-    // ── C9: every factory, at its boundary ──────────────────────────────────
+    // ── Every factory, at its boundary ──────────────────────────────────────
 
     @Test
-    @DisplayName("C9: positive excludes zero; nonNegative includes it")
+    @DisplayName("positive excludes zero; nonNegative includes it")
     fun positiveAndNonNegativeDifferAtZero() {
         val f = Fixture()
         assertThrows<IllegalArgumentException> { f.mass = 0.0 }
@@ -160,7 +154,7 @@ class PropertyValidationTest {
     }
 
     @Test
-    @DisplayName("C9: the Int overloads validate the same way")
+    @DisplayName("The Int overloads validate the same way")
     fun intOverloadsValidate() {
         val f = Fixture()
         assertThrows<IllegalArgumentException> { f.capacity = 0 }
@@ -171,7 +165,7 @@ class PropertyValidationTest {
     }
 
     @Test
-    @DisplayName("C9: probability admits both endpoints and nothing outside")
+    @DisplayName("probability admits both endpoints and nothing outside")
     fun probabilityAdmitsBothEndpoints() {
         val f = Fixture()
         f.chance = 0.0
@@ -188,7 +182,7 @@ class PropertyValidationTest {
      *  gets a silently different admissible set at exactly one value.
      */
     @Test
-    @DisplayName("C9: atLeast admits its bound, greaterThan rejects it")
+    @DisplayName("atLeast admits its bound, greaterThan rejects it")
     fun atLeastIsInclusiveAndGreaterThanIsNot() {
         val f = Fixture()
         f.floorInclusive = 2.0
@@ -201,7 +195,7 @@ class PropertyValidationTest {
     }
 
     @Test
-    @DisplayName("C9: inRange admits both endpoints and nothing outside")
+    @DisplayName("inRange admits both endpoints and nothing outside")
     fun inRangeAdmitsBothEndpoints() {
         val f = Fixture()
         f.bounded = 0.0
@@ -218,7 +212,7 @@ class PropertyValidationTest {
      *  clue which of a dozen parameters was wrong.
      */
     @Test
-    @DisplayName("C9: the rejection message names the property and the value")
+    @DisplayName("The rejection message names the property and the value")
     fun rejectionMessageIsInformative() {
         val f = Fixture()
         val message = assertThrows<IllegalArgumentException> { f.mass = -5.0 }.message
@@ -226,10 +220,10 @@ class PropertyValidationTest {
         assertEquals(true, message?.contains("-5"), "should name the value; was: $message")
     }
 
-    // ── C10: Defaults semantics, on a fixture this test owns ────────────────
+    // ── Defaults semantics, on a fixture this test owns ─────────────────────
 
     @Test
-    @DisplayName("C10: an instance setter validates independently of a valid default")
+    @DisplayName("An instance setter validates independently of a valid default")
     fun instanceSetterValidatesIndependentlyOfDefaults() {
         val f = Fixture()
         assertThrows<IllegalArgumentException> { f.mass = -1.0 }
@@ -238,14 +232,14 @@ class PropertyValidationTest {
     }
 
     @Test
-    @DisplayName("C10: changing a default affects subsequently built instances")
+    @DisplayName("Changing a default affects subsequently built instances")
     fun changingDefaultsAffectsSubsequentInstances() {
         Fixture.Defaults.mass = 90.0
         assertEquals(90.0, Fixture().mass)
     }
 
     @Test
-    @DisplayName("C10: changing a default does not reach back into existing instances")
+    @DisplayName("Changing a default does not reach back into existing instances")
     fun changingDefaultsDoesNotRetroactivelyAffectExistingInstances() {
         val f = Fixture()
         val original = f.mass
@@ -254,7 +248,7 @@ class PropertyValidationTest {
     }
 
     @Test
-    @DisplayName("C10: a default is itself validated on assignment")
+    @DisplayName("A default is itself validated on assignment")
     fun defaultsValidateOnAssignment() {
         assertThrows<IllegalArgumentException> { Fixture.Defaults.mass = 0.0 }
         assertThrows<IllegalArgumentException> { Fixture.Defaults.mass = -1.0 }

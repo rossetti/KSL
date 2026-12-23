@@ -31,24 +31,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- *  Finding H-15. Terminating a process used to clean up everything the entity was entangled *with*
- *  — allocations released, queue membership removed without statistics, delay event cancelled — and
- *  leave the entity's own state stale: still bound to the dead process, and still in whatever
- *  suspended state the exception unwound from. The result was an entity that could never run another
- *  process, while an entity whose process *completed* was reusable. Termination now releases the
- *  entity as well.
- *
- *  The core of this file is the suspension matrix. Termination unwinds the coroutine from an
- *  arbitrary suspension point, so it is not enough to check one kind: each way a process can be
- *  suspended leaves the entity in a different state, and every one of them has to end up somewhere
- *  that will accept a new process. The base `EntityState.processEnded()` still raises, so a
- *  suspension kind that lands somewhere unanticipated fails here loudly rather than transitioning
- *  quietly.
- *
- *  Each row asserts the same five things, and the last is the one that matters: the fresh process
- *  must actually **run to completion**, not merely be accepted by `activate`.
- */
 /** No production accessor exposes the entity's state name, so the predicates are mapped here. */
 private fun entityStateName(e: ProcessModel.Entity): String = when {
     e.isCreated -> "Created"
@@ -68,6 +50,23 @@ private fun entityStateName(e: ProcessModel.Entity): String = when {
     else -> "Unknown"
 }
 
+/**
+ *  Terminating a process cleans up everything the entity was entangled *with* (allocations
+ *  released, queue membership removed without statistics, delay event cancelled) and also releases
+ *  the entity itself: it is no longer bound to the dead process or left in the suspended state the
+ *  exception unwound from. So a terminated entity can run another process, just as an entity whose
+ *  process *completed* can.
+ *
+ *  The core of this file is the suspension matrix. Termination unwinds the coroutine from an
+ *  arbitrary suspension point, so it is not enough to check one kind: each way a process can be
+ *  suspended leaves the entity in a different state, and every one of them has to end up somewhere
+ *  that will accept a new process. The base `EntityState.processEnded()` still raises, so a
+ *  suspension kind that lands somewhere unanticipated fails here loudly rather than transitioning
+ *  quietly.
+ *
+ *  Each row asserts the same five things, and the last is the one that matters: the fresh process
+ *  must actually **run to completion**, not merely be accepted by `activate`.
+ */
 class TerminatedEntityReuseTest {
 
     // ── Shared harness ──────────────────────────────────────────────────────
@@ -153,19 +152,19 @@ class TerminatedEntityReuseTest {
         assertTrue(h.recoveryCompleted, "the fresh process must actually run to completion, not merely activate")
     }
 
-    // ── Row 1 · delay ───────────────────────────────────────────────────────
+    // ── Delay ───────────────────────────────────────────────────────────────
 
     private class DelayRow(parent: ModelElement) : ReuseHarness(parent) {
         override val body: suspend KSLProcessBuilder.() -> Unit = { delay(100.0) }
     }
 
     @Test
-    @DisplayName("H-15 matrix 1: terminated during delay")
+    @DisplayName("Terminated during delay")
     fun terminatedDuringDelayIsReusable() {
-        assertReleasedAndReusable(run("h15delay") { DelayRow(it) }, "Scheduled")
+        assertReleasedAndReusable(run("reuseDelay") { DelayRow(it) }, "Scheduled")
     }
 
-    // ── Row 2 · seize ───────────────────────────────────────────────────────
+    // ── Seize ───────────────────────────────────────────────────────────────
 
     private open class SeizeRow(parent: ModelElement) : ReuseHarness(parent) {
         val q = RequestQ(this, "Q")
@@ -199,18 +198,18 @@ class TerminatedEntityReuseTest {
     }
 
     @Test
-    @DisplayName("H-15 matrix 2a: terminated waiting for a resource, via the bare terminateProcess()")
+    @DisplayName("Terminated waiting for a resource, via the bare terminateProcess()")
     fun terminatedWaitingForResourceIsReusable() {
-        assertReleasedAndReusable(run("h15seize") { SeizeRow(it) }, "WaitingForResource")
+        assertReleasedAndReusable(run("reuseSeize") { SeizeRow(it) }, "WaitingForResource")
     }
 
     @Test
-    @DisplayName("H-15 matrix 2b: terminated waiting for a resource, via RequestQ.removeAndTerminate")
+    @DisplayName("Terminated waiting for a resource, via RequestQ.removeAndTerminate")
     fun renegedWaitingForResourceIsReusable() {
-        assertReleasedAndReusable(run("h15renege") { SeizeRenegeRow(it) }, "WaitingForResource")
+        assertReleasedAndReusable(run("reuseRenege") { SeizeRenegeRow(it) }, "WaitingForResource")
     }
 
-    // ── Row 3 · hold ────────────────────────────────────────────────────────
+    // ── Hold ────────────────────────────────────────────────────────────────
 
     private class HoldRow(parent: ModelElement) : ReuseHarness(parent) {
         val hq = HoldQueue(this, "HQ")
@@ -218,12 +217,12 @@ class TerminatedEntityReuseTest {
     }
 
     @Test
-    @DisplayName("H-15 matrix 3: terminated in a hold queue")
+    @DisplayName("Terminated in a hold queue")
     fun terminatedInHoldQueueIsReusable() {
-        assertReleasedAndReusable(run("h15hold") { HoldRow(it) }, "InHoldQueue")
+        assertReleasedAndReusable(run("reuseHold") { HoldRow(it) }, "InHoldQueue")
     }
 
-    // ── Row 4 · waitFor(signal) ─────────────────────────────────────────────
+    // ── waitFor(signal) ─────────────────────────────────────────────────────
 
     private class SignalRow(parent: ModelElement) : ReuseHarness(parent) {
         val signal = Signal(this, "Sig")
@@ -231,9 +230,9 @@ class TerminatedEntityReuseTest {
     }
 
     @Test
-    @DisplayName("H-15 matrix 4: terminated waiting for a signal")
+    @DisplayName("Terminated waiting for a signal")
     fun terminatedWaitingForSignalIsReusable() {
-        assertReleasedAndReusable(run("h15signal") { SignalRow(it) }, "WaitingForSignal")
+        assertReleasedAndReusable(run("reuseSignal") { SignalRow(it) }, "WaitingForSignal")
     }
 
     // ── Timed wait on a suspension ──────────────────────────────────────────
@@ -410,7 +409,7 @@ class TerminatedEntityReuseTest {
         assertEquals(1, sizeAfter, "the terminated wait's waiter is gone, so the message is kept")
     }
 
-    // ── Row 5 · blocked sending ─────────────────────────────────────────────
+    // ── Blocked sending ─────────────────────────────────────────────────────
 
     private class BlockedSendRow(parent: ModelElement) : ReuseHarness(parent) {
         val bq = BlockingQueue<ModelElement.QObject>(this, capacity = 1, name = "BQ")
@@ -427,12 +426,12 @@ class TerminatedEntityReuseTest {
     }
 
     @Test
-    @DisplayName("H-15 matrix 5: terminated blocked sending to a full channel")
+    @DisplayName("Terminated blocked sending to a full channel")
     fun terminatedBlockedSendingIsReusable() {
-        assertReleasedAndReusable(run("h15send") { BlockedSendRow(it) }, "BlockedSending")
+        assertReleasedAndReusable(run("reuseSend") { BlockedSendRow(it) }, "BlockedSending")
     }
 
-    // ── Row 6 · blocked receiving ───────────────────────────────────────────
+    // ── Blocked receiving ───────────────────────────────────────────────────
 
     private class BlockedReceiveRow(parent: ModelElement) : ReuseHarness(parent) {
         val bq = BlockingQueue<ModelElement.QObject>(this, name = "BQ")
@@ -440,12 +439,12 @@ class TerminatedEntityReuseTest {
     }
 
     @Test
-    @DisplayName("H-15 matrix 6: terminated blocked receiving from an empty channel")
+    @DisplayName("Terminated blocked receiving from an empty channel")
     fun terminatedBlockedReceivingIsReusable() {
-        assertReleasedAndReusable(run("h15receive") { BlockedReceiveRow(it) }, "BlockedReceiving")
+        assertReleasedAndReusable(run("reuseReceive") { BlockedReceiveRow(it) }, "BlockedReceiving")
     }
 
-    // ── Row 7 · waitFor(process) ────────────────────────────────────────────
+    // ── waitFor(process) ────────────────────────────────────────────────────
 
     private class WaitForProcessRow(parent: ModelElement) : ReuseHarness(parent) {
         lateinit var callee: Callee
@@ -462,12 +461,12 @@ class TerminatedEntityReuseTest {
     }
 
     @Test
-    @DisplayName("H-15 matrix 7: terminated waiting for another process")
+    @DisplayName("Terminated waiting for another process")
     fun terminatedWaitingForProcessIsReusable() {
-        assertReleasedAndReusable(run("h15waitProcess") { WaitForProcessRow(it) }, "WaitForProcess")
+        assertReleasedAndReusable(run("reuseWaitProcess") { WaitForProcessRow(it) }, "WaitForProcess")
     }
 
-    // ── Row 8 · blockUntilCompleted ─────────────────────────────────────────
+    // ── blockUntilCompleted ─────────────────────────────────────────────────
 
     private class BlockUntilCompletedRow(parent: ModelElement) : ReuseHarness(parent) {
         lateinit var other: Other
@@ -485,12 +484,12 @@ class TerminatedEntityReuseTest {
     }
 
     @Test
-    @DisplayName("H-15 matrix 8: terminated blocking until another process completes")
+    @DisplayName("Terminated blocking until another process completes")
     fun terminatedBlockedUntilCompletionIsReusable() {
-        assertReleasedAndReusable(run("h15blockUntil") { BlockUntilCompletedRow(it) }, "BlockedUntilCompletion")
+        assertReleasedAndReusable(run("reuseBlockUntil") { BlockUntilCompletedRow(it) }, "BlockedUntilCompletion")
     }
 
-    // ── Row 9 · conveyor ────────────────────────────────────────────────────
+    // ── Conveyor ────────────────────────────────────────────────────────────
 
     /**
      *  A conveyor request suspends through `hold()` on the conveyor's accessing hold queue, so the
@@ -525,12 +524,12 @@ class TerminatedEntityReuseTest {
     }
 
     @Test
-    @DisplayName("H-15 matrix 9: terminated waiting to access a conveyor")
+    @DisplayName("Terminated waiting to access a conveyor")
     fun terminatedWaitingForConveyorIsReusable() {
-        assertReleasedAndReusable(run("h15conveyor") { ConveyorRow(it) }, "InHoldQueue")
+        assertReleasedAndReusable(run("reuseConveyor") { ConveyorRow(it) }, "InHoldQueue")
     }
 
-    // ── Row 11 · suspendFor ─────────────────────────────────────────────────
+    // ── suspendFor ──────────────────────────────────────────────────────────
 
     /**
      *  Neither `suspend` nor `suspendFor` transitions the entity state, so the entity is still
@@ -542,12 +541,12 @@ class TerminatedEntityReuseTest {
     }
 
     @Test
-    @DisplayName("H-15 matrix 11: terminated in a generic suspension")
+    @DisplayName("Terminated in a generic suspension")
     fun terminatedInSuspendForIsReusable() {
-        assertReleasedAndReusable(run("h15suspendFor") { SuspendForRow(it) }, "Active")
+        assertReleasedAndReusable(run("reuseSuspendFor") { SuspendForRow(it) }, "Active")
     }
 
-    // ── Row 12 · waitFor(blockage) ──────────────────────────────────────────
+    // ── waitFor(blockage) ───────────────────────────────────────────────────
 
     private class BlockageRow(parent: ModelElement) : ReuseHarness(parent) {
         lateinit var blocker: Blocker
@@ -570,12 +569,12 @@ class TerminatedEntityReuseTest {
     }
 
     @Test
-    @DisplayName("H-15 matrix 12: terminated waiting on a blockage")
+    @DisplayName("Terminated waiting on a blockage")
     fun terminatedWaitingOnBlockageIsReusable() {
-        assertReleasedAndReusable(run("h15blockage") { BlockageRow(it) }, "BlockedUntilCompletion")
+        assertReleasedAndReusable(run("reuseBlockage") { BlockageRow(it) }, "BlockedUntilCompletion")
     }
 
-    // ── Row 10 · batch ──────────────────────────────────────────────────────
+    // ── Batch ───────────────────────────────────────────────────────────────
 
     /**
      *  Batching needs the subject to be a `BatchingEntity`, which the shared harness cannot provide,
@@ -629,9 +628,9 @@ class TerminatedEntityReuseTest {
     }
 
     @Test
-    @DisplayName("H-15 matrix 10: terminated waiting to form a batch")
+    @DisplayName("Terminated waiting to form a batch")
     fun terminatedWaitingForBatchIsReusable() {
-        val m = run("h15batch") { BatchRow(it) }
+        val m = run("reuseBatch") { BatchRow(it) }
         assertEquals("WaitingForBatch", m.stateBefore)
         assertFalse(m.boundAfter, "termination must clear the entity's binding to the dead process")
         assertTrue(m.processEndedAfter, "the entity must be left in ProcessEnded")

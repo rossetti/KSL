@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertTrue
 
 /**
- *  Phase 5.2 smoke test for [PedestrianCrowdExample]: a Helbing
+ *  Smoke test for [PedestrianCrowdExample]: a Helbing
  *  social-force crowd evacuating a one-room layout through a
  *  three-cell doorway. Uses a larger `dt` than the canonical 0.05
  *  to keep CI time bounded.

@@ -9,7 +9,7 @@ import ksl.utilities.random.rvariable.parameters.RVData
 import kotlin.test.assertTrue
 
 /**
- * Phase-4 DTO/TOML coverage for seize/release: purely structural (resources,
+ * DTO/TOML coverage for seize/release: purely structural (resources,
  * seize stations referencing them, release stations referencing them). No hooks
  * required — the entity-side allocation registry is the network's, not user
  * code's.

@@ -22,7 +22,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * Whether the scenarios in a `ksl.app.config.RunConfiguration` run
- * one at a time or in parallel.  Per scenario workflow §10:
+ * one at a time or in parallel:
  *
  *  - [SEQUENTIAL]  — scenarios run one
  *    at a time in the user-authored order.  Predictable progress

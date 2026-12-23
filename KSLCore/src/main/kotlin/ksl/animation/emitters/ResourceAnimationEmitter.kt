@@ -33,12 +33,12 @@ import ksl.modeling.entity.Resource
  * `resource.addAllocationListener(ResourceAnimationEmitter(resource))`; the resource
  * is unchanged.
  *
- * Per the design's division of responsibility (decision D4), this listener owns the
+ * By division of responsibility, this listener owns the
  * resource's state and the canonical allocate/release events; the entity-experience
  * events (`SeizeQueued`/`SeizeWaiting`) are emitted separately from the process
  * coroutine, so there is no duplication. Because `SResource` (the station-package
  * resource) is a different type that does not fire `AllocationListenerIfc`, it has
- * its own emitter (Phase 2B) — this one is for the process-view `Resource`.
+ * its own emitter — this one is for the process-view `Resource`.
  *
  * The resource notifies its listeners after applying the allocate/deallocate, so the
  * state read here is already up to date.

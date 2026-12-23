@@ -80,8 +80,7 @@ open class Inventory @JvmOverloads constructor(
     private val myOrderCounter: Counter =
         Counter(this, name = "${this.name} : #Replenishments")
 
-    // Phase-1 (cost redesign) — physical-event counters that drive
-    // the new cost observable surface.  Counters reset at warmup
+    // Physical-event counters that drive the cost observables.  Counters reset at warmup
     // automatically (KSL's Counter.warmUp resets via resetCounter),
     // so values read at REPLICATION_ENDED reflect only the post-
     // warmup observation window.
@@ -556,7 +555,6 @@ open class Inventory @JvmOverloads constructor(
             // responsible for advancing Delivered → Stored.  This puts the
             // on-hand increment at the truthful moment ("items integrated
             // into inventory") rather than at "carrier dropped them off."
-            // See `docs/supply-chain-framework-design.md` §3.
             when (to.stateId) {
                 DemandStateId.Received -> demandRequestReceivedByFiller(d)
                 DemandStateId.Stored -> replenishmentDemandDelivered(d)
@@ -634,7 +632,7 @@ open class Inventory @JvmOverloads constructor(
 
     private fun demandRequestReceivedByFiller(demand: SupplyChainModel.Demand) {
         val qty = demand.originalAmountDemanded
-        // TWResponse-balance note (see docs/supply-chain-architecture.md §7):
+        // TWResponse-balance note:
         // BOTH increment paths (in-order and standalone) must run on every
         // RECEIVED transition because `replenishmentDemandDelivered` below
         // unconditionally calls `decrementOnOrder`. An early-return guard

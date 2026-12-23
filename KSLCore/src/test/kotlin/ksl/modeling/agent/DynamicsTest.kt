@@ -27,7 +27,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  Phase 5.4 tests for [Dynamics], [Force], the canonical [Forces.kt]
+ *  Tests for [Dynamics], [Force], the canonical [Forces.kt]
  *  factories, and the torus-aware delta added to [ContinuousProjection].
  */
 class DynamicsTest {

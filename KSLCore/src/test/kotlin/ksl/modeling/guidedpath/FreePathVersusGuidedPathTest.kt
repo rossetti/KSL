@@ -67,8 +67,8 @@ import kotlin.test.assertTrue
  *
  *  At eight carts the free-path model predicts more than twice the throughput and about a
  *  seventeenth of the time in system. A study that sized this fleet on the free-path answer would
- *  buy eight carts, expect thirty-one minutes, and get five hundred and thirty-eight. That is the
- *  §1.2 claim stated as a number, and it is why "free-path is a reasonable approximation when
+ *  buy eight carts, expect thirty-one minutes, and get five hundred and thirty-eight. That puts a
+ *  number on why "free-path is a reasonable approximation when
  *  vehicles are few" is a statement with a range of validity rather than a general one — the first
  *  two rows are exactly where it holds.
  */

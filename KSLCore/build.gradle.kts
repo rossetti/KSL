@@ -115,7 +115,7 @@ dependencies {
     // used directly by non-app KSLCore code (station/supplychain TOML serialization).
     api("net.peanuuutz.tomlkt:tomlkt:0.5.0")
 
-    // --- test suite (per-module; Phase 7) ---
+    // --- test suite (per-module) ---
     // Core-domain tests use shared example models (KSLTestModels) and JUnit helpers
     // (KSLTestSupport, e.g. @DisabledIfHeadless). No cycle: these are test-only and
     // KSLTestModels depends on KSLCore's MAIN, which builds before KSLCore's tests.

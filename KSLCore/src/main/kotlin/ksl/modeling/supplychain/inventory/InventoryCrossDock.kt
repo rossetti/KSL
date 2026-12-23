@@ -30,7 +30,7 @@ import ksl.simulation.ModelElement
  *   `receive(demand)` to the upstream's delivery (i.e. how long the
  *   original parked at the cross-dock waiting for replenishment).
  *
- * **Phase 1.F migration**: the cross-dock no longer uses a
+ * The cross-dock does not use a
  * [ksl.modeling.supplychain.flow.DemandForwarder].  The
  * upstream-forwarding mechanics are inlined into [receive], and the
  * round-trip completion lives in [deliveryEndpoint] — a custom
@@ -40,11 +40,7 @@ import ksl.simulation.ModelElement
  * The cross-dock still creates a clone for the upstream request.
  * The demand state machine does not permit a single demand to be
  * re-sent upstream from Received/InProcess, so the request-path
- * uses cloning of necessity.  A future evolution
- * (`docs/supply-chain-framework-design.md` §6 "Planned future
- * direction: delivery-path multi-hop (full re-ship)") moves cross-
- * docks off the request path entirely and uses a single demand
- * making a multi-hop journey on the delivery path only.
+ * uses cloning of necessity.
  *
  * @param parent the parent model element
  * @param initialAvailability availability at the start of each replication

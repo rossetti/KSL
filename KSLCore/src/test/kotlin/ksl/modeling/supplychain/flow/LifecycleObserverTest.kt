@@ -14,7 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertSame
 
 /**
- * Unit tests for Helper B — the named lifecycle observer interfaces
+ * Unit tests for the named lifecycle observer interfaces
  * for [SupplyChainModel.Demand] and [SupplyChainModel.Order].
  */
 class LifecycleObserverTest {

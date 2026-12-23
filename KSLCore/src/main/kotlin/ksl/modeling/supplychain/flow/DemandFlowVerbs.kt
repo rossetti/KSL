@@ -1,7 +1,5 @@
 /*
- * Phase 0 — flow substrate.
- *
- * Helper A: named state-flow verbs.
+ * Flow substrate: named state-flow verbs.
  *
  * Replaces the hand-written verb sequences
  *   demand.receive(this); demand.process(this); ... demand.fill(qty);

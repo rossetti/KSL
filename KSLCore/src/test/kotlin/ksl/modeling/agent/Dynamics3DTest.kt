@@ -27,7 +27,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  Phase 6.5 tests for [Dynamics3D], [Force3D], and the canonical
+ *  Tests for [Dynamics3D], [Force3D], and the canonical
  *  [Forces3D.kt] factories. Mirrors [DynamicsTest] for the 3D case.
  */
 class Dynamics3DTest {

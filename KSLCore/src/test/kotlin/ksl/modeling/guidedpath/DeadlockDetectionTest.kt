@@ -31,8 +31,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- *  Benchmark §16.3(d), first half: a constructed circular wait must be found, and the report must
- *  name exactly who is in it.
+ *  A constructed circular wait must be found, and the report must name exactly who is in it.
  *
  *  The construction is the one the source text warns about -- two vehicles sent toward each other
  *  over a bidirectional link -- and it is worth being precise about *why* it deadlocks, because the
@@ -43,11 +42,9 @@ import kotlin.test.assertTrue
  *  occupied by the one waiting to come the other way, and stops. Now each holds what the other
  *  needs. The cycle is closed by the destination, not by the link.
  *
- *  That distinction matters for the diagnosis, which is the point of this phase. A report that
+ *  That distinction matters for the diagnosis, which is the point of this test. A report that
  *  named the link would send a modeller looking at the wrong thing. The report names the two
  *  vehicles and the two zones each is actually waiting on, which is what says how to fix it.
- *
- *  Domain rules exercised: `R14`, goal `G5`.
  */
 class DeadlockDetectionTest {
 

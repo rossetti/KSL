@@ -119,7 +119,7 @@ class TabularSinkTest {
             assertTrue(rows.any { it.truncated }, "the run length cuts an episode off, so some row " +
                 "must be marked truncated — otherwise the flag is not being carried")
 
-            // S§C.11.3 — the two fields that let a stranger interpret where a row's state came
+            // The two fields that let a stranger interpret where a row's state came
             // from must survive the round trip. They are TEXT columns, so a silent failure here is
             // an empty string rather than a wrong number, which no other assertion would catch.
             assertTrue(rows.all { it.reason.isNotBlank() },

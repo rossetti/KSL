@@ -12,14 +12,14 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- *  §18.2 item 2 — which parameterization properties become `@KSLControl`s, and how that squares
- *  with the design's answer to clamp-versus-reject.
+ *  Which parameterization properties become `@KSLControl`s, and how that squares with the
+ *  subsystem's answer to clamp-versus-reject.
  *
- *  **The obstacle the issue named was real and KSL had already settled it.** A numeric control
- *  *clamps*: `Control.setPropertyFromDouble` calls `limitToRange` and reports nothing. The design's
- *  parameterization rule is the opposite — a refused narrowing changes nothing and says why
- *  (§4.1.3.1) — and ADR-12 says an action outside a feasible set is rejected rather than quietly
- *  repaired. Two opposite answers to what looks like one question.
+ *  **The obstacle is real and KSL had already settled it.** A numeric control *clamps*:
+ *  `Control.setPropertyFromDouble` calls `limitToRange` and reports nothing. The subsystem's
+ *  parameterization rule is the opposite: a refused narrowing changes nothing and says why, and
+ *  an action outside a feasible set is rejected rather than quietly repaired. Two opposite answers
+ *  to what looks like one question.
  *
  *  They are not one question, and KSL's own inventory policies show the resolution in three parts,
  *  quoted from where it is written down:
@@ -36,10 +36,10 @@ import kotlin.test.assertTrue
  *  agree instead of choosing between them: **a control's declared bounds are the exact domain of
  *  the property it writes.** The clamp then lands only on values the programmatic path would also
  *  have accepted, so "the control path clamps" and "the programmatic path rejects" never disagree
- *  about the same value. That is R16, and this class is where it is checked.
+ *  about the same value. This class is where that rule is checked.
  *
- *  Two negative results are recorded here as well, because both were candidates in the issue and
- *  both are impossible rather than merely undesirable — see
+ *  Two negative results are recorded here as well, because both are natural candidates for
+ *  controls and both are impossible rather than merely undesirable; see
  *  [perLeverBoundsAndRewardRatesCannotBeControlsAndThisIsWhy].
  */
 class ControlSurfaceTest {
@@ -83,18 +83,16 @@ class ControlSurfaceTest {
     }
 
     /**
-     *  **R16, measured.** For every control the element exposes, a write far outside its bounds
-     *  must clamp onto a value the property's own setter accepts — never onto one it refuses.
+     *  **Bounds equal to the setter's domain, measured.** For every control the element exposes, a
+     *  write far outside its bounds must clamp onto a value the property's own setter accepts,
+     *  never onto one it refuses.
      *
-     *  This is the assertion that reconciles the control path with §4.1.3.1. If a declared bound
-     *  were outside the setter's domain, the clamp would hand the setter a value it rejects and a
+     *  This is the assertion that reconciles the control path with the parameterization rule. If a
+     *  declared bound were outside the setter's domain, the clamp would hand the setter a value it rejects and a
      *  numeric control write would throw — which KSL documents that numeric controls do not do.
      *
-     *  It already caught one, on a control that no longer exists: the default upper bound of `+∞`
-     *  clamped onto an infinite epoch interval, which the declaration refused and the property
-     *  setter then accepted. Both were fixed. Epoch timing has since left the element entirely
-     *  (S§C.0), so the rule is now carried by `maxEpochs` — and by the review period, which is a
-     *  control of the caller that schedules reviews. This assertion is what will find the next one.
+     *  The element does not own its epoch timing, so the rule is carried by `maxEpochs`, and by
+     *  the review period, which is a control of the caller that schedules reviews.
      */
     @Test
     fun everyControlBoundIsAValueItsOwnSetterAccepts() {
@@ -113,15 +111,13 @@ class ControlSurfaceTest {
                 assertTrue(outcome.isSuccess,
                     "$key threw on a clamped write of $probe. A numeric control clamps, so the " +
                         "declared bound was handed to a setter that refuses it — the bound and the " +
-                        "setter's domain have come apart (R16)")
+                        "setter's domain have come apart")
             }
         }
 
         // And the clamp landed on a value the setter would also accept, not merely one the control
-        // path tolerates. R16's rule is unchanged; only its subject is. It used to be carried by
-        // epochInterval, whose domain was "finite and > 0.0" and whose bounds were therefore
-        // Double.MIN_VALUE and Double.MAX_VALUE. Timing left the element (S§C.0), so the claim now
-        // rides on the one scalar that remains a genuine decision variable.
+        // path tolerates. The claim rides on the one scalar that is a genuine decision variable
+        // of the element.
         assertTrue(s.review.maxEpochs > 0, "a clamped episode cap is still a legal one")
 
         // The bounds themselves are the domain, stated so a change to either is a visible change.
@@ -133,19 +129,15 @@ class ControlSurfaceTest {
      *  The one input the clamp does not cover, measured rather than assumed.
      *
      *  `limitToRange` compares with `<=` and `>=`, and every comparison against `NaN` is false, so
-     *  a `NaN` passes through unclamped and reaches the setter raw. The setter refuses it, which
-     *  means this is the single case where a numeric control write on this subsystem can throw.
+     *  a `NaN` passes through unclamped. The element's one control, `maxEpochs`, is an INTEGER
+     *  control, which must round before it writes, and rounding `NaN` is refused outright with an
+     *  `IllegalArgumentException`. This is the single case where a numeric control write on this
+     *  subsystem can throw.
      *
      *  It is left that way deliberately. `simopt` cannot produce it — `InputDefinition` requires
      *  finite bounds and `ProblemDefinition` clamps to them — so it can only come from a
-     *  hand-built map, and for that caller a refusal naming the property is better than a run
-     *  scheduling its next epoch at `NaN`. The deviation is narrow, and stating it is the point.
-     *
-     *  **The refusal arrives wrapped**, and that is measured rather than assumed: a control writes
-     *  through `property.setter.call(...)`, so anything the setter throws reaches the caller as an
-     *  `InvocationTargetException` with the real exception as its `cause`. A caller catching
-     *  around a control write must look at the cause; the message is not lost, but it is not on the
-     *  top-level exception either.
+     *  hand-built map, and for that caller a refusal naming the value is better than a silently
+     *  wrong parameter. The deviation is narrow, and stating it is the point.
      */
     @Test
     fun naNIsTheOneValueTheClampDoesNotCoverAndItIsRefusedRatherThanAccepted() {
@@ -154,11 +146,8 @@ class ControlSurfaceTest {
         val c = m.controls().control("A:Review.maxEpochs")!!
         val before = s.review.maxEpochs
 
-        // The corner is CLOSED EARLIER than it used to be, and that is the finding worth keeping.
-        // Against the old DOUBLE control, NaN slipped past `limitToRange` -- every comparison with
-        // NaN is false -- reached the setter, and surfaced wrapped in an InvocationTargetException
-        // with the real message on the cause. An INTEGER control has to round before it can write,
-        // and rounding NaN is refused outright, so the value never reaches the setter at all.
+        // An INTEGER control has to round before it can write, and rounding NaN is refused
+        // outright, so the value never reaches the setter at all.
         val t = assertFailsWith<IllegalArgumentException> { c.value = Double.NaN }
         println()
         println("NaN through the control path: ${t::class.simpleName} — ${t.message}")
@@ -166,7 +155,7 @@ class ControlSurfaceTest {
         assertTrue(t.message!!.contains("NaN"),
             "and it must still say what was wrong, and with what value: ${t.message}")
         assertEquals(before, s.review.maxEpochs,
-            "the refused write changed nothing, which is §4.1.3.1's rule and does not stop " +
+            "the refused write changed nothing, which is the parameterization rule and does not stop " +
                 "applying because the caller came through a control")
     }
 
@@ -196,8 +185,8 @@ class ControlSurfaceTest {
     // ------------------------------------------------------------------ the negative results
 
     /**
-     *  Why the narrowed lever bounds and the reward rates — the other two candidates the open issue
-     *  named — are not controls, and could not be made ones by deciding differently.
+     *  Why the narrowed lever bounds and the reward rates, the other two natural candidates, are
+     *  not controls, and could not be made ones by deciding differently.
      *
      *  Controls are extracted by reflecting over a model element's **class** member properties
      *  (`Controls.extractControls`, `cls.memberProperties`). The set of controls a class offers is
@@ -207,7 +196,7 @@ class ControlSurfaceTest {
      *  identical control keys.
      *
      *  This is a structural fact about KSL's control mechanism, not a preference, and it is what
-     *  makes the answer to the open issue "these two and no others" rather than a matter of taste.
+     *  makes the element's control surface what it is rather than a matter of taste.
      */
     @Test
     fun perLeverBoundsAndRewardRatesCannotBeControlsAndThisIsWhy() {
@@ -225,8 +214,8 @@ class ControlSurfaceTest {
         assertEquals(6, large.review.descriptor().levers.size)
         assertEquals(ks, kl,
             "an element with six levers exposes the same controls as one with two, because " +
-                "controls come from class properties. A per-lever bound cannot be a control, so " +
-                "the open issue's first candidate is impossible rather than declined")
+                "controls come from class properties, so a per-lever bound is impossible as a " +
+                "control, not a design choice")
         assertTrue(ks.none { it.contains("ound") || it.contains("rate", ignoreCase = true) },
             "and nothing lever- or reward-shaped is in there pretending otherwise")
     }
@@ -269,7 +258,7 @@ class ControlSurfaceTest {
     }
 
     /**
-     *  **The answer to §8, and it needs nothing from this subsystem.**
+     *  **Policy search over a rule's parameters needs nothing from this subsystem.**
      *
      *  What policy search actually searches is a *rule's* parameters, not the element's. A rule is
      *  ordinary user code, so a rule author who wants theirs searchable writes the rule as a
@@ -278,7 +267,7 @@ class ControlSurfaceTest {
      *  flat inputs map it already uses.
      *
      *  Asserting it here is what turns "policy search reuses simulation optimization without an
-     *  adapter" from a claim into a demonstration, and it is why no adapter was built.
+     *  adapter" from a claim into a demonstration.
      */
     @Test
     fun aRuleThatIsAModelElementIsSearchableWithNoNewApi() {
@@ -304,7 +293,7 @@ class ControlSurfaceTest {
         assertTrue(shop.rule.asked.isNotEmpty(), "the rule was consulted at all")
         assertTrue(shop.rule.asked.all { it == 23.0 },
             "the search point (s = 20, sDelta = 3) must reach the decisions as S = 23; if it did " +
-                "not, the control path does not actually drive the rule and §8's claim is empty")
+                "not, the control path does not actually drive the rule and policy search cannot reach it")
         assertEquals(23.0, shop.setting, 1e-9, "and the model ends holding what the rule asked for")
 
         // The reparameterization does its job: no clamped combination is infeasible.

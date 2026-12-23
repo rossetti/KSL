@@ -4,9 +4,9 @@ import kotlinx.serialization.Serializable
 import ksl.modeling.decision.descriptor.DecisionSurfaceDescriptor
 
 /**
- *  §4.8.2. The capture CONTRACT lives with the element that produces
+ *  The capture CONTRACT lives with the element that produces
  *  records; ksl.modeling.decision.capture provides implementations. Dependency inversion: without it the
- *  two packages would import each other and E.1's one-way layering would be a fiction.
+ *  two packages would import each other and the one-way layering would be a fiction.
  */
 
 /**
@@ -30,7 +30,7 @@ data class RunProvenance(
 )
 
 /**
- *  §4.8.2. A write-only consumer with a per-experiment lifetime.
+ *  A write-only consumer with a per-experiment lifetime.
  *
  *  ### The shape, and why it is this one
  *
@@ -42,10 +42,10 @@ data class RunProvenance(
  *
  *  The handshake is not decoration. A sink needs [RunProvenance] to write anything a stranger can
  *  read, and two of provenance's five fields — the experiment name and the policy label — **change
- *  between runs of the same model**: §4.9's k-rule comparison assigns k policies to one element in
+ *  between runs of the same model**: a comparison of k rules assigns k policies to one element in
  *  a loop. Handing provenance to a sink's constructor would freeze those at the wrong moment, and
- *  the descriptor is computed at `beforeExperiment()` rather than stored so it cannot be stale
- *  (§4.1.5). So provenance arrives per experiment, at [beginExperiment].
+ *  the descriptor is computed at `beforeExperiment()` rather than stored so it cannot be stale.
+ *  So provenance arrives per experiment, at [beginExperiment].
  *
  *  ### Who closes it
  *
@@ -75,7 +75,10 @@ interface TransitionSink : AutoCloseable {
 }
 
 /**
- *  Moved here from the implementations package, because it is not one.
+ *  A sink that makes a **fresh delegate for every experiment** and closes it when that experiment
+ *  ends.
+ *
+ *  ### Why it lives beside the contract
  *
  *  `NullSink`, `MemorySink` and `TabularSink` are about *where rows go* — destinations, and genuinely
  *  implementations. This is about a sink's *lifetime*: it makes a fresh delegate per experiment and
@@ -83,24 +86,18 @@ interface TransitionSink : AutoCloseable {
  *  defines. It is a decorator over the contract with no knowledge of any destination, and it belongs
  *  beside the contract.
  *
- *  It also had to move. `captureTo` in the declaration DSL attaches one, so while this lived
- *  downstream the element referred to the implementations package by fully-qualified name — a real
- *  compile-time dependency in both directions, and exactly the cycle §7.2 claims is inverted. The
- *  layering test could not see it, because it inspected imports and a qualified name is not one.
- *
-
- *  A sink that makes a **fresh delegate for every experiment** and closes it when that experiment
- *  ends (§4.8.2).
+ *  `captureTo` in the declaration DSL attaches one, so if it lived in the implementations package the
+ *  element would depend on that package, and the two packages would depend on each other.
  *
  *  ### What it is for
  *
  *  A durable sink writes an artifact, and an artifact belongs to one run. `TabularSink` names its
- *  file from the provenance — which carries the experiment name — precisely so that §4.9's k-rule
- *  comparison, which runs one model k times under k policies, leaves k trajectories instead of
+ *  file from the provenance — which carries the experiment name — precisely so that a comparison of
+ *  k rules, which runs one model k times under k policies, leaves k trajectories instead of
  *  overwriting one. A single long-lived `TabularSink` attached across those k runs cannot do that:
  *  its file was chosen before the first run.
  *
- *  So the per-experiment factory survives — as a sink, rather than as a second mechanism on the
+ *  So the per-experiment factory is a sink, rather than a second mechanism on the
  *  element. `DecisionElement` has exactly one way to be captured (attach a sink), and "a new file
  *  each run" is an ordinary decorator over it, the way `ksl.animation` layers
  *  `ReplicationSelectingSink` and `WindowedAnimationSink` over its base sinks. `captureTo` in the

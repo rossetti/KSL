@@ -35,8 +35,7 @@ import kotlin.test.assertTrue
  *  Placement matters more on a guide path than in an ordinary resource pool, because a stationary
  *  transporter occupies space that others may need. It is declared rather than remembered and
  *  re-applied every replication, so a run that ends with the fleet scattered cannot bias the next
- *  one. That is domain rule R11, and it is checked here alongside the ways a placement can be
- *  impossible.
+ *  one. That is checked here alongside the ways a placement can be impossible.
  */
 class TransporterPlacementTest {
 
@@ -183,7 +182,7 @@ class TransporterPlacementTest {
         assertTrue((e.message ?: "").contains("Link9.Zone1"), e.message ?: "")
     }
 
-    // ---- replication independence, domain rule R11 --------------------------------------------
+    // ---- replication independence -------------------------------------------------------------
 
     @Test
     fun `every replication starts with the fleet back where it was declared`() {

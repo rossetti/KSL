@@ -138,7 +138,7 @@ class PerUnitCancellationContractTest {
     }
 
     @Test
-    @DisplayName("A design point whose experiment finished is never reported cancelled (D2)")
+    @DisplayName("A design point whose experiment finished is never reported cancelled")
     fun completedDesignPointIsNeverReportedCancelled(): Unit = runBlocking {
         val fixture = DoeFixture()
         val pde = fixture.build()
@@ -170,7 +170,7 @@ class PerUnitCancellationContractTest {
     }
 
     @Test
-    @DisplayName("cancelDesignPoint returns false once the point's work is done (D1)")
+    @DisplayName("cancelDesignPoint returns false once the point's work is done")
     fun cancelDesignPointReturnsFalseOnceWorkIsDone(): Unit = runBlocking {
         val fixture = DoeFixture()
         val pde = fixture.build()
@@ -226,7 +226,7 @@ class PerUnitCancellationContractTest {
     }
 
     @Test
-    @DisplayName("A scenario whose experiment finished is never reported cancelled (D2)")
+    @DisplayName("A scenario whose experiment finished is never reported cancelled")
     fun completedScenarioIsNeverReportedCancelled(): Unit = runBlocking {
         val gate = CountDownLatch(1)
         val targetDone = CompletableDeferred<Unit>()

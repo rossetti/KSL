@@ -218,7 +218,7 @@ class GridPathPropertyTest {
     }
 
     /**
-     *  Regression guard for the removal of the Manhattan heuristic (gate D7).
+     *  Regression guard for the removal of the Manhattan heuristic.
      *
      *  Manhattan distance over-estimates the true cost on a Moore grid, because
      *  `GridGraph.edgeWeight` charges √2 for a diagonal step while Manhattan
@@ -232,7 +232,7 @@ class GridPathPropertyTest {
      *  itself is unaffected and remains correct as a Von Neumann metric.
      */
     @Test
-    @DisplayName("D7 guard: Manhattan distance over-estimates true Moore cost")
+    @DisplayName("Manhattan distance over-estimates true Moore cost")
     fun manhattanDistanceIsNotAdmissibleUnderMooreMovement() {
         val g = GridGraph(10, 10, movementRule = MovementRule.MOORE)
         val from = Cell(0, 0)

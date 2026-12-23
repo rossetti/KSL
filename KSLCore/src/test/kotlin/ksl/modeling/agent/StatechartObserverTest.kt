@@ -26,7 +26,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  Phase C6 — the `StatechartObserver` contract.
+ *  The `StatechartObserver` contract.
  *
  *  It was the untested member of the observer trio: `MailboxObserver` and
  *  `AgentRegistryObserver` each had a dedicated test, this had none, despite
@@ -34,13 +34,10 @@ import kotlin.test.assertTrue
  *  likely to be reached for. `StatechartHierarchyTest` uses it as an instrument for
  *  ordering; this covers the contract itself.
  *
- *  **Finding H-14, since fixed.** The three observer hooks used to disagree:
- *  `MailboxObserver` had `addObserver`/`removeObserver`, `AgentRegistryObserver` had
- *  `attachRegistryObserver`/`detachRegistryObserver`, and `StatechartObserver` had
- *  only `addObserver` — no way to detach one at all. That was not merely cosmetic:
- *  `AgentAnimationCoordinator` could register an undo for its mailbox emitter but
- *  not for its statechart emitter, and said so in its own KDoc. All three now read
- *  attach/detach, and detaching is covered below.
+ *  All three observer hooks (`MailboxObserver`, `AgentRegistryObserver` and
+ *  `StatechartObserver`) read attach/detach. Detaching matters: it is how
+ *  `AgentAnimationCoordinator` undoes its statechart emitter as well as its mailbox
+ *  emitter. Detaching is covered below.
  */
 class StatechartObserverTest {
 
@@ -88,7 +85,7 @@ class StatechartObserverTest {
     }
 
     @Test
-    @DisplayName("C6: all three callbacks fire, with entry before the transition notification")
+    @DisplayName("All three callbacks fire, with entry before the transition notification")
     fun allCallbacksFireInOrder() {
         val r = Recorder("only")
         run(listOf(r))
@@ -98,7 +95,7 @@ class StatechartObserverTest {
     }
 
     @Test
-    @DisplayName("C6: callbacks carry the simulated time of the event")
+    @DisplayName("Callbacks carry the simulated time of the event")
     fun callbacksCarrySimulatedTime() {
         val r = Recorder("timed")
         run(listOf(r))
@@ -112,7 +109,7 @@ class StatechartObserverTest {
      *  observer is always the second.
      */
     @Test
-    @DisplayName("C6: multiple observers each receive the full sequence")
+    @DisplayName("Multiple observers each receive the full sequence")
     fun multipleObserversEachSeeEverything() {
         val a = Recorder("a")
         val b = Recorder("b")
@@ -129,7 +126,7 @@ class StatechartObserverTest {
      *  its composites, not only its leaf.
      */
     @Test
-    @DisplayName("C6: composite states are reported, not just the leaf")
+    @DisplayName("Composite states are reported, not just the leaf")
     fun compositeLevelsAreReported() {
         val r = Recorder("nested")
         val model = Model("nestedObserver")
@@ -157,13 +154,11 @@ class StatechartObserverTest {
     }
 
     /**
-     *  H-14: a statechart observer can now be detached, which it previously could
-     *  not. The consequence was concrete — `AgentAnimationCoordinator` registered an
-     *  undo for its mailbox emitter and had no way to register one for its statechart
-     *  emitter, so a detached coordinator kept emitting.
+     *  A statechart observer can be detached. `AgentAnimationCoordinator` relies on it
+     *  to undo its statechart emitter, so that a detached coordinator stops emitting.
      */
     @Test
-    @DisplayName("C6/H-14: a detached observer stops receiving events")
+    @DisplayName("A detached observer stops receiving events")
     fun detachedObserverStopsReceiving() {
         val stays = Recorder("stays")
         val goes = Recorder("goes")
@@ -198,7 +193,7 @@ class StatechartObserverTest {
 
     /** Detaching something never attached must be a no-op, not an error. */
     @Test
-    @DisplayName("C6/H-14: detaching an unattached observer is harmless")
+    @DisplayName("Detaching an unattached observer is harmless")
     fun detachingUnattachedObserverIsNoOp() {
         val m = run(listOf(Recorder("only")))
         m.walker.statechart?.detachObserver(Recorder("stranger"))
@@ -210,7 +205,7 @@ class StatechartObserverTest {
      *  are per-agent, and a shared observer list would cross the streams.
      */
     @Test
-    @DisplayName("C6: observers are scoped to the chart they were added to")
+    @DisplayName("Observers are scoped to the chart they were added to")
     fun observersAreScopedToTheirChart()
     {
         val watched = Recorder("watched")

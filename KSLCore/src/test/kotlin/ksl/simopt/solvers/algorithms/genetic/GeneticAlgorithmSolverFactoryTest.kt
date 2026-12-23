@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
- *  Phase 4 wiring tests for the genetic algorithm factory methods on [Solver]'s companion. These
+ *  Wiring tests for the genetic algorithm factory methods on [Solver]'s companion. These
  *  build a real (small) M/M/c queueing model so that the full factory path — evaluator
  *  construction, solver configuration, and a short optimization run — is exercised end to end.
  */

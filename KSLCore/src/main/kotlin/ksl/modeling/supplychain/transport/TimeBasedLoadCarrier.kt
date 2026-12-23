@@ -47,8 +47,7 @@ open class TimeBasedLoadCarrier @JvmOverloads constructor(
     /** Read-only view of the aggregate shipment counter. */
     val shipmentCounter: CounterCIfc get() = myShipmentCounter
 
-    // Phase-1 (cost redesign) per-destination weight and cube
-    // accumulators.  Distinct from the parent's per-demand
+    // Per-destination weight and cube accumulators.  Distinct from the parent's per-demand
     // accumulators: a load carrier ships LOADS, so these accumulate
     // load.weight / load.cube (sum of constituent demand weights /
     // cubes) at each shipFromLoadBuilder dispatch.

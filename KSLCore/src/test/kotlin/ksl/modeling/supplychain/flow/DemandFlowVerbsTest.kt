@@ -18,7 +18,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Unit tests for the named state-flow verbs (Helper A):
+ * Unit tests for the named state-flow verbs:
  * `receiveForProcessing` and `fulfillAndDispatch`.
  */
 class DemandFlowVerbsTest {
@@ -115,7 +115,7 @@ class DemandFlowVerbsTest {
         // The pre-active SENT transition is silent (per the protocol);
         // we expect RECEIVED, IN_PROCESS, FILLED, SHIPPED, DELIVERED,
         // then STORED via the framework's PassThroughStorageEndpoint
-        // dispatch.  See `docs/supply-chain-framework-design.md` §3.5.
+        // dispatch.
         assertEquals(
             listOf(
                 DemandStateId.Received,

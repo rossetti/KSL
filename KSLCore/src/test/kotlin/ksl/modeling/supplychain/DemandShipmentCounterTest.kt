@@ -12,11 +12,11 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /**
- * Tests for the new per-destination / per-edge demand-shipment
- * counters added to [TimeBasedDemandCarrier] and
- * [TimeBasedNetworkDemandCarrier] in Phase 1.
+ * Tests for the per-destination / per-edge demand-shipment
+ * counters on [TimeBasedDemandCarrier] and
+ * [TimeBasedNetworkDemandCarrier].
  *
- * The counters underpin Phase 1's cost-model wiring on
+ * The counters underpin the cost-model wiring on
  * [MultiEchelonNetwork] — shipping / loading / unloading costs
  * are computed from the per-edge demand-shipment count.
  */

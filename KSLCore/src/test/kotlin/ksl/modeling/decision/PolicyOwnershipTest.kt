@@ -12,18 +12,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  §4.7 — who owns a `ManagedPolicyIfc`, and what happens when one model is run more than once.
+ *  Who owns a `ManagedPolicyIfc`, and what happens when one model is run more than once.
  *
  *  **The rule is that the element closes what the element opened.** It opens a sink, through the
  *  factory at `beforeExperiment()`, so it closes the sink. It never opened the policy — the user
  *  constructed it and assigned it — so it closes one only when that policy is *replaced*, and the
  *  last policy assigned is the user's to close.
  *
- *  This is `WelchFileObserver`'s arrangement, which §4.7 already cites as the pattern being
- *  followed: per-experiment setup and teardown in `beforeExperiment`/`afterExperiment`, and a
- *  `close()` that the owner calls when finished with the object, documented idempotent
- *  (`observers/welch/WelchFileObserver.kt:100`). The first implementation merged the two by
- *  calling `close()` at `afterExperiment()`, and the merge is what produced both defects below.
+ *  This is `WelchFileObserver`'s arrangement, the pattern being followed: per-experiment setup and
+ *  teardown in `beforeExperiment`/`afterExperiment`, and a `close()` that the owner calls when
+ *  finished with the object, documented idempotent (`observers/welch/WelchFileObserver.kt:100`).
+ *  Merging the two by calling `close()` at `afterExperiment()` would produce both faults guarded
+ *  below.
  */
 class PolicyOwnershipTest {
 
@@ -71,12 +71,12 @@ class PolicyOwnershipTest {
     }
 
     /**
-     *  The defect this test exists for: one model, simulated twice.
+     *  The fault this test exists for: one model, simulated twice.
      *
-     *  Measured before the fix, on this exact shape — the policy was closed at the end of run 1 and
-     *  then asked to decide **twelve** more times during run 2, with no error and nothing in the
-     *  output to show for it. Re-running one model is what a parameter sweep does and what
-     *  simulation optimization (B.5) does, so this is the ordinary path rather than a corner.
+     *  If the policy were closed at the end of run 1, it would then be asked to decide again
+     *  during run 2, with no error and nothing in the output to show for it. Re-running one model
+     *  is what a parameter sweep does and what simulation optimization does, so this is the
+     *  ordinary path rather than a corner.
      */
     @Test
     fun aModelSimulatedTwiceDoesNotRunAgainstAClosedPolicy() {
@@ -104,12 +104,12 @@ class PolicyOwnershipTest {
 
         assertEquals(2, p.experimentsStarted, "the per-experiment hook fires on every run")
         assertEquals(2, p.experimentsEnded, "and its pair fires the same number of times")
-        assertEquals(4, p.episodes, "two replications per run, one episode each (§4.6.3)")
+        assertEquals(4, p.episodes, "two replications per run, one episode each")
     }
 
     /**
      *  Replacement is the one moment the element is finished with a policy it was handed, so it is
-     *  the one moment it closes one. §4.9's k-policy comparison assigns k rules to one element in a
+     *  the one moment it closes one. A k-policy comparison assigns k rules to one element in a
      *  loop; leaving the k-1 superseded rules unclosed would leak whatever they hold.
      */
     @Test
@@ -199,7 +199,7 @@ class PolicyOwnershipTest {
     // ---------------------------------------------------------------- failure injection
 
     /**
-     *  §4.7's close paths under failure — the step 9/10 criterion that had not been exercised.
+     *  The close paths under failure.
      *
      *  Teardown has two obligations, a managed policy's and a sink's, and they are independent.
      *  Each must be attempted even when the other fails, so that a secondary failure cannot mask a
@@ -260,7 +260,7 @@ class PolicyOwnershipTest {
                 "not mask a primary one, and must not vanish either")
     }
 
-    /** A policy with no external resource needs none of this, which is §4.7's headline promise. */
+    /** A policy with no external resource needs none of this, which is the headline promise. */
     @Test
     fun anOrdinaryPolicyNeedsNoLifecycleAtAll() {
         val model = Model("Plain")

@@ -1,6 +1,6 @@
 package ksl.modeling.decision
 
-/** §4.4 — the action pipeline: what a rule proposes, what is planned, and what is written. */
+/** The action pipeline: what a rule proposes, what is planned, and what is written. */
 
 internal sealed interface PreparedAction {
     data class Ready(val plan: ActionPlan) : PreparedAction
@@ -10,8 +10,8 @@ internal sealed interface PreparedAction {
 internal class ActionPlan internal constructor(
     internal val steps: List<Step>,
     /**
-     *  §4.8.3. The resolved target of **every** lever, in declaration order — what the model ends
-     *  the epoch holding, which is what a transition's `action` records.
+     *  The resolved target of **every** lever, in declaration order — what the model ends the
+     *  epoch holding, which is what a transition's `action` records.
      *
      *  Not derivable from [steps]: a SETTING whose target equals its source is elided rather than
      *  written, so a lever that was already at its value has no step. Reconstructing the vector
@@ -19,13 +19,13 @@ internal class ActionPlan internal constructor(
      */
     internal val applied: DoubleArray,
     /**
-     *  §4.4.6.3. Per lever, in declaration order: was its feasible set empty at this epoch, so that
+     *  Per lever, in declaration order: was its feasible set empty at this epoch, so that
      *  it took its declared neutral rather than anything the rule chose? `null` when every lever
      *  had something to choose from, which is the ordinary case and costs a row nothing.
      */
     internal val unavailable: BooleanArray?,
     /**
-     *  §4.4.5. The model-authored atomic writes, each moving a declared group in one act.
+     *  The model-authored atomic writes, each moving a declared group in one act.
      *
      *  Applied before the individual steps: a group exists because its members must move
      *  together, which makes it the part most likely to be what a joint constraint is about.
@@ -56,7 +56,7 @@ internal class ActionPlan internal constructor(
 }
 
 /**
- *  §4.4.2 — the two-call contract between a proposed action and the model.
+ *  The two-call contract between a proposed action and the model.
  *
  *  `prepare` validates and resolves; `apply` writes. There is deliberately no single call that does
  *  both, and the absence is what makes "**no lever is written when an action is rejected**" a
@@ -83,7 +83,7 @@ class ActionValidationException(val violations: List<String>) :
  *
  *  This is the one place the subsystem cannot promise all-or-nothing: by the time it is thrown some
  *  levers have moved and some have not, and the message says how many. Where that matters, a model
- *  author declares the group as an atomic batch instead (§4.4.5).
+ *  author declares the group as an atomic batch instead.
  */
 class ActionApplicationException(message: String, cause: Throwable? = null) :
     RuntimeException(message, cause)
@@ -92,8 +92,8 @@ class ActionApplicationException(message: String, cause: Throwable? = null) :
  *  A declared name that does not resolve against the element it was given to.
  *
  *  [hint] carries the *reason* when the plain "no such name" reading would be wrong — most often a
- *  `LeverRef` that resolves perfectly well, just not here. E.3 requires the message to name the
- *  unresolved item and list what was available; when the two elements share an alias, that pair
+ *  `LeverRef` that resolves perfectly well, just not here. The message names the unresolved item
+ *  and lists what was available; when the two elements share an alias, that pair
  *  alone reads as a contradiction ("`staff` is unavailable; available: `staff`"), so the hint is
  *  what makes the message actionable rather than baffling.
  */
@@ -110,7 +110,7 @@ class BindingException(
  *  integer domain.
  *
  *  The model's limits are a physical fact and the experiment's are a choice, so narrowing may only
- *  shrink. A rejected narrowing leaves **both** bounds as they were (§4.1.3.1).
+ *  shrink. A rejected narrowing leaves **both** bounds as they were.
  */
 class NarrowingException(message: String) : RuntimeException(message)
 
@@ -130,21 +130,14 @@ class AmbiguousLeverException(ownerName: String, val candidates: List<String>) :
 class RewardKindException(message: String) : RuntimeException(message)
 
 /**
- *  A form the DSL accepts and the library does not yet carry (G.9 row 11).
+ *  A form the DSL accepts and the library does not yet carry.
  *
  *  Thrown **at the declaration**, not at the eventual use. A modeler who writes something
- *  legal should learn immediately that it is not yet supported and which milestone carries
- *  it — not run a study and find the value missing. When the milestone lands, the throw is
- *  replaced by the implementation and nothing else changes.
+ *  legal should learn immediately that it is not yet supported, not run a study and find the
+ *  value missing. When the form is implemented, the throw is replaced by the implementation
+ *  and nothing else changes.
  *
- *  [milestone] is the weak part of this message and is known to be. [section] is durable — it
- *  names where the form is specified — while a milestone label is a project-plan coordinate
- *  that means nothing to a reader outside the project and goes stale when the plan is redrawn.
- *  It has gone stale twice: once when §7.1.1 moved work between milestones, and once when a
- *  step was reported complete while still carrying a refusal that pointed at it. The label is
- *  kept because during development it is the most useful thing to tell an implementer, and it
- *  should not survive into a release — at which point every remaining use of this exception is
- *  itself a release blocker, so the question resolves itself.
+ *  [section] names where the form is specified, and [milestone] the release expected to carry it.
  */
 class NotDeclarableYetException(
     val form: String,
@@ -156,7 +149,7 @@ class NotDeclarableYetException(
 )
 
 /**
- *  S§C.11.1 — thrown when `decide` is entered while a decision is already in progress.
+ *  Thrown when `decide` is entered while a decision is already in progress.
  *
  *  The failure this prevents is silent rather than loud, which is why it is refused rather than
  *  tolerated. A nested decision runs the whole seven-step algorithm, applies an action to the model,
@@ -167,8 +160,7 @@ class NotDeclarableYetException(
  *
  *  The usual cause is named in the message rather than left to be discovered: a lever's declared write
  *  function is arbitrary modeler code, and applying an action runs it, so a write that reaches back
- *  into `decide` closes the loop. The repair is `requestDecision`, which only schedules — see
- *  S§C.11.4 Example 3.
+ *  into `decide` closes the loop. The repair is `requestDecision`, which only schedules.
  */
 class ReentrantDecisionException(
     val elementName: String,
@@ -188,13 +180,14 @@ class ReentrantDecisionException(
 const val MAX_DRAINS_PER_INSTANT: Int = 1000
 
 /**
- *  D11 — thrown when deferred requests keep arriving during the decisions that answer them.
+ *  Thrown when deferred requests keep arriving during the decisions that answer them.
  *
  *  A lever's write function may legitimately ask for a follow-up decision; `requestDecision` exists
  *  partly for that, and it cannot re-enter because it only schedules. What it is not is
  *  termination-safe: a write that asks *every* time asks forever, all at the same instant, because a
- *  zero-delay event lands at the current time. Before this the only bound was `maxEpochs`, so the
- *  fault announced itself as a hang and a billion-decision counter rather than as a diagnosis.
+ *  zero-delay event lands at the current time. Without this the only bound would be `maxEpochs`, and
+ *  the fault would announce itself as a hang and a billion-decision counter rather than as a
+ *  diagnosis.
  *
  *  The shape is `ConditionalActionProcessor`'s, and for the identical reason: work that re-triggers
  *  itself while the clock stands still needs a cap and a name.
@@ -215,8 +208,8 @@ class RunawayDecisionRequestException(
 /**
  *  Thrown when a policy schedules an event during the call that asked it for an action.
  *
- *  R2 says the policy call neither advances the clock nor schedules events of its own, and until now
- *  nothing checked it. A rule that schedules is running simulation from inside a decision: whatever it
+ *  The policy call neither advances the clock nor schedules events of its own, and this is what
+ *  checks it. A rule that schedules is running simulation from inside a decision: whatever it
  *  scheduled lands in an interval no transition attributes, and the run stops being reproducible from
  *  its declared inputs. A rule that wants the model to do something says so through a lever.
  */

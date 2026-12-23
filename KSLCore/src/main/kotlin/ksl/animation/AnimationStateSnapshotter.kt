@@ -43,7 +43,7 @@ import ksl.simulation.KSLEvent
 import ksl.simulation.ModelElement
 
 /**
- * Emits a single **opening-frame keyframe** at [keyframeTime] (a capture window's `startTime`, 9A.2/9B):
+ * Emits a single **opening-frame keyframe** at [keyframeTime] (a capture window's `startTime`):
  * a comprehensive re-statement of the model's current animation state, so a windowed trace whose window
  * begins mid-run is replayable from its first frame. Without it, a renderer joining at `startTime` would
  * see only the deltas that happen *after* `startTime` and would not know what already exists.
@@ -61,7 +61,7 @@ import ksl.simulation.ModelElement
  *     that follow have their frame; then each captured depot's [AnimationEvent.DepotDefined] and an
  *     [AnimationEvent.PoolMembershipChanged] for each member of each captured pool, as it stands now.
  *  1. [AnimationEvent.EntityCreated] for every live in-flight entity (the union of every [ProcessModel]'s
- *     `suspendedEntitiesSnapshot`, 9B.1) — at a scheduled instant that set is exactly the in-flight
+ *     `suspendedEntitiesSnapshot`) — at a scheduled instant that set is exactly the in-flight
  *     entities. Entities are not a [CaptureSpec] kind, so all live ones register (matching the live
  *     stream, where entity events are not element-gated).
  *  2. Per captured [Resource]: [AnimationEvent.ResourceStateChanged] plus an
@@ -226,9 +226,9 @@ class AnimationStateSnapshotter @JvmOverloads constructor(
                         for (p in ctx.projections) when (p) {
                             is GridProjection<*> -> p.snapshotPositions(sink, now)
                             is ContinuousProjection<*> -> p.snapshotPositions(sink, now)
-                            is ContinuousVolume<*> -> p.snapshotPositions(sink, now)   // 3D flattened to x–y (G8)
-                            is VoxelProjection<*> -> p.snapshotPositions(sink, now)     // 3D flattened to col/row (G8)
-                            is NetworkProjection<*> -> p.snapshotNetwork(sink, now)     // graph + agents at node slots (G7)
+                            is ContinuousVolume<*> -> p.snapshotPositions(sink, now)   // 3D flattened to x–y
+                            is VoxelProjection<*> -> p.snapshotPositions(sink, now)     // 3D flattened to col/row
+                            is NetworkProjection<*> -> p.snapshotNetwork(sink, now)     // graph + agents at node slots
                             else -> {}
                         }
                     }

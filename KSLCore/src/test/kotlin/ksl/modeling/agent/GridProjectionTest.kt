@@ -36,13 +36,6 @@ import kotlin.test.assertTrue
  *  Tests for `GridProjection` — cell placement, occupancy rules, neighbourhood
  *  queries and torus wrapping.
  *
- *  **Phase D.** This was one section of `ContextTest`, a 1274-line umbrella covering
- *  `Context` and all three projections together. Coverage was never the problem;
- *  finding it was. A reader asking what is tested about a given type had no file to
- *  open, and a gap in a 60-test umbrella is invisible in a way a gap in a per-type
- *  file is not — the most likely reason the missing `runDynamics*` and
- *  `GridGeometrySpec` coverage went unnoticed until a deliberate sweep.
- *
  *  Randomised pathfinding over `GridGraph` lives in `GridPathPropertyTest`, and the
  *  serialisable geometry round-trip in `GridGeometrySpecTest`.
  */

@@ -196,7 +196,7 @@ class ISCSolverTest {
 
     @Test
     fun reportsAFiniteConfidenceIntervalWhenCleanUpIsSkipped() {
-        // D3: with maxIterations too small to reach the local phase, no local optima are produced and
+        // With maxIterations too small to reach the local phase, no local optima are produced and
         // clean-up is skipped. The reported confidence interval must be finite (a point interval at
         // the incumbent), not the default (-inf, +inf) which would leak into emitted solver state.
         // Use a domain with more feasible points than the default NGA population (50) so the global

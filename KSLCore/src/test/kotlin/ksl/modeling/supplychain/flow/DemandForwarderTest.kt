@@ -22,7 +22,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- * Unit tests for [DemandForwarder] (Helper C). Exercises the
+ * Unit tests for [DemandForwarder]. Exercises the
  * full demand-forwarding flow: receive the original for processing,
  * propagate an equivalent request upstream with the lifecycle
  * observer attached, and on upstream delivery invoke the

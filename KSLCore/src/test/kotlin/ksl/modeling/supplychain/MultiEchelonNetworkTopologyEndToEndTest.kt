@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Phase 2 gap-fill 2: end-to-end coverage on the unified
+ * End-to-end coverage on the unified
  * [MultiEchelonNetwork] for the **ES → middle-IHP → leaf-IHP**
  * topology — the inventory-tier mirror of galchall's
  * `NetworkWithDistributionCenterTest`.

@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 /**
- * Phase-1 (cost redesign) — confirms that
- * [TimeBasedDemandCarrier]'s new per-destination weight and cube
+ * Confirms that
+ * [TimeBasedDemandCarrier]'s per-destination weight and cube
  * accumulators sum correctly across demands shipped on the edge.
  *
  * Setup: ES → IHP with a per-IHP time-based carrier, ConstantRV

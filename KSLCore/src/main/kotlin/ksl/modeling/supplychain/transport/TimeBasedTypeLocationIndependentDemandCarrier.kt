@@ -88,7 +88,7 @@ open class TimeBasedTypeLocationIndependentDemandCarrier
     /**
      * Register (or replace) the transport-time distribution used for
      * the [sender]/[type] pair. The supplied [distribution] is wrapped
-     * in a new [RandomVariable] (per porting plan §4.1) the first time
+     * in a new [RandomVariable] the first time
      * the pair is added; subsequent calls swap the underlying source.
      */
     fun setTransportTime(

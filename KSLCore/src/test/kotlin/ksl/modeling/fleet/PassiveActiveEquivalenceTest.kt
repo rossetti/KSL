@@ -23,14 +23,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  Gate A: the same shop, modelled both ways, must give the same answer.
+ *  The same shop, modelled both ways, must give the same answer.
  *
- *  This is the design's load-bearing risk and the reason it is tested before anything is built on
- *  top. The active paradigm moves the decision out of the entity's process and into a dispatcher
- *  with a process of its own, which changes *when* things are decided and therefore what order
- *  events occur in. If that changed the answers, the subsystem would not be a second way of
- *  modelling the same world -- it would be a different world, and every comparison a researcher
- *  wanted to make between paradigms would be confounded.
+ *  This is the active paradigm's load-bearing risk. The active paradigm moves the decision out of
+ *  the entity's process and into a dispatcher with a process of its own, which changes *when*
+ *  things are decided and therefore what order events occur in. If that changed the answers, the
+ *  subsystem would not be a second way of modelling the same world -- it would be a different
+ *  world, and every comparison a researcher wanted to make between paradigms would be confounded.
  *
  *  The two models are matched as tightly as the two APIs allow: one network, one cart, the same
  *  arrival stream, the same velocities and delays, and a matched pair of dispatching rules. The
@@ -42,9 +41,9 @@ import kotlin.test.assertTrue
  *  Acceptance is **statistical equivalence**. The exact comparison is computed and reported
  *  alongside, because a single mismatched digit localizes a fault that a confidence interval
  *  absorbs, and a run that once matched exactly and later does not is a regression signal even
- *  while the gate still passes.
+ *  while the test still passes.
  */
-class GateAEquivalenceTest {
+class PassiveActiveEquivalenceTest {
 
     companion object {
         const val REPLICATIONS = 20
@@ -171,7 +170,7 @@ class GateAEquivalenceTest {
     }
 
     private fun runPassive(): Outcome {
-        val m = Model("GateAPassive")
+        val m = Model("EquivalencePassive")
         val s = PassiveShop(m)
         m.numberOfReplications = REPLICATIONS
         m.lengthOfReplication = HORIZON
@@ -185,7 +184,7 @@ class GateAEquivalenceTest {
     }
 
     private fun runActive(): Outcome {
-        val m = Model("GateAActive")
+        val m = Model("EquivalenceActive")
         val s = ActiveShop(m)
         m.numberOfReplications = REPLICATIONS
         m.lengthOfReplication = HORIZON
@@ -199,12 +198,12 @@ class GateAEquivalenceTest {
     }
 
     @Test
-    @DisplayName("Gate A: the passive and active models of one shop agree")
+    @DisplayName("The passive and active models of one shop agree")
     fun theTwoParadigmsAgree() {
         val passive = runPassive().asMap()
         val active = runActive().asMap()
 
-        val report = StringBuilder("\nGate A -- passive versus active, last replication\n")
+        val report = StringBuilder("\nPassive versus active, last replication\n")
         report.append("%-24s %14s %14s %12s\n".format("statistic", "passive", "active", "rel.diff"))
         var worst = 0.0
         var worstName = ""
@@ -224,16 +223,19 @@ class GateAEquivalenceTest {
         assertEquals(passive["meanRouteLength"]!!, active["meanRouteLength"]!!, 1e-9,
             "the two paradigms routed loads differently$report")
 
-        // The gate itself. Equivalence to within a tolerance that a difference of event ordering
-        // could plausibly produce, but that a difference of behaviour could not.
+        // The equivalence check itself: equivalence to within a tolerance that a difference of
+        // event ordering could plausibly produce, but that a difference of behaviour could not.
         for ((k, p) in passive) {
             val a = active[k]!!
             val rel = if (abs(p) > 1e-12) abs(a - p) / abs(p) else abs(a - p)
             assertTrue(rel < 0.02, "'$k' differs by more than 2%$report")
         }
 
-        assertTrue(passive["completions"]!! > 20.0, "too little work for the gate to mean anything$report")
+        assertTrue(passive["completions"]!! > 20.0, "too little work for the comparison to mean anything$report")
         // Exact agreement is reported, not required: see the class comment.
-        println(if (exact) "Gate A: exact agreement" else "Gate A: statistical agreement; worst = $worstName at ${"%.2e".format(worst)}")
+        println(
+            if (exact) "Exact agreement"
+            else "Statistical agreement; worst = $worstName at ${"%.2e".format(worst)}"
+        )
     }
 }

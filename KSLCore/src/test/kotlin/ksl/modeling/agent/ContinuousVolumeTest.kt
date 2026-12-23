@@ -28,7 +28,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- *  Phase 6.2 tests for [ContinuousVolume] — the 3D analog of
+ *  Tests for [ContinuousVolume] — the 3D analog of
  *  [ContinuousProjection]. Verifies placement, distance / delta
  *  (including torus wrap on all three axes), within / nearest
  *  spatial-hash queries, parity with naive linear scan on a

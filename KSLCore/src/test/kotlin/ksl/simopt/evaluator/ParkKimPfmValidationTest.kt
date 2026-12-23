@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test
 import kotlin.math.sqrt
 
 /**
- * Phase 3 validation: exercises the Park and Kim (2015) PFM engine end-to-end through the REAL
+ * Validation: exercises the Park and Kim (2015) PFM engine end-to-end through the REAL
  * evaluator machinery (deterministic oracle -> cache -> solution merging), not by calling foldVisit
  * directly. It shows PFM engages under a re-sampling schedule (memory accumulates across visits, the
  * penalty of a persistently-infeasible boundary point grows with the accumulated evidence, a feasible

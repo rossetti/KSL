@@ -10,7 +10,7 @@ package ksl.modeling.supplychain
  */
 class DemandFillerFinder : DemandFillerFinderIfc {
 
-    // LinkedHashMap per porting plan §4.3 — Java used HashMap.
+    // LinkedHashMap so iteration follows insertion order.
     private val myCustomerSupplierMap: MutableMap<DemandSenderIfc, DemandFillerIfc> =
         linkedMapOf()
 

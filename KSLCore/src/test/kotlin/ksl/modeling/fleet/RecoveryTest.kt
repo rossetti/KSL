@@ -62,9 +62,9 @@ import kotlin.test.assertTrue
  *  it is broken, that route is dead and the assumption is false; the loop would pick up or set down
  *  in the wrong place.
  *
- *  A tour survives being moved because **a tour names stops, not routes**. That was `ADR-4`'s claim
- *  about the control loop and this is the case that tests it: a vehicle pushed to a spur half way
- *  to a pickup re-routes from the spur and collects the load, with its cursor untouched and its
+ *  A tour survives being moved because **a tour names stops, not routes**. That is the control
+ *  loop's design claim, and this is the case that tests it: a vehicle pushed to a spur half way to
+ *  a pickup re-routes from the spur and collects the load, with its cursor untouched and its
  *  assignment never revoked.
  *
  *  It also forces the per-carry distance and zone count off the **odometers** rather than off the

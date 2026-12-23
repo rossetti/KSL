@@ -10,8 +10,8 @@ import ksl.modeling.variable.ResponseCIfc
  *
  * **Lifecycle.** A formulation is constructed before
  * `model.simulate()` runs, walks the `MultiEchelonNetwork` at
- * construction time to instantiate one calculator per source kind
- * (Phase 3 detail), and pre-allocates every rollup Response.  Each
+ * construction time to instantiate one calculator per source kind,
+ * and pre-allocates every rollup Response.  Each
  * calculator subscribes to its own source via a
  * `ksl.observers.ModelElementObserver`; the formulation itself sums
  * the calculators' per-line Responses in its own
@@ -32,9 +32,8 @@ import ksl.modeling.variable.ResponseCIfc
  */
 interface CostFormulation {
     /**
-     * The calculators this formulation manages.  Phase 2's skeleton
-     * formulation returns an empty collection; Phase 3 populates it
-     * with concrete calculator instances.
+     * The calculators this formulation manages, one per source it
+     * observes.  Empty when the formulation observes no sources.
      */
     val calculators: Collection<CostCalculator>
 
@@ -57,9 +56,7 @@ interface CostFormulation {
      * Per-(tier, line) rollup Response — the sum of every calculator's
      * `lineResponses[line]` whose [CostCalculator.tier] matches
      * [tier], or null if this formulation does not produce a rollup
-     * for this combination.  Used by Phase-4 to re-point the legacy
-     * 16 cost responses on [ksl.modeling.supplychain.network.MultiEchelonNetwork]
-     * onto formulation-managed Responses.
+     * for this combination.
      */
     fun byTierAndLineResponse(tier: NodeTier, line: CostLine): ResponseCIfc?
 

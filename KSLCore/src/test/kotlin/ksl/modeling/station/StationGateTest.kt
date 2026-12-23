@@ -9,7 +9,7 @@ import org.junit.jupiter.api.TestInstance
 import ksl.utilities.random.rvariable.ConstantRV
 
 /**
- * Phase-3 (slice B) tests for [GateStation]: instances are held while the gate is
+ * Tests for [GateStation]: instances are held while the gate is
  * closed and released when it opens.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

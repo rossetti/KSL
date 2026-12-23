@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertTrue
 
 /**
- *  Phase 4.6 smoke tests for [WarehouseAGVExample]: end-to-end
+ *  Smoke tests for [WarehouseAGVExample]: end-to-end
  *  Contract-Net bidding on a grid with rack obstacles, plus battery /
  *  charging follow-through.
  */

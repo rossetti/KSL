@@ -90,12 +90,12 @@ abstract class VehicleMovementConformance {
     /**
      *  Same place, by the substrate's own reckoning.
      *
-     *  **Not by name**, and the difference is a Gate 4 finding rather than a detail. A guide path
-     *  has named places, so a location's name identifies it; a continuous projection has
-     *  coordinates, and a location built for "where the vehicle is now" is a fresh object with a
-     *  generated name that names nothing. Comparing names asserted a property of the first
-     *  substrate. `isLocationEqualTo` asks the spatial model whether the two are the same place,
-     *  which is what these tests always meant.
+     *  **Not by name**, and the difference is a finding rather than a detail. A guide path has
+     *  named places, so a location's name identifies it; a continuous projection has coordinates,
+     *  and a location built for "where the vehicle is now" is a fresh object with a generated name
+     *  that names nothing. Comparing names asserted a property of the first substrate.
+     *  `isLocationEqualTo` asks the spatial model whether the two are the same place, which is what
+     *  these tests always meant.
      */
     private fun samePlace(a: LocationIfc?, b: LocationIfc?): Boolean =
         a != null && b != null && a.isLocationEqualTo(b)

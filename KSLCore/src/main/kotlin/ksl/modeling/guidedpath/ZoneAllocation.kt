@@ -98,12 +98,12 @@ interface ZoneHoldActionIfc {
  * taken up, and it admits a vehicle that is already holding some other zone of the same closure,
  * which is how that vehicle leaves.
  *
- * **That is not enough on its own, and the design record was wrong to say it was.** It argued that
- * the drain terminates because "the zones beyond the region are not reserved". True of one pending
- * closure; false of two. Two closures reserving abutting regions each trap a vehicle in the other's
- * way, neither region drains, and neither is granted -- a permanent stall. The zones the vehicles
- * await are *free*, so there is no holder to follow, which is why the detector follows the
- * reservation instead and can name the closure that is in the way.
+ * **That is not enough on its own.** It suffices for one pending closure, whose drain terminates
+ * because the zones beyond its region are not reserved; it fails for two. Two closures reserving
+ * abutting regions each trap a vehicle in the other's way, neither region drains, and neither is
+ * granted, a permanent stall. The zones the vehicles await are *free*, so there is no holder to
+ * follow, which is why the detector follows the reservation instead and can name the closure that
+ * is in the way.
  *
  * So a closure admits one more thing: **a vehicle escaping an older reservation.** [sequence]
  * orders the closures strictly, and a closure lets through any vehicle standing in a region
@@ -136,13 +136,13 @@ internal interface ZoneClosureIfc {
      */
     val sequence: Long
 
-    /** True when this claimant may take a zone the closure has reserved. */
     /**
      * True when every zone of this closure is empty **and** promised to it rather than to somebody
      * ahead of it in that zone's queue. Both halves are needed once closures can queue.
      */
     val isDrained: Boolean
 
+    /** True when this claimant may take a zone the closure has reserved. */
     fun admits(claimant: ZoneHolderIfc): Boolean
 }
 

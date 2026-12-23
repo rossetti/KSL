@@ -62,9 +62,9 @@ import kotlin.math.ceil
  *     `space.distance` measures.
  *
  *  Limitations (same as the 2D version): uninterruptible; no
- *  collision detection; constant velocity per call. See §12.6 of
- *  the agent-based-modeling design doc for the deferred
- *  interruptible-travel work.
+ *  collision detection; constant velocity per call. For travel
+ *  that can be cancelled or redirected, use [startTravel3D] and
+ *  [awaitTravel3D].
  *
  *  @param agent the moving agent; must be a member of [space]'s
  *    context and already placed somewhere.
@@ -174,7 +174,7 @@ suspend fun <A : AgentLike> KSLProcessBuilder.travelThrough3D(
     )
 }
 
-// ── Interruptible 3D travel (§12.6) ─────────────────────────────────────────
+// ── Interruptible 3D travel ──────────────────────────────────────────────────
 
 /**
  *  Mutable handle representing an in-progress interruptible 3D
@@ -183,8 +183,8 @@ suspend fun <A : AgentLike> KSLProcessBuilder.travelThrough3D(
  *  redirectable from any coroutine with a reference to the handle.
  *
  *  Latency for interruption is `stepSize / velocity` at most (one
- *  step boundary). See §12.6 of the agent-based-modeling design doc
- *  for use cases (drone recall, mid-flight reroute on weather, etc.).
+ *  step boundary). Typical uses: drone recall, mid-flight reroute on
+ *  weather.
  */
 class TravelHandle3D<A : AgentLike> internal constructor(
     val agent: A,

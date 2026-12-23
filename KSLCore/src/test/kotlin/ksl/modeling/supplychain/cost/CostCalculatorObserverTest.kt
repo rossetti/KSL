@@ -11,7 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertSame
 
 /**
- * Phase-2 (cost redesign) — verifies the canonical
+ * Verifies the canonical
  * [CostCalculator] implementation shape: an inner-class
  * `ModelElementObserver` attached to a single source, populating
  * the calculator's line-item Responses on the source's
@@ -19,7 +19,7 @@ import kotlin.test.assertSame
  *
  * The test uses a hand-rolled calculator that observes a single
  * [TWResponse] source and writes one line-item Response.  No
- * [CostFormulation] is involved — Phase 2's infrastructure is
+ * [CostFormulation] is involved: the observer infrastructure is
  * tested at the calculator-pattern level here, separately from the
  * formulation-attach mechanism (which has its own test).
  */

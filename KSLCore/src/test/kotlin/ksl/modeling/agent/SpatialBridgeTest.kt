@@ -31,7 +31,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
- *  Phase 4.1 regression tests: the agent-layer ↔ spatial-layer
+ *  Regression tests for the agent-layer ↔ spatial-layer
  *  bridge. Verifies:
  *   - [LocationIfc.toPoint2D] extracts coordinates from 2D
  *     Cartesian spatial-layer locations and returns null for
@@ -178,7 +178,7 @@ class SpatialBridgeTest {
         assertEquals(original, extracted)
     }
 
-    // ── NetworkProjection → DistancesModel adapter (Phase 4.3) ─────────────
+    // ── NetworkProjection → DistancesModel adapter ─────────────
 
     private class NetworkAdapterModel(parent: ModelElement) : AgentModel(parent, "netadapter") {
         val context: Context<Agent> = Context("nodes")

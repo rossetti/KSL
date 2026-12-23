@@ -27,8 +27,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- *  Lost wakeups between pools and their members, one test per case (F1 to F4, and F6). Each is written as the
- *  behaviour the R1.8 pool wakeup rework must produce: each failed on `develop` at `c06710b0c`.
+ *  Wakeups between pools and their members, one test per case. Each is written as the behaviour a pool and its
+ *  members must produce, so that no waiter misses a freed unit.
  *
  *  In every case a single unit is freed at a known time and one entity is waiting for it through a different
  *  route than the one the unit was released through. The waiter should get the unit the moment it is freed.
@@ -52,7 +52,7 @@ class PoolWakeupDefectTest {
         }
     }
 
-    /** F1: the unit is released through a pool; the waiter asked for the member directly. */
+    /** The unit is released through a pool; the waiter asked for the member directly. */
     private class ReleasedThroughPoolWaiterOnMember(parent: ModelElement) : WaiterModel(parent) {
         val w = ResourceWithQ(this, name = "W")
         val pool = ResourcePoolWithQ(this, listOf(w), name = "P")
@@ -72,7 +72,7 @@ class PoolWakeupDefectTest {
         }
     }
 
-    /** F2: the unit is released directly; the waiter asked for the pool. */
+    /** The unit is released directly; the waiter asked for the pool. */
     private class ReleasedDirectlyWaiterOnPool(parent: ModelElement) : WaiterModel(parent) {
         val w = ResourceWithQ(this, name = "W")
         val pool = ResourcePoolWithQ(this, listOf(w), name = "P")
@@ -92,7 +92,7 @@ class PoolWakeupDefectTest {
         }
     }
 
-    /** F3: the member belongs to two pools; released through one, the waiter asked for the other. */
+    /** The member belongs to two pools; released through one, the waiter asked for the other. */
     private class OverlappingPools(parent: ModelElement) : WaiterModel(parent) {
         val w = Resource(this, name = "W")
         val p1 = ResourcePoolWithQ(this, listOf(w), name = "P1")
@@ -113,7 +113,7 @@ class PoolWakeupDefectTest {
         }
     }
 
-    /** F4: the member is off shift until 5, then comes back; the waiter asked for the pool. */
+    /** The member is off shift until 5, then comes back; the waiter asked for the pool. */
     private class MemberBackOnShift(parent: ModelElement) : WaiterModel(parent) {
         val w = Resource(this, name = "W")
         private val schedule = CapacitySchedule(this, 0.0, name = "Shift").apply {
@@ -137,7 +137,7 @@ class PoolWakeupDefectTest {
     }
 
     /**
-     *  F6: a pool waiter is promised the freed unit, but a request arriving at the same instant takes it first.
+     *  A pool waiter is promised the freed unit, but a request arriving at the same instant takes it first.
      *  This can only happen when the release's priority is lower than the arrival's seize priority, so the
      *  holder releases at `KSLEvent.LOW_PRIORITY`, and the arrival starts after the release at the same instant.
      */
@@ -171,38 +171,38 @@ class PoolWakeupDefectTest {
     }
 
     @Test
-    @DisplayName("F1: a unit released through a pool reaches the member's own waiter")
+    @DisplayName("A unit released through a pool reaches the member's own waiter")
     fun releasedThroughPoolReachesMemberWaiter() {
-        val m = simulate("F1") { ReleasedThroughPoolWaiterOnMember(it) }
+        val m = simulate("releasedThroughPool") { ReleasedThroughPoolWaiterOnMember(it) }
         assertEquals(5.0, m.servedAt, 1e-9)
     }
 
     @Test
-    @DisplayName("F2: a unit released directly reaches the pool's waiter")
+    @DisplayName("A unit released directly reaches the pool's waiter")
     fun releasedDirectlyReachesPoolWaiter() {
-        val m = simulate("F2") { ReleasedDirectlyWaiterOnPool(it) }
+        val m = simulate("releasedDirectly") { ReleasedDirectlyWaiterOnPool(it) }
         assertEquals(5.0, m.servedAt, 1e-9)
     }
 
     @Test
-    @DisplayName("F3: a unit released through one pool reaches another pool's waiter")
+    @DisplayName("A unit released through one pool reaches another pool's waiter")
     fun overlappingPoolsShareTheWakeup() {
-        val m = simulate("F3") { OverlappingPools(it) }
+        val m = simulate("overlappingPools") { OverlappingPools(it) }
         assertEquals(5.0, m.servedAt, 1e-9)
     }
 
     @Test
-    @DisplayName("F4: a member coming back on shift reaches the pool's waiter")
+    @DisplayName("A member coming back on shift reaches the pool's waiter")
     fun memberBackOnShiftReachesPoolWaiter() {
-        val m = simulate("F4") { MemberBackOnShift(it) }
+        val m = simulate("backOnShift") { MemberBackOnShift(it) }
         assertEquals(5.0, m.servedAt, 1e-9)
     }
 
     @Test
-    @DisplayName("F6: an arrival at the same instant does not take a unit promised to a waiter")
+    @DisplayName("An arrival at the same instant does not take a unit promised to a waiter")
     fun arrivalDoesNotTakePromisedUnit() {
         var model: ArrivalTakesPromisedUnit? = null
-        val error = runCatching { simulate("F6") { ArrivalTakesPromisedUnit(it).also { p -> model = p } } }
+        val error = runCatching { simulate("promisedUnit") { ArrivalTakesPromisedUnit(it).also { p -> model = p } } }
             .exceptionOrNull()
         assertNull(error, "the run must not fail: ${error?.message}")
         assertEquals(10.0, model!!.servedAt, 1e-9, "the waiter was promised the unit at 10")

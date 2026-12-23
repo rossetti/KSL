@@ -284,9 +284,9 @@ class TerminationCleanupTest {
      *  and logged.
      *
      *  The suspension is *abandoned*, not *resumed*, which is what keeps it usable by a later
-     *  process. Actually re-running a process on the terminated entity is not possible until the
-     *  entity is released from its dead process, so the reuse itself is asserted in the H-15 tests
-     *  rather than here; what is pinned here is the state that makes reuse legal.
+     *  process. Re-running a process on the terminated entity is asserted in
+     *  `TerminatedEntityReuseTest` rather than here; what is pinned here is the state that makes
+     *  reuse legal.
      */
     private class SuspensionLeakModel(parent: ModelElement) : ProcessModel(parent, null) {
         lateinit var doomed: Sleeper
@@ -329,7 +329,7 @@ class TerminationCleanupTest {
         assertTrue(m.doomed.susp.isAbandoned, "the suspension must record that its waiter's process ended")
         assertFalse(
             m.doomed.susp.isResumed,
-            "a wait ended by termination is not a completed one, so the suspension stays reusable (gate E11)",
+            "a wait ended by termination is not a completed one, so the suspension stays reusable",
         )
         assertFalse(m.doomed.susp.isSuspended, "nothing is waiting on the suspension any more")
     }
@@ -531,9 +531,9 @@ class TerminationCleanupTest {
     }
 
     /**
-     *  The post-termination hooks are the reason H-15 matters: both are documented as the place to
-     *  put behaviour that follows a termination, and until the entity was released neither could do
-     *  the obvious thing — abandon this task and start the recovery task on the same entity.
+     *  The post-termination hooks are why releasing a terminated entity matters: both are documented
+     *  as the place to put behaviour that follows a termination, and both must be able to do the
+     *  obvious thing, abandon this task and start the recovery task on the same entity.
      */
     private class HookActivationModel(parent: ModelElement, val useCallback: Boolean) : ProcessModel(parent, null) {
         var recoveryRan = false

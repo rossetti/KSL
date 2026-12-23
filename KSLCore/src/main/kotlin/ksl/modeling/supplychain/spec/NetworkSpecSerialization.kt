@@ -4,7 +4,7 @@ import kotlinx.serialization.json.Json
 import net.peanuuutz.tomlkt.Toml
 
 /**
- * JSON / TOML codecs for [NetworkSpec] (DSL plan Phase D3).
+ * JSON / TOML codecs for [NetworkSpec].
  *
  * Thin wrappers over `kotlinx.serialization` and `tomlkt`: the same
  * `@Serializable` DTOs drive both formats, with the sealed-class

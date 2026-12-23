@@ -35,12 +35,12 @@ abstract class MVRVariable @JvmOverloads constructor(
     final override val streamProvider: RNStreamProviderIfc = KSLRandom.DefaultRNStreamProvider,
     name: String? = null
 ) : MVRVariableIfc, IdentityIfc by Identity(name), RNStreamControlIfc {
-    /**
-     * rnStream provides a reference to the underlying stream of random numbers
-     */
     /** The stream this variable draws from; a variable built from component variables may point it at its own. */
     private var myRNStream: RNStreamIfc = streamProvider.rnStream(streamNum)
 
+    /**
+     * rnStream provides a reference to the underlying stream of random numbers
+     */
     protected val rnStream: RNStreamIfc
         get() = myRNStream
 

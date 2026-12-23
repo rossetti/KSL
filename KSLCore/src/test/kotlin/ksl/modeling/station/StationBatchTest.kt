@@ -7,7 +7,7 @@ import org.junit.jupiter.api.TestInstance
 import ksl.utilities.random.rvariable.ConstantRV
 
 /**
- * Phase-3 (slice A) tests for [BatchStation] and [SeparateStation].
+ * Tests for [BatchStation] and [SeparateStation].
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class StationBatchTest {

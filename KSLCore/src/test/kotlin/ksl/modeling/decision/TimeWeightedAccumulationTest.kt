@@ -24,11 +24,12 @@ import kotlin.test.assertTrue
  *  A self-assignment is not a no-op. `assignValue` banks `previousValue × (time − previousTimeOfChange)`
  *  into the within-replication statistic and advances `timeOfChange` to now — so `value = value` is
  *  precisely *"flush the area in flight"*. That is why `timedUpdate` uses it: a periodic report has
- *  to see the area up to and including the current instant, which is the same requirement §4.2.5's
+ *  to see the area up to and including the current instant, which is the same requirement the
  *  reward has at every epoch.
  *
- *  So the obvious mitigation for §8.1.4's defect B is to do what KSL does: assign the source to
- *  itself at each epoch, then difference plain `weightedSum`. **This design cannot**, and the two
+ *  So the obvious way to keep mid-run `weightedSum` from lagging the area in flight is to do what
+ *  KSL does: assign the source to itself at each epoch, then difference plain `weightedSum`.
+ *  **This design cannot**, and the two
  *  tests below establish why by measurement rather than by argument.
  */
 class TimeWeightedAccumulationTest {
@@ -94,13 +95,14 @@ class TimeWeightedAccumulationTest {
 
     /**
      *  **The disqualifying measurement.** Flushing with `value = value` computes the right number
-     *  and changes the model, and §6.2 Level 2 is asserted at the grain that sees it.
+     *  and changes the model, and Level 2 is asserted at the grain that sees it.
      *
      *  `assignValue` does three observable things beyond banking the area: it collects an
      *  observation into the within-replication statistic, it notifies model-element observers, and
-     *  it emits to any attached emitter. §4.4's no-op elision exists because of exactly this —
-     *  *"writing a value back is not a no-op in KSL"* — so a reward path that flushed its sources
-     *  would reintroduce, in the reward machinery, the fault the action machinery is built to avoid.
+     *  it emits to any attached emitter. The action machinery's no-op elision exists because of
+     *  exactly this (*"writing a value back is not a no-op in KSL"*), so a reward path that
+     *  flushed its sources would reintroduce, in the reward machinery, the fault the action
+     *  machinery is built to avoid.
      *
      *  Both arms below run the identical model. One reads; one flushes. The areas agree to 1e-9 and
      *  the observation counts do not.
@@ -145,7 +147,7 @@ class TimeWeightedAccumulationTest {
             "both compute the same area — the disagreement is not arithmetic")
         assertTrue(flushCount > readCount,
             "flushing adds an observation to the source's within-replication statistic every time " +
-                "it is called; that count is exactly what §6.2's fine grain compares, so a reward " +
+                "it is called; that count is exactly what Level 2's fine grain compares, so a reward " +
                 "path that flushed would fail Level 2 for every source it reads")
         assertTrue(flushNotices > readNotices,
             "and it notifies model-element observers, so a ResponseTrace on the source would show " +
@@ -159,10 +161,11 @@ class TimeWeightedAccumulationTest {
      *  it does not care whether the source has flushed itself yet.
      *
      *  This matters because `replicationEnded()` runs on both the source and the decision element,
-     *  in model-element construction order, and §4.10.3 has the element close its final interval
+     *  in model-element construction order, and the element closes its final interval
      *  there. If the formula were order-dependent, the last row of every trajectory would be right
      *  or wrong according to which element happened to be declared first — the class of defect
-     *  §4.10.3 already avoids for the reward baseline by refusing to read sources in `initialize()`.
+     *  the element already avoids for the reward baseline by refusing to read sources in
+     *  `initialize()`.
      */
     @Test
     fun theReadOnlyFormDoesNotDependOnWhetherTheSourceHasFlushedYet() {
@@ -193,7 +196,7 @@ class TimeWeightedAccumulationTest {
 
     /**
      *  And what happens across a warm-up — where the answer depends on *which side of the warm-up
-     *  event* the read happens, and that is not a wrinkle but the whole of §4.6.4.
+     *  event* the read happens, and that is not a wrinkle but the whole of warm-up ordering.
      *
      *  `TWResponse.warmUp()` resets the within-replication statistic and sets `timeOfChange = time`
      *  before its self-assignment, so the pre-warm-up area is discarded rather than banked. A read
@@ -201,7 +204,7 @@ class TimeWeightedAccumulationTest {
      *  **earlier in the event order** — which is where a probe at default priority lands, since
      *  `DEFAULT_WARMUP_EVENT_PRIORITY` sorts last — still sees the whole pre-warm-up area.
      *
-     *  This is why §4.10.3 has the element **invalidate its baseline** at warm-up instead of
+     *  This is why the element **invalidates its baseline** at warm-up instead of
      *  carrying it across. Keeping it would make the first post-warm-up interval's reward the
      *  difference between a pre-warm-up reading and a post-warm-up one: 65.0 subtracted from
      *  something measured on a statistic that has since been reset to zero. The number would be
@@ -247,7 +250,7 @@ class TimeWeightedAccumulationTest {
         assertTrue(ifBaselineWereCarried in 0.0..truth,
             "the fiction is POSITIVE and smaller than the truth — %.1f against %.1f, an 87%% "
                 .format(ifBaselineWereCarried, truth) +
-                "understatement that no sanity check would catch. §4.10.3 invalidates the baseline " +
+                "understatement that no sanity check would catch. The element invalidates the baseline " +
                 "so this subtraction is never performed")
     }
 }

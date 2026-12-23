@@ -12,15 +12,15 @@ import kotlin.test.assertTrue
 /**
  *  Cross-validates the Kotlin segmentation against the Python verification worksheet.
  *
- *  The worksheet in `verify/` was written before this implementation, in a different language,
+ *  The worksheet was written before this implementation, in a different language,
  *  and was itself checked against exhaustive enumeration. Its outputs are frozen into a test
  *  resource so that this implementation is validated against an independent artifact rather than
  *  against a second implementation by the same author. That distinction is the whole reason the
  *  worksheet exists: three earlier statements of the proposition were wrong, and each was caught
  *  by execution rather than by reading.
  *
- *  Regenerate the resource with the generator recorded in the plan when the specification
- *  changes; do not edit it by hand.
+ *  Regenerate the resource from the worksheet when the specification changes; do not edit it by
+ *  hand.
  */
 class SegmentationDPTest {
 

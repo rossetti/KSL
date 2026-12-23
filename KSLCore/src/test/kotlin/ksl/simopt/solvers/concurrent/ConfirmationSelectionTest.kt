@@ -256,7 +256,7 @@ class ConfirmationSelectionTest {
         }
     }
 
-    // ── Selection degeneracy (C1) ─────────────────────────────────────────────────────────
+    // ── Selection degeneracy ─────────────────────────────────────────────────────────────
     //
     // Feasibility-first has a failure mode that looks like success. When NO candidate can be
     // declared confidently feasible, step 2 of the comparator cannot discriminate, every candidate
@@ -385,7 +385,7 @@ class ConfirmationSelectionTest {
         assertEquals(1, makeEvaluator(pd).evaluate(request).values.first().evaluationNumber)
     }
 
-    // ── C2/C3: injectable selection rule and two-stage screening ──────────────
+    // ── Injectable selection rule and two-stage screening ──────────────
     //
     // Feasibility-first ranks by a STATISTICAL test, so its answer depends on the precision of the
     // estimates it is handed -- and the estimates reaching confirmation come from the search, at the
@@ -493,7 +493,7 @@ class ConfirmationSelectionTest {
     }
 
     /**
-     * The headline for C3. At the search precision one design is confidently feasible and the other
+     * The headline case for two-stage screening. At the search precision one design is confidently feasible and the other
      * is not — on the noise, not on the truth, since both are genuinely feasible — so
      * feasibility-first puts the EXPENSIVE design first and confirmation reports it. Screening
      * re-evaluates both at a precision where the test can discriminate, both are then shown
@@ -578,7 +578,7 @@ class ConfirmationSelectionTest {
     }
 
     /**
-     * C2. Selection policy becomes a study-level variable: the same candidates under a different
+     * Selection policy becomes a study-level variable: the same candidates under a different
      * rule give a different winner, with no library change. A benchmark can therefore run both and
      * report the difference rather than asserting which rule is right.
      */

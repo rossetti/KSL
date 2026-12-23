@@ -24,7 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  Phase 6.1 tests for [Voxel] and [VoxelMetric]: the 3D analog of
+ *  Tests for [Voxel] and [VoxelMetric]: the 3D analog of
  *  [Cell] / [GridMetric].
  */
 class VoxelTest {

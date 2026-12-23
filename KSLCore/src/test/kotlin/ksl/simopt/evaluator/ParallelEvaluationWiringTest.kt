@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
- * Phase 1b wiring tests: the parallel evaluation option threads correctly through
+ * Wiring tests: the parallel evaluation option threads correctly through
  * Evaluator.createProblemEvaluator and the Solver.create* factories.
  */
 class ParallelEvaluationWiringTest {

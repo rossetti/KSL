@@ -27,7 +27,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  Phase B4 — `withReservation`, the scoped form of a mailbox reservation.
+ *  `withReservation`, the scoped form of a mailbox reservation.
  *
  *  Delivery on a mailbox is competitive: a message goes first to any matching
  *  reservation, then to a suspended `receiveMessage` waiter, and only then to the
@@ -115,7 +115,7 @@ class WithReservationTest {
     }
 
     @Test
-    @DisplayName("B4: a reservation captures matching traffic away from a competing statechart")
+    @DisplayName("A reservation captures matching traffic away from a competing statechart")
     fun reservationIsolatesMatchingMessages() {
         val m = run(ProtocolModel(Model("isolate")))
         assertEquals(listOf("bid-1", "bid-2"), m.collected, "both bids should be captured")
@@ -126,14 +126,14 @@ class WithReservationTest {
     }
 
     @Test
-    @DisplayName("B4: non-matching traffic is unaffected by the reservation")
+    @DisplayName("Non-matching traffic is unaffected by the reservation")
     fun nonMatchingTrafficFlowsNormally() {
         val m = run(ProtocolModel(Model("passthrough")))
         assertTrue("chatter" in m.statechartSaw, "unreserved traffic should reach the statechart")
     }
 
     @Test
-    @DisplayName("B4: the reservation is released when the block ends, so later traffic flows")
+    @DisplayName("The reservation is released when the block ends, so later traffic flows")
     fun releaseRestoresNormalDelivery() {
         val m = run(ProtocolModel(Model("release")))
         assertTrue(
@@ -149,7 +149,7 @@ class WithReservationTest {
      *  still restores normal delivery.
      */
     @Test
-    @DisplayName("B4: a throwing block still releases the reservation")
+    @DisplayName("A throwing block still releases the reservation")
     fun throwingBlockStillReleases() {
         val m = run(ProtocolModel(Model("throwing"), throwInsideBlock = true))
         assertTrue(m.blockThrew, "the block should have thrown")

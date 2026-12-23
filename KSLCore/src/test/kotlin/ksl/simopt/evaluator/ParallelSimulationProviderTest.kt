@@ -169,8 +169,8 @@ class ParallelSimulationProviderTest {
      * (e.g. Cross-Entropy) issues many independent multi-point requests in sequence. The
      * sequential provider advances its single model's streams continuously across requests, so
      * each request draws fresh random numbers, and the parallel provider must reproduce that.
-     * Phase C's shared StreamTapePolicy makes both providers position each point absolutely from
-     * one persistent tape, so they now match request-for-request.
+     * The shared StreamTapePolicy makes both providers position each point absolutely from one
+     * persistent tape, so they match request-for-request.
      */
     @Test
     fun parallelMatchesSequentialAcrossConsecutiveRequests() {

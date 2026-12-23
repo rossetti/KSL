@@ -12,8 +12,7 @@ import ksl.simulation.ModelElement
  * `REPLICATION_ENDED` notification.  Source-owned data drives every
  * line; the calculator performs pure multiplication on stable
  * within-replication statistics with no framework-side time-unit
- * conversion (see `docs/supply-chain-cost-redesign.md` §2 "Note on
- * warmup handling").
+ * conversion.
  *
  * Line items produced:
  *

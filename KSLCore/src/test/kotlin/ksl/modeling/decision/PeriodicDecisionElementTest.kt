@@ -13,13 +13,14 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- *  Phase 7 / D12 — the periodic case, packaged, and the claim that packaging it gives back what
- *  element-owned timing used to provide.
+ *  The periodic case, packaged, and the claim that packaging it gives back what element-owned
+ *  timing would provide.
  *
- *  Three things were listed as costs of the decoupling and are not: the simple case became verbose,
- *  the construction guarantee became a warning, and R2b became the caller's problem. Each was a cost
- *  of shipping only a bare driver. This asserts that a composition gets them back — and, crucially,
- *  that it does so **without changing what happens**: the trajectory it produces is the same one the
+ *  With only a bare driver, three things would be costs of an element that does not own its timing:
+ *  the simple case would be verbose, a degenerate review interval would not be refused at
+ *  construction, and making sure the element is ever asked to decide would be the caller's
+ *  problem. This asserts that a composition gets them back and, crucially, that
+ *  it does so **without changing what happens**: the trajectory it produces is the same one the
  *  bare driver produces at the same interval, so this is convenience rather than a second mechanism.
  */
 class PeriodicDecisionElementTest {
@@ -42,7 +43,7 @@ class PeriodicDecisionElementTest {
     // ---- The construction guarantee, restored ----------------------------------
 
     @Test
-    @DisplayName("A degenerate review interval is refused at construction, as it used to be")
+    @DisplayName("A degenerate review interval is refused at construction")
     fun aDegenerateIntervalIsRefusedAtConstruction() {
         // `build()` used to refuse these, on the ground that such an element "is built, never
         // schedules an epoch, never decides, and reports nothing". With timing owned by the caller
@@ -77,7 +78,7 @@ class PeriodicDecisionElementTest {
         }
         model.numberOfReplications = 1
         // 55 rather than 50, deliberately. A horizon that falls exactly on a review boundary makes
-        // `replicationEnded` close an interval of no duration, which is discarded -- R4's
+        // `replicationEnded` close an interval of no duration, which is discarded -- the
         // "the run ends on an epoch boundary" case, correct and expected. Landing off the boundary
         // keeps the assertion below about the thing it is actually about.
         model.lengthOfReplication = 55.0
@@ -171,9 +172,9 @@ class PeriodicDecisionElementTest {
         println()
         println("controls: $keys")
 
-        // Before the decoupling this was `R.epochInterval` on the element. It is now on the object
-        // that schedules the reviews -- which is a named type, so a study finds it by looking for
-        // the type rather than by knowing which model element happens to do the scheduling.
+        // The review period is on the object that schedules the reviews, not on the element, and it
+        // is a named type, so a study finds it by looking for the type rather than by knowing which
+        // model element happens to do the scheduling.
         assertTrue("R.interval" in keys,
             "a review period is an ordinary decision variable and simopt must still reach it: $keys")
         assertTrue("R:Decision.maxEpochs" in keys, "and the element's own cap is still its own: $keys")

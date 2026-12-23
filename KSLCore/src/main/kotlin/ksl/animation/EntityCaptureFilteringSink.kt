@@ -20,7 +20,7 @@ package ksl.animation
 
 /**
  * A filtering [AnimationSink] that drops an entity's events when its **type** or its **current process** is
- * excluded from capture (Phase 10.1d). A decorator in the same family as [WindowedAnimationSink]: it wraps a
+ * excluded from capture. A decorator in the same family as [WindowedAnimationSink]: it wraps a
  * downstream sink and removes events without the producers (or that sink) knowing anything about it.
  *
  * Entity/process events are emitted unconditionally by the engine (they bypass the structural registration
@@ -29,7 +29,7 @@ package ksl.animation
  * empty (the default), nothing is dropped — so default capture-all and structural `SELECTED` mode are
  * unaffected (this filter does not impose the structural include-list on entities).
  *
- * Identity is recovered from the trace by the same normalization the viewer uses (decision F7): the entity's
+ * Identity is recovered from the trace by the same normalization the viewer uses: the entity's
  * **type** is learned from its `EntityCreated`, and its **current process** is tracked from
  * `ProcessActivated`/`ProcessCompleted`. Process exclusion is keyed by the composite `"Type.process"` name so
  * identically named processes on different types are distinguished. Lifecycle markers and events not keyed to

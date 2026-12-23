@@ -189,7 +189,7 @@ class DemandLoadBuilderTest {
         assertFalse(false)
     }
 
-    // -- per-item on-hand tracking (design-doc §10 item #3) -------------
+    // -- per-item on-hand tracking ---------------------------------------
 
     @Test
     fun `unitsOnHandResponse returns null without itemTypes opt-in`() {

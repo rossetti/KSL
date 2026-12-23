@@ -33,7 +33,7 @@ import kotlin.test.assertTrue
 /**
  *  When a transporter gives up the zone behind it, to the instant.
  *
- *  This is domain rule R9, and it is the rule most easily implemented approximately rather than
+ *  This is the rule most easily implemented approximately rather than
  *  exactly. The three control rules differ only in timing, so a test that watched only where a
  *  transporter ended up would pass for all three no matter which was implemented. What is checked
  *  here is the state of a particular zone at a particular moment: whether a follower could have
@@ -215,9 +215,9 @@ class ZoneControlRuleTest {
 
     @Test
     fun `a multi zone transporter is never partially on the guide path`() {
-        // Open issue OI-6 asked whether a vehicle longer than one zone can be caught covering fewer
-        // zones than its length -- the state a progressive entry onto the network would create, and
-        // the one `releaseRearAtStart`'s `isFullyOnPath` guard exists to refuse.
+        // Can a vehicle longer than one zone be caught covering fewer zones than its length? That is
+        // the state a progressive entry onto the network would create, and the one
+        // `releaseRearAtStart`'s `isFullyOnPath` guard exists to refuse.
         //
         // It cannot, and the reason is that there is no such thing as entering the network. A
         // transporter is placed, and both forms of placement put it on fully: `At` refuses a vehicle

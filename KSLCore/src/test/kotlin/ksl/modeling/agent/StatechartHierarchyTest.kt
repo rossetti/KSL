@@ -32,7 +32,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- *  Phase A2 — semantics of *hierarchical* statecharts.
+ *  Semantics of *hierarchical* statecharts.
  *
  *  `AgentModel.Statechart` is a genuine LCA-based hierarchical chart:
  *  `performTransition` exits from the leaf up to (not including) the least common
@@ -69,7 +69,7 @@ class StatechartHierarchyTest {
         m.simulate()
     }
 
-    // ── A2.1 — entry / exit ordering across nesting levels ───────────────────
+    // ── Entry / exit ordering across nesting levels ──────────────────────────
 
     /**
      *  Three levels deep on each side, with a same-parent hop first and a
@@ -104,7 +104,7 @@ class StatechartHierarchyTest {
     }
 
     @Test
-    @DisplayName("A2.1: initial entry runs outermost-first down the chain")
+    @DisplayName("Initial entry runs outermost-first down the chain")
     fun initialEntryIsOutermostFirst() {
         var m: NestingModel? = null
         runModel({ m = NestingModel(it) })
@@ -116,7 +116,7 @@ class StatechartHierarchyTest {
     }
 
     @Test
-    @DisplayName("A2.1: a same-parent transition touches only the leaf")
+    @DisplayName("A same-parent transition touches only the leaf")
     fun sameParentTransitionLeavesAncestorsUntouched() {
         var m: NestingModel? = null
         runModel({ m = NestingModel(it) })
@@ -130,7 +130,7 @@ class StatechartHierarchyTest {
     }
 
     @Test
-    @DisplayName("A2.1: a cross-tree transition exits innermost-first, enters outermost-first")
+    @DisplayName("A cross-tree transition exits innermost-first, enters outermost-first")
     fun crossTreeTransitionOrdersExitsAndEntriesPerUml() {
         var m: NestingModel? = null
         runModel({ m = NestingModel(it) })
@@ -147,7 +147,7 @@ class StatechartHierarchyTest {
         )
     }
 
-    // ── A2.2 — trigger conflict between a parent and its substate ────────────
+    // ── Trigger conflict between a parent and its substate ───────────────────
 
     private class ConflictModel(parent: ModelElement, val childHandles: Boolean) :
         AgentModel(parent, "conflict") {
@@ -188,7 +188,7 @@ class StatechartHierarchyTest {
      *  still reach the right state while producing wrong side effects.
      */
     @Test
-    @DisplayName("A2.2: innermost trigger wins and the parent's handler does not run")
+    @DisplayName("Innermost trigger wins and the parent's handler does not run")
     fun substateTriggerWinsOverAncestorTrigger() {
         var m: ConflictModel? = null
         runModel({ m = ConflictModel(it, childHandles = true) }, length = 4.0)
@@ -202,7 +202,7 @@ class StatechartHierarchyTest {
      *  would also pass if parent triggers were simply never armed.
      */
     @Test
-    @DisplayName("A2.2: an ancestor trigger still fires when the substate does not handle it")
+    @DisplayName("An ancestor trigger still fires when the substate does not handle it")
     fun ancestorTriggerFiresWhenSubstateDoesNotHandleIt() {
         var m: ConflictModel? = null
         runModel({ m = ConflictModel(it, childHandles = false) }, length = 4.0)
@@ -210,7 +210,7 @@ class StatechartHierarchyTest {
         assertEquals(listOf("parentHandler"), m!!.fired)
     }
 
-    // ── A2.3 / A2.4 — re-entry, ancestor timeouts, re-entrancy ───────────────
+    // ── Re-entry, ancestor timeouts, re-entrancy ─────────────────────────────
 
     private class ReEntryModel(parent: ModelElement) : AgentModel(parent, "reentry") {
         val recorder = Recorder()
@@ -236,7 +236,7 @@ class StatechartHierarchyTest {
      *  no history semantics. Leaving P from C2 and returning must land in C1.
      */
     @Test
-    @DisplayName("A2.4: re-entering a composite state resets to its initial substate")
+    @DisplayName("Re-entering a composite state resets to its initial substate")
     fun compositeReEntryResetsToInitialSubstate() {
         var m: ReEntryModel? = null
         runModel({ m = ReEntryModel(it) }, length = 3.5)
@@ -277,7 +277,7 @@ class StatechartHierarchyTest {
      *  fresh one; this pins the hierarchical corollary.
      */
     @Test
-    @DisplayName("A2.4: an ancestor timeout survives a change of substate")
+    @DisplayName("An ancestor timeout survives a change of substate")
     fun ancestorTimeoutSurvivesSubstateChange() {
         var m: AncestorTimeoutModel? = null
         runModel({ m = AncestorTimeoutModel(it) }, length = 6.0)
@@ -305,7 +305,7 @@ class StatechartHierarchyTest {
     }
 
     /**
-     *  **Characterization (hypothesis A2-b).** `transitionTo` does not transition
+     *  **Characterization.** `transitionTo` does not transition
      *  immediately — it records a pending target and schedules a zero-delay event.
      *  `enterChain` checks for a pending target and bails out mid-chain, so a
      *  transition requested from an *entry* action is absorbed into the one in
@@ -320,7 +320,7 @@ class StatechartHierarchyTest {
      *  likely to expect the intermediate state to be skipped.
      */
     @Test
-    @DisplayName("A2.3: a transition from an exit action runs after the in-flight one completes")
+    @DisplayName("A transition from an exit action runs after the in-flight one completes")
     fun transitionFromExitActionIsDeferredNotSubstituted() {
         var m: ExitActionModel? = null
         runModel({ m = ExitActionModel(it) }, length = 4.0)
@@ -359,14 +359,14 @@ class StatechartHierarchyTest {
      *  plausible and neither is currently documented.
      */
     @Test
-    @DisplayName("A2.3: with two transitionTo calls in one action, the first target wins")
+    @DisplayName("With two transitionTo calls in one action, the first target wins")
     fun firstTransitionTargetWinsWithinOneAction() {
         var m: DoubleTransitionModel? = null
         runModel({ m = DoubleTransitionModel(it) }, length = 4.0)
         assertEquals("S2", m!!.walker.statechart?.currentStateName)
     }
 
-    // ── D10 — the exit-action case is kept, but made findable ────────────────
+    // ── The exit-action case is kept, but made findable ──────────────────────
 
     /** Captures WARN-level messages logged via SLF4J/logback while [block] runs. */
     private fun captureWarnings(block: () -> Unit): List<String> {
@@ -384,7 +384,7 @@ class StatechartHierarchyTest {
     }
 
     /**
-     *  Gate D10 kept the deferred-transition behaviour rather than changing it, on the
+     *  The deferred-transition behaviour is kept rather than changed, on the
      *  grounds that redirecting a partially-exited chain is riskier than the surprise
      *  it would prevent. The condition is therefore reported instead of silently
      *  tolerated, so a modeller can discover that it happened.
@@ -393,7 +393,7 @@ class StatechartHierarchyTest {
      *  exit action made the call, what it asked for, and what was already in flight.
      */
     @Test
-    @DisplayName("D10: a transition from an exit action is reported at WARN")
+    @DisplayName("A transition from an exit action is reported at WARN")
     fun transitionFromExitActionIsLogged() {
         val warnings = captureWarnings {
             runModel({ ExitActionModel(it) }, length = 4.0)
@@ -411,7 +411,7 @@ class StatechartHierarchyTest {
      *  would be noise rather than signal.
      */
     @Test
-    @DisplayName("D10: ordinary transitions are not reported")
+    @DisplayName("Ordinary transitions are not reported")
     fun ordinaryTransitionsAreNotLogged() {
         val warnings = captureWarnings {
             runModel({ NestingModel(it) })

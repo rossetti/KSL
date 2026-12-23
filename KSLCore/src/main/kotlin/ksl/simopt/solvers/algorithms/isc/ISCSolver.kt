@@ -43,7 +43,7 @@ import ksl.utilities.random.rng.RNStreamProviderIfc
  *  The best solution found is tracked automatically by the base class through [currentSolution]; the
  *  selected best and its [confidenceInterval] are finalized by the clean-up phase.
  *
- *  **Reading the result (D2).** For ISC, read the answer from [currentSolution] together with
+ *  **Reading the result.** For ISC, read the answer from [currentSolution] together with
  *  [confidenceInterval] — that pair is the clean-up-selected best and its interval. The generic
  *  `Solver.bestSolution` returns the minimum *penalized point estimate* across every solution the run
  *  produced (including unconfirmed niching-GA population members), which can differ from — and is less
@@ -230,7 +230,7 @@ class ISCSolver @JvmOverloads constructor(
     }
 
     override fun initializeIterations() {
-        // D1: begin each ISC run with a fresh evaluation/penalty clock so re-running the same
+        // Begin each ISC run with a fresh evaluation/penalty clock so re-running the same
         // instance is reproducible (the base Solver contract, bypassed by this override).
         evaluator.resetEvaluationClock()
         phase = if (skipGlobalPhase) Phase.LOCAL else Phase.GLOBAL
@@ -301,7 +301,7 @@ class ISCSolver @JvmOverloads constructor(
     private fun runCleanUp() {
         if (myLocalOptima.isNotEmpty()) {
             // Hard-filter to the response-feasible local optima, run ranking & selection on that
-            // subset, and fall back to the least-infeasible solution if none are feasible (B1).
+            // subset, and fall back to the least-infeasible solution if none are feasible.
             val result = cleanUp.cleanUp(myLocalOptima) { input, n -> requestEvaluation(input, n) }
             confidenceInterval = result.confidenceInterval
             currentSolution = result.best
@@ -366,7 +366,7 @@ class ISCSolver @JvmOverloads constructor(
         if (phase != Phase.DONE && myLocalOptima.isNotEmpty()) {
             runCleanUp()
         }
-        // D3: guarantee a finite confidence interval even when no clean-up ran (e.g. maxIterations
+        // Guarantee a finite confidence interval even when no clean-up ran (e.g. maxIterations
         // too small to reach the local phase). The default Interval() is (-inf, +inf), which would
         // otherwise leak into extractSolverSpecificState; report a point interval at the incumbent's
         // objective instead.

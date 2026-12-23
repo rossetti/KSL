@@ -29,7 +29,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- *  Differential tests for `NetworkProjection`'s graph algorithms (Phase A1.3 / A1.4).
+ *  Differential tests for `NetworkProjection`'s graph algorithms.
  *
  *  Unlike the grid and voxel suites — where `shortestPath` with a ZERO heuristic is
  *  itself Dijkstra and can serve as the oracle — an abstract graph has no such
@@ -173,10 +173,10 @@ class NetworkGraphPropertyTest {
         }.toSet()
     }
 
-    // ── A1.3 — weighted shortest path ────────────────────────────────────────
+    // ── Weighted shortest path ───────────────────────────────────────────────
 
     @Test
-    @DisplayName("A1.3: weightedShortestPath cost equals exhaustive simple-path minimum")
+    @DisplayName("weightedShortestPath cost equals exhaustive simple-path minimum")
     fun weightedShortestPathMatchesBruteForce() {
         var compared = 0
         for (directed in listOf(false, true)) {
@@ -223,7 +223,7 @@ class NetworkGraphPropertyTest {
      *  edges, and the reported total equal to the sum of those edge weights.
      */
     @Test
-    @DisplayName("A1.3: returned path is walkable and its weights sum to totalWeight")
+    @DisplayName("Returned path is walkable and its weights sum to totalWeight")
     fun weightedShortestPathIsInternallyConsistent() {
         for (directed in listOf(false, true)) {
             for (i in 0 until 8) {
@@ -248,10 +248,10 @@ class NetworkGraphPropertyTest {
         }
     }
 
-    // ── A1.4 — strongly connected components ─────────────────────────────────
+    // ── Strongly connected components ────────────────────────────────────────
 
     @Test
-    @DisplayName("A1.4: stronglyConnectedComponents equals mutual-reachability classes")
+    @DisplayName("stronglyConnectedComponents equals mutual-reachability classes")
     fun sccMatchesMutualReachability() {
         var multiNodeComponents = 0
         var singletonComponents = 0
@@ -280,7 +280,7 @@ class NetworkGraphPropertyTest {
     }
 
     @Test
-    @DisplayName("A1.4: components are pairwise disjoint and cover every incident node")
+    @DisplayName("Components are pairwise disjoint and cover every incident node")
     fun sccPartitionsTheIncidentNodes() {
         for (directed in listOf(true, false)) {
             for (i in 0 until 10) {
@@ -303,7 +303,7 @@ class NetworkGraphPropertyTest {
     }
 
     @Test
-    @DisplayName("A1.4: sccContaining and largestSCC agree with the component list")
+    @DisplayName("sccContaining and largestSCC agree with the component list")
     fun sccAccessorsAgreeWithComponentList() {
         for (directed in listOf(true, false)) {
             for (i in 0 until 8) {
@@ -331,7 +331,7 @@ class NetworkGraphPropertyTest {
      *  node forming a singleton component.
      */
     @Test
-    @DisplayName("A1.4: an edge-less node belongs to no component")
+    @DisplayName("An edge-less node belongs to no component")
     fun isolatedNodesBelongToNoComponent() {
         val model = Model("NetIsolated")
         val tm = NetModel(model, directed = true)

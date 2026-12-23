@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 /**
- *  Phase A of the station-integration API asks: [AgentModel.AgentMailbox.attachObserver]
+ *  [AgentModel.AgentMailbox.attachObserver]
  *  is public, so cross-view integration code (or any external observer)
  *  can watch a mailbox's traffic. This test compiles and runs from a
  *  separate module, which on its own proves the member is public —

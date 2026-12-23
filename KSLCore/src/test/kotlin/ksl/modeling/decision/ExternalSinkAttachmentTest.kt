@@ -21,25 +21,23 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- *  §4.8.2 — **capture is attached from outside the model, and can be taken back off.**
+ *  **Capture is attached from outside the model, and can be taken back off.**
  *
- *  The subsystem used to allow capture only inside `decisionElement { … }`, which meant that
- *  recording a model's decisions required editing the model. Whether a run is recorded is a
- *  property of the *run*, not of the subsystem being simulated, so a user holding somebody else's
- *  model, a script that records two of ten sweep configurations, and a tool layer with a "record
- *  decisions" checkbox were all locked out.
+ *  Whether a run is recorded is a property of the *run*, not of the subsystem being simulated. If
+ *  capture could be declared only inside `decisionElement { … }`, recording a model's decisions
+ *  would require editing the model, and a user holding somebody else's model, a script that records
+ *  two of ten sweep configurations, and a tool layer with a "record decisions" checkbox would all
+ *  be locked out.
  *
  *  The fixture below is the point of the whole exercise: **`Shop` never mentions capture.** Every
  *  test here attaches to it from the outside, exactly as a `main()` would.
  *
- *  ### The invariant that is kept, and the one that was replaced
+ *  ### The invariant
  *
- *  The old rule was "declare capture when the element is built". That forbade mid-run attachment —
- *  correctly, since a trajectory beginning inside an episode has no predecessor for its first row —
- *  but it also forbade the harmless cases of attaching *before* a run or *between* two runs, and it
- *  could only be enforced by making the API unreachable. The real invariant is that the set of
- *  sinks is fixed for the duration of an experiment, and unlike the old one it can be checked. It
- *  is checked: [aSinkCannotBeAttachedOrDetachedWhileTheModelIsRunning].
+ *  Mid-run attachment is forbidden, since a trajectory beginning inside an episode has no
+ *  predecessor for its first row; attaching *before* a run or *between* two runs is harmless. So
+ *  the invariant is that the set of sinks is fixed for the duration of an experiment, and it is
+ *  checked: [aSinkCannotBeAttachedOrDetachedWhileTheModelIsRunning].
  */
 class ExternalSinkAttachmentTest {
 
@@ -91,19 +89,15 @@ class ExternalSinkAttachmentTest {
     // ---- Level 2: recording a run does not change it ----------------------------
 
     /**
-     *  §16.2 — **attaching a sink changes what is recorded and nothing else.**
+     *  **Attaching a sink changes what is recorded and nothing else.**
      *
-     *  This is a Level-2 compatibility claim that the old design could not state, let alone check.
-     *  When capture had to be declared inside the element, "with capture" and "without capture"
-     *  were two *different models*: two constructions, two element trees, two sets of `Response`
-     *  objects. Comparing them tested that two models agreed, which is a weaker thing and confounds
-     *  the question with construction order.
-     *
-     *  External attachment makes the comparison exact. It is the **same model object**, run twice,
-     *  differing in one attach call — so any difference in the reported statistics is attributable
-     *  to capture and to nothing else. That matters because an observer that perturbs what it
-     *  observes would corrupt exactly the trajectories a learner is trained on, and the perturbation
-     *  would be invisible in the trajectory itself.
+     *  This is a Level-2 compatibility claim, and external attachment makes it exact: with capture
+     *  declared inside the element, "with capture" and "without capture" would be two *different
+     *  models*, and comparing them would confound the question with construction order. Here it is
+     *  the **same model object**, run twice, differing in one attach call, so any difference in the
+     *  reported statistics is attributable to capture and to nothing else. That matters because an
+     *  observer that perturbs what it observes would corrupt exactly the trajectories a learner is
+     *  trained on, and the perturbation would be invisible in the trajectory itself.
      */
     @Test
     fun attachingASinkDoesNotChangeWhatTheRunProduces() {
@@ -292,7 +286,7 @@ class ExternalSinkAttachmentTest {
      *
      *  This is why the sink interface has a `beginExperiment` rather than a constructor argument:
      *  the experiment name and the policy label differ between runs of one model, which is exactly
-     *  §4.9's k-rule comparison.
+     *  what a k-rule comparison varies.
      */
     @Test
     fun provenanceIsDeliveredOncePerExperimentAndReflectsThatRun() {
@@ -338,7 +332,7 @@ class ExternalSinkAttachmentTest {
         m.simulate()
 
         // The census still counts, which is the property the gate had to preserve: the emission
-        // truth table of §4.10.2.1 is accounting, not capture, and it must not go blind when
+        // truth table is accounting, not capture, and it must not go blind when
         // nobody is listening.
         println()
         println("uncaptured run census: ${shop.review.myCensus}")

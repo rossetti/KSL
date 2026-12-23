@@ -45,7 +45,7 @@ data class QueueingNetworkSpec(
     val stations: List<StationSpec> = emptyList(),
     val sinks: List<SinkSpec> = emptyList(),
     val classes: List<QObjectClassSpec> = emptyList(),
-    // Phase-3 station archetypes (and shared pools), all additive/optional
+    // Station archetypes (and shared pools), all additive/optional
     val pools: List<PoolSpec> = emptyList(),
     val pooledStations: List<PooledStationSpec> = emptyList(),
     val batchStations: List<BatchStationSpec> = emptyList(),
@@ -177,7 +177,7 @@ data class ChanceBranch(val to: String, val probability: Double)
 @Serializable
 data class TypeBranch(val type: Int, val to: String)
 
-// ---- Phase-2 resource enrichment (per single-queue station) ---------------------
+// ---- Resource enrichment (per single-queue station) ---------------------------
 
 /** One step of a capacity schedule: hold [capacity] for [duration]. */
 @Serializable
@@ -261,7 +261,7 @@ sealed class SetupSpec {
     ) : SetupSpec()
 }
 
-// ---- Phase-3 station archetypes -------------------------------------------------
+// ---- Station archetypes -------------------------------------------------------
 
 /** A shared resource pool (not a routing node); referenced by [PooledStationSpec.pool]. */
 @Serializable

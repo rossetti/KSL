@@ -16,13 +16,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- *  §4.8.3 — M1 step 7e. What a row carries, as opposed to how many rows there are (§4.10.2.1).
+ *  What a row carries, as opposed to how many rows there are.
  *
- *  Four of these assert corrections rather than new capability, and two of the four were **silently
- *  wrong data** rather than missing fields: the action column recorded a vector that had not been
- *  written, and a lever with nothing to choose from killed the replication instead of taking its
- *  neutral. Both were found by settling questions an implementability review had left open, which
- *  is the case for settling them in the specification rather than leaving them to the implementer.
+ *  Two of these guard against **silently wrong data** rather than missing fields: the action column
+ *  must record the vector that was actually written, and a lever with nothing to choose from must
+ *  take its neutral rather than kill the replication.
  */
 class TransitionSchemaTest {
 
@@ -110,11 +108,9 @@ class TransitionSchemaTest {
     // ---------------------------------------------------------------- the empty feasible set
 
     /**
-     *  §4.4.6.3: an empty feasible set **is not an error**. The lever takes its declared neutral,
-     *  the epoch proceeds, and the row records which levers that happened to.
-     *
-     *  It used to throw `ActionValidationException` and kill the replication — and the exception's
-     *  own message cited §4.4.6.3 by number, so the section had been read and the reverse built.
+     *  An empty feasible set **is not an error**. The lever takes its declared neutral, the epoch
+     *  proceeds, and the row records which levers that happened to. Throwing
+     *  `ActionValidationException` here would kill the replication.
      */
     @Test
     fun anEmptyFeasibleSetTakesTheNeutralAndIsRecorded() {

@@ -40,8 +40,6 @@ interface NetworkNodeIfc : DemandFillerIfc, DemandSenderIfc {
      * A node modelling unload time replaces this with a `Dock`; a
      * pass-through cross-dock replaces this with a routing
      * endpoint.
-     *
-     * See `docs/supply-chain-framework-design.md` §3.5.
      */
     var deliveryEndpoint: DeliveryEndpointIfc
 }

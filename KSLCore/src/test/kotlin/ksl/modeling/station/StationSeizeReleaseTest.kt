@@ -9,7 +9,7 @@ import ksl.utilities.random.rvariable.ConstantRV
 import kotlin.test.assertTrue
 
 /**
- * Phase-3 extension tests for [SeizeStation] / [ReleaseStation] — the Arena-style
+ * Tests for [SeizeStation] / [ReleaseStation] — the Arena-style
  * atomic operations that let an entity hold multiple resources simultaneously.
  *
  * Validation hooks: a [SinkStation] receiving an entity with outstanding

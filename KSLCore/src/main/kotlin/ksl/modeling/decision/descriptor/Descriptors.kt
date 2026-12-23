@@ -4,12 +4,12 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- *  §4.2 — the serializable description of a decision surface.
+ *  The serializable description of a decision surface.
  *
  *  Plain data throughout: no `Model` reference, nothing that needs a built model to interpret.
  *  That is what lets a description be validated, stored, and read by something that has not built
  *  a model — and it is enforced, not merely intended: this package must not reference
- *  `ksl.simulation` or `ksl.modeling.*`, which `PackageLayeringTest` checks (E.1).
+ *  `ksl.simulation` or `ksl.modeling.*`, which `PackageLayeringTest` checks.
  */
 
 /**
@@ -25,14 +25,13 @@ data class SchemaVersion(val major: Int = 2, val minor: Int = 0)
  *  [CONTINUOUS] and [INTEGER] are ordered, so clamping means something — the nearest allowed value
  *  is a sensible reading of what was asked for. [CATEGORICAL] values are level indices standing for
  *  labels with no order, so clamping is *never* applied to one: coercing a request for level 9 into
- *  `fast` substitutes a category the rule never asked for, so such a request is rejected instead
- *  (§4.4.4).
+ *  `fast` substitutes a category the rule never asked for, so such a request is rejected instead.
  */
 enum class LeverDomain { CONTINUOUS, INTEGER, CATEGORICAL }
 
 /**
  *  What a lever is, distinguished by the only thing the machinery needs to tell apart:
- *  **what it means to do nothing** (§8.2.2, §8.2.3).
+ *  **what it means to do nothing**.
  *
  *  [SETTING] — a quantity the model *holds*: a capacity, a reorder point, a service rate.
  *  It has a current value, applying it twice is the same as applying it once, and doing
@@ -46,12 +45,12 @@ enum class LeverKind { SETTING, TRANSACTION }
 
 /**
  *  How a reward source accumulates, which is the one thing the epoch algorithm must know about it
- *  and the only place in the design that knows the three sources differ (§4.2.5).
+ *  and the only place in the library that knows the three sources differ.
  *
  *  [TIME_INTEGRAL] — a time-weighted quantity, whose accumulation is an area under a step function.
  *  Read as banked area **plus area in flight**: a time-weighted statistic banks the previous value's
  *  area only when a new value arrives, so for a quantity read every epoch and changed rarely the
- *  banked figure lags by the whole interval and every interval difference would be zero (§8.1.4).
+ *  banked figure lags by the whole interval and every interval difference would be zero.
  *
  *  [OBSERVATION_SUM] — the running sum of a response's observations.
  *
@@ -65,7 +64,7 @@ enum class RewardKind { TIME_INTEGRAL, OBSERVATION_SUM, COUNTER_TOTAL }
  *  Required per term rather than inferred from the sign of a rate, because a sign convention is
  *  exactly what a modeler gets wrong. A [COST] term is negated **once**, at declaration, so the
  *  rest of the system sees one quantity that is always maximised and no code downstream has to
- *  track senses (§4.2.5).
+ *  track senses.
  */
 enum class RewardSense { REWARD, COST }
 
@@ -75,15 +74,15 @@ enum class RewardSense { REWARD, COST }
  *  [REJECT] is the default and the safe one: the rule learns that what it asked for was not
  *  available. [CLAMP_THEN_REJECT] repairs the request on ordered domains and re-checks it once,
  *  rejecting if it is still infeasible; a repaired action is recorded with the rule's original
- *  vector alongside it, so the trajectory shows both what was asked and what happened (§4.8.3).
+ *  vector alongside it, so the trajectory shows both what was asked and what happened.
  *
- *  Under either policy, **a failing action writes no lever at all** (§4.4.2).
+ *  Under either policy, **a failing action writes no lever at all**.
  */
 enum class FeasibilityPolicy { REJECT, CLAMP_THEN_REJECT }
 
 /**
  *  Why a decision episode ended — recorded on every emitted transition, because *that* it ended is
- *  not enough to interpret the last row (§4.6.3).
+ *  not enough to interpret the last row.
  *
  *  [NATURAL] is the modeler's declared terminal condition becoming true: the modeled system reached
  *  an ending it defines. [MAX_EPOCHS] is a declared cap on decisions. [RUN_LENGTH] is the
@@ -97,15 +96,15 @@ enum class FeasibilityPolicy { REJECT, CLAMP_THEN_REJECT }
 enum class TerminationSource { NATURAL, MAX_EPOCHS, RUN_LENGTH, MODEL_STOPPED, POLICY_ERROR }
 
 /**
- *  Where the state on a transition row was read (S§C.11.3).
+ *  Where the state on a transition row was read.
  *
- *  A decision element no longer owns its timing: a modeler calls `decide(reason)` at a point they
+ *  A decision element does not own its timing: a modeler calls `decide(reason)` at a point they
  *  choose, or `requestDecision(reason)` to have the epoch taken in an event of the element's own.
  *  The two differ in a way a consumer of the trajectory cannot otherwise recover, and it is exactly
  *  the way that matters to a consumer.
  *
  *  [IMMEDIATE] — the state was read at the caller's call site. The model was inside some other event
- *  action at the time, so the caller warranted the state's consistency (R2b); the library did not.
+ *  action at the time, so the caller warranted the state's consistency; the library did not.
  *
  *  [DEFERRED] — the state was read in the element's own zero-delay event, so the model was between
  *  events. Weaker than a scheduled epoch's guarantee — such an event lands at the current time later
@@ -121,7 +120,7 @@ enum class TerminationSource { NATURAL, MAX_EPOCHS, RUN_LENGTH, MODEL_STOPPED, P
 enum class EpochProvenance { IMMEDIATE, DEFERRED }
 
 /**
- *  Which runs first when a decision epoch coincides with the element's warm-up (§4.6.4).
+ *  Which runs first when a decision epoch coincides with the element's warm-up.
  *
  *  It exists because the ordering is a consequence of two settable priorities rather than a
  *  property of the design, so the intent has to be declarable in order to be checkable.
@@ -151,11 +150,11 @@ data class CounterRef(override val name: String) : SourceRef
 
 /**
  *  A budget over several levers — the constraint that makes a multi-lever action a *joint* choice
- *  rather than several independent ones (§4.4.6).
+ *  rather than several independent ones.
  *
  *  It is checked over the values that will actually be **written**, not over what the rule asked
  *  for, because a constraint is a statement about what the model will hold and a lever forced to
- *  its neutral contributes the neutral (§4.4.6.3).
+ *  its neutral contributes the neutral.
  */
 @Serializable
 sealed interface JointConstraint {
@@ -175,11 +174,11 @@ data class SumAtMost(override val names: List<String>, val total: Double) : Join
 /**
  *  One declared observation: what a rule may read, and what the *i*th entry of an observation
  *  vector means. Order is significant — the position in the descriptor's list is the position in
- *  the array (§4.2.3).
+ *  the array.
  *
  *  [unit] is optional and unverifiable. The library cannot check that a quantity declared in "jobs"
  *  is not really in server-units, and says so plainly; what it can do is carry the declaration
- *  where a rule can compare it against what the rule was written for and refuse (§4.2.4).
+ *  where a rule can compare it against what the rule was written for and refuse.
  */
 @Serializable
 data class ObservationDescriptor(
@@ -195,14 +194,14 @@ data class ObservationDescriptor(
  *  It carries **both** limit pairs, and the distinction is the one a consumer most needs: the
  *  model's own physical envelope ([modelLowerLimit], [modelUpperLimit]) and the experiment's
  *  narrowing ([lowerBound], [upperBound]). An editor or a rule that presented the wrong pair would
- *  offer values this run has excluded, or refuse values it allows (§4.3.3).
+ *  offer values this run has excluded, or refuse values it allows.
  */
 @Serializable
 data class LeverDescriptor(
     val name: String,
     val domain: LeverDomain,
     /**
-     *  Whether this lever is held or done (§8.2.3). A consumer that plans a sequence of
+     *  Whether this lever is held or done. A consumer that plans a sequence of
      *  actions needs it: repeating a SETTING is idempotent and repeating a TRANSACTION is
      *  not, and no other field distinguishes them.
      */
@@ -212,17 +211,17 @@ data class LeverDescriptor(
     val lowerBound: Double,
     val upperBound: Double,
     /**
-     *  True when 𝒳(s) narrows the bounds above at each epoch (§4.4.6). The reported numbers
+     *  True when 𝒳(s) narrows the bounds above at each epoch. The reported numbers
      *  are then an ENVELOPE, not the feasible set, and a consumer that cannot handle a
      *  state-dependent set should refuse rather than take them for the action space.
      */
     val stateDependent: Boolean = false,
     val levels: List<String>? = null,
     /**
-     *  What this lever is measured in — "staff", "units", "$/hour". Optional by design
-     *  (§4.2.4, G.9 row 7): requiring it would be ceremony, and the library cannot verify a
-     *  unit against the model. What it does with one is check that a joint constraint does
-     *  not sum levers measured in different things, and name it in every violation message —
+     *  What this lever is measured in — "staff", "units", "$/hour". Optional by design:
+     *  requiring it would be ceremony, and the library cannot verify a unit against the model.
+     *  What it does with one is check that a joint constraint does not sum levers measured in
+     *  different things, and name it in every violation message —
      *  and, through this descriptor, let a `ShapeAwarePolicyIfc` refuse a surface whose units
      *  are not what the rule was written for.
      */
@@ -262,14 +261,14 @@ data class EpisodeDescriptor(
  *  The complete description of one element's decision surface — what it may read, what it may
  *  write, what it is scored on, and when it decides.
  *
- *  **Derived, never authored** (§4.1.5). It is computed from the declaration on demand rather than
+ *  **Derived, never authored**. It is computed from the declaration on demand rather than
  *  stored or written by hand, which is what makes staleness structurally impossible: there is no
  *  second source of truth to fall out of step with the model.
  *
  *  It is also the **authority for the positional convention**. An observation or action vector is a
  *  bare `DoubleArray`; what gives entry *i* its meaning is this object's *i*th list entry, which is
  *  why a stored trajectory is only interpretable alongside the descriptor that was in force when it
- *  was written (§4.2.3, §14.1).
+ *  was written.
  */
 @Serializable
 data class DecisionSurfaceDescriptor(

@@ -21,8 +21,8 @@ import kotlin.test.assertTrue
 /**
  * Unit tests for the Park and Kim (2015) Penalty Function with Memory engine: the appreciation/
  * depreciation penalty sequence (Park and Kim Eq. 4), the standardized measure of violation and its
- * visit-mean S (their Section 3.1), the penalized-objective term lambda*[S]+ (Section 3.1), the D4 graceful
- * degradation, and the ProblemDefinition fold/query integration.
+ * visit-mean S (their Section 3.1), the penalized-objective term lambda*[S]+ (Section 3.1), the graceful
+ * degradation to the memoryless fallback, and the ProblemDefinition fold/query integration.
  *
  * Reference problem: minimise E[TotalCost] over (x, y) in [1, 10]^2 subject to E[FillRate] >= 0.95.
  * For that greater-than constraint, difference(avg) = 0.95 - avg, so avg = 0.90 is infeasible
@@ -148,7 +148,7 @@ class ParkKimPenaltyTest {
             "more new observations at the same gap magnify the standardized measure")
     }
 
-    // ── Group D: penalty() (the lambda*[S]+ term, Section 3.1, and D4 degradation) ─
+    // ── Group D: penalty() (the lambda*[S]+ term, Section 3.1, and the fallback) ──
 
     @Test
     fun penaltyIsLambdaTimesMeasureWhenAccumulated() {

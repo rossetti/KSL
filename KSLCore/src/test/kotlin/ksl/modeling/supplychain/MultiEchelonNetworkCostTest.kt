@@ -16,11 +16,9 @@ import kotlin.test.assertTrue
  * Integration tests for cost-formulation wiring on
  * [MultiEchelonNetwork].  Runs short simulations and asserts that
  * the per-tier cost-response accessors expose the values produced by
- * an attached [DefaultMultiEchelonCostFormulation].  Phase 4 of the
- * cost redesign moved cost computation from the legacy
- * `MultiEchelonCostModel` slot composition to per-source observer
- * calculators owned by the formulation; the network's existing
- * `total*Response` properties now read from the formulation's
+ * an attached [DefaultMultiEchelonCostFormulation].  Cost is computed
+ * by per-source observer calculators owned by the formulation; the
+ * network's `total*Response` properties read from the formulation's
  * rollups.
  */
 class MultiEchelonNetworkCostTest {
@@ -98,7 +96,7 @@ class MultiEchelonNetworkCostTest {
 
     @Test
     fun `shipmentBuildingHoldingCost is non-zero when formation buffers demands`() {
-        // Design-doc §10 item #3. With COUNT formation > 1 the
+        // With COUNT formation > 1 the
         // builder holds demands across the inter-arrival gap, so the
         // per-item TWResponse has a positive time-weighted average
         // and the ShipmentBuilderHolding line is > 0 — which

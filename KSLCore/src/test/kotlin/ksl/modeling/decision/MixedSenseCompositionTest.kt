@@ -14,16 +14,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  §4.2.5 — **a `COST` term and a `REWARD` term compose into one estimand, and the modeler tracks no
+ *  **A `COST` term and a `REWARD` term compose into one estimand, and the modeler tracks no
  *  signs.**
  *
- *  That is the distinctive promise of the composite-objective work, and until this class existed it
- *  had never been run. `RewardSense.REWARD` appeared exactly once in the whole tree outside its own
- *  enum declaration, and that one use was a data structure inside a codec round-trip test — never a
- *  running model. Every example, benchmark and simulating test used `COST`, which is also the
- *  default. So the sign convention introduced specifically so that *nothing downstream tracks signs*
- *  had one of its two branches with zero runtime coverage: covered-looking because the other branch
- *  is covered heavily. The same shape as the Level-2 stream assertion that could not fail.
+ *  That is the distinctive promise of the composite objective. `COST` is the default and the sense
+ *  most examples and tests use, so without this class the sign convention introduced specifically
+ *  so that *nothing downstream tracks signs* would have one of its two branches with no runtime
+ *  coverage: covered-looking because the other branch is covered heavily.
  *
  *  ### Why the arithmetic here is exact
  *
@@ -152,7 +149,7 @@ class MixedSenseCompositionTest {
     }
 
     /**
-     *  §4.2.5 again: the sense is applied **once, at declaration**, so the descriptor reports the
+     *  The sense is applied **once, at declaration**, so the descriptor reports the
      *  rate the modeler wrote rather than the signed one the machinery uses.
      *
      *  A descriptor that reported `−0.5` would be describing the implementation instead of the
