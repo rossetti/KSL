@@ -29,18 +29,16 @@ import ksl.simulation.ModelElement
  *
  *  ### What being a composition buys back
  *
- *  **The construction guarantee.** The DSL used to refuse an element that declared no timing, on the
- *  ground that it would be built, never decide, and report nothing. With timing owned by the caller
- *  that refusal had nothing to check — an element that declares none is now the ordinary shape. Here
- *  it comes back exactly: [interval] is a constructor argument, validated at construction, and an
- *  element built this way always has a caller. The silent no-decisions failure is unreachable.
+ *  **The construction guarantee.** An element that nothing calls would be built, never decide, and
+ *  report nothing, and a plain element cannot refuse that, because its caller owns the timing. Here
+ *  [interval] is a constructor argument, validated at construction, and an element built this way
+ *  always has a caller. The silent no-decisions failure is unreachable.
  *
- *  **R2b, by construction.** The caller of `decide` warrants that the state it can observe is
- *  consistent, because the model is not guaranteed to be between events wherever a modeler chooses to
- *  call. This review runs inside an event of its own and does not change anything itself, so there is
- *  no half-finished update for it to be inside of. The caveat is the one the old scheduled epoch had
- *  too: other events at the same instant may not have run yet, so the state is consistent rather than
- *  final.
+ *  **A consistent state, by construction.** The caller of `decide` warrants that the state it can
+ *  observe is consistent, because the model is not guaranteed to be between events wherever a modeler
+ *  chooses to call. This review runs inside an event of its own and does not change anything itself,
+ *  so there is no half-finished update for it to be inside of. The caveat is that other events at the
+ *  same instant may not have run yet, so the state is consistent rather than final.
  *
  *  **No runaway.** A review that only fires on a timer cannot ask for a decision during a decision,
  *  which is the fault `RunawayDecisionRequestException` exists to diagnose.
@@ -70,8 +68,7 @@ class PeriodicDecisionElement @JvmOverloads constructor(
     private var myInterval: Double = interval
 
     init {
-        // The refusal `build()` used to give, restored to the place that can now give it. An interval
-        // of zero schedules reviews forever at one instant; a non-finite one means "never review",
+        // An interval of zero schedules reviews forever at one instant; a non-finite one means "never review",
         // which is indistinguishable from declaring nothing and is what this class exists to prevent.
         require(interval.isFinite() && interval > 0.0) {
             "The review interval must be finite and > 0.0, but $interval was given."
@@ -86,7 +83,7 @@ class PeriodicDecisionElement @JvmOverloads constructor(
      *  schedules the reviews rather than to the element. Because that is this class, a study finds it
      *  on a named type rather than by knowing which model element happens to do the scheduling.
      *
-     *  Bounds are the exact domain of the setter (R16): a numeric control clamps, so a bound outside
+     *  Bounds are the exact domain of the setter: a numeric control clamps, so a bound outside
      *  the domain would deliver a value the setter refuses, and `Double.MIN_VALUE` / `Double.MAX_VALUE`
      *  are precisely the smallest and largest values that are finite and greater than zero.
      *

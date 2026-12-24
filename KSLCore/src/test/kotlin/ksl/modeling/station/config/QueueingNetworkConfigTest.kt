@@ -9,7 +9,7 @@ import ksl.utilities.random.rvariable.parameters.RVData
 import kotlin.test.assertTrue
 
 /**
- * Phase-4 tests for the serializable [QueueingNetworkSpec], its TOML/JSON codecs,
+ * Tests for the serializable [QueueingNetworkSpec], its TOML/JSON codecs,
  * and the [StationNetworkBuilder] that turns a spec into a live network.
  *
  * Round-trips are checked by re-encoding (RVData holds DoubleArrays whose equals is

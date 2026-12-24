@@ -29,7 +29,7 @@ import net.peanuuutz.tomlkt.TomlComment
  * `AnimationTraceAttachment` is never created — zero overhead.
  *
  * @property animationTraceFile file-system path for the trace output file; `null` disables tracing
- * @property capture            what/when to capture (Phase 9); the default captures everything, no window
+ * @property capture            what/when to capture; the default captures everything, no window
  * @property flushEveryNEvents  how often (in events) the trace writer should flush its buffer to disk
  */
 @Serializable
@@ -43,7 +43,7 @@ data class TracingConfig(
     val animationTraceFile: String? = null,
 
     @TomlComment(
-        "What and when to capture (Phase 9). 'mode' = ALL (default, every\n" +
+        "What and when to capture. 'mode' = ALL (default, every\n" +
         "animatable element) or SELECTED (only the include list, minus\n" +
         "exclude).  Optional 'captureWindow' = [startTime, endTime] bounds\n" +
         "capture in simulated time.  Defaults capture everything, no window."
@@ -58,7 +58,7 @@ data class TracingConfig(
     val flushEveryNEvents: Int = 1000,
 
     @TomlComment(
-        "Opt-in 'agent debugging / teaching' overlays (G10-G12): velocity/force\n" +
+        "Opt-in 'agent debugging / teaching' overlays: velocity/force\n" +
         "vectors, the flow-field gradient, and planned routes.  All off by\n" +
         "default (zero capture cost).  Records internal computation that drives\n" +
         "agent behavior; the viewer has separate show/hide toggles."

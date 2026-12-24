@@ -33,7 +33,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The document-centric path (Phase 8.2): a full [RunConfiguration] document is
+ * The document-centric path: a full [RunConfiguration] document is
  * encoded/decoded through the authoritative JSON codec (the same one the apps
  * use, with the sealed-`ModelReference` serializers), validated against the
  * provider, and submitted as authored — no flattening.

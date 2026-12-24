@@ -33,7 +33,7 @@ import ksl.service.store.ResultStore
 import ksl.utilities.random.rvariable.parameters.RVParameterSetter
 
 /**
- * The experiment capability's document surface (Phase 8 Tier B): JSON codec, a
+ * The experiment capability's document surface: JSON codec, a
  * ready-to-edit scaffold, content key, and model-aware validation for an
  * [ExperimentConfiguration] — the experiment counterpart to `RunConfigurationJson`
  * + `RunTemplates` + `ResultKeys` + the run validator. Kept in the service layer

@@ -73,8 +73,7 @@ import java.nio.file.Path
  *  proving the substrate report writer integrates with the substrate
  *  path conventions end-to-end.
  *
- *  This file is part of Phase E.1.1 — substrate-validation reference
- *  demos.
+ *  One of the substrate-validation reference demos.
  */
 suspend fun main() {
     val workspace = Files.createTempDirectory("ksl-single-headless-demo-")

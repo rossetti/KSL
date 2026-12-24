@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** Verifies a `.atf.gz` trace is transparently gzip-compressed on write, gunzipped on read, and is
- *  substantially smaller than the plain form (8F.8). */
+ *  substantially smaller than the plain form. */
 class TraceGzipTest {
 
     private fun write(path: Path, header: AnimationTraceHeader, events: List<AnimationEvent>) {

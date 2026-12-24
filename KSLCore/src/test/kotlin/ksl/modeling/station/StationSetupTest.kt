@@ -7,7 +7,7 @@ import org.junit.jupiter.api.TestInstance
 import ksl.utilities.random.rvariable.ConstantRV
 
 /**
- * Phase-2 (slice 4b) tests for sequence-dependent setup (changeover) times.
+ * Tests for sequence-dependent setup (changeover) times.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class StationSetupTest {

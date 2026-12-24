@@ -25,7 +25,7 @@ import ksl.app.config.optimization.OptimizationRunConfiguration
 
 /**
  * Computes the result-cache version salt for a document from the models it
- * references (Phase 8 §9 bundle-version invalidation). The salt folds the
+ * references, for bundle-version invalidation. The salt folds the
  * providing bundle's code version into the cache key, so a *rebuilt* model —
  * same document, new code — produces a different key and is not served a stale
  * cached result. Resolves only `ModelReference.ByProviderId` (the form the

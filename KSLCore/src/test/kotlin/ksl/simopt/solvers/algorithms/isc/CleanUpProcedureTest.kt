@@ -130,10 +130,10 @@ class CleanUpProcedureTest {
 
     @Test
     fun screeningUsesTheSplitConfidence() {
-        // A1: the subset-selection screen must run at confidence 1 - alpha_C/2 (half of alpha_C; the
+        // The subset-selection screen must run at confidence 1 - alpha_C/2 (half of alpha_C; the
         // other half funds Rinott selection). With alpha_C = 0.05 the per-comparison t is at 0.975
         // (t_9 ~ 2.262, band ~ 1.012), not 0.95 (t_9 ~ 1.833, band ~ 0.820). SE = sqrt(1/10+1/10).
-        // A candidate 0.9 above the best is inside the split band but outside the old (full-alpha) one.
+        // A candidate 0.9 above the best is inside the split band but outside the full-alpha one.
         val cleanUp = CleanUpProcedure(pd, deltaC = 1.0, oneMinusAlphaC = 0.95)
         val best = sol(0.0, fx = 0.0, variance = 1.0, count = 10.0)
         val marginal = sol(1.0, fx = 0.9, variance = 1.0, count = 10.0)
@@ -145,7 +145,7 @@ class CleanUpProcedureTest {
 
     @Test
     fun rinottSecondStageUsesTheSplitConfidence() {
-        // A1: the Rinott second stage must use h at confidence 1 - alpha_C/2. Pin the requested
+        // The Rinott second stage must use h at confidence 1 - alpha_C/2. Pin the requested
         // second-stage size N_i = max(n0, ceil((h*S/deltaC)^2)) against a hand-computed h at 0.975.
         val deltaC = 1.0
         val oneMinusAlpha = 0.95
@@ -167,7 +167,7 @@ class CleanUpProcedureTest {
             "the Rinott second-stage size must use h at the split confidence 1 - alpha_C/2")
     }
 
-    // ── B1: clean-up on response-feasible solutions ───────────────────────────
+    // ── Clean-up on response-feasible solutions ───────────────────────────────
 
     /** A problem with one response constraint E[g] <= 5. */
     private fun constrainedProblem(): ProblemDefinition {

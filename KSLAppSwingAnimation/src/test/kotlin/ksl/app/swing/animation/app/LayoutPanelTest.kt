@@ -13,6 +13,7 @@ import ksl.simulation.Model
 import ksl.simulation.ModelBuilderIfc
 import java.nio.file.Path
 import javax.swing.SwingUtilities
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.io.TempDir
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -354,7 +355,8 @@ class LayoutPanelTest {
     }
 
     @Test
-    fun `path tool auto-derives the name from the endpoints and disambiguates duplicates (H2)`() {
+    @DisplayName("path tool auto-derives the name from the endpoints and disambiguates duplicates")
+    fun pathToolDerivesAndDisambiguatesNames() {
         val c = controller()
         try {
             val names = onEdt {
@@ -377,7 +379,8 @@ class LayoutPanelTest {
     }
 
     @Test
-    fun `path preview shows the start anchor then waypoints while arming, and clears on finish (H1)`() {
+    @DisplayName("path preview shows the start anchor then waypoints while arming, and clears on finish")
+    fun pathPreviewShowsProgressAndClearsOnFinish() {
         val c = controller()
         try {
             val (afterFrom, afterWp, afterFinish) = onEdt {
@@ -508,7 +511,8 @@ class LayoutPanelTest {
     }
 
     @Test
-    fun `spatial locations are placeable and editable as their own kind (Phase 6)`() {
+    @DisplayName("spatial locations are placeable and editable as their own kind")
+    fun spatialLocationsArePlaceableAsTheirOwnKind() {
         val c = controller()
         try {
             val r = onEdt {
@@ -529,7 +533,8 @@ class LayoutPanelTest {
     }
 
     @Test
-    fun `loadLayout migrates a legacy location-saved-as-station into locations (Phase 7)`() {
+    @DisplayName("loadLayout migrates a legacy location-saved-as-station into locations")
+    fun loadLayoutMigratesLegacyStationLocations() {
         val c = controller()
         try {
             val locName = c.inventory.locations.first()
@@ -675,7 +680,8 @@ class LayoutPanelTest {
     }
 
     @Test
-    fun `the layout editor legend lists object classes and hints that agents render in Replay (item 7)`() {
+    @DisplayName("the layout editor legend lists object classes and hints that agents render in Replay")
+    fun legendListsObjectClassesAndAgentHint() {
         val c = controller()
         try {
             onEdt {
@@ -748,7 +754,8 @@ class LayoutPanelTest {
     }
 
     @Test
-    fun `a selected storage can be resized by dragging its corner grip (item 2)`() {
+    @DisplayName("a selected storage can be resized by dragging its corner grip")
+    fun selectedStorageResizesByCornerGrip() {
         val c = controller()
         try {
             val r = onEdt {
@@ -766,7 +773,8 @@ class LayoutPanelTest {
     }
 
     @Test
-    fun `a storage can be picked anywhere on its body, selected, edited, and deleted (G6)`() {
+    @DisplayName("a storage can be picked anywhere on its body, selected, edited, and deleted")
+    fun storageCanBePickedSelectedEditedAndDeleted() {
         val c = controller()
         try {
             val r = onEdt {

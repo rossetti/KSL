@@ -25,7 +25,7 @@ import ksl.simulation.ModelElement
 import ksl.utilities.random.rvariable.ExponentialRV
 
 /**
- *  Drive-Through Pharmacy (book chapter 4), reimplemented with the Phase-0
+ *  Drive-Through Pharmacy (book chapter 4), reimplemented with the
  *  [StationNetwork] primitives (no DSL).
  *
  *  The legacy `DriveThroughPharmacy` is hand-coded with `EventAction`s and

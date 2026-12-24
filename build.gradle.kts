@@ -296,6 +296,268 @@ val checkLayoutNotFromKslCore by tasks.registering {
 
 tasks.named("check") { dependsOn(checkLayoutNotFromKslCore) }
 
+// ---- planning-reference guard: begin (the lines up to the end marker are not scanned) ----
+// KSL is public; the planning it is built from is not. A label such as a plan phase, a work-item number, a design
+// section or a private document's name points a reader of the code or the API documentation at something they cannot
+// open, and says where the code came from rather than what it does. This guard fails the build when such a label is
+// written into a source file, and when a KDoc block attaches to nothing (Dokka drops it). It reads only the files git
+// tracks, so untracked trees under the checkout are not read. Lines it should excuse are listed, with the reason, in
+// gradle/planning-reference-allowlist.txt, matched by path, rule and line text together.
+
+/** The region of a character in a Kotlin source: code, KDoc, block comment, line comment or string. */
+enum class SourceRegion { CODE, KDOC, BLOCK, LINE, STRING }
+
+/** Splits a Kotlin source into regions, one per character; block comments nest, and raw strings are recognized. */
+fun kotlinRegions(text: String): Array<SourceRegion> {
+    val n = text.length
+    val r = Array(n) { SourceRegion.CODE }
+    fun mark(from: Int, to: Int, region: SourceRegion) { for (k in from until minOf(to, n)) r[k] = region }
+    var i = 0
+    while (i < n) {
+        val c = text[i]
+        when {
+            text.startsWith("/**", i) && !text.startsWith("/**/", i) -> {
+                val j = text.indexOf("*/", i + 3).let { if (it < 0) n else it + 2 }
+                mark(i, j, SourceRegion.KDOC); i = j
+            }
+            text.startsWith("/*", i) -> {
+                var depth = 1; var j = i + 2
+                while (j < n && depth > 0) {
+                    when {
+                        text.startsWith("/*", j) -> { depth++; j += 2 }
+                        text.startsWith("*/", j) -> { depth--; j += 2 }
+                        else -> j++
+                    }
+                }
+                mark(i, j, SourceRegion.BLOCK); i = j
+            }
+            text.startsWith("//", i) -> {
+                val j = text.indexOf('\n', i).let { if (it < 0) n else it }
+                mark(i, j, SourceRegion.LINE); i = j
+            }
+            text.startsWith("\"\"\"", i) -> {
+                var j = text.indexOf("\"\"\"", i + 3).let { if (it < 0) n else it + 3 }
+                while (j < n && text[j] == '"') j++
+                mark(i, j, SourceRegion.STRING); i = j
+            }
+            c == '"' -> {
+                var j = i + 1
+                while (j < n && text[j] != '"' && text[j] != '\n') {
+                    if (text[j] == '\\') j += 2
+                    else if (text.startsWith("\${", j)) {
+                        var d = 1; j += 2
+                        while (j < n && d > 0) { if (text[j] == '{') d++ else if (text[j] == '}') d--; j++ }
+                    } else j++
+                }
+                j = minOf(j + 1, n)
+                mark(i, j, SourceRegion.STRING); i = j
+            }
+            c == '\'' && i + 2 < n && Regex("""'(\\.|[^'\\])'""").matchAt(text, i) != null -> {
+                val m = Regex("""'(\\.|[^'\\])'""").matchAt(text, i)!!
+                mark(i, i + m.value.length, SourceRegion.STRING); i += m.value.length
+            }
+            else -> i++
+        }
+    }
+    return r
+}
+
+/** One rule of the guard: a pattern, the Kotlin regions it is checked in, and whether it applies to other files. */
+class PlanningRule(
+    val name: String,
+    pattern: String,
+    val kotlinRegions: Set<SourceRegion>,
+    val inOtherFiles: (String) -> Boolean
+) { val regex = Regex(pattern) }
+
+val prose = setOf(SourceRegion.KDOC, SourceRegion.BLOCK, SourceRegion.LINE, SourceRegion.STRING)
+val comments = setOf(SourceRegion.KDOC, SourceRegion.BLOCK, SourceRegion.LINE)
+val everywhere = SourceRegion.values().toSet()
+
+/** The guard's rules, each a pattern that names a planning label and almost nothing else. */
+val planningRules = listOf(
+    PlanningRule("plan phase",
+        """(?<![\w])[Pp]hases?[ -](?:\d|[A-Z](?:(?![\w.+-])|\.(?!\d)|\d|\.\d|\+|-[A-Z]))""", prose) { true },
+    PlanningRule("work-item number", """\b\d{1,2}[A-Z]\.\d+|\b[AEO]\d{1,2}\.\d{1,2}\b""", prose) { true },
+    PlanningRule("decision or gate", """\b(?:decision|plan) D\d+|\b[Gg]ate [A-Z]\d*\b|\bOQ ?\d+\b""", prose) { true },
+    PlanningRule("review finding", """\b[HF]-\d+\b""", comments) { true },
+    PlanningRule("section sign", """§""", prose) { false },
+    PlanningRule("issue number", """\(#\d+|\b(?:gap|issue) #\d+""", comments) { true },
+    PlanningRule("private document",
+        """[\w-]+-(?:plan|design|walkthrough|architecture)\.md\b|\bworkflow-[\w-]+\.md\b|\b(?!README\.md)[A-Z][A-Z0-9_]+\.md\b|\bgap-closure\b""",
+        everywhere) { true },
+    PlanningRule("plan history", """\bPath A\b""", prose) { it.endsWith(".yml") },
+)
+
+/** A match: the file, its line number and text, and the rule. */
+data class PlanningMatch(val path: String, val line: Int, val rule: String, val text: String) {
+    override fun toString() = "$path:$line: [$rule] ${text.trim()}"
+}
+
+/** Finds the rule matches in one file's text, skipping the lines between the guard's own markers. */
+fun planningMatches(path: String, text: String): List<PlanningMatch> {
+    val isKotlin = path.endsWith(".kt") || path.endsWith(".kts")
+    val regions = if (isKotlin) kotlinRegions(text) else null
+    val lineStarts = mutableListOf(0).apply { text.forEachIndexed { k, ch -> if (ch == '\n') add(k + 1) } }
+    val lines = text.split('\n')
+    val skipped = BooleanArray(lines.size)
+    var inside = false
+    lines.forEachIndexed { k, l ->
+        // a marker is a whole comment line, so code and samples that mention the markers do not end the skip
+        val marker = l.trim()
+        if (marker.startsWith("// ---- planning-reference guard: begin")) inside = true
+        skipped[k] = inside
+        if (marker.startsWith("// ---- planning-reference guard: end")) inside = false
+    }
+    val found = linkedSetOf<PlanningMatch>()
+    for (rule in planningRules) {
+        if (!isKotlin && !rule.inOtherFiles(path)) continue
+        if (rule.name == "plan history" && !(path.endsWith(".kts") || path.endsWith(".yml"))) continue
+        for (m in rule.regex.findAll(text)) {
+            if (regions != null && regions[m.range.first] !in rule.kotlinRegions) continue
+            val ln = lineStarts.binarySearch(m.range.first).let { if (it >= 0) it else -it - 2 }
+            if (skipped[ln]) continue
+            found += PlanningMatch(path, ln + 1, rule.name, lines[ln])
+        }
+    }
+    return found.toList()
+}
+
+/** KDoc blocks that attach to nothing: a block followed at once by another, unless it is a file overview. */
+fun orphanedKDoc(path: String, text: String): List<PlanningMatch> {
+    if (!(path.endsWith(".kt") || path.endsWith(".kts"))) return emptyList()
+    val regions = kotlinRegions(text)
+    val lines = text.split('\n')
+    fun lineOf(pos: Int) = text.substring(0, pos).count { it == '\n' }
+    val result = mutableListOf<PlanningMatch>()
+    var i = 0
+    while (i < text.length) {
+        if (regions[i] == SourceRegion.KDOC && text.startsWith("/**", i)) {
+            var j = i
+            while (j < text.length && regions[j] == SourceRegion.KDOC) j++
+            var k = j
+            while (k < text.length && text[k].isWhitespace()) k++
+            if (k < text.length && text.startsWith("/**", k) && regions[k] == SourceRegion.KDOC) {
+                val before = text.substring(0, i).trimEnd().substringAfterLast('\n').trim()
+                val overview = before.startsWith("package ") || before.startsWith("import ")
+                if (!overview) result += PlanningMatch(path, lineOf(i) + 1, "orphaned KDoc", lines[lineOf(i)])
+            }
+            i = j
+        } else i++
+    }
+    return result
+}
+
+/** One allow-list entry: a path, a rule and a line's text, with the reason it stays. */
+data class AllowEntry(val path: String, val rule: String, val text: String, val reason: String)
+
+fun readAllowList(file: File): List<AllowEntry> =
+    if (!file.isFile) emptyList() else file.readLines()
+        .filter { it.isNotBlank() && !it.trimStart().startsWith("#") }
+        .map { l ->
+            val parts = l.split(" | ")
+            require(parts.size == 4) { "${file.name}: expected 'path | rule | line text | reason', found: $l" }
+            AllowEntry(parts[0].trim(), parts[1].trim(), parts[2].trim(), parts[3].trim())
+        }
+
+fun PlanningMatch.allowedBy(entries: List<AllowEntry>) =
+    entries.any { it.path == path && it.rule == rule && it.text == text.trim() }
+
+/** The files the guard reads: those git tracks, or, without git, the build's own trees minus build output. */
+fun planningGuardFiles(root: File, projectDirs: List<File>): List<String> {
+    fun wanted(p: String) = p.endsWith(".kt") || p.endsWith(".kts") || p.endsWith("package.md") ||
+        (p.startsWith(".github/workflows/") && p.endsWith(".yml")) ||
+        (Regex("""(^|/)src/[^/]+/resources/""").containsMatchIn(p) && (p.endsWith(".json") || p.endsWith(".md")))
+    val tracked = if (root.resolve(".git").exists()) runCatching {
+        val process = ProcessBuilder("git", "ls-files", "-z").directory(root).redirectErrorStream(false).start()
+        val out = process.inputStream.bufferedReader().readText()
+        check(process.waitFor() == 0) { "git ls-files failed" }
+        out.split('\u0000').filter { it.isNotEmpty() }
+    }.getOrNull() else null
+    val all = tracked ?: (projectDirs + listOf(root.resolve("KSLAnimationCore"), root.resolve("KSLProjectTemplate")))
+        .distinct().filter { it.isDirectory }
+        .flatMap { dir ->
+            dir.walkTopDown().onEnter { it.name != "build" && it.name != ".git" && it.name != ".gradle" }
+                .filter { it.isFile }.map { it.relativeTo(root).invariantSeparatorsPath }.toList()
+        }.distinct()
+    return all.filter(::wanted).filter { root.resolve(it).isFile }
+}
+
+// The guard fails the build on a planning reference or an orphaned KDoc block; set this to false to have it only report.
+val planningGuardFails = true
+
+val checkNoPlanningReferences by tasks.registering {
+    group = "verification"
+    description = "Fail if a tracked source names private planning, or a KDoc block attaches to nothing."
+    val repoRoot = rootDir
+    val dirs = allprojects.map { it.projectDir }
+    doLast {
+        val allow = readAllowList(repoRoot.resolve("gradle/planning-reference-allowlist.txt"))
+        val files = planningGuardFiles(repoRoot, dirs)
+        val violations = files.flatMap { p ->
+            val text = repoRoot.resolve(p).readText()
+            planningMatches(p, text) + orphanedKDoc(p, text)
+        }.filterNot { it.allowedBy(allow) }
+        val message = buildString {
+            appendLine("${violations.size} planning reference(s) or orphaned KDoc block(s) in ${files.size} files:")
+            violations.forEach { appendLine("  $it") }
+            appendLine("Say what the code does instead, or delete the label; an excusable line goes in")
+            append("gradle/planning-reference-allowlist.txt with its reason.")
+        }
+        if (violations.isEmpty()) logger.lifecycle("No planning references in ${files.size} files.")
+        else if (planningGuardFails) throw GradleException(message)
+        else logger.lifecycle(message)
+    }
+}
+
+val checkPlanningReferenceGuard by tasks.registering {
+    group = "verification"
+    description = "Self-test of checkNoPlanningReferences: each rule catches its labels and leaves ordinary text alone."
+    doLast {
+        fun hits(path: String, text: String) = planningMatches(path, text).map { it.rule } + orphanedKDoc(path, text).map { it.rule }
+        val caught = mapOf(
+            "// see Phase 6" to "plan phase", "/** Phase O7a work */" to "plan phase", "// post-Phase-5" to "plan phase",
+            "// Phase C+" to "plan phase", "// Phase E.5.7" to "plan phase", "val s = \"(Phase 9)\"" to "plan phase",
+            "/** **Phase D.** The context */" to "plan phase",
+            "// (8K.1)" to "work-item number", "// E7.11 step" to "work-item number",
+            "// decision D7" to "decision or gate", "// as Gate A requires" to "decision or gate",
+            "// OQ 5" to "decision or gate", "// the H-12 shape" to "review finding",
+            "// (§4.2.5)" to "section sign", "// Storages (#15)" to "issue number", "// gap #6" to "issue number",
+            "// see porting-plan.md" to "private document", "// workflow-scenario.md" to "private document",
+            "// the gap-closure work" to "private document", "// read NOTES.md" to "private document",
+        )
+        val failures = mutableListOf<String>()
+        caught.forEach { (text, rule) -> if (rule !in hits("A.kt", text)) failures += "missed [$rule]: $text" }
+        if ("plan history" !in hits("build.gradle.kts", "// Retired at Path A")) failures += "missed [plan history] in a build script"
+        if ("plan history" !in hits(".github/workflows/build.yml", "# Path A")) failures += "missed [plan history] in CI"
+        if ("orphaned KDoc" !in hits("A.kt", "package a\n\nclass A {\n    /** lost */\n    /** kept */\n    fun f() {}\n}"))
+            failures += "missed an orphaned KDoc block"
+        val clean = listOf(
+            "// since R1.9", "// see README.md", "val phase = Phase.A", "val x = phase2(); fun phases(n: Int) = n",
+            "// the run's first phase", "/** Phase space */", "// gates", "// D7",
+            "package a\n\n/** File overview. */\n\n/** The class. */\nclass A",
+            "import a.B\n\n/** File overview. */\n\n/** The class. */\nclass A",
+        )
+        clean.forEach { text -> val h = hits("A.kt", text); if (h.isNotEmpty()) failures += "flagged $h: $text" }
+        if (hits("A.md", "§3 of the guide").isNotEmpty()) failures += "flagged a section sign outside Kotlin"
+        val m = planningMatches("A.kt", "// Phase 1 of the commit").single()
+        if (!m.allowedBy(listOf(AllowEntry("A.kt", "plan phase", "// Phase 1 of the commit", "algorithm phase"))))
+            failures += "an allow-list entry did not excuse its line"
+        if (m.allowedBy(listOf(AllowEntry("A.kt", "plan phase", "// Phase 2 of the commit", "algorithm phase"))))
+            failures += "an allow-list entry excused another line of its file"
+        val guarded = "// ---- planning-reference guard: begin\n// Phase 6\n// ---- planning-reference guard: end\n// Phase 7"
+        if (planningMatches("b.kts", guarded).map { it.line } != listOf(4)) failures += "the guard's own lines were not skipped"
+        val mentioned = "// ---- planning-reference guard: begin\nval e = \"// ---- planning-reference guard: end\"\n// Phase 6\n" +
+            "// ---- planning-reference guard: end"
+        if (planningMatches("b.kts", mentioned).isNotEmpty()) failures += "a line mentioning the end marker ended the skip"
+        if (failures.isNotEmpty()) throw GradleException("The planning-reference guard is wrong:\n" + failures.joinToString("\n") { "  $it" })
+        logger.lifecycle("The planning-reference guard catches every sample and leaves the ordinary text alone.")
+    }
+}
+
+tasks.named("check") { dependsOn(checkPlanningReferenceGuard, checkNoPlanningReferences) }
+// ---- planning-reference guard: end ----
+
 // ---- KSLWork payload assembly — the KSL distribution mechanism ---------------------
 // Stages the "shared lib/ + thin per-app JAR + launcher" KSLWork layout under build/kslwork,
 // which packageKSLWork zips into ksl-suite.zip. This is how the apps, the servers and kslpkg
@@ -421,13 +683,13 @@ tasks.named("check") { dependsOn(validateKSLAppIcons) }
 // lets-plot the shared lib/ carries), so it ships standalone under Tools/, NOT over lib/.
 val kslBundleTools = evaluationDependsOn(":KSLBundleTools")
 
-// The consolidated MCP suite (Phase F): ONE Servers/suite/ dir holds THREE artifacts — the thin suite
+// The consolidated MCP suite: ONE Servers/suite/ dir holds THREE artifacts — the thin suite
 // server jar (ksl-suite-mcp, over the shared lib/ + a shared server-lib/), the thin "KSL Server" tray
 // agent (ksl-server, same lib/), and the self-contained stdio<->HTTP bridge (ksl-bridge, fat). The tray
 // execs the ksl-suite launcher as a managed child; stdio clients (Claude Desktop / Codex) spawn
 // ksl-bridge, which SetupCli auto-detects beside the suite jar. The suite is the ONLY packaged server:
-// Phase I retired the standalone mcp/code/book servers, and the REST server is repo-only (a future
-// cloud seed), not shipped. This trio gets its own staging block in assembleKSLWork below.
+// there are no standalone mcp/code/book servers, and the REST server is repo-only (a future cloud seed),
+// not shipped. This trio gets its own staging block in assembleKSLWork below.
 val kslSuite = evaluationDependsOn(":KSLMcpSuite")
 val kslServerTray = evaluationDependsOn(":KSLServerTray")
 val kslBridge = evaluationDependsOn(":KSLBridge")
@@ -945,7 +1207,7 @@ tasks.register("assembleKSLWork") {
         // server-lib/) keep lib/'s — no build-wide version alignment needed.
         val libModuleVersion = byModule.mapValues { it.value.first() }  // module -> version (one per)
 
-        // The consolidated suite (Phase F): three artifacts in ONE Servers/suite/ dir. The thin suite and
+        // The consolidated suite: three artifacts in ONE Servers/suite/ dir. The thin suite and
         // tray jars share a server-lib/ (their extras not already in lib/); the bridge is a self-contained
         // fat jar stdio clients spawn. Launchers: ksl-suite (the HTTP server — exec'd as a child by the
         // tray, or run directly when hosted), ksl-server (the entry:"gui" menu-bar agent), and ksl-bridge

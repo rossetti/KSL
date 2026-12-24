@@ -63,9 +63,9 @@ data class CachedResult(
 
 /**
  * A persistent, content-addressed store of completed results — the keystone of
- * the result side (Phase 8 plan §4). It is **both** the cache (look up a result
- * by its content key before re-running) **and** the retention backbone for
- * fine-grained projection ([get] by id, used by Phase 8.5).
+ * the result side. It is **both** the cache (look up a result by its content
+ * key before re-running) **and** the retention backbone for fine-grained
+ * projection ([get] by id).
  *
  * Two tiers: Caffeine in memory (size-bounded LRU, the part worth not
  * reinventing) over a thin JSON-on-disk store under the configured result-cache directory
@@ -111,7 +111,7 @@ class ResultStore(
     // Bound the in-memory tier by payload *bytes*, not entry count: a few large
     // batch/experiment results (per-design-point snapshots) won't dominate RAM,
     // and a single result heavier than the budget is simply never memory-cached —
-    // it stays on disk, still retrievable for projection (Phase 8 §9). The disk
+    // it stays on disk, still retrievable for projection. The disk
     // tier is the durable store; the retention cap bounds its growth.
     // Weighed by the length of the JSON written for the entry, which [put] and [readDisk] already have:
     // rendering the payload again just to weigh it doubled the cost of every large result.
@@ -156,7 +156,7 @@ class ResultStore(
         return readDisk(resultId)?.also { memory.put(resultId, it) }?.stored
     }
 
-    /** Retrieves a retained result for projection (Phase 8.5). */
+    /** Retrieves a retained result for projection. */
     fun get(resultId: String): StoredResult? = lookup(resultId)
 
     /**
@@ -208,7 +208,7 @@ class ResultStore(
      * the result under [key]. On a hit, returns the stored result without
      * running — the "don't re-run an identical document" guarantee. Soundness
      * rests on [key] capturing everything that affects output (the normalized
-     * document; see Phase 8 plan §7).
+     * document).
      */
     suspend fun cachedRun(
         key: String,
@@ -325,7 +325,7 @@ class ResultStore(
     }
 
     /**
-     * Bounds disk growth (Phase 8 plan §9): evicts the oldest result directories
+     * Bounds disk growth: evicts the oldest result directories
      * (by last-modified time) until BOTH the entry-count cap [maxDiskEntries] and
      * the total-byte cap [maxDiskBytes] hold, invalidating each from memory. A cap
      * of `0` disables that bound. When anything is evicted, orphaned `_family`

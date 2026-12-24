@@ -176,7 +176,7 @@ class KslRestService(
         }
     }
 
-    // ----- authoring help (Phase 8.3) -----
+    // ----- authoring help -----
 
     /** A ready-to-edit RunConfiguration scaffold document (JSON), or null if unknown. */
     fun runTemplateDocument(bundleId: String, modelId: String): String? {
@@ -434,7 +434,7 @@ class KslRestService(
         }
     }
 
-    // ----- experiment documents (Tier B) -----
+    // ----- experiment documents -----
 
     /** A ready-to-edit ExperimentConfiguration scaffold (JSON), or null if the model is unknown. */
     fun experimentTemplateDocument(bundleId: String, modelId: String): String? {
@@ -475,7 +475,7 @@ class KslRestService(
     private fun experimentDescriptor(config: ExperimentConfiguration) =
         (config.modelReference as? ModelReference.ByProviderId)?.providerId?.let { registry.descriptorForModelId(it) }
 
-    // ----- preview: canonical echo + workload/cost (Tier C) -----
+    // ----- preview: canonical echo + workload/cost -----
 
     /** Canonical RunConfiguration + workload; throws [IllegalArgumentException] if malformed. */
     fun previewRunDocument(documentText: String): JsonObject =
@@ -583,7 +583,7 @@ class KslRestService(
     /** Resolves one artifact file by name within a result, or null if absent / escaping the dir. */
     fun artifactFile(resultId: String, name: String): Path? = artifactStore.resolve(resultId, name)
 
-    // ----- result database analysis (Phase C; by resultId, stateless) -----
+    // ----- result database analysis (by resultId, stateless) -----
 
     private val resultDb = ResultDatabaseService()
 
@@ -608,7 +608,7 @@ class KslRestService(
     ): DbQueryResult =
         resultDb.compare(artifactStore.outputDirFor(resultId), responseName, experimentNames, delta, level)
 
-    /** Renders a comparison (MCB) report into the result's artifact dir (Phase C+). */
+    /** Renders a comparison (MCB) report into the result's artifact dir. */
     fun dbCompareReport(
         resultId: String,
         responseName: String,
@@ -622,18 +622,18 @@ class KslRestService(
             responseName, experimentNames, delta, level, formats,
         )
 
-    /** Exports the result's database into its artifact dir (Phase C+). */
+    /** Exports the result's database into its artifact dir. */
     fun dbExport(resultId: String, format: DbExportFormat): DbReportResult =
         resultDb.exportDatabase(artifactStore.outputDirFor(resultId), artifactStore.dirFor(resultId), format)
 
     /** The statistical-view names available for the result's database, or null when there is none. */
     fun dbViewNames(resultId: String): List<String>? = resultDb.viewNames(artifactStore.outputDirFor(resultId))
 
-    /** A named statistical view as a JSON envelope (Phase C+). */
+    /** A named statistical view as a JSON envelope. */
     fun dbView(resultId: String, viewName: String, experiment: String?, limit: Int?): DbQueryResult =
         resultDb.viewJson(artifactStore.outputDirFor(resultId), viewName, experiment, limit ?: DEFAULT_VIEW_ROW_LIMIT)
 
-    /** Renders a single-experiment summary report into the result's artifact dir (Phase C+). */
+    /** Renders a single-experiment summary report into the result's artifact dir. */
     fun dbSummaryReport(
         resultId: String,
         experimentName: String,
@@ -652,7 +652,7 @@ class KslRestService(
         resultStore.indexFamily(identity, replications, meta.resultId)
     }
 
-    // ----- retained-result projection (Phase 8.5 over REST) -----
+    // ----- retained-result projection -----
 
     /**
      * A retained result's payload, optionally narrowed to [fields] (a set of

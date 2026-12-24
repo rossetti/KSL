@@ -32,10 +32,10 @@ class SimoptHandoffTest {
                 "Room:Review:Reviewer.interval"),
             demo.controlKeys,
             "the rule's two parameters must appear as controls keyed elementName.propertyName, " +
-                "and so must the review period — WHEN to decide is a parameter too. It is now a " +
+                "and so must the review period: WHEN to decide is a parameter too. It is a " +
                 "control of the caller that schedules the reviews rather than of the element, " +
-                "because the element no longer owns its timing (S§C.0); simopt reaches it through " +
-                "exactly the same path either way, which is the point of the move"
+                "because the element does not own its timing; simopt reaches it through " +
+                "exactly the same control path"
         )
     }
 

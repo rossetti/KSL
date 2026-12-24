@@ -41,7 +41,7 @@ import ksl.simulation.ModelElement
 
 /**
  * Validates this layout against [model] by delegating to the [AnimationInventory] path
- * ([validateAgainst]`(inventory)`) — the inventory is the single identifier space (9A.3/9A.5) that both
+ * ([validateAgainst]`(inventory)`) — the inventory is the single identifier space that both
  * capture selection and layout binding key off, so validation can't drift from what the emitters expose.
  */
 @Deprecated(LAYOUT_LEAVES_CORE)
@@ -51,7 +51,7 @@ fun AnimationLayout.validateAgainst(model: Model): ValidationReport =
 /**
  * Validates this layout against [inventory]: every queue/resource/movableResource/response binding is
  * checked against the names the model exposes (the same element kinds the animation emitters attach to),
- * and unmatched names are reported with a nearest-name "did you mean?" hint (8K.2a). Response-style
+ * and unmatched names are reported with a nearest-name "did you mean?" hint. Response-style
  * bindings (bar/plot/value/summary/histogram) match against responses ∪ counters (both emit response
  * values).
  *
@@ -59,8 +59,8 @@ fun AnimationLayout.validateAgainst(model: Model): ValidationReport =
  * names. A station marker is a free-form position/label anchor — most aren't `Station` *model elements*
  * (they label Euclidean points, conveyor anchors, `DistancesModel` locations, etc.), so name-based
  * checking false-positives; space names aren't structural keys. Station names and entity/agent type
- * names are validated against a produced **trace** instead (8K.2b, deferred), since the trace records
- * the names that actually emitted.
+ * names can be checked only against a produced **trace**, since the trace records the names that
+ * actually emitted.
  */
 @Deprecated(LAYOUT_LEAVES_CORE)
 fun AnimationLayout.validateAgainst(inventory: AnimationInventory): ValidationReport {
@@ -100,7 +100,7 @@ fun AnimationLayout.validateAgainst(inventory: AnimationInventory): ValidationRe
 
 /**
  * Builds a starter [AnimationLayout] for this model with the resources, queues and stations auto-placed on
- * a simple grid (8K.2c), so authoring begins from a populated, self-consistent file instead of a blank one.
+ * a simple grid, so authoring begins from a populated, self-consistent file instead of a blank one.
  * Responses and counters are deliberately *not* placed — a model can expose dozens, which overwhelm the
  * starter layout; the author adds the stats they want (value/bar/plot displays).
  * Movable/transport resources are placed as `movableResource(...)` glyphs
@@ -134,7 +134,7 @@ fun Model.scaffoldLayout(
     val allQueues = elements.filterIsInstance<Queue<*>>()
     val stationList = elements.filterIsInstance<Station>()
     // The DistancesModel (if any) whose named locations the movers travel between; used to place those
-    // locations as station anchors so name-resolved movement (8H.3) has positions to interpolate against.
+    // locations as station anchors so name-resolved movement has positions to interpolate against.
     val distances: DistancesModel? = (spatialModel as? DistancesModel)
         ?: movableList.firstNotNullOfOrNull { it.spatialModel as? DistancesModel }
         ?: elements.firstNotNullOfOrNull { it.spatialModel as? DistancesModel }
@@ -145,7 +145,7 @@ fun Model.scaffoldLayout(
     // Conveyor internal hold/access queues (children of a Conveyor) animate as part of the belt; not auto-placed
     // (their reporting AccessQ would otherwise leak into the starter layout), but still editor-placeable.
     val conveyorQueues = allQueues.filter { parentOf(it) is Conveyor }.map { it.name }.toSet()
-    // Honor each queue's reporting intent (P5): non-reporting queues (e.g. a movable resource's internal
+    // Honor each queue's reporting intent: non-reporting queues (e.g. a movable resource's internal
     // :HomeBaseQ) are still captured, but not auto-placed — they otherwise clutter the starter layout.
     // Guide path and fleet hold queues (riding, driving, awaiting pickup, in transit) are the machinery of
     // transport: an entity in one is on or waiting for a vehicle, which the guide path drawing shows.
@@ -189,7 +189,7 @@ fun Model.scaffoldLayout(
         for (s in stationList) { station(s, sx, sy, label = s.name); sx += 140.0 }
 
         // Spatial layer — place the DistancesModel's named locations (MDS) and declare the movable/transport
-        // resources, so transporters animate between resolved locations (Regime A / Phase 5: these are locations).
+        // resources, so transporters animate between resolved locations.
         distances?.let { placeLocations(it) }
         for (mr in movableList) movableResource(mr.name)
 
@@ -237,7 +237,7 @@ fun Model.scaffoldLayout(
 
 /**
  * Separates scaffold-placed glyphs that landed on top of each other — e.g. a resource-column position that
- * coincides with an MDS-placed `DistancesModel` station, which made the resource impossible to find (item 5).
+ * coincides with an MDS-placed `DistancesModel` station, which would make the resource impossible to find.
  * Stations keep their positions (they anchor agent/transporter rendering); colliding resources and queues are
  * nudged out along a golden-angle spiral until clear.
  */

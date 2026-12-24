@@ -27,10 +27,10 @@ import javax.swing.JToggleButton
 /**
  * Segmented two-button control for
  * `ksl.app.config.RunConfiguration.executionMode`.  Renders
- * *Sequential | Concurrent* per scenario workflow §10; clicking
+ * *Sequential | Concurrent*; clicking
  * either segment commits that [ExecutionMode] via [onValueChange].
  *
- * **Run-in-flight disable.**  Per §10 the document's execution mode
+ * **Run-in-flight disable.**  The document's execution mode
  * is fixed at submit time; the toggle must be disabled while a run
  * is active.  Callers achieve this by passing the widget to a
  * `RunningPostureGuard` indirection (the guard works against

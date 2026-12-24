@@ -381,10 +381,10 @@ open class DefaultMultiEchelonCostFormulation @JvmOverloads constructor(
 
     init {
         // Walk the network and pre-allocate one calculator per source
-        // kind.  Phase 3 supports PerIHPTimeBased + SharedCarrier;
-        // under SharedCarrier the carriers are not TimeBasedDemandCarriers
-        // so edge calculators are skipped (their flow-line contributions
-        // are 0 by construction, matching the legacy behavior).
+        // kind.  Under SharedCarrier the carriers are not TimeBasedDemandCarriers
+        // and keep no per-edge shipment counters, so edge calculators are
+        // skipped: there is nothing for them to cost, and the flow-line
+        // contributions are 0 by construction.
         buildCalculators(network)
 
         // Allocate one per-node (location) total Response per owning node the

@@ -26,7 +26,7 @@ import net.peanuuutz.tomlkt.TomlComment
 /**
  *  Random-stream policy for the design points in an experiment.
  *  Maps to `ksl.controls.experiments.DesignPointRandomStreamPolicy`
- *  at submit time (Phase E2).
+ *  at submit time.
  *
  *  The default is [Independent] — each design point starts from a
  *  fresh non-overlapping stream block, so per-point variance

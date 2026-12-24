@@ -14,8 +14,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * 10.8 (§7.2): auto-layout for an agent model must place its space so grid agents (which emit (col,row)
- * cells) frame at a sensible cell size instead of collapsing into a blob. §7.1: the space list is legible.
+ * Auto-layout for an agent model must place its space so grid agents (which emit (col,row)
+ * cells) frame at a sensible cell size instead of collapsing into a blob; and the space list is legible.
  */
 class AgentLayoutTest {
 

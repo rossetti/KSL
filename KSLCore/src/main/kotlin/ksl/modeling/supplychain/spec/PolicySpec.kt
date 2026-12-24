@@ -14,7 +14,7 @@ import kotlinx.serialization.Serializable
  * | [SS] | `addReorderPointOrderUpToLevelInventory(item, s, S, initialOnHand)` |
  * | [SSPeriodic] | periodic `(s, S)` review policy |
  *
- * The builder (D2) maps each variant to its factory; `initialOnHand`
+ * The builder maps each variant to its factory; `initialOnHand`
  * comes from the enclosing [InventorySpec].
  */
 @Serializable

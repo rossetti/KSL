@@ -7,7 +7,7 @@ import org.junit.jupiter.api.TestInstance
 import ksl.utilities.random.rvariable.ConstantRV
 
 /**
- * Phase-3 (slice F) tests for [MatchStation]: assembling instances from multiple
+ * Tests for [MatchStation]: assembling instances from multiple
  * inputs, both unkeyed (one from each) and keyed (by attribute).
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

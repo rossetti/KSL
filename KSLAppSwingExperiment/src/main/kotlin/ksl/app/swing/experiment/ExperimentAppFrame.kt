@@ -70,20 +70,19 @@ import javax.swing.filechooser.FileNameExtensionFilter
 /**
  *  Default top-level frame for a `kslExperimentApp(...)` instance.
  *
- *  **Phase E4 scope.**  File menu (New / Open / Save / Save As /
- *  Working Directory / Recent / Exit), run toolbar (Simulate / Cancel /
- *  Mode / Analysis / DB), notifications overlay, console drawer,
- *  stale-results banner, and seven empty tab shells.  Tabs are filled
- *  by later phases:
+ *  Holds the File menu (New / Open / Save / Save As / Working
+ *  Directory / Recent / Exit), the toolbar (analysis name and database
+ *  policy), the notifications overlay, the console drawer, the
+ *  stale-results banner, and seven tabs:
  *
- *  - Model (E5), Factors (E6), Design (E7), Design Points (E8)
- *  - Regression (E9)
- *  - Comparison Analyzer + Reports (E4 wires the existing generic
- *    panels directly — they already handle their own empty-state
- *    cards until a run completes)
+ *  - Model, Factors, Design (authoring)
+ *  - Simulate (execution)
+ *  - Regression
+ *  - Comparison Analyzer + Reports (the existing generic panels,
+ *    which handle their own empty-state cards until a run completes)
  *
  *  Modelled on `ksl.app.swing.scenario.ScenarioAppFrame`.  Shared
- *  patterns (R1 lifecycle, file-state coupling, analysisName-driven
+ *  patterns (run lifecycle, file-state coupling, analysisName-driven
  *  output dir, DatabasePolicy, the SAVE_BASE / SAVE_DIRTY toggle,
  *  defaultSaveAsName, confirmDiscardIfDirty, the stale-results
  *  banner) are reused; experiment-specific changes are documented
@@ -107,8 +106,7 @@ class ExperimentAppFrame(
     //
     // The toolbar holds output-config concerns (analysisName +
     // databasePolicy) only.  Simulate / Cancel / Mode / Enable-database
-    // widgets moved into the Simulate tab as part of the E7.9
-    // restructure — see SimulateTabPanel.
+    // widgets live on the Simulate tab: see SimulateTabPanel.
 
     private val analysisNameField = javax.swing.JTextField(
         controller.outputConfig.value.analysisName, 16
@@ -157,7 +155,7 @@ class ExperimentAppFrame(
      *  every relevant StateFlow change.  Hidden when no model is
      *  loaded (nothing meaningful to show).
      *
-     *  E7.13 (#1A revised): label sits inside [designSummaryRow]
+     *  The label sits inside [designSummaryRow]
      *  (a wrapper panel with BorderLayout) so it can fill the
      *  topStack horizontally and left-anchor under the toolbar
      *  rather than centering in the slack.  The wrapper carries
@@ -186,8 +184,8 @@ class ExperimentAppFrame(
         })
     }
 
-    // runProgressLabel removed in E7.9 — per-design-point status now
-    // lives on the Simulate tab (SimulateTabPanel.statusLabel) where
+    // Per-design-point status lives on the Simulate tab
+    // (SimulateTabPanel.statusLabel), where
     // it's always reachable from the same tab that hosts the
     // Simulate / Cancel buttons.
 
@@ -209,9 +207,8 @@ class ExperimentAppFrame(
 
         // Authoring tabs (Model / Factors / Design) and execution tab
         // (Simulate) take the document from "what to run" to "running
-        // it".  The toolbar Simulate / Cancel / Mode / Enable-DB
-        // widgets moved into the Simulate tab as part of the E7.9
-        // restructure; the toolbar now only carries analysisName +
+        // it".  The Simulate / Cancel / Mode / Enable-DB widgets live
+        // on the Simulate tab; the toolbar only carries analysisName +
         // databasePolicy (output-config concerns).
         val modelTab = ModelTabPanel(controller, notifications)
         val factorsTab = FactorsTabPanel(controller, notifications)
@@ -307,7 +304,7 @@ class ExperimentAppFrame(
             }
         }
 
-        // E7.14 — GridBagLayout instead of BoxLayout Y_AXIS so each
+        // GridBagLayout instead of BoxLayout Y_AXIS so each
         // row spans the full container width with NORTHWEST anchor.
         // BoxLayout Y_AXIS aligns siblings on a single vertical line
         // at max(alignmentX) × containerWidth; mixing default-CENTER
@@ -444,10 +441,10 @@ class ExperimentAppFrame(
     }
 
     /**
-     *  Toolbar holds only output-config concerns now (analysisName +
+     *  Toolbar holds only output-config concerns (analysisName +
      *  database policy combo).  Simulate / Cancel / Mode (execution)
-     *  / Enable-database moved into the Simulate tab as part of the
-     *  E7.9 restructure (configuration vs. execution separation).
+     *  / Enable-database live on the Simulate tab, which separates
+     *  execution from configuration.
      */
     private fun buildRunToolbar(): JComponent = JPanel().apply {
         layout = BoxLayout(this, BoxLayout.X_AXIS)
@@ -495,7 +492,7 @@ class ExperimentAppFrame(
         if (controller.isDirty.value) {
             if (!handleDirtyOnRun()) return
         }
-        // Unsaved regression fits: about to be wiped by the R1
+        // Unsaved regression fits: about to be wiped by the
         // clearRunState() at submit-time.  Give the user a chance to
         // materialise them to disk before they're gone — mirrors the
         // "Unsaved Changes" dialog shape so it feels familiar.
@@ -611,7 +608,7 @@ class ExperimentAppFrame(
             if (streams.isNotEmpty()) append(" · Streams: ").append(streams)
             if (totalRuns != null) append(" · Total runs: ").append(totalRuns)
         }
-        // E7.13 (#1A revised): wrap at the wrapper row's CURRENT
+        // Wrap at the wrapper row's CURRENT
         // width (less padding) rather than a hard-coded 900px.
         // The wrapper's ComponentListener re-fires this method on
         // resize so the label re-renders for the new container
@@ -721,8 +718,8 @@ class ExperimentAppFrame(
 
     /**
      *  Frame-level event subscriber.  Per-design-point progress
-     *  tracking moved to the Simulate tab in E7.9; this subscriber
-     *  now only handles the frame-level notifications (run failure
+     *  tracking lives on the Simulate tab; this subscriber
+     *  only handles the frame-level notifications (run failure
      *  popup, per-point failure popup).
      */
     private fun wireEventNotifications() {

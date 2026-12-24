@@ -1479,13 +1479,6 @@ class SceneBuilder(
     }
 
     /**
-     * A response plotted against time inside its framed box.
-     *
-     * The x-axis spans the plot's own window ending at the current time when it declares one, else the
-     * samples' whole span — so a windowed plot scrolls while an unwindowed one accumulates. The y-axis
-     * auto-scales to what has been observed, because a response's range is rarely known in advance.
-     */
-    /**
      * The value a bar's fill is measured against: the authored maximum, or — when none was authored — the
      * largest value the run produced.
      *
@@ -1527,6 +1520,13 @@ class SceneBuilder(
     private fun textOnlySize(): Extent =
         Extent.world((worldBounds().height * TEXT_ONLY_SHARE).coerceAtLeast(1e-6), minPx = 8.0)
 
+    /**
+     * A response plotted against time inside its framed box.
+     *
+     * The x-axis spans the plot's own window ending at the current time when it declares one, else the
+     * samples' whole span — so a windowed plot scrolls while an unwindowed one accumulates. The y-axis
+     * auto-scales to what has been observed, because a response's range is rarely known in advance.
+     */
     private fun plotCommands(plot: PlotDisplayElement, t: Double, static: Boolean): List<DrawCmd> {
         val cmds = ArrayList<DrawCmd>()
         val w = Extent.world(plot.width)
@@ -1672,7 +1672,6 @@ class SceneBuilder(
         return cmds
     }
 
-    /** A shaft plus a head, the head in pixels so it stays legible at any zoom. */
     /**
      * The longest an overlay arrow may be drawn, as a share of the world rather than as an absolute length.
      *
@@ -1686,6 +1685,7 @@ class SceneBuilder(
         (maxOf(world.width, world.height) * ARROW_SHARE_OF_WORLD).coerceAtLeast(1e-6)
     }
 
+    /** A shaft plus a head, the head in pixels so it stays legible at any zoom. */
     private fun arrow(into: ArrayList<DrawCmd>, x: Double, y: Double, dx: Double, dy: Double, color: RgbaColor) {
         val mag = hypot(dx, dy)
         if (mag < 1e-9) return
@@ -1875,17 +1875,6 @@ class SceneBuilder(
     }
 
     /**
-     * The legend: a swatch and a name per declared object class and agent state, in a boxed panel.
-     *
-     * It sits in the top-right when the viewport is known, which is where the desktop viewer puts it and
-     * which keeps it clear of the clock and the value read-outs authors tend to place top-left. Without a
-     * viewport it falls back to the top-left, since the right edge is then unknown.
-     *
-     * The panel width is estimated from the character count rather than measured, because a scene has no
-     * font metrics — it does not know which surface will draw it. Slightly generous is the safe direction:
-     * the text sits inside the box either way.
-     */
-    /**
      * The screen-space room the legend needs, or null when there is nothing to legend.
      *
      * Published so a viewer can *reserve* this column before fitting the world into its panel. Without
@@ -1912,6 +1901,17 @@ class SceneBuilder(
         return listOf(DrawCmd.Text(TITLE_X, TITLE_Y, title, RgbaColor.DARK_GRAY, size = Extent.px(13.0), bold = true))
     }
 
+    /**
+     * The legend: a swatch and a name per declared object class and agent state, in a boxed panel.
+     *
+     * It sits in the top-right when the viewport is known, which is where the desktop viewer puts it and
+     * which keeps it clear of the clock and the value read-outs authors tend to place top-left. Without a
+     * viewport it falls back to the top-left, since the right edge is then unknown.
+     *
+     * The panel width is estimated from the character count rather than measured, because a scene has no
+     * font metrics — it does not know which surface will draw it. Slightly generous is the safe direction:
+     * the text sits inside the box either way.
+     */
     private fun legendCommands(viewport: Viewport?): List<DrawCmd> {
         val classes = style.objectClassNames()
         val states = style.agentStateColorEntries()
@@ -2083,10 +2083,10 @@ class SceneBuilder(
         private const val QUEUE_DOT_SIZE = 8.0
         private const val STORAGE_GLYPH = 10.0
 
-        /** One line of text, in pixels — a second line must sit a fixed gap below the first at any zoom. */
-
-        /** Arrow length is proportional to magnitude but clamped, or a fast agent's arrow covers the model. */
-        /** An arrow at full stretch spans this share of the world's larger side. */
+        /**
+         * An arrow at full stretch spans this share of the world's larger side. Arrow length is proportional to
+         * magnitude but clamped, or a fast agent's arrow covers the model.
+         */
         private const val ARROW_SHARE_OF_WORLD = 0.06
 
         /** The heatmap's fixed translucency, so agents stay readable on top of it. */

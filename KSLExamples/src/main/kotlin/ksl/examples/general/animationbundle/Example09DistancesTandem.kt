@@ -22,7 +22,7 @@ import ksl.examples.book.chapter8.TandemQueueWithUnconstrainedMovement
 import ksl.simulation.Model
 
 /**
- * Example 9 — movement on a `DistancesModel` (8H.3). Customers walk Enter → Station1 → Station2 →
+ * Example 9 — movement on a `DistancesModel`. Customers walk Enter → Station1 → Station2 →
  * Exit, but the model's spatial model is a [ksl.modeling.spatial.DistancesModel]: it has named
  * locations and pairwise distances but **no coordinates**, so its `MoveStarted` events carry `NaN`
  * positions. The author supplies coordinates once by placing the **named locations** as `station()`

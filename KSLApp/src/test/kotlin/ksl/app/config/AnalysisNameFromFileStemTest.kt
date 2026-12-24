@@ -25,7 +25,7 @@ import kotlin.test.assertNull
 
 /**
  *  Tests for [analysisNameFromFileStem] — the `markSaved`
- *  once-at-default auto-fill helper extracted in Phase E.5.7.
+ *  once-at-default auto-fill helper.
  *
  *  Pins the substrate contract that Scenario / Experiment / Simopt
  *  all delegate to.

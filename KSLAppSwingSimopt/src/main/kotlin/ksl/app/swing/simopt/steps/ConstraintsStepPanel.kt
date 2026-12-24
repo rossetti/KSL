@@ -48,7 +48,7 @@ import javax.swing.SwingUtilities
 import javax.swing.table.AbstractTableModel
 
 /**
- *  *Constraints* step — Phase O5.  **Optional.**
+ *  *Constraints* step.  **Optional.**
  *
  *  Four sections stacked vertically inside a `JScrollPane`:
  *

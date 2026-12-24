@@ -12,7 +12,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * `AnchorResolver` resolves a name strictly as the requested kind (Phase 7: no cross-map fallback — legacy
+ * `AnchorResolver` resolves a name strictly as the requested kind (no cross-map fallback; legacy
  * locations-as-stations are upgraded at load) and finds authored functional paths (forward, and reversed for a
  * bidirectional one).
  */

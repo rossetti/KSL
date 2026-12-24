@@ -55,7 +55,7 @@ import javax.swing.JPanel
  *
  * Click anywhere on the header (the title, the chevron, or empty
  * space — not the count region) to toggle.  Errors-win-over-warnings
- * in the icon per scenario workflow §4; the count tooltip lists
+ * in the icon; the count tooltip lists
  * both.
  *
  * @param title text shown after the chevron.

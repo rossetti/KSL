@@ -11,7 +11,7 @@ import ksl.utilities.random.rvariable.ExponentialRV
 import kotlin.test.assertTrue
 
 /**
- * Phase-0 Step C tests for [QObjectClass] and the network's per-class statistics.
+ * Tests for [QObjectClass] and the network's per-class statistics.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class QObjectClassTest {

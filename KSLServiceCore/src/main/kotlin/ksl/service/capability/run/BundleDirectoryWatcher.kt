@@ -33,7 +33,7 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Auto-detects bundle JARs dropped into a directory (`~/.ksl/bundles/` by
  * convention) and keeps a [BundleRegistry] in sync — the human-initiated dynamic
- * catalog (Phase 8 plan §4.4 / §6). It polls the directory on an interval,
+ * catalog. It polls the directory on an interval,
  * diffing by content SHA-256 so a *rebuilt* jar (same name, new bytes) is
  * detected, not just new files. A removed jar drops its bundles.
  *

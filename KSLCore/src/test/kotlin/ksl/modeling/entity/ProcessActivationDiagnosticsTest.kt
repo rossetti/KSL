@@ -30,25 +30,17 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- *  Gate D11 of the agent-package hardening effort: a spent `KSLProcess` re-activated should say so
- *  where it happens, and say what to do instead.
+ *  A spent `KSLProcess` re-activated should say so where it happens, and say what to do instead.
  *
- *  A `KSLProcess` is one-shot — once completed or terminated it cannot run again, and repeating
- *  behavior means a new process instance. The rule is clear and consistently applied across the
- *  textbook, but the *diagnostic* was not: the two ways to break it failed differently, and neither
- *  message named the cause.
+ *  A `KSLProcess` is one-shot: once completed or terminated it cannot run again, and repeating
+ *  behavior means a new process instance. There are two ways to break the rule, re-activating a
+ *  **completed** process and re-activating a **terminated** one. Both fail at the `activate` call,
+ *  not later from inside the activation event, with a message naming the process, its end state,
+ *  and the remedy. A terminated process is not reported as "already running".
  *
- *   - A **completed** process passed both of `activate`'s checks, scheduled its activation event, and
- *     failed later from inside that event with "Tried to start process ... from an illegal state:
- *     Completed" — detached in simulated time from the call that caused it.
- *   - A **terminated** process failed at `activate` with "the entity is already running a process",
- *     which is not true of a terminated process. `myCurrentProcess` is cleared only on successful
- *     completion (`afterSuccessfulProcessCompletion`), so a terminated entity is still bound to the
- *     process that unwound, and the pre-existing check reported that binding as "running".
- *
- *  Both now fail at the `activate` call with a message naming the process, its end state, and the
- *  remedy. Finding H-12 is why this matters: five of eleven shipped agent examples broke this rule
- *  by holding a driver's process in a model field and re-activating it every replication.
+ *  This matters because the easy way to break the rule is to hold a driver's process in a model
+ *  field and re-activate it every replication, which runs fine with one replication and fails only
+ *  with more.
  */
 class ProcessActivationDiagnosticsTest {
 
@@ -70,8 +62,8 @@ class ProcessActivationDiagnosticsTest {
         var boundProcessWasSpent: Boolean = false
 
         inner class Worker : Entity() {
-            // Held in a property so the same instance can be handed to activate() twice — the
-            // shape that H-12 found in five examples.
+            // Held in a property so the same instance can be handed to activate() twice, the
+            // shape of a field-held driver process.
             val first: KSLProcess = process("first") { delay(if (endByTermination) 100.0 else 1.0) }
             fun second(): KSLProcess = process("second") { delay(1.0) }
         }
@@ -92,14 +84,14 @@ class ProcessActivationDiagnosticsTest {
                 activate(if (reuseSame) worker.first else worker.second())
                 succeeded = true
             } catch (e: IllegalStateException) {
-                // Caught here, at the call site — which is the point of the change. Before it, the
-                // completed case threw from inside a later activation event instead.
+                // Caught here, at the call site, which is the point: the failure must not surface
+                // later from inside the activation event.
                 failure = e.message
             }
         }
     }
 
-    /** The H-12 shape: a driver entity built once, its one-shot process re-activated every replication. */
+    /** A field-held driver: a driver entity built once, its one-shot process re-activated each replication. */
     private class FieldHeldDriver(parent: ModelElement) : ProcessModel(parent, null) {
         inner class Driver : Entity() {
             val loop: KSLProcess = process("loop") {
@@ -130,7 +122,7 @@ class ProcessActivationDiagnosticsTest {
     // ── The two ways to re-activate a spent process ─────────────────────────
 
     @Test
-    @DisplayName("D11: re-activating a completed process fails at the activate call, not later")
+    @DisplayName("Re-activating a completed process fails at the activate call, not later")
     fun reactivatingCompletedProcessFailsAtTheCall() {
         val m = run(endByTermination = false, reuseSame = true)
         assertTrue(!m.succeeded, "activating a completed process must not succeed")
@@ -141,7 +133,7 @@ class ProcessActivationDiagnosticsTest {
     }
 
     @Test
-    @DisplayName("D11: re-activating a terminated process reports termination, not 'already running'")
+    @DisplayName("Re-activating a terminated process reports termination, not 'already running'")
     fun reactivatingTerminatedProcessReportsTermination() {
         val m = run(endByTermination = true, reuseSame = true)
         assertTrue(!m.succeeded, "activating a terminated process must not succeed")
@@ -150,7 +142,7 @@ class ProcessActivationDiagnosticsTest {
         assertContains(msg, "been terminated")
         assertTrue(
             !msg.contains("already running a process"),
-            "the old message described a terminated process as running; that is what this gate fixes",
+            "a terminated process must not be described as running",
         )
     }
 
@@ -159,35 +151,29 @@ class ProcessActivationDiagnosticsTest {
     /**
      *  A *fresh* process instance after a completed one is legal and used — see
      *  `ksl.examples.general.misc.TestProcessActivation`, which activates a new process from
-     *  `afterRunningProcess`. The new check is on the process being activated, not on the entity,
-     *  so this must keep working. Without this test the change could quietly forbid a supported
+     *  `afterRunningProcess`. The check is on the process being activated, not on the entity,
+     *  so this must keep working. Without this test a tighter check could quietly forbid a supported
      *  pattern and every other test would still pass.
      */
     @Test
-    @DisplayName("D11: a fresh process instance after completion still activates")
+    @DisplayName("A fresh process instance after completion still activates")
     fun freshProcessAfterCompletionStillActivates() {
         val m = run(endByTermination = false, reuseSame = false)
         assertTrue(m.succeeded, "a new process instance on an entity whose process completed is legal")
         assertNull(m.failure)
     }
 
-    // ── H-15: what a terminated entity can and cannot do ────────────────────
+    // ── What a terminated entity can and cannot do ──────────────────────────
 
     /**
-     *  H-15, decided in favor of releasing the entity. Termination used to clean up everything the
-     *  entity was entangled *with* — allocations, queue membership, the delay event — and leave the
-     *  entity's own two state fields stale, so it stayed bound to the dead process and in whatever
-     *  suspended state the exception unwound from. That made it unable to run any further process.
-     *
-     *  Termination now releases the entity as well, so a *fresh* process activates normally. The
-     *  one-shot rule is unchanged and still applies to the process instance, which is what
+     *  Termination cleans up everything the entity was entangled *with* (allocations, queue
+     *  membership, the delay event) and releases the entity itself: it is no longer bound to the dead
+     *  process or left in the suspended state the exception unwound from. So a *fresh* process
+     *  activates normally. The one-shot rule still applies to the process instance, which is what
      *  `reactivatingTerminatedProcessReportsTermination` above pins.
-     *
-     *  This test previously asserted the opposite and was worded so that the change would be
-     *  obvious rather than silent. It is that change.
      */
     @Test
-    @DisplayName("H-15: after termination the entity is released, so a fresh process activates")
+    @DisplayName("After termination the entity is released, so a fresh process activates")
     fun terminatedEntityAcceptsAFreshProcess() {
         val m = run(endByTermination = true, reuseSame = false)
         assertTrue(!m.boundProcessWasSpent, "termination must clear the entity's binding to the dead process")
@@ -195,14 +181,14 @@ class ProcessActivationDiagnosticsTest {
         assertNull(m.failure)
     }
 
-    // ── The H-12 shape, end to end ──────────────────────────────────────────
+    // ── A field-held driver, end to end ─────────────────────────────────────
 
     /**
-     *  One replication of the field-held driver is fine — which is exactly why nothing caught H-12:
-     *  every shipped example's `main()` sets `numberOfReplications = 1`.
+     *  One replication of the field-held driver is fine, which is why the mistake is easy to miss: an
+     *  example whose `main()` sets `numberOfReplications = 1` never shows it.
      */
     @Test
-    @DisplayName("D11/H-12: a field-held driver process runs fine for one replication")
+    @DisplayName("A field-held driver process runs fine for one replication")
     fun fieldHeldDriverRunsForOneReplication() {
         val model = Model("fieldDriverOne")
         FieldHeldDriver(model)
@@ -213,7 +199,7 @@ class ProcessActivationDiagnosticsTest {
     }
 
     @Test
-    @DisplayName("D11/H-12: the same driver across replications now names the process and the remedy")
+    @DisplayName("The same driver across replications names the process and the remedy")
     fun fieldHeldDriverAcrossReplicationsNamesTheRemedy() {
         val model = Model("fieldDriverTwo")
         FieldHeldDriver(model)

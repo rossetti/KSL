@@ -54,20 +54,18 @@ import kotlin.math.sin
  *
  *  ## Why this example exists
  *
- *  Pedagogical: shows the same Pattern C / per-`dt` integration loop
- *  from §11.2 producing recognizable collective behavior in a problem
+ *  Pedagogical: shows the same per-`dt` integration loop producing
+ *  recognizable collective behavior in a problem
  *  that's *structurally identical* to social-force pedestrians but
  *  *parametrically completely different*. Inputs are unit-mass boids
  *  in a toroidal world with three steering rules and no obstacles;
  *  the pedestrian example uses 80 kg pedestrians in a walled room
  *  with Helbing forces and a flow-field goal.
  *
- *  Strategic: this is the second of the two data points that motivate
- *  the Phase 5.4 lift of the integration loop and force composition
- *  into reusable `Force<A>` / `Dynamics<A>` primitives. Forces here
- *  are written *inline*, deliberately, matching the pedestrian
- *  example's style. The duplication will be obvious when both files
- *  are open side-by-side; that's the point.
+ *  Structural: the three rules are the `separation`, `alignment` and
+ *  `cohesion` forces from the `Force<A>` library, each scaled with
+ *  `weighted` and added to one `Dynamics<A>` in [initialize]; the
+ *  pedestrian example composes its Helbing forces the same way.
  *
  *  ## World
  *
@@ -321,7 +319,7 @@ class FlockingExample(parent: ModelElement, name: String? = null) :
         dynamics.addForce(weighted(separation<Boid>(radius = separationRadius), separationWeight))
         dynamics.addForce(weighted(alignment<Boid>(radius = alignmentRadius), alignmentWeight))
         dynamics.addForce(weighted(cohesion<Boid>(radius = cohesionRadius), cohesionWeight))
-        sky.attachDynamics(dynamics) // expose velocity/force for the G10 overlay (no-op unless captured)
+        sky.attachDynamics(dynamics) // expose velocity/force for the overlay (no-op unless captured)
 
         boids.clear()
         val rng = defaultRNStream

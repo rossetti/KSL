@@ -12,7 +12,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The streaming substrate (Phase 0): `TraceFileReader.readStreaming` + `StreamingTraceMiner` mine a trace
+ * The streaming substrate: `TraceFileReader.readStreaming` + `StreamingTraceMiner` mine a trace
  * in a single lazy pass and can stop early on demand — never buffering the whole trace.
  */
 class StreamingTraceMinerTest {

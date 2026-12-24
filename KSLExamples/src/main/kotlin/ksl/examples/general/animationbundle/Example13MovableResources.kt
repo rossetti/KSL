@@ -22,15 +22,14 @@ import ksl.examples.book.chapter8.TestAndRepairShopWithMovableResources
 import ksl.simulation.Model
 
 /**
- * Example 13 — **movable resources as on-screen actors** (8K.5). Parts are carried between a diagnostic
- * station, three test stations and a repair station by a pool of 3 **transport workers**. Today the
- * workers would be invisible — only the entity riding along animates — and *empty* repositioning
- * (returning for the next part) shows nothing at all. With 8K.5 each worker emits its own
- * `SpatialElementMoved` stream and is drawn as a moving triangle, including empty moves.
+ * Example 13 — **movable resources as on-screen actors**. Parts are carried between a diagnostic
+ * station, three test stations and a repair station by a pool of 3 **transport workers**. Each
+ * worker emits its own `SpatialElementMoved` stream and is drawn as a moving triangle, including
+ * *empty* repositioning (returning for the next part), not only the moves with an entity riding along.
  *
  * The model's spatial model is a coordinate-free `DistancesModel`, so the worker moves carry only
  * location **names** (NaN coordinates); the renderer resolves them against the placed `station(...)`
- * markers (8H.3), exactly like coordinate-free entity moves.
+ * markers, exactly like coordinate-free entity moves.
  */
 object Example13MovableResources {
 

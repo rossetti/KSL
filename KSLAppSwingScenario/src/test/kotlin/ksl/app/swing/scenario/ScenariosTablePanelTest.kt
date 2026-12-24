@@ -29,7 +29,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- *  Phase E tests for [ScenariosTablePanel].  Construct the panel on
+ *  Tests for [ScenariosTablePanel].  Construct the panel on
  *  the EDT (the panel registers Swing-dispatched collectors and Swing
  *  components expect EDT construction) and exercise the table-model
  *  surface through controller mutations.  A small `flushEdt()` helper

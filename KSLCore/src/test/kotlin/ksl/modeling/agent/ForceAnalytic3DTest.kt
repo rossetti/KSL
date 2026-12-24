@@ -86,7 +86,7 @@ class ForceAnalytic3DTest {
     // ── Exact force values, all three axes distinct ──────────────────────────
 
     @Test
-    @DisplayName("A3.1/3D: alignment3D is exactly the velocity difference on all axes")
+    @DisplayName("alignment3D is exactly the velocity difference on all axes")
     fun alignment3DIsVelocityDifference() {
         val m = model()
         val a = m.place("a", 0.0, 0.0, 0.0)
@@ -102,7 +102,7 @@ class ForceAnalytic3DTest {
     }
 
     @Test
-    @DisplayName("A3.1/3D: cohesion3D is the mean offset toward neighbours")
+    @DisplayName("cohesion3D is the mean offset toward neighbours")
     fun cohesion3DIsMeanOffset() {
         val m = model()
         val a = m.place("a", 0.0, 0.0, 0.0)
@@ -118,7 +118,7 @@ class ForceAnalytic3DTest {
     }
 
     @Test
-    @DisplayName("A3.1/3D: separation3D is equal and opposite along a 3-4-12 offset")
+    @DisplayName("separation3D is equal and opposite along a 3-4-12 offset")
     fun separation3DIsEqualAndOpposite() {
         val m = model()
         // (3,4,12) has magnitude exactly 13, so the unit vector is exact in binary.
@@ -136,7 +136,7 @@ class ForceAnalytic3DTest {
     }
 
     @Test
-    @DisplayName("A3.1/3D: viscousDrag3D opposes velocity on every axis")
+    @DisplayName("viscousDrag3D opposes velocity on every axis")
     fun viscousDrag3DOpposesVelocity() {
         val m = model()
         val a = m.place("a", 0.0, 0.0, 0.0)
@@ -150,7 +150,7 @@ class ForceAnalytic3DTest {
     }
 
     @Test
-    @DisplayName("A3.1/3D: desiredVelocity3D relaxes toward the target and scales with mass")
+    @DisplayName("desiredVelocity3D relaxes toward the target and scales with mass")
     fun desiredVelocity3DRelaxesTowardTarget() {
         val m = model()
         val a = m.place("a", 0.0, 0.0, 0.0)
@@ -165,7 +165,7 @@ class ForceAnalytic3DTest {
     }
 
     @Test
-    @DisplayName("A3.1/3D: an agent with no peers feels no peer force from any 3D factory")
+    @DisplayName("An agent with no peers feels no peer force from any 3D factory")
     fun soleAgent3DFeelsNoPeerForces() {
         for (f in listOf(
             alignment3D<AgentModel.Agent>(radius = 10.0),
@@ -183,7 +183,7 @@ class ForceAnalytic3DTest {
     // ── Integrator ───────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("A3.4/3D: step advances position with the new velocity on every axis")
+    @DisplayName("step advances position with the new velocity on every axis")
     fun step3DUsesSemiImplicitEuler() {
         val m = model()
         val a = m.place("a", 0.0, 0.0, 0.0)
@@ -201,7 +201,7 @@ class ForceAnalytic3DTest {
      *  to the wrong axis or uniformly to all three.
      */
     @Test
-    @DisplayName("A3.3/3D: torus wrapping is per-axis")
+    @DisplayName("Torus wrapping is per-axis")
     fun torusWrappingIsPerAxis() {
         val m = model(torus = true, size = 10.0)
         val a = m.place("a", 0.5, 5.0, 5.0)
@@ -215,10 +215,10 @@ class ForceAnalytic3DTest {
         )
     }
 
-    // ── D9 — 2D/3D parity for the overlay surface (finding H-11) ─────────────
+    // ── 2D/3D parity for the overlay surface ─────────────────────────────────
 
     @Test
-    @DisplayName("D9: netForceOn sums every registered force on all three axes")
+    @DisplayName("netForceOn sums every registered force on all three axes")
     fun netForceOn3DSumsRegisteredForces() {
         val m = model()
         val a = m.place("a", 0.0, 0.0, 0.0)
@@ -229,7 +229,7 @@ class ForceAnalytic3DTest {
     }
 
     @Test
-    @DisplayName("D9: netForceOn returns the origin for an agent with no position")
+    @DisplayName("netForceOn returns the origin for an agent with no position")
     fun netForceOn3DIsOriginForUnplacedAgent() {
         val m = model()
         val stray = m.P("stray")
@@ -247,7 +247,7 @@ class ForceAnalytic3DTest {
      *  dropped rather than folded into another axis.
      */
     @Test
-    @DisplayName("D9: overlaySample projects 3D velocity and force onto x-y")
+    @DisplayName("overlaySample projects 3D velocity and force onto x-y")
     fun overlaySample3DFlattensToXY() {
         val m = model()
         val a = m.place("a", 0.0, 0.0, 0.0)
@@ -264,7 +264,7 @@ class ForceAnalytic3DTest {
     }
 
     @Test
-    @DisplayName("D9: overlaySample marks uncaptured channels as NaN")
+    @DisplayName("overlaySample marks uncaptured channels as NaN")
     fun overlaySample3DMarksUncapturedChannelsNaN() {
         val m = model()
         val a = m.place("a", 0.0, 0.0, 0.0)
@@ -282,12 +282,11 @@ class ForceAnalytic3DTest {
     }
 
     /**
-     *  Before D9 a 3D model could not register its dynamics for the overlay at all —
-     *  `attachDynamics` accepted only the 2D type — so the velocity/force overlay was
-     *  inert for every `ContinuousVolume` model, `DroneDeliveryExample` included.
+     *  `attachDynamics` accepts the 3D type as well as the 2D one, so the velocity/force
+     *  overlay works for `ContinuousVolume` models such as `DroneDeliveryExample`.
      */
     @Test
-    @DisplayName("D9: a 3D dynamics can be attached for the overlay and is keyed by space")
+    @DisplayName("A 3D dynamics can be attached for the overlay and is keyed by space")
     fun attachDynamics3DRegistersForOverlay() {
         val m = model()
         val dyn = unclamped(m)

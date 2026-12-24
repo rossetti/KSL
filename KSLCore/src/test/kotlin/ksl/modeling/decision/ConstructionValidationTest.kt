@@ -13,22 +13,15 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- *  §4.2.6's promise, defended.
+ *  The promise that mistakes surface before a run, defended.
  *
- *  The design says every structural mistake surfaces at **element construction** and every bad
- *  parameter at **the setter**, and that both happen before any replication runs — so nothing can
- *  fail at epoch 200 of replication 17. Step 3 of §7.3.1 makes each of those checks an acceptance
- *  criterion.
+ *  Every structural mistake surfaces at **element construction** and every bad parameter at
+ *  **the setter**, and both happen before any replication runs, so nothing can fail at epoch 200
+ *  of replication 17.
  *
- *  Every one of them was written and none was asserted. §7.3.0 called this the largest untested
- *  surface in the tree, and the reason it is worth closing before the remaining features is that
- *  these checks are what the rest of §4 leans on: §4.4's action machinery assumes the declaration
- *  is coherent, and if a `require` silently stopped firing, everything downstream would keep
- *  passing while accepting declarations the design forbids.
- *
- *  Two of the checks §7.3.1 names turned out **not to exist**. They are asserted here as they
- *  actually behave, with the gap stated in the test rather than left for the next reader to find —
- *  the convention of `theLearningHooksAreDeclaredButNeverCalled` (G.8.2).
+ *  These checks are what the rest of the subsystem leans on: the action machinery assumes the
+ *  declaration is coherent, and if a `require` silently stopped firing, everything downstream
+ *  would keep passing while accepting declarations the subsystem forbids.
  */
 class ConstructionValidationTest {
 
@@ -50,9 +43,9 @@ class ConstructionValidationTest {
     // -------------------------------------------------------------------- element construction
 
     /**
-     *  §4.2.6 stage one, in full. Each row is a declaration the DSL will parse and `build()` must
-     *  refuse, and each refusal has to say enough to act on — E.3 makes the message content part
-     *  of the contract, not a matter of taste.
+     *  Construction checks, in full. Each row is a declaration the DSL will parse and `build()` must
+     *  refuse, and each refusal has to say enough to act on: the message content is part of the
+     *  contract, not a matter of taste.
      */
     @Test
     fun everyStructuralRequireRefusesAndSaysWhy() {
@@ -100,7 +93,7 @@ class ConstructionValidationTest {
         )
 
         println()
-        println("§4.2.6 stage one — declarations build() must refuse:")
+        println("Declarations build() must refuse:")
         val accepted = mutableListOf<String>()
         val mute = mutableListOf<String>()
         for (c in cases) {
@@ -112,14 +105,14 @@ class ConstructionValidationTest {
             val absent = c.mustSay.filterNot { it.lowercase() in msg }
             if (absent.isNotEmpty()) mute += "${c.what} (message omits $absent)"
             assertTrue(e is IllegalArgumentException,
-                "${c.what}: refused with ${e.named()}; §4.2.6 and E.3 say construction failures " +
+                "${c.what}: refused with ${e.named()}; construction failures " +
                     "are IllegalArgumentException")
         }
 
         assertTrue(accepted.isEmpty(),
-            "these declarations were accepted and §4.2.6 says they must not be: $accepted")
+            "these declarations were accepted and must not be: $accepted")
         assertTrue(mute.isEmpty(),
-            "E.3 makes the message content part of the contract — a refusal that does not name " +
+            "the message content is part of the contract; a refusal that does not name " +
                 "the offender cannot be acted on: $mute")
     }
 
@@ -163,10 +156,10 @@ class ConstructionValidationTest {
     }
 
     /**
-     *  §4.3.3: narrowing may only shrink, and a narrowing outside the model's limits is **rejected,
-     *  never clamped**. §4.1.6.1 turns that into a decision about `@KSLControl` — the controls carry
-     *  no annotated bounds precisely so this rule wins over `limitToRange` — so the rule needs a
-     *  test before anything is built on it.
+     *  Narrowing may only shrink, and a narrowing outside the model's limits is **rejected, never
+     *  clamped**. That decides how `@KSLControl` is used (the controls carry no annotated bounds
+     *  precisely so this rule wins over `limitToRange`), so the rule needs a test before anything
+     *  is built on it.
      */
     @Test
     fun narrowingOutsideTheModelsLimitsIsRejectedAndNotClamped() {
@@ -187,7 +180,7 @@ class ConstructionValidationTest {
         assertTrue("0.0, 10.0" in tooWide.message.orEmpty() || "10" in tooWide.message.orEmpty(),
             "the message must name the model's limits: ${tooWide.message}")
         assertEquals(0..10, e.limitsOf(ref),
-            "a rejected narrowing must leave the limits untouched — clamping is what §4.3.3 forbids")
+            "a rejected narrowing must leave the limits untouched; clamping is forbidden")
 
         // A legitimate narrowing still works, so the guard is not simply refusing everything.
         e.narrow(ref, 2..7)
@@ -195,9 +188,9 @@ class ConstructionValidationTest {
     }
 
     /**
-     *  §4.1.3: every parameter is replication-initial, so every setter refuses while the model is
-     *  running. The guarantee is what lets §4.1.3 say every replication of one experiment used the
-     *  values in force when it began.
+     *  Every parameter is replication-initial, so every setter refuses while the model is running.
+     *  The guarantee is what makes every replication of one experiment use the values in force
+     *  when it began.
      *
      *  Each setter is exercised **from inside a running replication**, which is the only place the
      *  guard can actually be observed.
@@ -240,17 +233,17 @@ class ConstructionValidationTest {
         assertTrue(attempts.size == 5, "not every setter was attempted; got ${attempts.keys}")
         val accepted = attempts.filterValues { it == "ACCEPTED" }
         assertTrue(accepted.isEmpty(),
-            "these setters ran during a replication and §4.1.3 says none may: ${accepted.keys}")
+            "these setters ran during a replication and none may: ${accepted.keys}")
         val wrongType = attempts.filterValues { it != "IllegalStateException" }
         assertTrue(wrongType.isEmpty(),
-            "E.3 says a setter called while running throws IllegalStateException: $wrongType")
+            "a setter called while running throws IllegalStateException: $wrongType")
 
         // And the parameter really is unchanged afterwards, not merely refused loudly.
         assertEquals(0..10, element.limitsOf(element.leverRef("W")))
     }
 
     /**
-     *  §4.1.2.2's resolution rules. `leverFor` keys on the element a lever *writes*, which is a
+     *  The lever resolution rules. `leverFor` keys on the element a lever *writes*, which is a
      *  lookup key and not an identity — so it must refuse both ways it can be wrong.
      */
     @Test
@@ -276,33 +269,34 @@ class ConstructionValidationTest {
 
         assertTrue(none is BindingException, "expected BindingException, got ${none.named()}")
         assertTrue(none.available == listOf("first", "second"),
-            "E.3 requires the list of available names: ${none.available}")
+            "the refusal must list the available names: ${none.available}")
         assertTrue(several is AmbiguousLeverException, "expected AmbiguousLeverException")
         assertTrue(several.candidates == listOf("first", "second"),
             "the refusal must name both candidates: ${several.candidates}")
         assertTrue("leverRef" in several.message.orEmpty(),
-            "E.3 requires the message to say how to disambiguate: ${several.message}")
+            "the message must say how to disambiguate: ${several.message}")
         assertTrue(unknownName is BindingException)
 
         // Resolution by alias is the way out, and it works.
         assertEquals("second", e.leverRef("second").declaredName)
     }
 
-    // -------------------------------------------------------------------- the two gaps
+    // -------------------------------------------------------------------- bounds and references
 
     /**
-     *  **The last of step 3's criteria, and the only one that needed building.** It lists
-     *  "non-integral limits on an `INTEGER` domain". The declaration path cannot produce them —
-     *  `lever(owner, IntRange)` takes integers — but `narrow` could, because it accepts a
-     *  `ClosedFloatingPointRange` and only checked it against the model's limits.
+     *  **Non-integral limits on an `INTEGER` lever are refused.** The declaration path cannot
+     *  produce them (`lever(owner, IntRange)` takes integers), but `narrow` could, because it
+     *  accepts a `ClosedFloatingPointRange`.
      *
-     *  The result was not harmless. `limitsOf` truncates toward zero, so it reported a floor of 1
-     *  while `prepare` computed feasibility against 1.5 and rejected an action of 1. **Two
-     *  accessors of the same lever disagreed about what was allowed** — the disagreement §4.4.6.2
-     *  goes out of its way to prevent between `contains` and `prepare`, arriving by another door.
+     *  Accepting them would not be harmless. `limitsOf` truncates toward zero, so it would report a
+     *  floor of 1 while `prepare` computed feasibility against 1.5 and rejected an action of 1.
+     *  **Two accessors of the same lever would disagree about what was allowed**, the same
+     *  disagreement the subsystem prevents between `contains` and `prepare`, arriving by another
+     *  door.
      *
-     *  Rejected rather than rounded inward, for §4.3.3's reason: a narrowing that quietly becomes a
-     *  different narrowing is what this call refuses to do.
+     *  Rejected rather than rounded inward, for the same reason a narrowing outside the limits is
+     *  rejected rather than clamped: a narrowing that quietly becomes a different narrowing is what
+     *  this call refuses to do.
      */
     @Test
     fun narrowingAnIntegerLeverToNonIntegralBoundsIsRefused() {
@@ -340,13 +334,12 @@ class ConstructionValidationTest {
     }
 
     /**
-     *  §7.3.1 step 8: **a `LeverRef` from one element cannot be used to narrow another.** Nothing
-     *  enforced it. A ref was a bare declared name, so when two elements declared the same alias —
-     *  which is what two instances of one subsystem produce, and §4.1.9 is explicitly about that
-     *  case — one element's reference silently narrowed the other's lever. The call did something
-     *  other than what it appeared to say, and nothing anywhere reported it.
+     *  **A `LeverRef` from one element cannot be used to narrow another.** When two elements
+     *  declare the same alias (which is what two instances of one subsystem produce, the case
+     *  several elements in one model must handle), a ref that was only a declared name would let one
+     *  element's reference silently narrow the other's lever.
      *
-     *  A ref now names its element too. The check runs at both moments a ref is consumed: at
+     *  A ref names its element too. The check runs at both moments a ref is consumed: at
      *  parameterization, where it would have narrowed the wrong lever, and at declaration, where a
      *  constraint would otherwise have been built over the right name for the wrong reason.
      */
@@ -434,9 +427,7 @@ class ConstructionValidationTest {
     }
 
     /**
-     *  §4.2.5's kind check, now reachable. It was not, and this test asserted that it was not:
-     *  reward declaration was refused wholesale by `NotDeclarableYetException`, so
-     *  `RewardKindException` guarded a path nothing could take. M1 step 5b built the path.
+     *  The reward kind check.
      *
      *  The check fires only when a modeler *states* a kind, because otherwise the kind is inferred
      *  from the source and cannot disagree with it. Stating one is worth allowing precisely so it
@@ -474,13 +465,13 @@ class ConstructionValidationTest {
             "a time integral over a plain Response should be refused; got ${wrong.named()}")
         val m = wrong.message.orEmpty()
         assertTrue("TIME_INTEGRAL" in m && "OBSERVATION_SUM" in m,
-            "E.3 requires the message to name the declared kind AND the one the source implies: $m")
+            "the message must name the declared kind AND the one the source implies: $m")
     }
 
     /** A reward source that cannot answer `accumulated()` is refused by the compiler, not at run
      *  time — `reward` takes a `ResponseCIfc` or a `CounterCIfc`, and a bare `ResponseIfc` carries
      *  neither accumulation. This test exists to record that the refusal is the type system's, so
-     *  that nobody later "fixes" the signature back to `ResponseIfc` (§4.2.5, §8.1.1 defect 2). */
+     *  that nobody later "fixes" the signature back to `ResponseIfc`. */
     @Test
     fun aRewardTermIsDeclaredTwiceIsRefused() {
         val model = Model("DuplicateReward")
@@ -500,7 +491,4 @@ class ConstructionValidationTest {
         assertTrue(e is IllegalArgumentException, "a duplicate term name should be refused")
         assertTrue("twice" in e.message.orEmpty())
     }
-    // -------------------------------------------------------- epoch timing (audit finding A5)
-
-    /** The two paths must agree: what the property refuses, the DSL must refuse. */
 }

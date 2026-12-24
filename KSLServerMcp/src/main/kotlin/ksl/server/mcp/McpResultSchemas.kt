@@ -27,7 +27,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * `outputSchema`s for the execution-result tools (structured-output Phase 1). They
+ * `outputSchema`s for the execution-result tools. They
  * describe the `structuredContent` returned by [KslMcpTools.runResult] /
  * [KslMcpTools.fitResult], so an agent knows the result's exact shape and can
  * reason over its fields rather than parsing an opaque text blob. Intentionally
@@ -886,12 +886,6 @@ internal object McpResultSchemas {
     )
 }
 
-/**
- * The full set of `ResponseStatDto` fields, shared by every schema where a response's
- * across-replication statistics appear (a run's `responses`, a batch item's `responses`,
- * and get_response), so the declared shape never drifts from the DTO. Populates the
- * enclosing `properties` object in place.
- */
 /** A number field that may also be null: a single-replication run has no dispersion (std dev / std err /
  *  half width) and an empty statistic has no mean/extent, so those come back null rather than as a
  *  non-finite (NaN/±∞) value that is not a valid JSON number. */
@@ -902,6 +896,12 @@ private fun JsonObjectBuilder.nullableNumber(name: String, description: String? 
     }
 }
 
+/**
+ * The full set of `ResponseStatDto` fields, shared by every schema where a response's
+ * across-replication statistics appear (a run's `responses`, a batch item's `responses`,
+ * and get_response), so the declared shape never drifts from the DTO. Populates the
+ * enclosing `properties` object in place.
+ */
 private fun JsonObjectBuilder.responseStatProperties() {
     putJsonObject("name") { put("type", "string") }
     putJsonObject("count") { put("type", "number") }

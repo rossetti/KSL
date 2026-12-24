@@ -1,4 +1,4 @@
-// KSLServerManager — the GUI-agnostic management layer for the KSL MCP suite (Phase D).
+// KSLServerManager — the GUI-agnostic management layer for the KSL MCP suite.
 //
 // The KSLApp-analog for OPERATING the server (not running models): an HttpAdminOperations client over
 // the suite's /admin surface (implementing the SAME ServerAdminOperations the suite serves in-process,

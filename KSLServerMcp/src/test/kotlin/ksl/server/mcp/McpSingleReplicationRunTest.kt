@@ -38,7 +38,7 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * Boundary guard for F-2: a single-replication run has no sample dispersion, so KSL yields NaN std dev /
+ * Boundary guard: a single-replication run has no sample dispersion, so KSL yields NaN std dev /
  * std err / half width. NaN is not a valid JSON number and fails the MCP SDK's output-schema validation at
  * the transport boundary — a failure the handler-level unit tests never exercised (they inspect the
  * CallToolResult directly, never crossing SDK validation). run_model must report those undefined statistics

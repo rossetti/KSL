@@ -12,7 +12,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Phase 5.85 Step 3 acceptance: persistable optimization-configuration shape.
+ * The persistable optimization-configuration shape.
  *
  * These tests verify that [OptimizationRunConfiguration] and the supporting
  * sealed hierarchies ([SolverSpec], [TemperatureSpec], [CoolingScheduleSpec],

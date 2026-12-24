@@ -28,7 +28,7 @@ class MetalogMomentsTest {
         )
     }
 
-    /** The reference five-term fit used throughout the plan's golden values. */
+    /** The reference five-term fit used throughout the golden values. */
     private val fiveTerm = doubleArrayOf(
         0.0,
         0.9100904483018099,

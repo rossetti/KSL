@@ -25,7 +25,7 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * Covers the Phase 8.7 guided-workflow prompts: that the server advertises them,
+ * Covers the guided-workflow prompts: that the server advertises them,
  * and that the pure guidance renderers reflect the live catalog and the chosen
  * model, and point the agent at real tool names in the right order.
  */

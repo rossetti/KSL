@@ -28,7 +28,7 @@ import ksl.app.dist.config.DistributionKind
  * size: it carries estimated parameters, goodness-of-fit, full MODA scoring,
  * bootstrap summaries, and a data summary, but **no plot-data series** (a
  * client reconstructs plots from its own raw data plus the returned fitted
- * distribution — see the design plan).
+ * distribution).
  *
  * `recommendedFamilyId` is the family ID of the top-ranked successful fit, or
  * null when no estimator produced a usable result. For a discrete fit it is the

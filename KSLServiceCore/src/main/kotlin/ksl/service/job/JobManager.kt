@@ -46,7 +46,7 @@ data class JobRecord(
 /**
  * Owns the run lifecycle for any submit-and-stream capability: it registers a
  * job ([JobHandleView]), enforces a concurrency limit, journals the job's
- * events for unbounded replay (gap #6, §2.2), exposes status/result/cancel by
+ * events for unbounded replay, exposes status/result/cancel by
  * id, and evicts terminated jobs on a TTL.
  *
  * Generic over the spine's `<E, R>`, so the *same implementation* serves model

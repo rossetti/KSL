@@ -28,7 +28,7 @@ import javax.swing.JLabel
 import javax.swing.JPanel
 
 /**
- *  *Results* step — Phase O8 (post-feedback simplification).
+ *  *Results* step.
  *
  *  Every successful run writes a consistent set of artifacts into
  *  its `runOutputDir` (see

@@ -11,7 +11,7 @@ import ksl.utilities.random.rvariable.ExponentialRV
 import kotlin.test.assertTrue
 
 /**
- * Phase-1 tests for the [queueingNetwork] builder DSL and the network graph /
+ * Tests for the [queueingNetwork] builder DSL and the network graph /
  * validation it builds upon.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

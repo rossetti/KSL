@@ -7,11 +7,12 @@ import ksl.modeling.entity.ResourceWithQ
 import ksl.modeling.variable.Counter
 import ksl.modeling.variable.Response
 import ksl.simulation.Model
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Verifies the 8K.2 layout validator and the scaffold generator. */
+/** Verifies the layout validator and the scaffold generator. */
 class AnimationValidationTest {
 
     private fun buildModel(): Model {
@@ -24,7 +25,8 @@ class AnimationValidationTest {
     }
 
     @Test
-    fun `a correct layout validates clean (8K2)`() {
+    @DisplayName("a correct layout validates clean")
+    fun correctLayoutValidatesClean() {
         val m = buildModel()
         val layout = m.animation {
             resourceWithQ("Worker", 100.0, 100.0)
@@ -37,7 +39,8 @@ class AnimationValidationTest {
     }
 
     @Test
-    fun `unmatched bindings are flagged with a suggestion (8K2)`() {
+    @DisplayName("unmatched bindings are flagged with a suggestion")
+    fun unmatchedBindingsAreFlaggedWithSuggestion() {
         val m = buildModel()
         val layout = m.animation {
             resource("Workr", 0.0, 0.0)      // typo -> Worker
@@ -60,19 +63,20 @@ class AnimationValidationTest {
     }
 
     @Test
-    fun `scaffold is populated and self-consistent (8K2)`() {
+    @DisplayName("scaffold is populated and self-consistent")
+    fun scaffoldIsPopulatedAndSelfConsistent() {
         val m = buildModel()
         val layout = m.scaffoldLayout()
         assertTrue(layout.resources.any { it.resourceName == "Worker" })
         assertTrue(layout.queues.any { it.queueName == "Worker:Q" }, "resourceWithQ places the :Q")
         assertTrue(layout.queues.any { it.queueName == "WaitQ" }, "standalone queue placed")
-        // V2: responses and counters are deliberately NOT auto-placed (declutter); the author adds them.
+        // Responses and counters are deliberately NOT auto-placed (declutter); the author adds them.
         assertTrue(layout.values.isEmpty(), "scaffold omits response/counter read-outs")
         // Invariant: every name the scaffold places exists in the model, so it validates clean.
         assertTrue(layout.validateAgainst(m).isValid, layout.validateAgainst(m).toString())
     }
 
-    // ---- 9A.5: inventory-based validation (CaptureSpec + movable resources) ----
+    // ---- Inventory-based validation (CaptureSpec + movable resources) ----
 
     private val inventory = AnimationInventory(
         queues = listOf("WaitQ", "Worker:Q"),
@@ -83,7 +87,8 @@ class AnimationValidationTest {
     )
 
     @Test
-    fun `a movable-resource layout typo is flagged against the inventory (9A5)`() {
+    @DisplayName("a movable-resource layout typo is flagged against the inventory")
+    fun movableResourceLayoutTypoIsFlagged() {
         val layout = Model("x").animation {
             movableResource("Forklfit")    // typo -> Forklift
         }

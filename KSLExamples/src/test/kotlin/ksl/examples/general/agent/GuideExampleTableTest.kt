@@ -26,7 +26,7 @@ import java.nio.file.Path
 import kotlin.test.fail
 
 /**
- *  Phase D — the agent guide's example table must match the filesystem.
+ *  The agent guide's example table must match the filesystem.
  *
  *  This guard exists because the mismatch it checks for actually happened and went
  *  unnoticed for six weeks. A June refactor moved four agent examples out of
@@ -68,7 +68,7 @@ class GuideExampleTableTest {
         }.toSet()
 
     @Test
-    @DisplayName("D2: every example named in the guide exists in KSLExamples")
+    @DisplayName("Every example named in the guide exists in KSLExamples")
     fun everyNamedExampleExists() {
         assumeTrue(Files.isRegularFile(guide), "guide not present in this checkout")
         val missing = (namedInGuide() - presentOnDisk()).sorted()
@@ -82,7 +82,7 @@ class GuideExampleTableTest {
     }
 
     @Test
-    @DisplayName("D2: every example in KSLExamples is named in the guide")
+    @DisplayName("Every example in KSLExamples is named in the guide")
     fun everyExistingExampleIsNamed() {
         assumeTrue(Files.isRegularFile(guide), "guide not present in this checkout")
         val undocumented = (presentOnDisk() - namedInGuide()).sorted()
@@ -100,7 +100,7 @@ class GuideExampleTableTest {
      *  nothing, which is exactly what a reformatting of the guide would cause.
      */
     @Test
-    @DisplayName("D2: the guide's example table is actually being parsed")
+    @DisplayName("The guide's example table is actually being parsed")
     fun theTableIsParsed() {
         assumeTrue(Files.isRegularFile(guide), "guide not present in this checkout")
         val named = namedInGuide()

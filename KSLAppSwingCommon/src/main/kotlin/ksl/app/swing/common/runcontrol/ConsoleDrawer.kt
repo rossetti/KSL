@@ -76,9 +76,8 @@ import javax.swing.SwingUtilities
  *   [ConsoleLogPanel] via its `hiddenCategories` parameter so the
  *   rail isn't cluttered with chrome for a feature that can't be
  *   reached.
- * @param growWindowOnExpand when `true` (the default, added in
- *   E7.11), the drawer grows the enclosing window by [expandedHeight]
- *   pixels on expand and shrinks it back on collapse — so the
+ * @param growWindowOnExpand when `true` (the default), the drawer
+ *   grows the enclosing window by [expandedHeight] pixels on expand and shrinks it back on collapse — so the
  *   drawer doesn't steal vertical space from the content above.
  *   Falls back to the legacy "drawer takes from content" behavior
  *   when growing would push the window off-screen, or when the
@@ -166,7 +165,7 @@ class ConsoleDrawer(
         expanded = value
         body.isVisible = expanded
         toggleButton.text = toggleLabel()
-        // E7.11 — grow the enclosing window by the expanded-height
+        // Grow the enclosing window by the expanded-height
         // delta so the drawer doesn't steal vertical space from
         // content above.  Falls back to legacy "drawer takes from
         // content" behavior when the window isn't realized OR when

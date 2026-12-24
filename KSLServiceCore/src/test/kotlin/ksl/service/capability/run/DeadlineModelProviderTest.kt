@@ -28,9 +28,9 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Covers the per-replication cap stamping that backs the job deadline (Phase 9
- * A5): the decorator fills the deadline into a freshly built model that declares
- * no cap, an explicit author cap always wins, and unrelated provider methods are
+ * Covers the per-replication cap stamping that backs the job deadline: the
+ * decorator fills the deadline into a freshly built model that declares no
+ * cap, an explicit author cap always wins, and unrelated provider methods are
  * delegated untouched. (The substrate's *enforcement* of the cap is covered by
  * `IterativeProcessExecutionTimeTest`; the end-to-end job-deadline behavior — a
  * runaway run/experiment/optimization surfacing as `Cancelled` — by

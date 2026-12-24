@@ -37,12 +37,11 @@ import ksl.utilities.io.dbutil.SimulationSnapshot
 /**
  * Projects a [RunResult] (whose result types are database-row-shaped and not
  * `@Serializable`) into the wire-clean [RunResultDto] hierarchy. This is the
- * load-bearing translation of Phase 7.1: it is pure, reads only public fields
- * of the engine result types, and therefore requires no KSLCore change
- * (strategic plan §4.6).
+ * load-bearing translation of the service layer: it is pure, reads only public
+ * fields of the engine result types, and therefore requires no KSLCore change.
  *
  * @param artifacts references to any reports/bulk data the caller has already
- *        materialized for this run (Phase 7 strategic plan §9.1).
+ *        materialized for this run.
  */
 fun RunResult.toDto(artifacts: List<ArtifactRef> = emptyList()): RunResultDto = when (this) {
     is RunResult.Completed -> RunResultDto.Completed(

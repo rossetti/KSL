@@ -1,5 +1,5 @@
 /*
- * Phase 1.D — destinations and delivery endpoints.
+ * Destinations and delivery endpoints.
  *
  * A demand reaches Delivered when its carrier completes transport.
  * What happens between Delivered and the demand's terminal state
@@ -7,8 +7,6 @@
  * Shipped leg) is the destination's business.  The framework
  * encapsulates that business in a [DeliveryEndpointIfc] —
  * configurable, replaceable, and inert by default.
- *
- * See `docs/supply-chain-framework-design.md` §3.5.
  */
 package ksl.modeling.supplychain.flow
 
@@ -36,14 +34,15 @@ interface DeliveryEndpointIfc {
      * Called by the framework Delivered observer when [demand]
      * transitions into Delivered at this endpoint's destination.
      *
-     * Default implementations:
-     * - [PassThroughStorageEndpoint] — calls `demand.store()`
+     * Typical implementations:
+     * - [PassThroughStorageEndpoint] calls `demand.store()`
      *   immediately, finishing the demand at Stored at the same
      *   simulation time as Delivered.
-     * - A `RoutingEndpoint` (Phase 1.D follow-on) — looks up the
-     *   next hop in a routing table and triggers `demand.ship()`.
-     * - A `Dock` (Phase 1.E) — adds a sampled service-time delay
-     *   before invoking either of the above.
+     * - A [Dock] adds a sampled service-time delay and then stores
+     *   the demand or, with [DockTerminalAction.Ship], checks its
+     *   routing table for a route to the final destination and
+     *   re-ships the demand on the outbound carrier.
+     * - A model-supplied endpoint can do either.
      */
     fun onDelivered(demand: SupplyChainModel.Demand)
 }

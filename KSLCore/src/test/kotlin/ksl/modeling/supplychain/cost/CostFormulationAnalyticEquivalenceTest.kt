@@ -9,15 +9,14 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 /**
- * Phase-3 (cost redesign) — analytic-equivalence gate: the
+ * Analytic-equivalence check: the
  * [DefaultMultiEchelonCostFormulation]'s per-line and per-tier
  * rollup Responses must match analytically-computed expected values
  * derived from the simulation's raw observables (avg-on-hand,
  * shipment counts, order counts).
  *
  * The new formulation emits raw `$/(rate-time-unit)` rates and
- * per-replication totals with **no time-unit conversion**, per the
- * design plan.  This test computes the expected values analytically
+ * per-replication totals with **no time-unit conversion**.  This test computes the expected values analytically
  * from the underlying observables and asserts equality against them.
  *
  * Scope: `TransportStrategy.PerIHPTimeBased`.  The

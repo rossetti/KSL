@@ -83,13 +83,13 @@ import java.time.format.DateTimeFormatter
  *  `*` dirty marker.
  *
  *  Modelled on `ksl.app.swing.scenario.ScenarioAppController`.  The
- *  two share patterns (bundle library, R1 lifecycle, identity-coupled
+ *  two share patterns (bundle library, run lifecycle, identity-coupled
  *  document, analysisName-driven output dir, DatabasePolicy) and
  *  diverge where the domains differ (single model vs N scenarios;
  *  factors + design vs scenarios list; per-design-point progress
  *  vs per-scenario).
  *
- *  ### R1 lifecycle
+ *  ### Run lifecycle
  *  Hitting *Simulate* clears the prior in-memory result, the
  *  retained experiment instance, and any lastRegression fit before
  *  the run kicks off.  If the new run aborts, the user re-runs to
@@ -98,7 +98,7 @@ import java.time.format.DateTimeFormatter
  *
  *  ### Identity-couple
  *  Any structural factor mutation (add / update / delete / move /
- *  clear) drops [lastResult] entirely.  Per the Phase E3 plan, design
+ *  clear) drops [lastResult] entirely.  Design
  *  points are not addressable by name the way Scenario snapshots
  *  are — a factor change always invalidates the whole result set
  *  rather than trying to preserve subsets.  `clearFactors` also
@@ -172,14 +172,13 @@ class ExperimentAppController(
 
     private val myExecutionMode = MutableStateFlow(ExecutionMode.CONCURRENT)
     /** Sequential vs parallel design-point execution.  Defaults to
-     *  CONCURRENT (per the Experiment-app plan — design points are
-     *  independent by construction). */
+     *  CONCURRENT, since design points are independent by
+     *  construction. */
     val executionMode: StateFlow<ExecutionMode> = myExecutionMode.asStateFlow()
 
     private val myExperimentOutput = MutableStateFlow(ExperimentOutputSpec())
-    /** Experiment-app-specific output preferences (per-design-point
-     *  output layout for now; richer per-point options when they
-     *  land in Phase E11 polish).  Distinct from [outputConfig],
+    /** Experiment-app-specific output preferences (currently the
+     *  per-design-point output layout).  Distinct from [outputConfig],
      *  which is shared across Single / Scenario / Experiment apps. */
     val experimentOutput: StateFlow<ExperimentOutputSpec> = myExperimentOutput.asStateFlow()
 
@@ -200,7 +199,7 @@ class ExperimentAppController(
     // ── File state ─────────────────────────────────────────────────────────
 
     /**
-     *  Substrate-owned file + dirty bookkeeping.  Composed (E.5.4);
+     *  Substrate-owned file + dirty bookkeeping.  Composed;
      *  this controller delegates [currentFile], [isDirty],
      *  [markSaved], and the file/dirty mutations inside
      *  [clearFactors] / [resetConfiguration] / [loadConfiguration]
@@ -215,8 +214,8 @@ class ExperimentAppController(
     val isDirty: StateFlow<Boolean> = documentLifecycle.isDirty
 
     /**
-     *  Substrate-owned run-lifecycle bookkeeping.  Composed
-     *  (E.5.6); this controller delegates [lastResult] and the
+     *  Substrate-owned run-lifecycle bookkeeping.  Composed;
+     *  this controller delegates [lastResult] and the
      *  [editedSinceLastSim] flag to this object via the substrate's
      *  `editedSinceLastRun`.  Experiment-specific orchestration —
      *  `dropRuntimeArtefacts` (which clears [experimentInstance] +
@@ -228,9 +227,9 @@ class ExperimentAppController(
 
     /** `true` when in-memory state has been edited since the last
      *  successful [submit].  Drives the "stale results" banner the
-     *  Phase E4 frame shows above the run toolbar.
+     *  frame shows above the run toolbar.
      *
-     *  Re-points to `runLifecycle.editedSinceLastRun` (E.5.6);
+     *  Re-points to `runLifecycle.editedSinceLastRun`;
      *  the host-side name `editedSinceLastSim` is preserved for
      *  public-API stability. */
     val editedSinceLastSim: StateFlow<Boolean> = runLifecycle.editedSinceLastRun
@@ -243,8 +242,8 @@ class ExperimentAppController(
     // ── Bundle library ─────────────────────────────────────────────────────
 
     /**
-     *  Substrate-owned bundle-library bookkeeping.  Composed
-     *  (E.5.8); this controller delegates [loadedBundles],
+     *  Substrate-owned bundle-library bookkeeping.  Composed;
+     *  this controller delegates [loadedBundles],
      *  [bundleProvider], [loadBundleJar], and bundle-ID lookups to
      *  this object.  The [onBundlesChanged] callback wires the
      *  Experiment-specific [refreshModelDescriptor] fan-out so a
@@ -273,9 +272,9 @@ class ExperimentAppController(
      *  introspection source from this controller) and for refs whose
      *  bundle isn't loaded yet.
      *
-     *  Phase E6 (Factors tab) reads this to populate the binding
-     *  picker; Phase E9 (Regression tab) reads `responseNames` to
-     *  populate the response dropdown.
+     *  The Factors tab reads this to populate the binding picker;
+     *  the Regression tab reads `responseNames` to populate the
+     *  response dropdown.
      */
     val currentModelDescriptor: StateFlow<ModelDescriptor?> = myCurrentModelDescriptor.asStateFlow()
 
@@ -335,7 +334,7 @@ class ExperimentAppController(
      *  - CANCELLING — user-cancelled via [cancelDesignPoint] but the
      *                 substrate hasn't fired the corresponding
      *                 DesignPointCompleted(wasCancelled=true) yet
-     *                 (added in E7.11 #7 for immediate per-row feedback)
+     *                 (gives immediate per-row feedback)
      *  - COMPLETED  — finished with a snapshot
      *  - FAILED     — finished without a snapshot (model threw)
      *  - CANCELLED  — final terminal state for a cancelled point
@@ -363,7 +362,7 @@ class ExperimentAppController(
     private val myExperimentInstance = MutableStateFlow<DesignedExperimentIfc?>(null)
     /** The most recently submitted experiment instance.  Retained
      *  after the run completes so [fitRegression] can call
-     *  `regressionResults(...)` on it.  Cleared on Simulate (R1) and
+     *  `regressionResults(...)` on it.  Cleared on Simulate and
      *  on `resetConfiguration` / `clearFactors`. */
     val experimentInstance: StateFlow<DesignedExperimentIfc?> = myExperimentInstance.asStateFlow()
 
@@ -372,14 +371,14 @@ class ExperimentAppController(
      *  produced by [fitRegression].  Bounded to [MAX_RECENT_FITS]
      *  entries; the oldest entries are silently evicted regardless of
      *  whether they have been materialised to disk.  Cleared on
-     *  Simulate (R1) and on any structural mutation that drops
+     *  Simulate and on any structural mutation that drops
      *  [experimentInstance]; saved files on disk are NOT deleted —
      *  publication is the Reports tab's domain.
      *
      *  Each [RegressionFitRecord] is self-contained (the fit is a
      *  numeric object that doesn't reference the underlying
      *  [DesignedExperimentIfc]) — clearing the experiment instance
-     *  doesn't strictly require clearing the fits, but R1 semantics
+     *  doesn't strictly require clearing the fits, but run-lifecycle semantics
      *  argue for consistency: once the user re-simulates, the
      *  in-memory fits become stale relative to the new data and we'd
      *  rather drop them than leave them around to be confused with
@@ -435,7 +434,7 @@ class ExperimentAppController(
         // editor lands on it.  The earlier "select 0 only when no
         // selection" behaviour created confusion in the Factors tab
         // where the second Add silently kept focus on the first
-        // factor (see E6.1 follow-up in the plan doc).
+        // factor.
         mySelectedFactorIndex.value = updated.lastIndex
         dropRuntimeArtefacts()
         markDirty()
@@ -738,9 +737,8 @@ class ExperimentAppController(
 
     /** Drop runtime artefacts that depend on the previous run's
      *  factor / model / design configuration.  Called by any
-     *  structural mutator (Q2 in the plan — factor mutations always
-     *  invalidate the whole [lastResult] rather than trying to
-     *  preserve subsets). */
+     *  structural mutator: factor mutations always invalidate the
+     *  whole [lastResult] rather than trying to preserve subsets. */
     private fun dropRuntimeArtefacts() {
         runLifecycle.setLastResult(null)
         if (myExperimentInstance.value != null) myExperimentInstance.value = null
@@ -768,23 +766,23 @@ class ExperimentAppController(
 
     // ── Submission ─────────────────────────────────────────────────────────
 
+    /** Human-readable reason the most recent [submit] returned false, or null on success.
+     *  The frame surfaces this so the user sees the specific cause, not a generic message. */
+    var lastSubmitError: String? = null
+        private set
+
     /**
      *  Submit the document's experiment for execution.  Returns
      *  `true` when a submission was made; `false` when a pre-flight
      *  gate rejected (no model reference, no factors, or already
      *  running).
      *
-     *  R1 lifecycle: clears [lastResult] / [experimentInstance] /
+     *  Run lifecycle: clears [lastResult] / [experimentInstance] /
      *  [recentRegressionFits] before launching.  Output is routed under
      *  `<workspace>/output/<analysisName>/` so re-runs of the same
      *  document write back into the same folder (with [DatabasePolicy]
      *  governing the .db file inside).
      */
-    /** Human-readable reason the most recent [submit] returned false, or null on success.
-     *  The frame surfaces this so the user sees the specific cause, not a generic message. */
-    var lastSubmitError: String? = null
-        private set
-
     fun submit(): Boolean {
         lastSubmitError = null
         if (myRunning.value) {
@@ -805,7 +803,7 @@ class ExperimentAppController(
             return false
         }
 
-        // R1: clear runtime artefacts before kickoff.  The Reports +
+        // Clear runtime artefacts before kickoff.  The Reports +
         // Regression tabs flip to their empty states through their
         // existing collectors on lastResult.
         clearRunState()
@@ -823,7 +821,7 @@ class ExperimentAppController(
         Files.createDirectories(outputDir)
 
         // SEQUENTIAL + CRN: substrate silently ignores streamPolicy
-        // under SEQUENTIAL (Phase E2 decision).  The Phase E4 frame
+        // under SEQUENTIAL.  The frame
         // checks this condition before calling submit() and surfaces
         // a notification — exposed here through [sequentialIgnoresStreamPolicy]
         // so the frame can read it without re-deriving the rule.
@@ -960,7 +958,7 @@ class ExperimentAppController(
             ?: return false
         val ok = experiment.cancelDesignPoint(pointId)
         if (ok) {
-            // E7.11 #7 — immediately transition to CANCELLING so the
+            // Immediately transition to CANCELLING so the
             // UI shows "Cancelling…" right away instead of waiting
             // for the substrate's commit phase (which only fires the
             // DesignPointCompleted(wasCancelled=true) event after
@@ -977,7 +975,7 @@ class ExperimentAppController(
 
     /** `true` when the current document combines `SEQUENTIAL`
      *  execution with `CommonRandomNumbers` — a combination the
-     *  substrate silently degrades (Phase E2 decision).  The Phase E4
+     *  substrate silently degrades.  The
      *  frame reads this to surface a one-shot notification before
      *  calling [submit]. */
     fun sequentialIgnoresStreamPolicy(): Boolean =
@@ -990,7 +988,7 @@ class ExperimentAppController(
      *  Fit a regression of [response] under [model] against the
      *  retained [experimentInstance].  Returns `null` when no
      *  experiment instance is retained (no run yet, or it was
-     *  cleared by R1 / clearFactors / resetConfiguration).  Prepends
+     *  cleared by a new Simulate / clearFactors / resetConfiguration).  Prepends
      *  a [RegressionFitRecord] to [recentRegressionFits] (subject to
      *  FIFO eviction at [MAX_RECENT_FITS]).
      *

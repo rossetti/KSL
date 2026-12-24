@@ -10,11 +10,12 @@ import ksl.modeling.agent.Voxel
 import ksl.modeling.agent.VoxelProjection
 import ksl.simulation.Model
 import ksl.simulation.ModelElement
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * G8: the 3D agent spaces (ContinuousVolume, VoxelProjection) now emit positions and a backdrop, flattened to
+ * The 3D agent spaces (ContinuousVolume, VoxelProjection) emit positions and a backdrop, flattened to
  * the x–y (col/row) plane, so a 3D model like DroneDelivery animates in the 2D viewer.
  */
 class DroneFlattenTest {
@@ -26,7 +27,8 @@ class DroneFlattenTest {
     }
 
     @Test
-    fun `ContinuousVolume appears as a 2D footprint and emits flattened positions (G8)`() {
+    @DisplayName("ContinuousVolume appears as a 2D footprint and emits flattened positions")
+    fun continuousVolumeAppearsAsFootprintWithFlattenedPositions() {
         val m = Model("Drone"); DroneDeliveryExample(m, "drone")
         val inv = m.animationInventory()
         assertTrue(inv.spaces.any { it.kind == SpaceInfo.SpaceKind.CONTINUOUS },
@@ -40,7 +42,8 @@ class DroneFlattenTest {
     }
 
     @Test
-    fun `VoxelProjection emits positions flattened to col,row (G8)`() {
+    @DisplayName("VoxelProjection emits positions flattened to col,row")
+    fun voxelProjectionEmitsPositionsFlattenedToColRow() {
         val m = Model("Vox")
         val vm = VoxelTestModel(m)
         val sink = CaptureSink(); m.animationSink = sink

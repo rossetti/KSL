@@ -345,7 +345,7 @@ private object DecisionGuideSnippets {
         }
     }
 
-    // -- §4.12 Training a rule from captured data ----------------------
+    // -- §4.11 Training a rule from captured data ----------------------
 
     /** Fits an order-up-to level from a captured trajectory, reading only the file. */
     fun bestOrderUpTo(rowsPath: Path): Double =

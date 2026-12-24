@@ -25,7 +25,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
- *  Phase 6.4 tests for [FlowField3D] — the 3D analog of [FlowField].
+ *  Tests for [FlowField3D] — the 3D analog of [FlowField].
  *  Mirrors the FlowField test layout, extended to a third axis.
  */
 class FlowField3DTest {

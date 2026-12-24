@@ -28,14 +28,11 @@ import kotlin.test.assertTrue
 
 /**
  *  Substrate tests for [parseManualCsv] — the design-points CSV
- *  parser hoisted to KSLCore in Phase D-Experiment.  Covers the
+ *  parser in KSLCore.  Covers the
  *  parser's full error surface plus happy paths.  Each `Failure`
  *  branch is exercised individually, and multi-line error
  *  aggregation is verified separately so a bug in any one branch
  *  surfaces independently.
- *
- *  Backfilled in Phase E.3 — substrate API coverage for hoisted
- *  types.
  */
 class ManualCsvImportTest {
 

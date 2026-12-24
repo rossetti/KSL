@@ -8,7 +8,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertTrue
 
 /**
- * Recovery D1: auto-layout places a storage per named delay and per entity-type with bare-delay activity, so
+ * Auto-layout places a storage per named delay and per entity-type with bare-delay activity, so
  * delay-dominated models render their delays without hand-authoring — but NOT for a seize-delay-release service
  * phase, whose entities are already drawn inside the resource glyph (the guard).
  */

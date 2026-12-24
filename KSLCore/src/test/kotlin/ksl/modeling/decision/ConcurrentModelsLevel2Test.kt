@@ -22,18 +22,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  §18.2 item 6 — Level 2 when whole models run **concurrently**.
+ *  Level 2 when whole models run **concurrently**.
  *
- *  An earlier draft asserted this over *chunked replications*. That criterion was dropped on
- *  evidence (§16.2): `chunkReplications` has one non-test caller in the whole repository, and KSL's
- *  actual parallel machinery — `ParallelDesignedExperiment`, `ConcurrentScenarioRunner` — launches
- *  **whole models** as coroutines on `SimulationDispatcher.default` and mentions chunking nowhere.
- *  This class is the replacement, and it exists so that dropping a criterion is not the same thing
- *  as deleting one.
- *
- *  It is the shape the subsystem actually meets: a *k*-rule comparison runs *k* experiments, and
- *  policy search runs one model per parameter point. So the unit of parallelism is a `Model`, each
- *  with its own executive, event counter and stream provider (§10.3).
+ *  KSL's parallel machinery (`ParallelDesignedExperiment`, `ConcurrentScenarioRunner`) launches
+ *  **whole models** as coroutines on `SimulationDispatcher.default`; it does not chunk
+ *  replications. That is the shape the subsystem actually meets: a *k*-rule comparison runs *k*
+ *  experiments, and policy search runs one model per parameter point. So the unit of parallelism
+ *  is a `Model`, each with its own executive, event counter and stream provider.
  *
  *  Two claims are checked, and the second is the one worth having:
  *
@@ -45,7 +40,7 @@ import kotlin.test.assertTrue
  *     they and six others are running at once.
  *
  *  Neither *should* be able to fail: the element is single-threaded, confined to its replication's
- *  thread, and consumes no randomness (§10.3, §10.4). "Should" is the reason to check. What would
+ *  thread, and consumes no randomness. "Should" is the reason to check. What would
  *  actually break these is shared mutable state reached from an element — a `companion object`
  *  counter, a shared sink, a policy instance handed to two models — and none of those is visible
  *  from a single-model test.
@@ -223,7 +218,7 @@ class ConcurrentModelsLevel2Test {
                 "arm $i reported different statistics when run concurrently")
             assertEquals(s.fingerprint(), c.fingerprint(),
                 "arm $i left its streams somewhere else when run concurrently; the element " +
-                    "consumes no randomness (§10.4) and its neighbours cannot reach its provider")
+                    "consumes no randomness and its neighbours cannot reach its provider")
         }
         println("    all $k arms identical in events, rows, statistics and stream position")
     }
@@ -256,7 +251,7 @@ class ConcurrentModelsLevel2Test {
             assertTrue(d.shop.trace.isNotEmpty(), "pair $i fired no events, so it asserts nothing")
             assertTrue(same,
                 "pair $i: the decision element changed the sequence of events under concurrency. " +
-                    "A NeutralPolicy must not reorder anything (§6.2), and running alongside other " +
+                    "A NeutralPolicy must not reorder anything, and running alongside other " +
                     "models must not change that")
             assertEquals(p.fingerprint(), d.fingerprint(),
                 "pair $i: the decorated model's streams ended somewhere else than its twin's, so " +

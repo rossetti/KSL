@@ -3,7 +3,7 @@
 // Extracted from KSLCore so that the published KSLCore library carries only the
 // simulation engine, while the bundling / run / orchestration / session / config
 // and distribution-app infrastructure lives here. KSLApp is an INTERNAL module
-// (not published to Maven, per decision D1): it is consumed by the KSLAppSwing*
+// (not published to Maven): it is consumed by the KSLAppSwing*
 // desktop apps, KSLBundleTools, and the test/fixture modules.
 //
 // Dependencies: everything ksl.app needs (kotlin-logging, kotlinx-datetime/
@@ -17,7 +17,7 @@ plugins {
 }
 
 group = "io.github.rossetti"
-version = "1.0-SNAPSHOT"   // NOT published to Maven (D1)
+version = "1.0-SNAPSHOT"   // NOT published to Maven
 
 repositories {
 
@@ -31,7 +31,7 @@ dependencies {
     // dataframe, hipparchus, tomlkt, ...).
     api(project(":KSLCore"))
 
-    // --- test suite (per-module; Phase 7) ---
+    // --- test suite (per-module) ---
     testImplementation(project(":KSLTestModels"))
     testImplementation(project(":KSLTestSupport"))
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
@@ -95,7 +95,7 @@ listOf(
  * Packaging the animation web player.
  *
  * The player is built by the standalone KSLAnimationCore build, which is deliberately outside this one so
- * that `./gradlew build` needs no Node.js (decision S5). That leaves the question of how a *running* app
+ * that `./gradlew build` needs no Node.js. That leaves the question of how a *running* app
  * gets hold of it, since the desktop app and the MCP server both offer "export this animation as HTML".
  *
  * Answer: package it as a resource when it exists. Then neither of them needs to know where a build put

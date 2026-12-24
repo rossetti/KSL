@@ -45,7 +45,7 @@ import javax.swing.table.DefaultTableCellRenderer
 /**
  * Scenarios tab body: master JTable plus row-action toolbar.
  *
- * Columns (left → right) — matches the layout in workflow-scenario.md §6:
+ * Columns (left → right):
  *  - **Status** — per-scenario lifecycle text ("Running…" / "Completed" / "Failed" / "Skipped").
  *  - **Run?** — checkbox; checked = enabled, unchecked = skipped (inverted [ScenarioSpec.skipOnRun]).
  *  - **Name** — read-only; edit via the per-scenario editor window.

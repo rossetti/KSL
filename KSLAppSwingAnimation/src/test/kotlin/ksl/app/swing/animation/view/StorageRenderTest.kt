@@ -10,14 +10,16 @@ import ksl.app.animation.layout.StorageStyle
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
 import java.awt.image.BufferedImage
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** Verifies 8K.4: a storage renders its delaying members (offscreen), here as a progress belt. */
+/** Verifies that a storage renders its delaying members (offscreen), here as a progress belt. */
 class StorageRenderTest {
 
     @Test
-    fun `progress-belt storage paints its members along the belt (8K4)`() {
+    @DisplayName("progress-belt storage paints its members along the belt")
+    fun progressBeltStoragePaintsMembers() {
         val layout = AnimationLayout(
             title = "Storage", width = 200.0, height = 100.0,
             objectClasses = listOf(ObjectClassDefinition("Part", color = "#d62728", size = 12.0)),
@@ -50,7 +52,8 @@ class StorageRenderTest {
     }
 
     @Test
-    fun `an empty storage still draws its footprint box (G4)`() {
+    @DisplayName("an empty storage still draws its footprint box")
+    fun emptyStorageStillDrawsItsFootprint() {
         val layout = AnimationLayout(
             title = "Storage", width = 200.0, height = 100.0,
             storages = listOf(StorageLayoutElement("inspect", LayoutPoint(20.0, 50.0), width = 160.0, height = 40.0))

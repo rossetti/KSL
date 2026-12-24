@@ -12,7 +12,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** U6: Response/TWResponse delineation in the inventory and the editor's response table. */
+/** Response/TWResponse delineation in the inventory and the editor's response table. */
 class ResponseTypeTest {
 
     private val builder = object : ModelBuilderIfc {

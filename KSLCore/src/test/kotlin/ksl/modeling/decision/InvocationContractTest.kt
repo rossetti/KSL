@@ -15,16 +15,16 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- *  S§C.11 — the invocation contract, for the entry points the caller drives.
+ *  The invocation contract, for the entry points the caller drives.
  *
  *  These assert the three properties that decoupled invocation introduces and that nothing else in
  *  the suite reaches, because every other test drives the element through its own scheduled epochs:
  *
- *  1. **Re-entrancy is refused** (§C.11.1). The failure it prevents is silent, so a test that only
+ *  1. **Re-entrancy is refused**. The failure it prevents is silent, so a test that only
  *     checked "does not crash" would pass against the defect.
- *  2. **Two decisions at one instant are allowed and counted** (§C.11.2), and the count is the thing
+ *  2. **Two decisions at one instant are allowed and counted**, and the count is the thing
  *     that makes the loss visible rather than silent.
- *  3. **Deferring changes nothing but the moment** (§C.11.3). If a deferred decision at a quiescent
+ *  3. **Deferring changes nothing but the moment**. If a deferred decision at a quiescent
  *     instant produced a different trajectory from an immediate one taken at the same point, the two
  *     entry points would be two behaviours rather than one behaviour with two schedules, and the
  *     guidance to "defer when in doubt" would be advice to change your answer.
@@ -41,7 +41,7 @@ class InvocationContractTest {
      *  Counts the calls the policy actually receives, which is the number of decisions taken.
      *
      *  It must return a value that **changes** the lever rather than `ctx.neutralAction`. A SETTING
-     *  lever written the value it already holds is elided (R5), so a neutral policy issues no write
+     *  lever written the value it already holds is elided, so a neutral policy issues no write
      *  at all -- and the lever's write function is exactly what these tests need to run, since it is
      *  the path by which a model reaches back into `decide`. Cycling 1..5 keeps every action inside
      *  the declared 0..10 range and guarantees consecutive actions differ.
@@ -128,7 +128,7 @@ class InvocationContractTest {
         // `ActionBinding.apply` wraps anything a lever's write function throws in an
         // ActionApplicationException so it can report how much of a multi-lever action had been
         // written when the failure happened -- here, "0 of 1 writes". The diagnosis is on the cause.
-        // This is the same shape §8 records for controls, whose refusals surface wrapped in an
+        // Refusals through KSL controls have the same shape: they surface wrapped in an
         // InvocationTargetException with the message on the cause.
         val outer = assertFailsWith<ActionApplicationException> {
             runArm(times = listOf(5.0)) { _, _, element -> element.decide("nested") }
@@ -146,7 +146,7 @@ class InvocationContractTest {
     @Test
     @DisplayName("The same lever write using requestDecision() is accepted, and decides again")
     fun leverWriteMayDeferInstead() {
-        // S§C.11.4 Example 3's repair. requestDecision only schedules, so the guard is never tripped
+        // The repair for re-entrancy. requestDecision only schedules, so the guard is never tripped
         // and the second decision happens after the first has returned. Exactly one extra decision:
         // the deferred epoch's own lever write requests nothing, because by then the guard is clear
         // and the write runs with the element idle -- so this also checks the deferral does not
@@ -249,7 +249,7 @@ class InvocationContractTest {
             "every row carries the reason of the epoch that OPENED its interval")
     }
 
-    // ---- 3b. The request queue (D9-D11) ----------------------------------------
+    // ---- 3b. The request queue --------------------------------------------------
 
     /** Asks for a decision several times at one instant, through the deferred entry point. */
     private class Requester(
@@ -381,7 +381,7 @@ class InvocationContractTest {
         assertEquals(emptyList(), e.pendingRequests, "and the queue is empty once they are answered")
     }
 
-    // ---- 3c. The policy may not schedule (R2's third clause) --------------------
+    // ---- 3c. The policy may not schedule ----------------------------------------
 
     @Test
     @DisplayName("A rule that schedules an event is refused")
@@ -453,7 +453,8 @@ class InvocationContractTest {
         assertEquals(1, policy.decisions)
         assertEquals(TerminationSource.MAX_EPOCHS, e.lastTermination)
         // The two calls after the episode ended were ignored rather than obeyed: applying an action
-        // after the episode it belongs to has ended is the mistake step 5 exists to prevent.
+        // after the episode it belongs to has ended is the mistake step 5 of the epoch algorithm
+        // exists to prevent.
         assertEquals(2, e.ignoredAfterEpisodeEndCount)
     }
 }

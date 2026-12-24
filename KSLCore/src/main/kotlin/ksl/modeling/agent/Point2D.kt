@@ -26,10 +26,10 @@ import kotlin.math.sqrt
  *
  *  Defined here as a lightweight data class independent of KSL's
  *  existing [ksl.modeling.spatial.LocationIfc] hierarchy, which
- *  couples locations to a `SpatialModel`. Phase 3 of the agent layer
- *  introduces its own Context/Projection model that doesn't depend on
- *  `SpatialModel`; integration between the two systems is deferred
- *  to a future phase.
+ *  couples locations to a `SpatialModel`. The agent layer has its own
+ *  Context/Projection model that doesn't depend on `SpatialModel`;
+ *  [ContinuousProjection.spatialModel] presents a projection's
+ *  coordinates as a `SpatialModel` where the two must meet.
  *
  *  Equality note: as a `data class`, `==` uses `Double.equals` per
  *  component, which follows IEEE-754 corner cases — `Point2D(-0.0, 0.0)

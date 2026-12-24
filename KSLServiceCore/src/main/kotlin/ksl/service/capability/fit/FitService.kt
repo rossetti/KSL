@@ -26,11 +26,10 @@ import ksl.service.job.JobHandleView
 import ksl.service.job.asJobView
 
 /**
- * The service-core surface for capability B — fitting distributions to a
- * dataset (strategic plan §5.6).
+ * The service-core surface for fitting distributions to a dataset.
  *
- * It is the lightest of the three capabilities precisely because the symmetry
- * the reassessment (§2.3) uncovered does the heavy lifting:
+ * It is the lightest of the three capabilities precisely because a symmetry
+ * does the heavy lifting:
  * `DistributionModelingSession` is a structural twin of `KSLAppSession`, so
  * [submit] is one line — submit the [FitSpec] and adapt the returned
  * `FitHandle` to the capability-agnostic [JobHandleView] via [asJobView]. From

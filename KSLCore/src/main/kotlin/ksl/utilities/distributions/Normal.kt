@@ -328,11 +328,6 @@ class Normal(mean: Double = 0.0, variance: Double = 1.0, name: String? = null) :
             return -z * stdNormalComplementaryCDF(z) + stdNormalPDF(z)
         }
 
-        /** Computes the 2nd order loss function for the standard normal
-         * distribution function for given value of z, G2(z) = (1/2)E[max(Z-z,0)^2]
-         * @param z The value to be evaluated
-         * @return The loss function value, (1/2)E[max(Z-z,0)^2]
-         */
         /** Computes the 3rd order loss function for the standard normal
          * distribution function for given value of z, G3(z) = (1/6)E[max(Z-z,0)^3]
          *
@@ -348,6 +343,11 @@ class Normal(mean: Double = 0.0, variance: Double = 1.0, name: String? = null) :
                 z * (z * z + 3.0) * stdNormalComplementaryCDF(z)) / 6.0
         }
 
+        /** Computes the 2nd order loss function for the standard normal
+         * distribution function for given value of z, G2(z) = (1/2)E[max(Z-z,0)^2]
+         * @param z The value to be evaluated
+         * @return The loss function value, (1/2)E[max(Z-z,0)^2]
+         */
         fun stdNormalSecondOrderLossFunction(z: Double): Double {
             return 0.5 * ((z * z + 1.0) * stdNormalComplementaryCDF(z) - z * stdNormalPDF(z))
         }

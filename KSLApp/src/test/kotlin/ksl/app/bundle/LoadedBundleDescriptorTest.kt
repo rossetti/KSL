@@ -43,8 +43,8 @@ class LoadedBundleDescriptorTest {
         kslApiVersion = "1.2",
         models = listOf(
             ModelManifestEntry(
-                modelId = "p1-model",
-                builderClass = Phase1TestBuilder::class.java.name,
+                modelId = "fixture-model",
+                builderClass = FixtureTestBuilder::class.java.name,
                 displayName = "Model",
                 description = "Minimal model.",
                 supportedApps = setOf(KSLAppKind.SINGLE),
@@ -54,7 +54,7 @@ class LoadedBundleDescriptorTest {
 
     /** A descriptor as JSON, from a model with one random variable. */
     private fun descriptorJson(): JsonObject {
-        val model = Model("p1-model", autoCSVReports = false)
+        val model = Model("fixture-model", autoCSVReports = false)
         RandomVariable(model, ExponentialRV(2.0, 1), "Service")
         return json.parseToJsonElement(model.modelDescriptor().toJson()).jsonObject
     }
@@ -62,14 +62,14 @@ class LoadedBundleDescriptorTest {
     private fun bundleWith(descriptor: JsonObject): Path {
         val target = tmp.resolve("descriptors.jar")
         JarOutputStream(Files.newOutputStream(target), Manifest()).use { jar ->
-            val entryName = Phase1TestBuilder::class.java.name.replace('.', '/') + ".class"
+            val entryName = FixtureTestBuilder::class.java.name.replace('.', '/') + ".class"
             jar.putNextEntry(JarEntry(entryName))
-            Phase1TestBuilder::class.java.classLoader.getResourceAsStream(entryName)!!.use { it.copyTo(jar) }
+            FixtureTestBuilder::class.java.classLoader.getResourceAsStream(entryName)!!.use { it.copyTo(jar) }
             jar.closeEntry()
             jar.putNextEntry(JarEntry(BundleLayout.BUNDLE_TOML))
             jar.write(BundleManifestToml.encode(manifest()).toByteArray(Charsets.UTF_8))
             jar.closeEntry()
-            jar.putNextEntry(JarEntry(BundleLayout.descriptorPath("p1-model")))
+            jar.putNextEntry(JarEntry(BundleLayout.descriptorPath("fixture-model")))
             jar.write(descriptor.toString().toByteArray(Charsets.UTF_8))
             jar.closeEntry()
         }
@@ -86,7 +86,7 @@ class LoadedBundleDescriptorTest {
         val later = JsonObject(base + ("inputs" to JsonArray(inputs + future)) +
                 ("addedLater" to JsonPrimitive("a field this release does not know")))
         BundleLoader.loadJar(bundleWith(later)).first().use { lb ->
-            val d = lb.descriptorFor("p1-model")
+            val d = lb.descriptorFor("fixture-model")
             val keys = d.inputs!!.map { it.key }
             assertEquals(inputs.map { it.jsonObject.getValue("key").toString().trim('"') }, keys)
             assertEquals(ModelInputKind.DOUBLE_PARAMETER, d.inputs!!.single { it.key == "Service.mean" }.kind)
@@ -99,7 +99,7 @@ class LoadedBundleDescriptorTest {
         val broken = JsonObject(descriptorJson() + ("modelName" to JsonArray(listOf())))
         BundleLoader.loadJar(bundleWith(broken)).first().use { lb ->
             assertEquals(emptyList(), lb.missingDescriptors())
-            val e = assertFailsWith<IncompleteBundleException> { lb.descriptorFor("p1-model") }
+            val e = assertFailsWith<IncompleteBundleException> { lb.descriptorFor("fixture-model") }
             assertTrue(e.message!!.contains("cannot be read"), e.message)
             assertFalse(e.message!!.contains("has no embedded descriptor"), e.message)
         }
@@ -110,7 +110,7 @@ class LoadedBundleDescriptorTest {
     fun earlierDescriptorReads() {
         val earlier = JsonObject(descriptorJson() - "inputs" - "conditionalResponses")
         BundleLoader.loadJar(bundleWith(earlier)).first().use { lb ->
-            val d = lb.descriptorFor("p1-model")
+            val d = lb.descriptorFor("fixture-model")
             assertNull(d.inputs)
             assertNull(d.conditionalResponses)
         }

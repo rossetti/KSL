@@ -3,14 +3,14 @@ package ksl.app.config
 import ksl.controls.experiments.ExperimentRunParameters
 
 /**
- * Test-only convenience builders that adapt the legacy single-model
- * RunConfiguration shape (Phase 2) to the reshaped Phase-6B shape
+ * Test-only convenience builders that adapt a single-model run
+ * description to the RunConfiguration shape
  * (self-contained ScenarioSpec carrying its own ModelReference and
  * ExperimentRunOverrides).
  *
  * These helpers exist so test files can express their intent
- * compactly without restating the boilerplate that the reshape
- * introduced at every construction site.
+ * compactly without restating that shape's boilerplate at every
+ * construction site.
  */
 
 /**

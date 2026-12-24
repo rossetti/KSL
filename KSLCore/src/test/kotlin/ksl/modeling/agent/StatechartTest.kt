@@ -27,7 +27,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertTrue
 
 /**
- *  Regression tests for the Phase 1b statechart DSL:
+ *  Regression tests for the statechart DSL:
  *   - state entry / exit ordering
  *   - onTimeout, onMessage, onCondition triggers
  *   - transitionTo semantics including self-transition

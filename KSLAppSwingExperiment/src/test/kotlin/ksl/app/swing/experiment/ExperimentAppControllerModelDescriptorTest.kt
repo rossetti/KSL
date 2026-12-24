@@ -30,7 +30,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /**
- *  Tests for the Phase E5 model-descriptor flow on
+ *  Tests for the model-descriptor flow on
  *  [ExperimentAppController].  Verifies that
  *  [ExperimentAppController.currentModelDescriptor] populates and
  *  clears in lockstep with [ExperimentAppController.modelReference]

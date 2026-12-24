@@ -20,6 +20,7 @@ package ksl.app.swing.experiment
 
 import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.awt.GraphicsEnvironment
@@ -31,11 +32,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- *  Smoke test for [ExperimentAppFrame].  Verifies the Phase E4
- *  skeleton constructs without throwing, has the expected tab order,
- *  and exposes the expected menus.  Does not test interactive
- *  behaviour — later phases (E5–E10) own the tab contents and their
- *  respective tests.
+ *  Smoke test for [ExperimentAppFrame].  Verifies the frame
+ *  constructs without throwing, has the expected tab order, and
+ *  exposes the expected menus.  Does not test interactive
+ *  behaviour; the tab contents have their own tests.
  *
  *  Headless-safe: skipped automatically when the JVM is headless
  *  (Swing component construction fails without a display).
@@ -76,7 +76,8 @@ class ExperimentAppFrameSmokeTest {
     }
 
     @Test
-    fun `tab order matches the Phase E4 plan`() {
+    @DisplayName("tab order follows the workflow, from Model to Reports")
+    fun tabOrderFollowsTheWorkflow() {
         var controller: ExperimentAppController? = null
         var frame: ExperimentAppFrame? = null
         try {

@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "io.github.rossetti"
-// Phase 9 server-stack version (single source: root gradle.properties).
+// Server-stack version (single source: root gradle.properties).
 version = (findProperty("kslServerVersion") as String?) ?: "1.0.0"
 
 repositories {
@@ -47,7 +47,7 @@ tasks.test {
     useJUnitPlatform()
 }
 
-// Stamp the version into the jar manifest (A7), matching KSLServiceCore so all
+// Stamp the version into the jar manifest, matching KSLServiceCore so all
 // server artifacts carry the same Implementation-Version.
 tasks.jar {
     manifest {
@@ -66,8 +66,8 @@ tasks.register<Copy>("dumpDeps") {
 }
 
 // KSLServerMcp is a LIBRARY (the suite's sim-capability): KslMcpServer.registerKslTools + KslMcpTools.
-// Phase I removed its standalone scaffolding (Main / MainHttp / Launcher / KslMcpHttpServer / AgentSetup /
-// SetupGui) and the application/shadow plugins; the suite (KSLMcpSuite) provides the transport + logback.
+// It has no standalone launcher, transport or application/shadow plugins; the suite (KSLMcpSuite)
+// provides the transport + logback.
 
 // The animation polishing playbook is served to agents (the polish_an_animation prompt and the
 // get_animation_playbook tool). Its one source is the guide in docs/animations, copied in at build time.

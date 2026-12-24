@@ -199,7 +199,7 @@ class StationNetwork(
     /**
      *  The registered class name for a QObject [typeId], or null if no class is registered for it
      *  (e.g. a single-class network where every QObject has the default type). Used by the animation
-     *  emitter to label flowing entities by class so a renderer can style them per type (8G.1).
+     *  emitter to label flowing entities by class so a renderer can style them per type.
      */
     internal fun classNameForType(typeId: Int): String? = myClassesByType[typeId]?.className
 

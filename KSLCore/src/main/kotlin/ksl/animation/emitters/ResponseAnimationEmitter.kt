@@ -68,7 +68,7 @@ class ResponseAnimationEmitter(name: String? = null) : ModelElementObserver(name
             is Response -> {
                 if (modelElement is TWResponse && isUnchanged(modelElement)) return
                 // Carry the current within-replication statistics so a renderer can show a live
-                // summary without recomputing (D11).
+                // summary without recomputing.
                 val s = modelElement.withinReplicationStatistic
                 sink.emit(
                     AnimationEvent.ResponseObserved(

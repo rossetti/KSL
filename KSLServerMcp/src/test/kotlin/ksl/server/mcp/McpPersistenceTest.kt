@@ -37,7 +37,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Covers Theme G2 (workspace persistence & discovery): save/reload/list/delete named documents (configs
+ * Covers workspace persistence and discovery: save/reload/list/delete named documents (configs
  * + layouts) so a user can restart work, and list_results so a returning user can find + fetch every
  * result the server produced.
  */

@@ -98,9 +98,9 @@ class StockRoom(
     /**
      *  How often this model reviews.
      *
-     *  It lives on the model rather than on the element's descriptor because the element no
-     *  longer owns its timing (D5): the period is a property of whatever schedules the review,
-     *  which is this model. Anything that used to read it from the surface reads it here.
+     *  It lives on the model rather than on the element's descriptor because the element does
+     *  not own its timing: the period is a property of whatever schedules the review, which is
+     *  this model. Anything that needs the period reads it here.
      */
     val reviewPeriod: Double = 5.0
 

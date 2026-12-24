@@ -73,7 +73,7 @@ open class TimeBasedNetworkDemandCarrier @JvmOverloads constructor(
         MutableMap<DemandFillerIfc, MutableMap<DemandSenderIfc, Counter>> =
         linkedMapOf()
 
-    // Phase-1 (cost redesign) per-edge weight and cube accumulators,
+    // Per-edge weight and cube accumulators,
     // keyed by (filler, sender) like the shipment counter above.
     private val myLoadWeightCounters:
         MutableMap<DemandFillerIfc, MutableMap<DemandSenderIfc, Counter>> =

@@ -37,7 +37,7 @@ import java.nio.file.Files
 import kotlin.test.assertTrue
 
 /**
- * End-to-end Phase B wiring over the run service: a single-run document that
+ * End-to-end report-artifact wiring over the run service: a single-run document that
  * captures Welch + trace data has its reports auto-materialized into the
  * result's artifact directory, served through the artifact surface. The lets-plot
  * Swing frontend is excluded from this module, so rendering runs headless.

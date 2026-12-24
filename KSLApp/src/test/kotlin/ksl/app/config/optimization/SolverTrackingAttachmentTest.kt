@@ -19,7 +19,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Phase O1 acceptance tests for [SolverTrackingSpec.attachTo] and
+ * Acceptance tests for [SolverTrackingSpec.attachTo] and
  * [SolverTrackerHandles].
  *
  * Each test builds a minimal SHC or RandomRestart-SHC solver via

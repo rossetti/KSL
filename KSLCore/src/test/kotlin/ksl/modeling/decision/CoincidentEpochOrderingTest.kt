@@ -10,34 +10,25 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
- *  §10.7 — what actually decides the order when two elements' epochs coincide.
+ *  What actually decides the order when two elements' epochs coincide.
  *
- *  OOD §10.7 claimed the order "is determined by their event priorities and is therefore declared
- *  rather than accidental." Risk 8 recorded the doubt: two elements that both take the default
- *  `myEpochPriority` have *equal* priorities, so priority decides nothing between them and something
- *  else must. This class finds out what, by measurement.
+ *  Two elements that both take the default `myEpochPriority` have *equal* priorities, so priority
+ *  decides nothing between them and something else must. This class finds out what, by measurement.
  *
- *  **What it found.** `KSLEvent.compareTo` breaks a time-and-priority tie on event **id** — "lower
- *  id, implies created earlier" (`KSLEvent.kt:206-210`). Each element schedules its first epoch in
- *  `initialize()`, and `initialize()` runs over the model-element tree, so the tie follows **the
- *  order in which the elements' owning model elements were constructed**.
+ *  `KSLEvent.compareTo` breaks a time-and-priority tie on event **id**: a lower id was created
+ *  earlier. A deferred decision posts a zero-delay event when it is requested, so at equal
+ *  priorities the order is the order in which the decisions were requested. Neither the order in
+ *  which the owning model elements were constructed nor the order of the `decisionElement { }`
+ *  declarations shows through.
  *
- *  That is *not* the order of the `decisionElement { }` declarations, which is what an earlier
- *  version of this test — and the `declaredEpochPriority` KDoc — assumed. Declaration order was
- *  measured and it makes no difference: two subsystems built A-then-B decide A-then-B whether the
- *  decision elements inside them are declared in that order or the reverse. Construction order of
- *  the *subsystems* is what moves it. The distinction is not pedantry; it is the difference between
- *  a line a modeler can see at the point of declaration and one they cannot.
+ *  That order is deterministic and reproducible, but it is **not declared**. The default priority
+ *  is left alone (an automatically distinct default per element would hide the tie rather than
+ *  resolve it, and would take away the ability to express a genuine tie), and the remedy is
+ *  asserted here instead: an explicit `myEpochPriority` beats the tie-break in both directions, so
+ *  a model that needs an order can state one.
  *
- *  Either way the order is deterministic and reproducible, and either way it is **not declared**.
- *  So §10.7's claim is narrowed to what is true, the default is left alone — an automatically
- *  distinct default priority per element would hide the tie rather than resolve it, and would take
- *  away the ability to express a genuine tie — and the remedy is asserted here instead: an explicit
- *  `myEpochPriority` beats the tie-break in both directions, so a model that needs an order can state
- *  one.
- *
- *  The design still gives a coincidence no game-theoretic meaning (§1.6); that is untouched. The
- *  question here is narrower and purely mechanical: what runs first, and on account of what.
+ *  A coincidence carries no game-theoretic meaning. The question here is narrower and purely
+ *  mechanical: what runs first, and on account of what.
  */
 class CoincidentEpochOrderingTest {
 
@@ -72,22 +63,10 @@ class CoincidentEpochOrderingTest {
     }
 
     /**
-     *  Builds a two-element model, runs it over two coincident epochs, and returns the order in
-     *  which the two elements decided.
-     *
-     *  The two orderings are separate knobs on purpose: they are what distinguishes the claim this
-     *  test corrects from the claim it establishes.
-     *
-     *  @param constructAFirst construct subsystem A before B, or B before A
-     *  @param declareAFirst call A's `decisionElement { }` before B's, or the reverse
-     *  @param aPriority explicit epoch priority for A, or `null` to take the default
-     *  @param bPriority explicit epoch priority for B, or `null` to take the default
-     */
-    /**
      *  Asks both units for a decision at each coincident instant.
      *
-     *  Through `requestDecision`, deliberately: what survives of R15 once the element no longer
-     *  owns its timing is the ordering of two *deferred* epochs at one instant. Both post a
+     *  Through `requestDecision`, deliberately: since the element does not own its timing, the
+     *  ordering that matters is that of two *deferred* epochs at one instant. Both post a
      *  zero-delay event, and the executive orders those by `myEpochPriority` and then by event id.
      *  An immediate `decide` would order by nothing but the order the caller happened to write,
      *  which is the caller's own business and not a property of this subsystem.
@@ -106,6 +85,18 @@ class CoincidentEpochOrderingTest {
         override fun initialize() { for (t in times) Fire().schedule(t) }
     }
 
+    /**
+     *  Builds a two-element model, runs it over two coincident epochs, and returns the order in
+     *  which the two elements decided.
+     *
+     *  The two orderings are separate knobs on purpose: the tests show that neither of them decides
+     *  the order at equal priorities.
+     *
+     *  @param constructAFirst construct subsystem A before B, or B before A
+     *  @param declareAFirst call A's `decisionElement { }` before B's, or the reverse
+     *  @param aPriority explicit epoch priority for A, or `null` to take the default
+     *  @param bPriority explicit epoch priority for B, or `null` to take the default
+     */
     private fun order(
         constructAFirst: Boolean,
         declareAFirst: Boolean = constructAFirst,
@@ -139,16 +130,12 @@ class CoincidentEpochOrderingTest {
     }
 
     /**
-     *  What R15 becomes once the element does not own its timing.
+     *  Coincident ordering at equal priorities, when the element does not own its timing.
      *
-     *  The old finding was that at equal priorities the order followed the *construction* order of
-     *  the subsystems that owned the elements -- deterministic, reproducible, and invisible at every
-     *  site that could have cared. It no longer can: both elements are asked in an order the caller
-     *  writes down, so at equal priorities the order is the order they were asked in, whichever way
-     *  the subsystems were built or declared.
-     *
-     *  That is a strictly better position than the one §10.7 had to document, and it is the half of
-     *  R15 worth keeping a test for.
+     *  Both elements are asked in an order the caller writes down, so at equal priorities the order
+     *  is the order they were asked in, whichever way the subsystems were built or declared. The
+     *  construction order of the owning subsystems, which no site that cares about the order can
+     *  see, must not show through.
      */
     @Test
     fun atEqualPrioritiesTheOrderFollowsTheOrderTheDecisionsWereRequested() {
@@ -158,7 +145,7 @@ class CoincidentEpochOrderingTest {
         val builtBADeclaredAB = pair(order(constructAFirst = false, declareAFirst = true))
         val builtBADeclaredBA = pair(order(constructAFirst = false, declareAFirst = false))
 
-        println("PROBE-10.7 default priorities on both elements, both asked A then B")
+        println("Coincident epochs: default priorities on both elements, both asked A then B")
         println("    built A,B declared A,B -> ${builtABDeclaredAB.joinToString(", ")}")
         println("    built A,B declared B,A -> ${builtABDeclaredBA.joinToString(", ")}")
         println("    built B,A declared A,B -> ${builtBADeclaredAB.joinToString(", ")}")
@@ -169,15 +156,15 @@ class CoincidentEpochOrderingTest {
         for (arm in listOf(builtABDeclaredAB, builtABDeclaredBA, builtBADeclaredAB, builtBADeclaredBA)) {
             assertEquals(listOf("A", "B"), arm,
                 "at equal priorities the order must follow the order the decisions were requested; " +
-                    "if construction order still showed through, the incidental dependency §10.7 " +
-                    "had to document would have survived the decoupling")
+                    "if construction order still showed through, the order would depend on something " +
+                    "no declaration site can see")
         }
     }
 
     /**
      *  The remedy, measured. An element that must act first can say so, and what it says beats the
-     *  tie-break in **both** directions — which is what makes correcting the claim, rather than
-     *  changing the default, the right response to the finding above.
+     *  tie-break in **both** directions, which is what makes stating a priority, rather than
+     *  changing the default, the right response to an undeclared tie.
      */
     @Test
     fun anExplicitEpochPriorityDecidesTheOrderWhicheverWayTheElementsAreBuilt() {
@@ -191,7 +178,7 @@ class CoincidentEpochOrderingTest {
         val aAheadBuiltAB = pair(order(constructAFirst = true, aPriority = ahead))
         val aAheadBuiltBA = pair(order(constructAFirst = false, aPriority = ahead))
 
-        println("PROBE-10.7 one element given epochPriority = MEDIUM_PRIORITY")
+        println("Coincident epochs: one element given epochPriority = MEDIUM_PRIORITY")
         println("    B ahead, built A,B → ${bAheadBuiltAB.joinToString(", ")}")
         println("    B ahead, built B,A → ${bAheadBuiltBA.joinToString(", ")}")
         println("    A ahead, built A,B → ${aAheadBuiltAB.joinToString(", ")}")

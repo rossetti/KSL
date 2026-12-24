@@ -31,7 +31,7 @@ import javax.swing.JPanel
 import javax.swing.JScrollPane
 
 /**
- *  *Execute* step — Phase O7b (post-feedback redesign).
+ *  *Execute* step.
  *
  *  Top-aligned [OptimizationPanel] is **always visible** (no scroll)
  *  so the Optimize button stays reachable regardless of window size.

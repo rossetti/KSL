@@ -28,7 +28,7 @@ import kotlin.test.assertTrue
 /**
  *  The console could say whether an assistant's MCP entry had been *written*, never whether the
  *  assistant was *running* — and the second is what decides whether it has read the first. These pin
- *  the reporting, which is all Phase 6a ships; the quit-and-relaunch action waits on facts that can
+ *  the reporting, which is all that ships; the quit-and-relaunch action waits on facts that can
  *  only be established on Windows.
  */
 class AssistantProcessesTest {
@@ -85,11 +85,10 @@ class AssistantProcessesTest {
     @Test
     @DisplayName("this platform gives the JVM something to match on")
     fun theGathererSeesSomething() {
-        // The caller-side coverage that was missing, and its absence is why Phase 6a shipped inert on
-        // Windows. Every verdictsFrom test above feeds it strings, so none of them can notice the
-        // gatherer returning nothing -- which is exactly what ProcessHandle.commandLine() does on
-        // Windows, where the JDK implements it for no process at all. Every verdict was UNKNOWN and the
-        // console's note could never render on the platform it was built for.
+        // The caller-side coverage. Every verdictsFrom test above feeds it strings, so none of them can
+        // notice the gatherer returning nothing -- which is exactly what ProcessHandle.commandLine() does
+        // on Windows, where the JDK implements it for no process at all. Then every verdict is UNKNOWN
+        // and the console's note can never render on the platform it was built for.
         val seen = AssistantProcesses.visibleCommandLines()
         assertTrue(
             seen.isNotEmpty(),

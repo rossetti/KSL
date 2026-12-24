@@ -27,13 +27,16 @@ package ksl.modeling.agent
  *  on top — an agent can simultaneously have a 2D position and
  *  membership in a network without those abstractions interfering.
  *
- *  Concrete projections in Phase 3 v1:
- *   - [ContinuousProjection] — 2D Euclidean positions with neighbor
+ *  Concrete projections:
+ *   - [ContinuousProjection]: 2D Euclidean positions with neighbor
  *     queries.
+ *   - [GridProjection]: positions on a 2D grid of cells.
+ *   - [NetworkProjection]: a graph of relations between agents.
+ *   - [ContinuousVolume]: 3D Euclidean positions.
+ *   - [VoxelProjection]: positions on a 3D grid of voxels.
  *
- *  Grid and network projections may be added in a later phase. The
- *  interface stays minimal so adding new projection types is purely
- *  additive.
+ *  The interface stays minimal so adding new projection types is
+ *  purely additive.
  *
  *  Lifecycle: a projection is attached to its context via
  *  [AgentModel.Context.addProjection]. When agents join or leave the

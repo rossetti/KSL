@@ -69,8 +69,7 @@ class CalculatorOrderingTest {
         srcTW: TWResponse,
     ) : DefaultMultiEchelonCostFormulation(network, name = "Recording") {
 
-        // Phase 2's skeleton has empty `calculators` — but for this
-        // test we need a real child to observe.  Construct a
+        // This test needs a child it controls to observe.  Construct a
         // TestCalculator as a child of this formulation and store a
         // reference so we can read its Response in our own
         // replicationEnded.

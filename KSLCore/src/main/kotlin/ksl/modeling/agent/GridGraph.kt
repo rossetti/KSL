@@ -181,7 +181,7 @@ class GridGraph @JvmOverloads constructor(
     val blockedCount: Int
         get() = blockedCells.size
 
-    /** A read-only snapshot of the blocked (impassable) cells — for extraction/animation (P5a/G2). */
+    /** A read-only snapshot of the blocked (impassable) cells — for extraction/animation. */
     val blockedCellSet: Set<Cell>
         get() = blockedCells.toSet()
 
@@ -192,7 +192,7 @@ class GridGraph @JvmOverloads constructor(
     /**
      * A neutral [GridGeometrySpec] snapshot of this graph's structure (dims, topology, obstacles, costs) for
      * the space drawn as [spaceName]. [originX]/[originY]/[cellSize] optionally pin the grid's physical
-     * placement in world coordinates (else the renderer derives it from the space's bounds). P5a/G2.
+     * placement in world coordinates (else the renderer derives it from the space's bounds).
      */
     fun toSpec(spaceName: String, originX: Double? = null, originY: Double? = null, cellSize: Double? = null): GridGeometrySpec =
         GridGeometrySpec(

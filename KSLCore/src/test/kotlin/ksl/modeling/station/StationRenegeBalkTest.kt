@@ -7,7 +7,7 @@ import org.junit.jupiter.api.TestInstance
 import ksl.utilities.random.rvariable.ConstantRV
 
 /**
- * Phase-3 (slice C) tests for reneging (impatient customers leaving the queue) on
+ * Tests for reneging (impatient customers leaving the queue) on
  * [SingleQStation], and for balking expressed with the existing routing primitives.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

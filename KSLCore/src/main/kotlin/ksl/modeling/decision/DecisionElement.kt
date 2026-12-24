@@ -17,19 +17,17 @@ import java.util.concurrent.CopyOnWriteArrayList
  *  identity is its own — not that of the element it writes, which may back several levers.
  *  Pure data: holding one confers no access to anything.
  *
- *  **It names its element as well as itself, and that is not decoration.** A ref used to be a
- *  bare declared name, and §7.3.1 step 8 required that a ref from one element cannot narrow
- *  another. Nothing enforced it: two elements declaring the same alias — which is exactly what
- *  two instances of one subsystem produce (§4.1.9) — let one element's reference silently
- *  narrow the other's lever, and the call did something other than what it appeared to say.
- *  D.15 found this shape once already: a reference that identifies less than it looks like it
- *  does.
+ *  **It names its element as well as itself, and that is not decoration.** A ref from one
+ *  element must not narrow another, and a bare declared name cannot enforce that: two elements
+ *  declaring the same alias (which is exactly what two instances of one subsystem produce)
+ *  would let one element's reference silently narrow the other's lever, and the call would do
+ *  something other than what it appeared to say.
  *
- *  Identity is by *name* rather than by object, for the reason §4.2.2 gives — names come from
- *  the model and the descriptor is keyed on them — and element names are unique within a model
+ *  Identity is by *name* rather than by object, because names come from the model and the
+ *  descriptor is keyed on them — and element names are unique within a model
  *  (`Model.addToModelElementMap`), so the pair is a key. Across two models it deliberately is
- *  not: a ref reads "lever `staff` of element `Review`", which is what B.12's late binding
- *  would want to resolve against a freshly built model.
+ *  not: a ref reads "lever `staff` of element `Review`", which is what a late binding against a
+ *  freshly built model would want to resolve.
  */
 @ConsistentCopyVisibility
 data class LeverRef internal constructor(val elementName: String, val declaredName: String)
@@ -38,9 +36,8 @@ data class LeverRef internal constructor(val elementName: String, val declaredNa
  *  The identity of a declared reward term. A term is (source, kind, rate, sense), so its
  *  identity is its own — one source may back several terms at different rates or senses.
  *
- *  Carries its element for the same reason [LeverRef] does, and pre-emptively: D.16 records
- *  that the lever/reward pair has produced the same defect on both sides five times, and
- *  fixing one of them alone is how that keeps happening.
+ *  Carries its element for the same reason [LeverRef] does: levers and rewards are declared
+ *  alike, and a defect fixed on one side alone tends to recur on the other.
  */
 @ConsistentCopyVisibility
 data class RewardRef internal constructor(val elementName: String, val declaredName: String)
@@ -53,7 +50,7 @@ internal class ObservationDecl(
     val source: GetValueIfc,
     /**
      *  What this reading is measured in — "jobs", "server-units", "$/hour". Optional, and
-     *  optional deliberately (§4.2.4, G.9 row 7): requiring it would be ceremony on every
+     *  optional deliberately: requiring it would be ceremony on every
      *  declaration, and the library cannot verify it against anything. What it can do is
      *  carry it where a rule and an error message can reach it.
      */
@@ -64,10 +61,9 @@ internal class ObservationDecl(
  *  A declared lever.
  *
  *  [read] is non-null exactly when [kind] is [LeverKind.SETTING], and it is not a separate
- *  optional argument any more: it is the content of `Neutral.Current` (§8.2.3). A reader used
- *  to be optional because KSL has no uniform settable interface, so the block form of the DSL
- *  can always supply a write and cannot always supply a read — true, but it made "no reader"
- *  mean two different things, which is what §8.2.2 measured going wrong.
+ *  optional argument: it is the content of `Neutral.Current`. KSL has no uniform settable
+ *  interface, so the block form of the DSL can always supply a write and cannot always supply a
+ *  read; tying the reader to the neutral keeps "no reader" from meaning two different things.
  *
  *  [neutralValue] is what this lever does when a rule declines to act on it. For a setting it
  *  reads the current value; for a transaction it returns the declared constant.
@@ -85,7 +81,7 @@ internal class LeverDecl(
     val neutralValue: () -> Double,
     /** 𝒳(s) for this lever, evaluated at every epoch. Null means "the envelope is the set". */
     val boundsFn: (() -> ClosedFloatingPointRange<Double>)? = null,
-    /** What this lever is measured in. Optional; see [ObservationDecl.unit] (§4.2.4). */
+    /** What this lever is measured in. Optional; see [ObservationDecl.unit]. */
     val unit: String? = null
 ) {
     var lowerBound: Double = modelLowerLimit
@@ -94,7 +90,7 @@ internal class LeverDecl(
     val stateDependent: Boolean get() = boundsFn != null
 
     /**
-     *  §4.3.3: envelope ∩ narrowed ∩ 𝒳(s). The first two are [modelLowerLimit]..[modelUpperLimit]
+     *  Envelope ∩ narrowed ∩ 𝒳(s). The first two are [modelLowerLimit]..[modelUpperLimit]
      *  and [lowerBound]..[upperBound]; the third comes from [boundsFn] if declared.
      */
     fun feasibleRange(): ClosedFloatingPointRange<Double> {
@@ -102,9 +98,9 @@ internal class LeverDecl(
         val x = f()
         // INTERSECTION, not containment. "What this region is owed" may legitimately exceed
         // "what one truck holds"; the effective set is simply the smaller of the two, and an
-        // empty intersection is the empty-set case of §4.4.6.3 rather than an error. An
-        // earlier version required 𝒳(s) to lie inside the envelope and rejected the first
-        // natural declaration written against it.
+        // empty intersection is the empty-set case, where the lever takes its declared neutral,
+        // rather than an error. Requiring 𝒳(s) to lie inside the envelope would reject natural
+        // declarations.
         return maxOf(lowerBound, x.start)..minOf(upperBound, x.endInclusive)
     }
 
@@ -121,7 +117,7 @@ internal class LeverDecl(
 }
 
 /**
- *  §4.10.1 and §4.10.2. Declared through [decisionElement]; never constructed directly.
+ *  Declared through [decisionElement]; never constructed directly.
  */
 class DecisionElement internal constructor(
     parent: ModelElement,
@@ -135,7 +131,7 @@ class DecisionElement internal constructor(
 
     /**
      *  The joint constraints as the element evaluates them. [totalFn] is re-read at every
-     *  epoch, so a budget may itself be a state (§4.4.6.1). [myJointConstraints] keeps the
+     *  epoch, so a budget may itself be a state. [myJointConstraints] keeps the
      *  declared, serializable form for the descriptor.
      */
     internal class JointDecl(
@@ -159,16 +155,16 @@ class DecisionElement internal constructor(
     internal val myJointDecls = mutableListOf<JointDecl>()
 
     /**
-     *  §4.4.5 — a model-authored atomic multi-lever write.
+     *  A model-authored atomic multi-lever write.
      *
-     *  The design's ordering rule (decreases before increases) keeps the common case feasible at
+     *  The element's ordering rule (decreases before increases) keeps the common case feasible at
      *  every intermediate point, and that is *not* atomicity: between two writes a joint constraint
      *  can be momentarily violated, and a model that observes itself mid-action can see it. Where
      *  that matters, the model author supplies one function that moves the whole group, and the
      *  element calls it once instead of writing the members individually.
      *
      *  [names] is the group in **declaration order**, which is the order [applyAll] receives its
-     *  values in — positional, like everything else that crosses this boundary (§4.2.3).
+     *  values in — positional, like everything else that crosses this boundary.
      */
     internal class BatchDecl(val names: List<String>, val applyAll: (DoubleArray) -> Unit)
 
@@ -179,14 +175,14 @@ class DecisionElement internal constructor(
      *  Constraints where some but not all levers declared a unit, so `build()`'s consistency
      *  check saw only part of the sum. Reported by [unitCoverage] rather than rejected: a
      *  partial declaration is a legitimate half-step, and refusing it would make `unit`
-     *  all-or-nothing, which is the ceremony §4.2.4 declined.
+     *  all-or-nothing, which would be ceremony.
      */
     internal val myPartiallyUnitedConstraints = mutableListOf<Int>()
 
     /**
-     *  What the declaration says about units, and what it therefore could not check (§4.2.4).
+     *  What the declaration says about units, and what it therefore could not check.
      *
-     *  A field that documents an invariant nothing enforces is the fault D.10 names, and the
+     *  A field that documents an invariant nothing enforces is a fault, and the
      *  honest answer to "is `unit` load-bearing?" is *partly* — it is checked where units
      *  combine, printed where a value is reported, and available to a rule that wants to
      *  require one. This makes the remaining gap countable instead of rhetorical.
@@ -264,7 +260,7 @@ class DecisionElement internal constructor(
         feasibility = myFeasibilityPolicy
     )
 
-    // ---- Parameterization: replication-initial (§4.1.3) -------------------------
+    // ---- Parameterization: replication-initial -------------------------
     private var myPolicy: PolicyIfc = NeutralPolicy
 
     /**
@@ -278,28 +274,27 @@ class DecisionElement internal constructor(
         set(value) {
             requireNotRunning("policy")
 
-            // §4.1.3.1. EVERYTHING THAT CAN FAIL HAPPENS FIRST, and the irreversible act happens
-            // last. `configure` rejects a policy whose shape does not match the declaration —
-            // FixedPolicy checks its arity there — and this used to run after the incumbent had
-            // been closed and replaced, so a refused assignment left the element holding the rule
-            // that had just refused it, with the previous rule closed and unrecoverable. The
-            // caller saw an exception that reads as "nothing happened".
+            // EVERYTHING THAT CAN FAIL HAPPENS FIRST, and the irreversible act happens last.
+            // `configure` rejects a policy whose shape does not match the declaration (FixedPolicy
+            // checks its arity there), so it runs before the incumbent is closed and replaced.
+            // Otherwise a refused assignment would leave the element holding the rule that had just
+            // refused it, with the previous rule closed and unrecoverable, behind an exception that
+            // reads as "nothing happened".
             if (value is ShapeAwarePolicyIfc) value.configure(descriptor())
 
-            // §4.7. Replacement is the one moment the element is definitively finished with a
-            // policy it was handed, so it is the one moment it closes one. §4.9's k-policy
-            // comparison assigns k rules to one element in a loop, and leaving each of the k-1
+            // Replacement is the one moment the element is definitively finished with a
+            // policy it was handed, so it is the one moment it closes one. A comparison of k
+            // policies assigns k rules to one element in a loop, and leaving each of the k-1
             // superseded rules unclosed would leak whatever they hold.
             //
             // Assigning the SAME policy back is not a replacement and must not close it — that
             // reads as a no-op at the call site and would otherwise release a live resource.
             val superseded = if (value !== myPolicy) myPolicy as? ManagedPolicyIfc else null
 
-            // COMMIT BEFORE CLOSING. §4.1.3.1's rule is that the irreversible act happens last,
-            // and `close` was placed there — but close is irreversible AND fallible, which the
-            // rule did not account for. With the commit after it, a close that threw left the
-            // element holding an incumbent it had already closed, and every retry re-closed and
-            // re-threw: the element was permanently wedged and the replacement could never happen.
+            // COMMIT BEFORE CLOSING. `close` is irreversible AND fallible. With the commit after it,
+            // a close that threw would leave the element holding an incumbent it had already
+            // closed, and every retry would re-close and re-throw: the element would be permanently
+            // wedged and the replacement could never happen.
             //
             // The replacement is the primary act; closing the superseded policy is a courtesy
             // performed on the caller's behalf. If the courtesy fails the primary act still
@@ -311,12 +306,12 @@ class DecisionElement internal constructor(
     internal var myEpochPriority: Int = KSLEvent.MEDIUM_LOW_PRIORITY
 
     /**
-     *  Which of the two events at a coinciding instant runs first (§4.6.4, G.9 row 10).
+     *  Which of the two events at a coinciding instant runs first.
      *
-     *  §4.6.4's analysis is a CONSEQUENCE of `myEpochPriority` sorting ahead of this element's
-     *  `warmUpPriority`, not a fact about the design. Since both are settable, an ordering
-     *  the document asserts could be inverted by declaring a number and nothing would say
-     *  so. Declaring the intent lets `build()` check the numbers against it.
+     *  The ordering is a CONSEQUENCE of `myEpochPriority` sorting ahead of this element's
+     *  `warmUpPriority`, not a fact about the design. Since both are settable, an intended
+     *  ordering could be inverted by declaring a number and nothing would say so. Declaring the
+     *  intent lets `build()` check the numbers against it.
      */
     internal var myWarmUpOrdering: WarmUpOrdering = WarmUpOrdering.EPOCH_FIRST
     internal var myTerminalCondition: (() -> Boolean)? = null
@@ -332,11 +327,11 @@ class DecisionElement internal constructor(
      *  A cap on decisions per episode.
      *
      *  A `@KSLControl`, so `simopt` can search it through the path it already uses, with its bound
-     *  chosen by R16's rule: `lowerBound = 1.0` is the exact domain of a setter that requires
-     *  `> 0`, so the clamp can only ever deliver a value the setter accepts.
+     *  set to the setter's exact domain: `lowerBound = 1.0` is the exact domain of a setter that
+     *  requires `> 0`, so the clamp can only ever deliver a value the setter accepts.
      *
-     *  It matters more than it used to. The caller now decides how often a decision is taken, so a
-     *  runaway caller is bounded by nothing else.
+     *  It matters because the caller decides how often a decision is taken, so a runaway caller is
+     *  bounded by nothing else.
      */
     @set:KSLControl(controlType = ControlType.INTEGER, lowerBound = 1.0)
     var maxEpochs: Int
@@ -349,7 +344,7 @@ class DecisionElement internal constructor(
 
     /**
      *  Resolve the lever declared over [owner]. The owner is a lookup KEY here, not the
-     *  lever's identity (§4.1.2.2): it must resolve to exactly one lever, and throws
+     *  lever's identity: it must resolve to exactly one lever, and throws
      *  AmbiguousLeverException if it backs several.
      */
     fun leverFor(owner: ModelElement): LeverRef {
@@ -371,7 +366,7 @@ class DecisionElement internal constructor(
     }
 
     /**
-     *  Resolve a ref against *this* element, refusing one that belongs to another (§7.3.1 step 8).
+     *  Resolve a ref against *this* element, refusing one that belongs to another.
      *
      *  The element check comes first and is separate from the name check, because the two are
      *  different mistakes with different repairs: a name this element does not declare is a typo
@@ -400,13 +395,13 @@ class DecisionElement internal constructor(
     fun narrow(lever: LeverRef, limits: ClosedFloatingPointRange<Double>) {
         requireNotRunning("narrow")
         val d = declOf(lever)
-        // §7.3.1 step 3: non-integral limits on an INTEGER domain. The declaration path cannot
+        // Non-integral limits on an INTEGER domain. The declaration path cannot
         // produce them — `lever(owner, IntRange)` takes integers — but this overload can, and the
         // consequence is two accessors of one lever disagreeing: `limitsOf` truncates 1.5 to 1
         // while `prepare` computes feasibility against 1.5 and rejects an action of 1. That is the
-        // disagreement §4.4.6.2 goes out of its way to prevent between `contains` and `prepare`.
+        // same disagreement the element prevents between `contains` and `prepare`.
         //
-        // Rejected rather than rounded inward, for §4.3.3's reason: rounding is clamping's cousin,
+        // Rejected rather than rounded inward: rounding is clamping's cousin,
         // and a narrowing that quietly becomes a different narrowing is the thing this call refuses
         // to do.
         if (d.domain == LeverDomain.INTEGER &&
@@ -416,7 +411,7 @@ class DecisionElement internal constructor(
                 "Cannot narrow '${d.name}' to [${limits.start}, ${limits.endInclusive}]: the lever's " +
                     "domain is INTEGER and those bounds are not integral. `limitsOf` would report " +
                     "[${limits.start.toInt()}, ${limits.endInclusive.toInt()}] while the element " +
-                    "accepted a different set, so the two would disagree (§4.3.3). Narrow with an " +
+                    "accepted a different set, so the two would disagree. Narrow with an " +
                     "IntRange, or state integral bounds."
             )
         }
@@ -442,8 +437,7 @@ class DecisionElement internal constructor(
 
     /**
      *  Resolve the reward term declared over [source]. Symmetric with [leverFor], including its
-     *  failure modes: a source backing several terms is ambiguous, and D.16 records that fixing
-     *  one half of the lever/reward pair alone is how the same defect keeps recurring.
+     *  failure modes: a source backing several terms is ambiguous.
      */
     fun rewardFor(source: ResponseCIfc): RewardRef {
         val hits = myRewardDecls.filter { it.source.name == source.name }
@@ -459,7 +453,7 @@ class DecisionElement internal constructor(
     }
 
     /**
-     *  A rate is a parameter (§4.1.3), so it is replication-initial and re-signed on assignment —
+     *  A rate is a parameter, so it is replication-initial and re-signed on assignment —
      *  the sense was fixed at declaration and only the magnitude is being set here.
      */
     fun rewardRate(term: RewardRef, rate: Double) {
@@ -490,17 +484,15 @@ class DecisionElement internal constructor(
 
     // ---- Observation ------------------------------------------------------------
     /**
-     *  §4.10.1: `"<name>:TotalReward"`, an **ordinary `Response`** so that
-     *  `ReplicationDataCollector` and `model.print()` find it with no special case (§4.9).
+     *  `"<name>:TotalReward"`, an **ordinary `Response`** so that
+     *  `ReplicationDataCollector` and `model.print()` find it with no special case.
      *
-     *  One observation per replication, published where the episode ends — at step 5 if it ends
-     *  early, otherwise at `replicationEnded()`.
+     *  One observation per replication, published where the episode ends — at the epoch that ends
+     *  it if it ends early, otherwise at `replicationEnded()`.
      *
-     *  **It exists only when a reward is declared**, and the first attempt got this wrong. Creating
-     *  it eagerly seemed tidier — the report's shape would then not depend on the declaration — and
-     *  it broke §6.2 Level 2 immediately: a decision element under `NeutralPolicy` must reproduce
-     *  the unmodified model, and the arm carrying the element suddenly had one response the other
-     *  did not. The reasoning was backwards. The report's shape *should* follow the declaration,
+     *  **It exists only when a reward is declared.** A decision element under `NeutralPolicy` must
+     *  reproduce the unmodified model, and a response created eagerly would give the arm carrying
+     *  the element one response the other did not. The report's shape follows the declaration,
      *  because declaring a reward is asking for a number, and an element that declares none must
      *  remain invisible.
      */
@@ -509,9 +501,8 @@ class DecisionElement internal constructor(
     val estimand: ResponseCIfc
         get() = myEstimand ?: throw IllegalStateException(
             "'${this.name}' declares no reward, so there is nothing for its estimand to report. " +
-                "Declare one with reward(source, rate) (§4.2.5). The response is created only " +
-                "when a reward is, so that an element without one stays invisible to §6.2's " +
-                "Level-2 comparison."
+                "Declare one with reward(source, rate). The response is created only when a " +
+                "reward is, so that an element without one leaves the model's output unchanged."
         )
 
     internal fun createEstimand() {
@@ -531,7 +522,7 @@ class DecisionElement internal constructor(
     val lastTermination: TerminationSource? get() = myLastTermination
 
     /**
-     *  The priority this element's epoch events carry (§4.6.2, G.9 row 12). Lower sorts earlier.
+     *  The priority this element's epoch events carry. Lower sorts earlier.
      *
      *  Two elements whose epochs coincide and whose priorities **differ** run in priority order,
      *  which is the whole point of being able to set this.
@@ -541,9 +532,8 @@ class DecisionElement internal constructor(
      *  scheduled earlier goes first. First epochs are scheduled in `initialize`, which runs over
      *  the model-element tree, so in practice the order follows **the order in which the elements'
      *  owning model elements were constructed**. It does *not* follow the order of the
-     *  `decisionElement { }` declarations: this KDoc claimed it did, and
-     *  `CoincidentEpochOrderingTest` measured otherwise — reversing two declarations under
-     *  unchanged construction order changes nothing.
+     *  `decisionElement { }` declarations: `CoincidentEpochOrderingTest` shows that reversing two
+     *  declarations under unchanged construction order changes nothing.
      *
      *  Either way it is deterministic and reproducible, and either way it is **not declared**, so
      *  it is not a contract to rely on for correctness. An element that must act before another
@@ -577,22 +567,22 @@ class DecisionElement internal constructor(
     /** What the decision at the previous epoch started, waiting for its successor state. */
     private class Pending(
         val state: DoubleArray,
-        /** What was written to the levers, not what the rule asked for (§4.8.3). */
+        /** What was written to the levers, not what the rule asked for. */
         val action: DoubleArray,
         /** What the rule asked for, kept only when it differs from [action]. */
         val proposedAction: DoubleArray?,
-        /** Which levers had an empty feasible set at the decision (§4.4.6.3). */
+        /** Which levers had an empty feasible set at the decision. */
         val unavailable: BooleanArray?,
         val time: Double,
         val epochIndex: Int,
-        /** The label the caller gave the decision that opened this interval (S§C.11.3). */
+        /** The label the caller gave the decision that opened this interval. */
         val reason: String,
         /** Where that decision's state was read. */
         val provenance: EpochProvenance
     )
     private var myPending: Pending? = null
 
-    // ---- Capture attachment (§4.8.2) --------------------------------------------
+    // ---- Capture attachment --------------------------------------------
     /**
      *  The attached sinks, in attachment order.
      *
@@ -604,7 +594,7 @@ class DecisionElement internal constructor(
     private val mySinks = CopyOnWriteArrayList<TransitionSink>()
 
     /**
-     *  Whether anything is listening (§4.8.2).
+     *  Whether anything is listening.
      *
      *  Named and used the way `ksl.animation.AnimationSink.isActive` and
      *  `ksl.utilities.observers.Emitter.isObserved` are: the emission site checks this *before*
@@ -622,7 +612,7 @@ class DecisionElement internal constructor(
     fun isTransitionSinkAttached(sink: TransitionSink): Boolean = mySinks.contains(sink)
 
     /**
-     *  Send this element's transitions to [sink], from now until it is detached (§4.8.2).
+     *  Send this element's transitions to [sink], from now until it is detached.
      *
      *  Attachment is external and repeatable, which is what lets a sink be added from `main()` or
      *  from a tool layer rather than written into the element's declaration — the same freedom
@@ -632,15 +622,13 @@ class DecisionElement internal constructor(
      *
      *  **The prohibition it keeps.** A sink may not be attached or detached *while the model is
      *  running*: a trajectory that starts at the middle of an episode has no predecessor for its
-     *  first row and is worse than no trajectory at all. That is a narrower rule than the one this
-     *  subsystem used to enforce — "declare it when the element is built" — which was strong
-     *  enough to also forbid the harmless case of attaching before a run, or between two runs, and
-     *  could only be enforced by making the API unreachable. The real invariant is that **the set
-     *  of sinks is fixed for the duration of an experiment**, and that is checkable, so it is
-     *  checked here rather than promised in prose.
+     *  first row and is worse than no trajectory at all. The invariant is that **the set of sinks
+     *  is fixed for the duration of an experiment**, which leaves attaching before a run, or
+     *  between two runs, free; and it is checkable, so it is checked here rather than promised in
+     *  prose.
      *
      *  The element does not own [sink]. It calls `beginExperiment`/`endExperiment` around each
-     *  run; `close()` belongs to whoever constructed it (§4.7).
+     *  run; `close()` belongs to whoever constructed it.
      *
      *  @throws IllegalStateException if the model is running, or if [sink] is already attached —
      *  a double attach would deliver every record to it twice, which no caller means.
@@ -679,12 +667,8 @@ class DecisionElement internal constructor(
     }
 
     /**
-     *  S§C.11.3 — the deferred entry point's event. The caller's reason travels as the event's
-     *  message rather than in a field, so two deferrals outstanding at one instant cannot overwrite
-     *  each other's reason.
-     */
-    /**
-     *  Drains the request queue (D9). One event, however many requests were made at this instant.
+     *  The deferred entry point's event. It drains the request queue: one event, however many
+     *  requests were made at this instant.
      */
     private inner class DeferredDecisionAction : EventAction<Nothing>() {
         override fun action(event: KSLEvent<Nothing>) = drainRequests()
@@ -706,7 +690,7 @@ class DecisionElement internal constructor(
     private var myDrainInstant: Double = Double.NaN
     private var myDrainsThisInstant: Int = 0
 
-    // ---- The invocation contract (S§C.11) ---------------------------------------
+    // ---- The invocation contract ---------------------------------------
 
     private var myInDecision: Boolean = false
     private var myLastDecisionReason: String = ""
@@ -716,7 +700,7 @@ class DecisionElement internal constructor(
     val lastDecisionReason: String get() = myLastDecisionReason
 
     /**
-     *  How many transitions this element discarded because they had no duration (S§C.11.2).
+     *  How many transitions this element discarded because they had no duration.
      *
      *  Two decisions at one instant bound a zero-length interval, which is discarded because a row
      *  with no duration carries no information and dividing by its `tau` is a division by zero. That
@@ -725,7 +709,7 @@ class DecisionElement internal constructor(
      *  recorded. A non-zero count says the trajectory is lossy at those points and the modeler judges
      *  whether it matters.
      *
-     *  Readable rather than published: this subsystem adds nothing to a model's report (§10.6).
+     *  Readable rather than published: this subsystem adds nothing to a model's report.
      */
     val discardedZeroLengthCount: Int get() = myCensus.zeroLength
 
@@ -735,15 +719,14 @@ class DecisionElement internal constructor(
     /**
      *  Take a decision now, on behalf of [reason].
      *
-     *  **The caller owns the timing** (S§C.0). A modeler calls this at the point a decision is due —
+     *  **The caller owns the timing**. A modeler calls this at the point a decision is due —
      *  from an event action, or from a point in an entity's process — and the element runs the epoch
      *  algorithm synchronously against the state it finds.
      *
-     *  **R2b — the caller warrants a consistent state.** The model is *not* guaranteed to be between
+     *  **The caller warrants a consistent state.** The model is *not* guaranteed to be between
      *  events here, because the caller chose the moment. A call made partway through the caller's own
      *  update hands the policy a state no observer of the finished system would ever see, and that
-     *  state is also written into the trajectory. Finish the update, then decide. S§C.11.4 works four
-     *  examples of what going wrong looks like; the shortest statement of the rule is Example 1's.
+     *  state is also written into the trajectory. Finish the update, then decide.
      *
      *  When in doubt, or when nobody is waiting for the answer, prefer [requestDecision].
      *
@@ -765,12 +748,12 @@ class DecisionElement internal constructor(
      *  Ask for a decision at the current time, taken in an event of the element's own.
      *
      *  The epoch runs after the caller's event action completes, so the model is between events when
-     *  the state is read and R2b's warrant is not required of the caller. Use it wherever a caller
+     *  the state is read and the caller need not warrant its consistency. Use it wherever a caller
      *  cannot vouch for the state it is calling from, or wherever nothing is waiting for the answer.
      *  It is also the repair for a lever write that wants a decision as a consequence of a decision:
      *  **it is re-entrancy-safe by construction**, because it only schedules.
      *
-     *  The guarantee is real but weaker than a scheduled epoch's was: a zero-delay event lands at the
+     *  The guarantee is real but weaker than a scheduled epoch's would be: a zero-delay event lands at the
      *  current time *later in the event order*, not at the end of the instant, so events already
      *  queued at this time with lower ids still run first.
      *
@@ -796,7 +779,7 @@ class DecisionElement internal constructor(
     val deferredRequestCount: Int get() = myDeferredRequests
 
     /**
-     *  D9 / D11 — take one decision for every request outstanding at this instant.
+     *  Take one decision for every request outstanding at this instant.
      *
      *  A deferred request is not a decision; it is a request for one, at the next moment the model is
      *  between events. Several requests name the same moment and describe the same state, and this
@@ -817,9 +800,9 @@ class DecisionElement internal constructor(
         runGuarded(batch.joinToString(", "), EpochProvenance.DEFERRED)
 
         // Something asked for a decision DURING the decision. Once is ordinary — a lever write may
-        // legitimately want a follow-up. Doing it every time is the runaway of Reference I, which
-        // used to be bounded only by maxEpochs and so announced itself as a hang rather than as a
-        // fault. The clock has not moved, so the count is a count of self-retriggering.
+        // legitimately want a follow-up. Doing it every time is a runaway, which maxEpochs alone
+        // would bound only as a hang rather than report as a fault. The clock has not moved, so the
+        // count is a count of self-retriggering.
         if (myRequestQueue.isNotEmpty()) {
             if (myDrainsThisInstant >= MAX_DRAINS_PER_INSTANT) {
                 throw RunawayDecisionRequestException(
@@ -855,7 +838,7 @@ class DecisionElement internal constructor(
     private fun readObservations(): DoubleArray =
         DoubleArray(myObservationDecls.size) { myObservationDecls[it].source.value }
 
-    /** Do nothing, as each lever declared it (§8.2.3). */
+    /** Do nothing, as each lever declared it. */
     internal fun neutralAction(): DoubleArray =
         DoubleArray(myLeverDecls.size) { myLeverDecls[it].neutralValue() }
 
@@ -872,7 +855,7 @@ class DecisionElement internal constructor(
         if (intervalReward != null) myAccruedReward += intervalReward
 
         // Step 3 — classify the ending. Before the emit, because `terminated` and `truncated` are
-        // fields of the row step 4 writes (§4.6.3).
+        // fields of the row step 4 writes.
         val terminal = myTerminalCondition?.invoke() == true
         val ending: TerminationSource? = when {
             terminal -> TerminationSource.NATURAL
@@ -882,7 +865,7 @@ class DecisionElement internal constructor(
 
         // Step 4 — emit the pending transition, or discard it. Three reasons to discard, and they
         // are separate facts rather than one: no predecessor at all, an interval whose reward is
-        // not measurable, and an interval with no duration (§4.8.3).
+        // not measurable, and an interval with no duration.
         emitPending(successor = s, reward = intervalReward, ending = ending)
 
         // Step 5 — stop if the episode ended. The replication continues; the decision sequence
@@ -894,13 +877,13 @@ class DecisionElement internal constructor(
         }
 
         // Step 6 — decide and act. The context is open only for the duration of the call:
-        // reading it afterwards throws rather than answering about a later epoch (§4.5.3).
+        // reading it afterwards throws rather than answering about a later epoch.
         // `finally`, so a rule that throws still leaves no live context behind.
         val view = ctx.open(time, time - myLastEpochTime, myEpochCount, reason)
-        // R2's third clause says the policy call "neither advances the clock nor schedules events of
-        // its own", and nothing enforced it. A rule that schedules is doing simulation from inside a
-        // decision: its effects land in an interval nobody attributed, and §10.4's reproducibility
-        // argument quietly stops holding. Two long reads is the whole cost of knowing.
+        // The policy call neither advances the clock nor schedules events of its own, and this
+        // enforces it. A rule that schedules is doing simulation from inside a decision: its effects
+        // land in an interval nobody attributed, and the run stops being reproducible from its
+        // declared inputs. Two long reads is the whole cost of knowing.
         val scheduledBefore = executive.numEventsScheduled
         val action = try {
             myPolicy.action(s, view)
@@ -915,7 +898,7 @@ class DecisionElement internal constructor(
                 this.name, policyLabel, executive.numEventsScheduled - scheduledBefore
             )
         }
-        // The plan that was actually applied. §4.8.3: a transition records what was WRITTEN, not
+        // The plan that was actually applied. A transition records what was WRITTEN, not
         // what was asked for. The two differ whenever CLAMP_THEN_REJECT repaired the request or a
         // lever's feasible set was empty, and a trajectory whose action column did not produce its
         // reward column is not a trajectory.
@@ -946,7 +929,7 @@ class DecisionElement internal constructor(
     }
 
     /**
-     *  §4.10.2.1. Per-rule accounting for [emitPending], so that the emission truth table is a
+     *  Per-rule accounting for [emitPending], so that the emission truth table is a
      *  *checked* property rather than one re-derived by reading two functions.
      *
      *  Counters accumulate over the element's lifetime, which is one model's, so they are
@@ -954,7 +937,7 @@ class DecisionElement internal constructor(
      *  fresh element, and that is the scope the table is stated at.
      *
      *  Internal rather than public. This is an accounting of an internal branch, not a published
-     *  contract, and §6.1 keeps new public API to what a modeler actually needs.
+     *  contract, and new public API is kept to what a modeler actually needs.
      */
     internal class EmissionCensus {
         var attempts: Int = 0
@@ -973,13 +956,13 @@ class DecisionElement internal constructor(
     internal val myCensus = EmissionCensus()
 
     /**
-     *  §4.10.2 step 4. Write the completed transition, or discard it for one of three reasons.
+     *  Step 4 of the epoch algorithm. Write the completed transition, or discard it for one of three reasons.
      *
      *  A discarded transition is not an error and not a row of zeros: a row carrying no duration
-     *  carries no information and would bias any per-interval average (§4.8.3, D.8), and a row
+     *  carries no information and would bias any per-interval average, and a row
      *  whose reward could not be measured would report a number the model never produced.
      *
-     *  **The order of the three tests is attributive, not merely procedural** (§4.10.2.1). They
+     *  **The order of the three tests is attributive, not merely procedural**. They
      *  short-circuit, so when more than one predicate holds the first one recorded is the reason.
      *  This is why discard 2 never fires: `rewards.invalidate()` is called at exactly two sites,
      *  `initialize()` and `warmUp()`, and both clear `myPending` in the same breath, so there is no
@@ -996,23 +979,23 @@ class DecisionElement internal constructor(
             return
         }
         val tau = time - p.time
-        if (tau <= 0.0) {                         // discard 3: zero-length (§4.8.3)
+        if (tau <= 0.0) {                         // discard 3: zero-length
             myCensus.zeroLength++
             return
         }
         myCensus.emitted++
 
-        // §4.8.2. Guard BEFORE constructing the record, the way every animation emission site does
+        // Guard BEFORE constructing the record, the way every animation emission site does
         // (`if (sink.isActive) sink.emit(...)`), so that with nothing listening a transition costs
         // a couple of emptiness checks and no allocation.
         //
-        // Placed AFTER the census, deliberately: `myCensus` is the emission truth table of §4.10.2.1
-        // and `EmissionTruthTableTest` reads it. A gate above this line would make the accounting
+        // Placed AFTER the census, deliberately: `myCensus` is the emission truth table and
+        // `EmissionTruthTableTest` reads it. A gate above this line would make the accounting
         // report zero emissions whenever no sink was attached, which is the accounting going blind
         // rather than the emission being cheap.
         //
         // The record has TWO consumers and the guard must name both. A `ManagedPolicyIfc` receives
-        // `onTransition` — that is how a learning rule sees its own experience (§4.5.4.1) — and it
+        // `onTransition` — that is how a learning rule sees its own experience — and it
         // does so whether or not anyone is capturing. Gating on `isCaptured` alone would silently
         // stop feeding adaptive policies the moment a user removed a sink.
         val managed = myPolicy as? ManagedPolicyIfc
@@ -1035,7 +1018,7 @@ class DecisionElement internal constructor(
             source = ending,
             // From `p`, not from the epoch closing this interval: everything else on the row that
             // describes a decision -- state, action, proposedAction -- belongs to the epoch that
-            // OPENED it (T12).
+            // OPENED it.
             reason = p.reason,
             provenance = p.provenance
         )
@@ -1045,9 +1028,9 @@ class DecisionElement internal constructor(
         // frame, which is why `AnimationSink` fails soft and this does not.
         for (s in mySinks) s.write(record)
 
-        // The hook §4.5.4.1 declares and §8.2.9 measured was never called. It is called here:
-        // a LookaheadPolicy holding a LearnableValueApproximationIfc becomes an adaptive rule by
-        // forwarding this, which is one class rather than a new concept.
+        // The policy's own transition hook: a LookaheadPolicy holding a
+        // LearnableValueApproximationIfc becomes an adaptive rule by forwarding this, which is one
+        // class rather than a new concept.
         managed?.onTransition(record)
     }
 
@@ -1063,18 +1046,18 @@ class DecisionElement internal constructor(
         (myPolicy as? ManagedPolicyIfc)?.afterEpisode(model.currentReplicationId, source)
     }
 
-    // ---- Lifecycle (§4.10.3) ----------------------------------------------------
+    // ---- Lifecycle ----------------------------------------------------
     override fun beforeExperiment() {
-        // §4.7. A managed policy acquires its per-experiment resources here, paired with the
+        // A managed policy acquires its per-experiment resources here, paired with the
         // afterExperiment() below on every run — so a model simulated three times sets the policy
         // up three times rather than leaving runs 2 and 3 to use what run 1 tore down.
         (myPolicy as? ManagedPolicyIfc)?.beforeExperiment()
 
         // Every attached sink is told the run is beginning, with the provenance a row needs in
-        // order to be written without a live Model (§4.8.2). The descriptor is computed here
-        // rather than stored, so it cannot be stale (§4.1.5), and provenance is delivered per
+        // order to be written without a live Model. The descriptor is computed here
+        // rather than stored, so it cannot be stale, and provenance is delivered per
         // experiment rather than per attachment because two of its fields — the experiment name
-        // and the policy label — differ between runs of one model (§4.9).
+        // and the policy label — differ between runs of one model.
         if (mySinks.isNotEmpty()) {
             val provenance = RunProvenance(
                 modelName = model.name,
@@ -1099,7 +1082,7 @@ class DecisionElement internal constructor(
         myDrainOutstanding = false
         myDrainInstant = Double.NaN
         myDrainsThisInstant = 0
-        // §4.10.3: initialize() must NOT read reward sources. It runs in model-element
+        // initialize() must NOT read reward sources. It runs in model-element
         // construction order, so reading a sibling's accumulated value here would make the
         // baseline depend on declaration order. It starts invalid and is taken at the first
         // epoch instead — which costs one discarded transition and buys order-independence.
@@ -1108,18 +1091,18 @@ class DecisionElement internal constructor(
     }
 
     override fun warmUp() {
-        // §4.6.4. Discard the transition in flight and invalidate the baseline — the interval
+        // Discard the transition in flight and invalidate the baseline — the interval
         // straddling the warm-up is half pre-warm-up and reporting it would credit the estimand
         // with reward the run is meant to forget. Read nothing else: the epoch at this instant,
         // if any, has ALREADY run, because epochPriority sorts ahead of warmUpPriority and
-        // build() checks that against the declared warmUpOrdering (§4.6.4.1).
+        // build() checks that against the declared warmUpOrdering.
         myPending = null
         rewards.invalidate()
         myAccruedReward = 0.0
     }
 
     override fun replicationEnded() {
-        // §4.10.3: close the final transition over the partial interval. `RUN_LENGTH` unless the
+        // Close the final transition over the partial interval. `RUN_LENGTH` unless the
         // episode already ended, in which case step 5 recorded why and emitted its own row.
         if (myLastTermination == null) {
             val reward = rewards.closeInterval()
@@ -1129,10 +1112,9 @@ class DecisionElement internal constructor(
         }
         publishEstimand(myLastTermination ?: TerminationSource.RUN_LENGTH)
 
-        // S§C.11 / plan step 8. With timing owned by the caller, an element that is never called
-        // simply reports nothing, which is the silent failure `build()`'s timing refusal used to
-        // catch. Warn rather than throw: zero decisions is a legitimate outcome — a condition that
-        // never held — and refusing it would make a correct model fail.
+        // With timing owned by the caller, an element that is never called simply reports
+        // nothing, a silent failure. Warn rather than throw: zero decisions is a legitimate
+        // outcome — a condition that never held — and refusing it would make a correct model fail.
         if (myEpochCount == 0) {
             ModelElement.logger.warn {
                 "Decision element '${this.name}' took no decisions in replication " +
@@ -1143,7 +1125,7 @@ class DecisionElement internal constructor(
     }
 
     override fun afterExperiment() {
-        // §4.7. The element ends what the element BEGAN. It began each attached sink's experiment
+        // The element ends what the element BEGAN. It began each attached sink's experiment
         // in beforeExperiment(), so it ends each one here — and it does NOT close them: the sinks
         // were constructed and attached by the caller, so closing them belongs to the caller, the
         // way `ksl.observers.ResponseTrace` is closed by whoever constructed it. A sink that owns
@@ -1154,13 +1136,12 @@ class DecisionElement internal constructor(
         // it — so the policy gets its per-experiment teardown here and its close() only when
         // replaced.
         //
-        // This used to call policy.close(), which made a second model.simulate() run against a
-        // policy whose resources had been released: measured at twelve uses after close on a
-        // two-run model, silently. A sweep and simulation optimization (B.5) both re-run one
-        // model, so that is the ordinary case rather than an exotic one.
+        // Calling policy.close() here would make a second model.simulate() run against a policy
+        // whose resources had been released, silently. A sweep and simulation optimization both
+        // re-run one model, so that is the ordinary case rather than an exotic one.
         //
         // EVERY teardown is attempted and a failure in one does not prevent the others — which
-        // matters more now that there can be several sinks: a first sink that fails to flush must
+        // matters because there can be several sinks: a first sink that fails to flush must
         // not leave a second one's file half-written.
         val failures = mutableListOf<Throwable>()
         runCatching { (myPolicy as? ManagedPolicyIfc)?.afterExperiment() }
@@ -1177,20 +1158,20 @@ class DecisionElement internal constructor(
 }
 
 /**
- *  §4.4.2. Checks box bounds and joint constraints, then plans the writes.
+ *  Checks box bounds and joint constraints, then plans the writes.
  */
 internal class DefaultActionBinding(private val element: DecisionElement) : ActionBinding {
 
     private val myDecls: List<LeverDecl> get() = element.myLeverDecls
 
     /**
-     *  §4.4.4's repair, applied only where it means something.
+     *  The `CLAMP_THEN_REJECT` repair, applied only where it means something.
      *
      *  Clamping is `coerceIn` — numeric proximity — which presumes the domain is ORDERED.
      *  A `CATEGORICAL` lever's values are level indices standing for labels with no order,
      *  so coercing a request for level 9 into `fast` is not repair: it substitutes a
      *  category the rule never asked for. Such a lever is left untouched, so the re-prepare
-     *  rejects it and the modeler is told rather than quietly obeyed (G.9 row 9).
+     *  rejects it and the modeler is told rather than quietly obeyed.
      */
     fun clamp(action: DoubleArray): DoubleArray =
         DoubleArray(action.size) { i ->
@@ -1198,20 +1179,19 @@ internal class DefaultActionBinding(private val element: DecisionElement) : Acti
             if (d.domain == LeverDomain.CATEGORICAL) return@DoubleArray action[i]
             val r = d.feasibleRange()
             // An empty set is left alone rather than mapped to NaN. `prepare` resolves such a
-            // lever to its neutral (§4.4.6.3) and raises no violation, so there is nothing here to
-            // repair; the earlier NaN made the re-prepare reject the value clamping had just
-            // produced, which turned "no action was possible" into a dead replication.
+            // lever to its neutral and raises no violation, so there is nothing here to
+            // repair; mapping it to NaN would make the re-prepare reject the value clamping had
+            // just produced, turning "no action was possible" into a dead replication.
             if (r.isEmpty()) action[i] else action[i].coerceIn(r.start, r.endInclusive)
         }
 
     /**
-     *  The declared unit, formatted for a message, or "" if none was declared (§4.2.4).
+     *  The declared unit, formatted for a message, or "" if none was declared.
      *
      *  Every number this class reports about a lever goes through here. A magnitude that
      *  looks wrong — 480 where 8 was meant — reads differently with "minutes" next to it than
      *  with nothing, and a violation message is the one place a units mistake reliably
-     *  surfaces at all, since the library cannot detect one that never violates anything
-     *  (G.9 row 7).
+     *  surfaces at all, since the library cannot detect one that never violates anything.
      */
     private fun LeverDecl.u(): String = if (unit == null) "" else " $unit"
 
@@ -1222,18 +1202,16 @@ internal class DefaultActionBinding(private val element: DecisionElement) : Acti
                 listOf("The policy returned ${action.size} values; ${myDecls.size} levers are declared.")
             )
         }
-        // §4.4.6.3. The resolved value of every lever, which is what the rule asked for except
+        // The resolved value of every lever, which is what the rule asked for except
         // where its feasible set was empty and the lever therefore takes its declared neutral.
         // An empty set is NOT a violation: it means no action was possible, which is a fact about
-        // the epoch rather than a fault in the rule. This is what the section has always said; the
-        // first implementation classified it alongside NaN and killed the replication, and the
-        // exception it threw cited the section by number.
+        // the epoch rather than a fault in the rule.
         val resolved = action.copyOf()
         var unavailable: BooleanArray? = null
 
         for ((i, d) in myDecls.withIndex()) {
             val v = action[i]
-            // §4.3.3: envelope ∩ narrowed ∩ 𝒳(s), re-evaluated at every epoch.
+            // Envelope ∩ narrowed ∩ 𝒳(s), re-evaluated at every epoch.
             val range = d.feasibleRange()
             if (range.isEmpty()) {
                 // Nothing to choose from. Take the neutral, record that it was forced, and do not
@@ -1249,7 +1227,7 @@ internal class DefaultActionBinding(private val element: DecisionElement) : Acti
                 val why = when {
                     d.domain == LeverDomain.CATEGORICAL ->
                         " — the declared levels are ${d.levels}. Clamping does not apply to an " +
-                            "unordered domain, so CLAMP_THEN_REJECT rejects here (§4.4.4)"
+                            "unordered domain, so CLAMP_THEN_REJECT rejects here"
                     d.stateDependent -> " (the state-dependent set, inside the envelope " +
                         "[${d.modelLowerLimit}, ${d.modelUpperLimit}]${d.u()})"
                     else -> ""
@@ -1292,8 +1270,7 @@ internal class DefaultActionBinding(private val element: DecisionElement) : Acti
         //
         // For a TRANSACTION the elision is not merely unnecessary, it is WRONG — two
         // consecutive orders of the same size are two orders, and skipping the second loses
-        // one. §8.2.2 measured that: 5.83 orders per replication, 1.5%, gone with no error.
-        // A transaction now has no reader at all (`Neutral.Value` carries none), so `from` is
+        // one. A transaction has no reader at all (`Neutral.Value` carries none), so `from` is
         // NaN and the guard cannot fire; the kind test states the rule rather than relying on
         // that coincidence.
         val steps = mutableListOf<ActionPlan.Step>()
@@ -1311,10 +1288,10 @@ internal class DefaultActionBinding(private val element: DecisionElement) : Acti
             if (d.kind == LeverKind.SETTING && !from.isNaN() && from == to) continue
             steps += ActionPlan.Step(d.name, from, to, element.catalog.actuator(d.name)!!)
         }
-        // Decreases before increases (§4.4): frees capacity before committing it. The ordering
+        // Decreases before increases: frees capacity before committing it. The ordering
         // is defined over SETTINGS; a transaction has no `from` to take a difference against,
         // so it keys 0.0 and — the sort being stable — transactions keep their declaration
-        // order among the neutral moves (§4.4, §8.2.3).
+        // order among the neutral moves.
         steps.sortBy { if (it.from.isNaN()) 0.0 else it.to - it.from }
 
         // Each declared group becomes one batch write, carrying its members' resolved values in
@@ -1337,7 +1314,7 @@ internal class DefaultActionBinding(private val element: DecisionElement) : Acti
                 throw ActionApplicationException(
                     "Applying the batch ${b.names} = ${b.values.toList()} failed. A batch is one " +
                         "act by construction, so whether the model is partially mutated is the " +
-                        "batch function's business rather than the element's (§4.4.5).",
+                        "batch function's business rather than the element's.",
                     e
                 )
             }
@@ -1357,12 +1334,11 @@ internal class DefaultActionBinding(private val element: DecisionElement) : Acti
 }
 
 /**
- *  §4.5.3. The element's decision state, and the factory for the per-epoch views handed to
+ *  The element's decision state, and the factory for the per-epoch views handed to
  *  rules. The constant half — names, constraints, narrowed bounds — is held here once and
- *  shared by every view, which is what the original "one instance, reused" design was for.
+ *  shared by every view.
  *
- *  **The aliasing hazard is closed here rather than documented** (G.9 row 6). §4.5.3 said
- *  retaining a context is a bug and nothing prevented it, and the failure it invites is
+ *  **The aliasing hazard is closed here rather than documented.** The failure it invites is
  *  silent: a rule that stashes the context and reads `simulationTime` later gets a
  *  well-formed number belonging to a different decision.
  *
@@ -1373,9 +1349,8 @@ internal class DefaultActionBinding(private val element: DecisionElement) : Acti
  *  during epoch 5 would find an epoch open and answer about epoch 5. The stamp is what makes
  *  the two cases distinguishable, and it is why the counter is on the view rather than here.
  *
- *  The cost is one small object per decision, plus the [ActionSet] that belongs to it. That
- *  is the trade the original design was avoiding, and it buys a named failure in place of a
- *  wrong answer.
+ *  The cost is one small object per decision, plus the [ActionSet] that belongs to it, and it
+ *  buys a named failure in place of a wrong answer.
  */
 internal class MutableDecisionContext(private val element: DecisionElement) {
 
@@ -1426,7 +1401,7 @@ internal class MutableDecisionContext(private val element: DecisionElement) {
 
 /**
  *  What a rule is handed: the element's decision state, stamped with the generation this
- *  view was minted for (§4.5.3, G.9 row 6).
+ *  view was minted for.
  *
  *  The declared-shape members delegate without checking — they are constant for the life of
  *  the element, so a rule that keeps the lever names is doing nothing wrong. Everything that
@@ -1469,7 +1444,7 @@ internal class EpochContext(
 
     /**
      *  The total governing this lever **as it stands now**. Once a budget can itself be a
-     *  state (§4.4.6.1) the declared total and the current total are different numbers, and
+     *  state the declared total and the current total are different numbers, and
      *  a policy allocating within the budget needs the current one — the declared envelope
      *  is still available through [constraints]. Returning the declared value here would
      *  hand every allocating rule an upper bound and call it the budget.
@@ -1477,8 +1452,8 @@ internal class EpochContext(
      *  Epoch-scoped for exactly that reason: a state-dependent total read after the epoch is
      *  a number about a different state.
      *
-     *  There is at most one such constraint: `build()` rejects a lever named by two
-     *  (G.9 row 3), because this accessor returns one number and could otherwise return
+     *  There is at most one such constraint: `build()` rejects a lever named by two,
+     *  because this accessor returns one number and could otherwise return
      *  whichever was declared first. So `firstOrNull` here is `theOnlyOneOrNull`.
      */
     override fun budgetTotal(leverIndex: Int): Double? {
@@ -1488,7 +1463,7 @@ internal class EpochContext(
         return d.totalFn()
     }
 
-    // ---- The feasible set 𝒳(s) as an object, §4.4.6.5. It carries this view's stamp too:
+    // ---- The feasible set 𝒳(s) as an object. It carries this view's stamp too:
     // 𝒳(s) is a function of the state, so a retained ActionSet is the same hazard, and
     // guarding only the getter that hands it out would leave the door open.
     private val myActions: ActionSet = ElementActionSet(myElement) { m -> live("actions.$m") }
@@ -1512,7 +1487,7 @@ internal class EpochContext(
 @DslMarker
 annotation class KSLDecisionDsl
 
-/** Entry point, shaped like ModelElement.queueingNetwork (§4.1.2.1). */
+/** Entry point, shaped like ModelElement.queueingNetwork. */
 fun ModelElement.decisionElement(
     name: String,
     block: DecisionElementBuilder.() -> Unit
@@ -1531,7 +1506,7 @@ class DecisionElementBuilder internal constructor(
     fun observe(source: ResponseIfc, alias: String, unit: String? = null) {
         // ResponseIfc carries ValueIfc, NOT GetValueIfc: KSL has two interfaces declaring
         // `val value: Double` and they are unrelated. The catalog is typed on GetValueIfc,
-        // so a response must be adapted. See §8.1.
+        // so a response must be adapted.
         element.myObservationDecls += ObservationDecl(alias, GetValueIfc { source.value }, unit)
     }
 
@@ -1542,10 +1517,10 @@ class DecisionElementBuilder internal constructor(
     // Each returns the declared lever's identity, for use by budget/atMost and by
     // DecisionElement.narrow. Generic in the owner so the setter receiver resolves.
     //
-    // [neutral] is REQUIRED and says what this lever does when a rule declines to act on it
-    // (§8.2.3). `Neutral.Current { … }` makes it a SETTING and carries the reader; the reader
-    // is not a separate optional argument, because a setting without one cannot answer
-    // `currentAction` and cannot participate in §6.2's Level-2 argument. `Neutral.Value(0.0)`
+    // [neutral] is REQUIRED and says what this lever does when a rule declines to act on it.
+    // `Neutral.Current { … }` makes it a SETTING and carries the reader; the reader is not a
+    // separate optional argument, because a setting without one cannot answer `currentAction`
+    // and the do-nothing baseline could not hold it where it stands. `Neutral.Value(0.0)`
     // makes it a TRANSACTION, for which there is nothing to read and doing nothing is an
     // action with a declared amount.
     fun <T : ModelElement> lever(
@@ -1602,16 +1577,16 @@ class DecisionElementBuilder internal constructor(
         require(lower <= upper) { "Lever limits for '${alias ?: owner.name}' are unordered: [$lower, $upper]" }
         val name = alias ?: owner.name
         require(element.myLeverDecls.none { it.name == name }) { "Lever '$name' is declared twice." }
-        // The reader and the kind both come out of `neutral`, which is why they can no
-        // longer disagree. A CATEGORICAL transaction is refused: doing nothing to an
-        // unordered lever is not a number, and `Neutral.Value` would have to name a level
-        // index, which is the same category error §4.4.4's clamp refuses to make.
+        // The reader and the kind both come out of `neutral`, which is why they cannot
+        // disagree. A CATEGORICAL transaction is refused: doing nothing to an unordered lever
+        // is not a number, and `Neutral.Value` would have to name a level index, which is the
+        // same category error the clamp refuses to make on a categorical lever.
         if (domain == LeverDomain.CATEGORICAL && neutral is Neutral.Value) {
             throw IllegalArgumentException(
                 "Lever '$name' is CATEGORICAL and declares Neutral.Value(${neutral.amount}). A " +
                     "categorical lever's values are labels with no arithmetic, so a neutral " +
-                    "AMOUNT means nothing — the same category error §4.4.4's clamp refuses to " +
-                    "make. Declare Neutral.Current { … } naming the level in force (§8.2.3)."
+                    "AMOUNT means nothing, for the same reason clamping does not apply to one. " +
+                    "Declare Neutral.Current { … } naming the level in force."
             )
         }
         element.myLeverDecls += LeverDecl(
@@ -1641,7 +1616,7 @@ class DecisionElementBuilder internal constructor(
     }
 
     /**
-     *  §4.4.5 — declare that a group of already-declared levers must be written **as one act**.
+     *  Declare that a group of already-declared levers must be written **as one act**.
      *
      *  The element's ordering rule (decreases before increases) keeps the common case feasible at
      *  every intermediate point, and that is not the same as atomicity: between two writes a joint
@@ -1652,7 +1627,7 @@ class DecisionElementBuilder internal constructor(
      *  that moves the whole group, and the element calls it once.
      *
      *  [applyAll] receives the group's values in the order the refs were given here, which is the
-     *  same positional convention every other array crossing this boundary uses (§4.2.3). It
+     *  same positional convention every other array crossing this boundary uses. It
      *  receives a value for **every** member, including members that did not move: a batch is one
      *  call and cannot be handed a partial vector, so the elision rule that applies to individual
      *  settings does not apply within a group.
@@ -1665,8 +1640,8 @@ class DecisionElementBuilder internal constructor(
     fun batchLever(vararg levers: LeverRef, applyAll: (DoubleArray) -> Unit) {
         require(levers.size >= 2) {
             "batchLever needs at least two levers; a group of one is an ordinary lever and " +
-                "declaring it as a batch would only remove the elision that makes §6.2's " +
-                "Level-2 guarantee hold for settings."
+                "declaring it as a batch would only remove the elision that keeps a setting " +
+                "already at its target from being written again."
         }
         val names = levers.map { ref ->
             require(ref.elementName == element.name) {
@@ -1698,8 +1673,8 @@ class DecisionElementBuilder internal constructor(
      *  Names for a constraint, refusing a ref that belongs to a different element.
      *
      *  `build()` already rejects a name this element does not declare, which catches a foreign ref
-     *  whose alias is unique. It does *not* catch one whose alias happens to match — the case
-     *  §4.1.9 makes ordinary, since two instances of a subsystem declare the same aliases — and
+     *  whose alias is unique. It does *not* catch one whose alias happens to match — an
+     *  ordinary case, since two instances of a subsystem declare the same aliases — and
      *  that is the one where the constraint would have been built over the right name for the
      *  wrong reason.
      */
@@ -1708,7 +1683,7 @@ class DecisionElementBuilder internal constructor(
             require(l.elementName == element.name) {
                 "Constraint names lever '${l.declaredName}' of decision element " +
                     "'${l.elementName}', but this is '${element.name}'. A constraint may only " +
-                    "join levers of the element that declares it (§4.4.1)."
+                    "join levers of the element that declares it."
             }
         }
         return levers.map { it.declaredName }
@@ -1727,7 +1702,7 @@ class DecisionElementBuilder internal constructor(
     }
 
     /**
-     *  A budget that is itself a state (§4.4.6.1) — "ship no more than is on hand". The
+     *  A budget that is itself a state — "ship no more than is on hand". The
      *  descriptor records [envelope] as the declared total and flags the constraint
      *  state-dependent, because a serialized descriptor cannot carry a lambda.
      */
@@ -1744,8 +1719,7 @@ class DecisionElementBuilder internal constructor(
     }
 
     /**
-     *  Declare a reward term: a rate times an accumulated quantity, differenced between epochs
-     *  (§4.2.5).
+     *  Declare a reward term: a rate times an accumulated quantity, differenced between epochs.
      *
      *  **The source type is `ResponseCIfc`, not `ResponseIfc`.** Only the former carries
      *  `withinReplicationStatistic`, which is what "accumulated" means for a response — so a
@@ -1761,7 +1735,7 @@ class DecisionElementBuilder internal constructor(
         kind: RewardKind? = null
     ): RewardRef = declareReward(source, source.name, rate, sense, alias, kind)
 
-    /** As above, for a `Counter` — whose accumulation is its `value` (§4.2.5). */
+    /** As above, for a `Counter` — whose accumulation is its `value`. */
     fun reward(
         source: CounterCIfc, rate: Double,
         sense: RewardSense = RewardSense.COST, alias: String? = null,
@@ -1778,7 +1752,7 @@ class DecisionElementBuilder internal constructor(
         element.myRewardDecls += RewardDecl(
             name = name,
             kind = inferRewardKind(source),
-            // §4.2.5: the sign is applied ONCE, here, so nothing downstream flips it again.
+            // The sign is applied ONCE, here, so nothing downstream flips it again.
             signedRate = if (sense == RewardSense.COST) -rate else rate,
             declaredRate = rate,
             sense = sense,
@@ -1793,7 +1767,7 @@ class DecisionElementBuilder internal constructor(
         set(value) { element.myEpochPriority = value }
 
     /**
-     *  Which runs first when an epoch coincides with this element's warm-up (§4.6.4).
+     *  Which runs first when an epoch coincides with this element's warm-up.
      *  `build()` checks [myEpochPriority] against the element's `warmUpPriority` and rejects
      *  a combination that contradicts what is declared here.
      */
@@ -1819,19 +1793,18 @@ class DecisionElementBuilder internal constructor(
     var policy: PolicyIfc? = null
 
     /**
-     *  Where this element's transitions go (§4.8.2). The factory is called once per experiment,
+     *  Where this element's transitions go. The factory is called once per experiment,
      *  at `beforeExperiment()`, with the provenance a row needs to be written without a live
      *  `Model` — which is what lets a sink be tested standalone or write from another thread. The
      *  sink it returns is opened and closed for you, per experiment.
      *
-     *  This is the *declared* form of capture, for a model that always records. It is now one line
-     *  over the general mechanism — it attaches a [RollingSink] — so it is no
-     *  longer the only way in: [DecisionElement.attachTransitionSink] adds a sink to a model that
-     *  is already built, from `main()` or from a tool layer, and
-     *  [ksl.modeling.decision.capture.DecisionCapture] does it for every decision element in a model at once.
+     *  This is the *declared* form of capture, for a model that always records. It is one line
+     *  over the general mechanism — it attaches a [RollingSink] — and not the only way in:
+     *  [DecisionElement.attachTransitionSink] adds a sink to a model that is already built, from
+     *  `main()` or from a tool layer, and [ksl.modeling.decision.capture.DecisionCapture] does it
+     *  for every decision element in a model at once.
      *
-     *  Calling it twice attaches two sinks and both record, which is what it reads as. It used to
-     *  overwrite, so the first declaration was silently discarded.
+     *  Calling it twice attaches two sinks and both record, which is what it reads as.
      */
     fun captureTo(factory: (RunProvenance) -> TransitionSink) {
         element.attachTransitionSink(RollingSink(factory))
@@ -1841,19 +1814,17 @@ class DecisionElementBuilder internal constructor(
         require(policy != null) { "A decision element requires a policy." }
         require(element.myObservationDecls.isNotEmpty()) { "A decision element requires at least one observation." }
         require(element.myLeverDecls.isNotEmpty()) { "A decision element requires at least one lever." }
-        // S§C.0 / plan step 8. The refusal that stood here required epoch timing, on the ground
-        // that an element without it "never schedules an epoch, never decides, and reports nothing".
-        // With the caller owning the timing that is no longer a defect in the declaration: an element
-        // is *supposed* to declare none and be driven by decide(reason). The silent-failure hazard the
-        // refusal guarded is real and is now caught where it can actually be observed -- the zero-epoch
-        // diagnostic in replicationEnded() -- rather than guessed at from the declaration.
+        // No epoch timing is required: with the caller owning the timing, an element is *supposed*
+        // to declare none and be driven by decide(reason). An element that is never driven is
+        // caught where that can actually be observed -- the zero-epoch diagnostic in
+        // replicationEnded() -- rather than guessed at from the declaration.
         val declared = element.myLeverDecls.map { it.name }.toSet()
         for (c in element.myJointConstraints) {
             for (n in c.names) {
                 require(n in declared) { "Constraint names lever '$n', which is not declared. Declared: $declared" }
             }
         }
-        // §4.2.4 / G.9 row 7: a joint constraint SUMS its levers, so summing levers measured
+        // A joint constraint SUMS its levers, so summing levers measured
         // in different things is an arithmetic error, not a modelling preference. This is the
         // one place the library can check a unit against something, because it is the one
         // place units are combined. Levers that declare no unit are skipped — `unit` is
@@ -1868,7 +1839,7 @@ class DecisionElementBuilder internal constructor(
                     declared.joinToString(", ") { "${it.first} in ${it.second}" } +
                     ". A sum of quantities in different units is not a quantity, so no total " +
                     "can be right for it. Declare one unit for all of them, or express the " +
-                    "intent as ${distinct.size} separate constraints (§4.2.4)."
+                    "intent as ${distinct.size} separate constraints."
             }
             if (distinct.size == 1 && declared.size < c.names.size) {
                 // Not an error: `unit` is optional and a partial declaration is a legitimate
@@ -1876,10 +1847,10 @@ class DecisionElementBuilder internal constructor(
                 element.myPartiallyUnitedConstraints += k
             }
         }
-        // §4.4.6.2 / G.9 row 3: one lever, one joint total. `budgetTotal` returns a single
+        // One lever, one joint total. `budgetTotal` returns a single
         // number, so a lever named by two constraints hands an allocating rule whichever
         // was declared first and gives it no way to act on the other. Refuse at
-        // construction, naming both — that is what §4.2.6 promises everywhere else.
+        // construction, naming both, as every other declaration error does.
         for (n in declared) {
             val owning = element.myJointDecls.filter { n in it.names }
             require(owning.size <= 1) {
@@ -1888,10 +1859,10 @@ class DecisionElementBuilder internal constructor(
                     ". A lever has one budget — `budgetTotal` returns a single number, so a " +
                     "rule allocating '$n' would see only the first of these and could not " +
                     "honour the rest. Express the intent as one constraint over '$n', or " +
-                    "split '$n' into one lever per constraint (§4.4.6.2)."
+                    "split '$n' into one lever per constraint."
             }
         }
-        // §4.6.4 / G.9 row 10: the declared ordering must match the numbers that produce it.
+        // The declared ordering must match the numbers that produce it.
         val epochP = element.myEpochPriority
         val warmP = element.warmUpPriority
         when (element.myWarmUpOrdering) {
@@ -1899,12 +1870,12 @@ class DecisionElementBuilder internal constructor(
                 "Element '${element.name}' declares warmUpOrdering = EPOCH_FIRST, but its epoch " +
                     "priority ($epochP) does not sort ahead of its warm-up priority ($warmP), so " +
                     "the epoch at a coinciding instant would run AFTER the warm-up. Lower the " +
-                    "epoch priority, or declare WARM_UP_FIRST if that is what you mean (§4.6.4)."
+                    "epoch priority, or declare WARM_UP_FIRST if that is what you mean."
             }
             WarmUpOrdering.WARM_UP_FIRST -> require(epochP > warmP) {
                 "Element '${element.name}' declares warmUpOrdering = WARM_UP_FIRST, but its epoch " +
                     "priority ($epochP) sorts ahead of its warm-up priority ($warmP), so the epoch " +
-                    "would run BEFORE the warm-up (§4.6.4)."
+                    "would run BEFORE the warm-up."
             }
         }
         element.buildCatalog()

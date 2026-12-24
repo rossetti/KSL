@@ -30,7 +30,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * Covers the disk retention cap (Phase 8 §9): once more than `maxDiskEntries`
+ * Covers the disk retention cap: once more than `maxDiskEntries`
  * results exist, the oldest are evicted down to the cap; a `0` cap disables
  * eviction.
  *

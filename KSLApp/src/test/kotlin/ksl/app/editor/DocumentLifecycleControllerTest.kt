@@ -29,10 +29,7 @@ import kotlin.test.assertTrue
 /**
  *  Substrate tests for [DocumentLifecycleController] — the file +
  *  dirty bookkeeping that every configuration-shaped app controller
- *  composes after Phase E.5 decomposition.
- *
- *  Backfilled in Phase E.5.1 — first sub-phase of controller
- *  decomposition.
+ *  composes.
  */
 class DocumentLifecycleControllerTest {
 

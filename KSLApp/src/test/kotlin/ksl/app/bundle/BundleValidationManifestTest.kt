@@ -15,7 +15,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Phase 3.1: [BundleValidation] is manifest-aware — a manifest-driven bundle whose
+ * [BundleValidation] is manifest-aware — a manifest-driven bundle whose
  * `builderClass` is missing, is not a `ModelBuilderIfc`, or lacks a usable
  * constructor is reported as a precise ERROR rather than a generic
  * descriptor-extraction failure.
@@ -76,7 +76,10 @@ class BundleValidationManifestTest {
         val report = validate(
             jarFor(
                 "ok.jar",
-                ModelManifestEntry("p1-model", Phase1TestBuilder::class.java.name, "M", supportedApps = setOf(KSLAppKind.SINGLE)),
+                ModelManifestEntry(
+                    "fixture-model", FixtureTestBuilder::class.java.name, "M",
+                    supportedApps = setOf(KSLAppKind.SINGLE),
+                ),
             )
         )
         assertTrue(report.builderErrors().isEmpty(), "valid builder should not be flagged; got ${report.findings}")

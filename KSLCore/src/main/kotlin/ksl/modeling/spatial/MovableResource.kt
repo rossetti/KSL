@@ -274,7 +274,7 @@ open class MovableResource @JvmOverloads constructor(
         }
 
         // The home-base return is internal plumbing, not a domain entity/process — keep it out of the
-        // animation inventory's discovered types/processes (10.8/C6). The inventory and the trace name entity
+        // animation inventory's discovered types/processes. The inventory and the trace name entity
         // types by their simple class name, so the name is one a model's own entity type will not have.
         @KSLAnimatedEntity(include = false)
         inner class MovableResourceHomeDriver() : Entity() {

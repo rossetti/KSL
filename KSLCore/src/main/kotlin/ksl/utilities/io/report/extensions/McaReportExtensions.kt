@@ -25,15 +25,6 @@ import ksl.utilities.io.report.dsl.report
 import ksl.utilities.statistic.MultipleComparisonAnalyzer
 
 /**
- * Controls which MCB direction sections are rendered by [multipleComparison].
- *
- * - [MAX]  — render only the "bigger is better" MCB intervals and max screening
- * - [MIN]  — render only the "smaller is better" MCB intervals and min screening
- * - [BOTH] — render both max and min sections (the default)
- */
-enum class MCBDirection { MAX, MIN, BOTH }
-
-/**
  * DSL extension functions on [ReportBuilder] for rendering
  * [MultipleComparisonAnalyzer] results.
  *
@@ -44,6 +35,15 @@ enum class MCBDirection { MAX, MIN, BOTH }
  * 4. MCB min intervals and plot — when `direction` is [MCBDirection.MIN] or [MCBDirection.BOTH]
  * 5. Screening results — direction-matched to `direction`
  */
+
+/**
+ * Controls which MCB direction sections are rendered by [multipleComparison].
+ *
+ * - [MAX]  — render only the "bigger is better" MCB intervals and max screening
+ * - [MIN]  — render only the "smaller is better" MCB intervals and min screening
+ * - [BOTH] — render both max and min sections (the default)
+ */
+enum class MCBDirection { MAX, MIN, BOTH }
 
 /**
  * Appends a self-contained section for a [MultipleComparisonAnalyzer].

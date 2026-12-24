@@ -89,27 +89,24 @@ import kotlin.math.exp
  *
  *  ## What's exercised
  *
- *  | Capability | Source phase | Role |
- *  |---|---|---|
- *  | `GridGraph` with `block` | 3.6 | walls between room and corridor |
- *  | `FlowField` | 5.1 | per-cell "go toward exit" direction |
- *  | `ContinuousProjection` + spatial hash | 3 + 3.3 | continuous positions + O(local) peer queries |
- *  | `space.within(p, r)` per step | 3.3 | the workload the hash was built for |
- *  | `Context` / `Context.remove` | 3 | population membership, leave on evac |
- *  | Pattern C per-`dt` micro-step loop | (§11.2) | the integration loop |
- *  | `Response` / `Counter` / `TWResponse` | core | evacuation stats |
+ *  | Capability | Role |
+ *  |---|---|
+ *  | `GridGraph` with `block` | walls between room and corridor |
+ *  | `FlowField` | per-cell "go toward exit" direction |
+ *  | `ContinuousProjection` + spatial hash | continuous positions + O(local) peer queries |
+ *  | `space.within(p, r)` per step | the workload the hash was built for |
+ *  | `Context` / `Context.remove` | population membership, leave on evac |
+ *  | `Dynamics` + `Force` composition | the per-`dt` integration loop |
+ *  | `Response` / `Counter` / `TWResponse` | evacuation stats |
  *
  *  ## Reading order
  *
  *  Start with [Pedestrian.script] — the per-step loop is short and
- *  shows the whole shape. Then read the three force helpers
- *  ([desiredForce], [peerForce], [wallForce]), each of which is a
- *  textbook Helbing term. The flow field, graph, and population
- *  setup happen in [initialize] and are otherwise unsurprising.
- *
- *  Forces are written *inline*, deliberately — Phase 5.4 will lift
- *  them into a reusable `Force<A>` library once a second example
- *  (flocking) validates the abstraction shape.
+ *  shows the whole shape. Then read [initialize], which builds the
+ *  flow field and composes the three forces (`desiredVelocity`,
+ *  `peerRepulsion` and `wallRepulsion` from the `Force<A>` library),
+ *  each of which is a textbook Helbing term, before placing the
+ *  population.
  */
 class PedestrianCrowdExample(parent: ModelElement, name: String? = null) :
     AgentModel(parent, name) {
@@ -298,7 +295,7 @@ class PedestrianCrowdExample(parent: ModelElement, name: String? = null) :
 
         // Build the flow field for this replication. (Cheap — one Dijkstra.)
         field = FlowField(graph, exits, cellSize = cellSize)
-        // Link it so the opt-in flow-field overlay (G11) can draw the gradient over the agent space.
+        // Link it so the opt-in flow-field overlay can draw the gradient over the agent space.
         crowd.attachFlowField(space.name, field)
 
         // Build the dynamics and compose forces. Each force is a factory
@@ -324,7 +321,7 @@ class PedestrianCrowdExample(parent: ModelElement, name: String? = null) :
                 aWall * exp((pedRadius - d) / bWall)
             },
         )
-        crowd.attachDynamics(dynamics) // expose velocity/force for the G10 overlay (no-op unless captured)
+        crowd.attachDynamics(dynamics) // expose velocity/force for the overlay (no-op unless captured)
 
         // (Re)populate. Place each pedestrian in a unique passable cell
         // in the room half (columns 0..wallCol-1), at the cell center

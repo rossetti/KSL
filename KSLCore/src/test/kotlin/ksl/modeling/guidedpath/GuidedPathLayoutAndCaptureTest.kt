@@ -31,9 +31,9 @@ import java.nio.file.Files
 import kotlin.math.hypot
 
 /**
- *  What the R1.7.1 vehicle animation work (V1, V2, V4, V9, V10, V11, V12, V13, V14) promises about the
- *  guide path's structure and its capture, checked on small networks rather than the shipped models,
- *  which `VehicleTraceContractTest` in KSLExamples covers.
+ *  What the R1.7.1 vehicle animation work promises about the guide path's structure and its
+ *  capture, checked on small networks rather than the shipped models, which
+ *  `VehicleTraceContractTest` in KSLExamples covers.
  */
 class GuidedPathLayoutAndCaptureTest {
 

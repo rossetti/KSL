@@ -28,14 +28,10 @@ import kotlin.test.assertTrue
 /**
  *  Substrate tests for [RunLifecycleController] — the
  *  edited-since-last-run + typed last-result bookkeeping that every
- *  configuration-shaped app controller composes after Phase E.5
- *  decomposition.
- *
- *  Backfilled in Phase E.5.5 — fifth sub-phase of controller
- *  decomposition.
+ *  configuration-shaped app controller composes.
  *
  *  Uses plain `String` as the generic result payload to keep the
- *  substrate test self-contained.  The host migrations in E.5.6
+ *  substrate test self-contained.  The host apps
  *  parameterize with the project's real `RunResult` / tighter
  *  subtypes.
  */

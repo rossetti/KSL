@@ -91,8 +91,7 @@ class DbHandle internal constructor(
 )
 
 /**
- * The service-core surface for capability C — analyzing a saved results
- * database (strategic plan §5.7).
+ * The service-core surface for analyzing a saved results database.
  *
  * Unlike the run and fit capabilities, this one is **not** a submit-and-stream
  * job: it is *open-then-query*, so it sits beside the generic job spine rather
@@ -301,7 +300,7 @@ class DatabaseAnalysisService : AutoCloseable {
     private fun DataFrame<*>.filterExperiment(name: String?): DataFrame<*> =
         if (name == null || "exp_name" !in columnNames()) this else filter { it["exp_name"] == name }
 
-    // ----- file-producing operations (rendered reports, exports) — Phase C+ -----
+    // ----- file-producing operations (rendered reports, exports) -----
 
     /**
      * Renders a Multiple-Comparison report for [responseName] (MCB intervals plus

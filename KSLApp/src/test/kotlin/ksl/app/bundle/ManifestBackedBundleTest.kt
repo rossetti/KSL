@@ -27,15 +27,15 @@ class ManifestBackedBundleTest {
     lateinit var tmp: Path
 
     private fun manifest() = BundleManifest(
-        bundleId = "test.bundle.p1",
+        bundleId = "test.bundle.fixture",
         displayName = "Phase 1 Test Bundle",
         description = "A builders-only JAR with a manifest.",
         version = "1.0.0",
         kslApiVersion = "1.2",
         models = listOf(
             ModelManifestEntry(
-                modelId = "p1-model",
-                builderClass = Phase1TestBuilder::class.java.name,
+                modelId = "fixture-model",
+                builderClass = FixtureTestBuilder::class.java.name,
                 displayName = "Phase 1 Model",
                 description = "Minimal model.",
                 supportedApps = setOf(KSLAppKind.SINGLE, KSLAppKind.EXPERIMENT),
@@ -47,7 +47,7 @@ class ManifestBackedBundleTest {
     private fun buildBuildersJar(name: String, manifest: BundleManifest): Path {
         val target = tmp.resolve(name)
         JarOutputStream(Files.newOutputStream(target), Manifest()).use { jar ->
-            for (cls in listOf(Phase1TestBuilder::class.java, Phase1ObjectBuilder::class.java)) {
+            for (cls in listOf(FixtureTestBuilder::class.java, FixtureObjectBuilder::class.java)) {
                 val entryName = cls.name.replace('.', '/') + ".class"
                 jar.putNextEntry(JarEntry(entryName).apply { time = 0L })
                 cls.classLoader.getResourceAsStream(entryName)!!.use { it.copyTo(jar) }
@@ -62,12 +62,12 @@ class ManifestBackedBundleTest {
 
     @Test
     fun `manifest-only JAR loads as one bundle with full identity`() {
-        val jar = buildBuildersJar("p1.jar", manifest())
+        val jar = buildBuildersJar("fixture.jar", manifest())
         BundleLoader.loadJar(jar).also { assertEquals(1, it.size) }.first().use { lb ->
-            assertEquals("test.bundle.p1", lb.bundle.bundleId)
+            assertEquals("test.bundle.fixture", lb.bundle.bundleId)
             assertEquals("Phase 1 Test Bundle", lb.bundle.displayName)
             assertEquals("1.0.0", lb.bundle.version)
-            assertEquals(listOf("p1-model"), lb.bundle.models.map { it.modelId })
+            assertEquals(listOf("fixture-model"), lb.bundle.models.map { it.modelId })
             val model = lb.bundle.models.single()
             assertEquals(setOf(KSLAppKind.SINGLE, KSLAppKind.EXPERIMENT), model.supportedApps)
         }
@@ -75,7 +75,7 @@ class ManifestBackedBundleTest {
 
     @Test
     fun `loaded bundle exposes contentHash builtAt and sourceJar (elegant-registry parity)`() {
-        val jar = buildBuildersJar("p1.jar", manifest())
+        val jar = buildBuildersJar("fixture.jar", manifest())
         BundleLoader.loadJar(jar).first().use { lb ->
             assertNotNull(lb.contentHash, "JAR-backed manifest bundle must carry a content hash")
             assertNotNull(lb.builtAt, "JAR-backed manifest bundle must carry a build timestamp")
@@ -85,10 +85,10 @@ class ManifestBackedBundleTest {
 
     @Test
     fun `a manifest-only bundle is incomplete and descriptorFor rejects it`() {
-        val jar = buildBuildersJar("p1.jar", manifest())
+        val jar = buildBuildersJar("fixture.jar", manifest())
         BundleLoader.loadJar(jar).first().use { lb ->
-            assertEquals(listOf("p1-model"), lb.missingDescriptors())
-            assertFailsWith<IncompleteBundleException> { lb.descriptorFor("p1-model") }
+            assertEquals(listOf("fixture-model"), lb.missingDescriptors())
+            assertFailsWith<IncompleteBundleException> { lb.descriptorFor("fixture-model") }
         }
     }
 
@@ -98,16 +98,16 @@ class ManifestBackedBundleTest {
             it.copy(
                 models = listOf(
                     it.models.single().copy(
-                        modelId = "p1-object-model",
-                        builderClass = Phase1ObjectBuilder::class.java.name,
+                        modelId = "fixture-object-model",
+                        builderClass = FixtureObjectBuilder::class.java.name,
                     )
                 )
             )
         }
-        val jar = buildBuildersJar("p1obj.jar", m)
+        val jar = buildBuildersJar("fixtureobj.jar", m)
         BundleLoader.loadJar(jar).first().use { lb ->
-            assertEquals(listOf("p1-object-model"), lb.missingDescriptors())
-            assertFailsWith<IncompleteBundleException> { lb.descriptorFor("p1-object-model") }
+            assertEquals(listOf("fixture-object-model"), lb.missingDescriptors())
+            assertFailsWith<IncompleteBundleException> { lb.descriptorFor("fixture-object-model") }
         }
     }
 

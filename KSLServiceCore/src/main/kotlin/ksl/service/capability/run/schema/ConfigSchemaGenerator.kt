@@ -72,7 +72,7 @@ object ConfigSchemaGenerator {
         val schema = buildKind(descriptor, ancestors, depth)
         // A nullable field/element permits JSON null on the wire, so advertise it — otherwise a
         // schema-validating client rejects the null the server legitimately emits: optional fields
-        // left unset, and (because Phase-1's ControlData serializers carry a nullable descriptor)
+        // left unset, and (because ControlData's serializers carry a nullable descriptor)
         // the ±∞ bounds/value the MCP transport sanitizes to null. Without this, run_template's own
         // output fails re-ingestion at a strict client before it ever reaches the decode fix.
         return if (descriptor.isNullable) asNullable(schema) else schema

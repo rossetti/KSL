@@ -38,9 +38,9 @@ import kotlin.test.assertTrue
  *  in which zones are crossed shows up immediately as a discrepancy of exactly one zone's travel
  *  time.
  *
- *  Domain rules exercised: R5 (a zone takes its length over velocity to cross), R6 (a transporter
- *  moves only between adjacent zones), R4 (it never goes backwards along a route), and R11
- *  (everything resets between replications).
+ *  Rules exercised: a zone takes its length over velocity to cross, a transporter moves only
+ *  between adjacent zones, it never goes backwards along a route, and everything resets between
+ *  replications.
  */
 class SingleVehicleCycleTimeTest {
 
@@ -177,7 +177,7 @@ class SingleVehicleCycleTimeTest {
         assertEquals("C", cart.frontZone?.name)
     }
 
-    // ---- multi-zone transporters, which the plan singles out as under-tested ------------------
+    // ---- multi-zone transporters, which are easily under-tested -------------------------------
 
     @Test
     fun `a transporter longer than one zone still travels its distance in the same time`() {

@@ -12,9 +12,10 @@ import ksl.utilities.random.rvariable.parameters.RVData
 import kotlin.test.assertTrue
 
 /**
- * Phase-4 DTO/TOML coverage for byCondition routing via the named-hook registry.
+ * DTO/TOML coverage for byCondition routing via the named-hook registry.
  * The DTO carries hook names only; the builder takes a Map<String, QObjectPredicate>
- * and fails loudly on an unknown name (the structure/behavior boundary, §6.5/§10.3).
+ * and fails loudly on an unknown name, keeping structure in the DTO and
+ * behavior in code.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class QueueingNetworkConditionConfigTest {

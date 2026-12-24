@@ -11,7 +11,7 @@ import ksl.utilities.random.rvariable.parameters.RVData
 import kotlin.test.assertTrue
 
 /**
- * Phase-4 DTO/TOML coverage for source marking hooks — the named-hook registry
+ * DTO/TOML coverage for source marking hooks — the named-hook registry
  * that lets the DTO carry per-instance random marking (sampling a qObjectType,
  * attaching a value object, etc.) by hook name.
  */

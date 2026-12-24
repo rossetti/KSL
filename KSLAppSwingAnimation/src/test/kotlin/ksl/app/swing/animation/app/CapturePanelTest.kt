@@ -14,7 +14,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Verifies 9D.2: the Capture tab is a faithful, headless-constructible view over the controller's capture
+ * Verifies that the Capture tab is a faithful, headless-constructible view over the controller's capture
  * mutators. A `JPanel` (unlike the frame) needs no display, so the wiring is exercised directly: drive a
  * control, assert the controller's `captureSpec`/`captureValidation()` react. Interactions run on the EDT
  * (as in the real app) so they serialize with the panel's own captureSpec subscription.

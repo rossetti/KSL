@@ -14,8 +14,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * A depot allocating scarce stock across three regions — the exercise §4.4.6 was written
- * for, and the first model here whose **feasible action set genuinely depends on state**.
+ * A depot allocating scarce stock across three regions: the exercise for state-dependent
+ * feasible sets, and the first model here whose **feasible action set genuinely depends on state**.
  *
  * Every review period a truck loads. The decision is how many units go to each region.
  * Three constraints, and all three move:
@@ -32,9 +32,9 @@ import kotlin.math.min
  *
  * [stateDependentDeclaration] selects which design the element is built against:
  *
- *  - `true`  — §4.4.6. The model declares `bounds = { … }` per lever and a state-dependent
- *              `atMost`, so the element owns its own conservation law.
- *  - `false` — the design as it stood before §4.4.6. Only the envelope can be declared, so
+ *  - `true`:  a state-dependent declaration. The model declares `bounds = { … }` per lever
+ *              and a state-dependent `atMost`, so the element owns its own conservation law.
+ *  - `false`: an envelope-only declaration. Only the envelope is declared, so
  *              the constraints must be re-derived inside every policy, and the element
  *              cannot check them.
  */
@@ -96,7 +96,7 @@ class ShipmentDepot(
     /**
      * Ship [qty] units to region [i]. Defensive clamping is present ONLY so that the
      * `stateDependentDeclaration = false` arm cannot corrupt the model — see
-     * [overShipmentsAbsorbed], which counts how often it fires. Under §4.4.6 the element
+     * [overShipmentsAbsorbed], which counts how often it fires. With the state-dependent declaration the element
      * rejects an infeasible action before this is ever called and the counter stays zero.
      */
     private fun ship(i: Int, qty: Int) {
@@ -140,12 +140,12 @@ class ShipmentDepot(
 
         val refs = regionNames.indices.map { i ->
             if (stateDependentDeclaration) {
-                // §4.4.6: the envelope is the truck; 𝒳(s) is what this region is owed.
+                // State-dependent: the envelope is the truck; 𝒳(s) is what this region is owed.
                 lever(
                     this@ShipmentDepot, limits = 0..truckCapacity,
                     // Shipping is a TRANSACTION: there is no "current shipment", and two
                     // dispatches of the same size are two dispatches. Doing nothing is
-                    // shipping zero, which is an action (§8.2.3).
+                    // shipping zero, which is an action.
                     neutral = Neutral.Value(0.0),
                     alias = "Ship:${regionNames[i]}",
                     bounds = { 0.0..backlog(i) }
@@ -163,7 +163,7 @@ class ShipmentDepot(
             // The conservation law, declared by the model that owns it.
             atMost(*refs.toTypedArray(), envelope = truckCapacity.toDouble()) { shippableNow }
         } else {
-            // The best that can be said without §4.4.6: a constant that is only ever an
+            // The best an envelope-only declaration can say: a constant that is only ever an
             // upper bound on the truth, so the element cannot enforce the real constraint.
             atMost(*refs.toTypedArray(), total = truckCapacity.toDouble())
         }
@@ -194,11 +194,11 @@ class ShipmentDepot(
 }
 
 /**
- * The do-nothing arm §4.1.10 requires. Ship nothing, ever.
+ * The do-nothing arm every worked example's benchmark needs. Ship nothing, ever.
  *
- * Like `OrderNothingPolicy`, this is a hand-written stand-in for a baseline the library
- * could not supply before §8.2.3, and `NeutralPolicy` now supplies it generically for these
- * transactional levers. Kept so the benchmark keeps naming what it named.
+ * Like `OrderNothingPolicy`, this is a hand-written baseline that `NeutralPolicy` also
+ * supplies generically for these transactional levers. Kept so the benchmark keeps naming
+ * what it named.
  */
 object ShipNothing : PolicyIfc {
     override fun action(observation: DoubleArray, ctx: DecisionContext): DoubleArray =
@@ -208,13 +208,13 @@ object ShipNothing : PolicyIfc {
 /**
  * Serve the most expensive region first, up to what it is owed, while stock lasts.
  *
- * This is a cost function approximation in Powell's sense (§2.1): a small optimization
+ * This is a cost function approximation in Powell's sense: a small optimization
  * solved at every epoch, subject to the constraints in force. **It is the policy class
- * §4.4.6 exists to enable**, and it is written twice below so the two designs can be
+ * state-dependent feasible sets exist to enable**, and it is written twice below so the two designs can be
  * compared on identical logic.
  *
- * [useFeasibleSet] true — asks the context what is available (§4.4.6.2).
- * [useFeasibleSet] false — re-derives it from observations, as the old design required.
+ * [useFeasibleSet] true: asks the context what is available.
+ * [useFeasibleSet] false: re-derives it from observations, as an envelope-only declaration requires.
  */
 class GreedyByShortageCost(
     private val rates: DoubleArray,
@@ -237,7 +237,7 @@ class GreedyByShortageCost(
         val plan = DoubleArray(n)
 
         var remaining = if (useFeasibleSet) {
-            // The total the element will allow. Under §4.4.6 this is the real constraint.
+            // The total the element will allow. With a state-dependent declaration this is the real constraint.
             ctx.budgetTotal(0) ?: Double.MAX_VALUE
         } else {
             // Re-derived: observation n is the stock, and the truck cap is a literal the
@@ -270,7 +270,7 @@ class ProportionalShipping(private val useFeasibleSet: Boolean) : PolicyIfc {
         // Per-lever caps. The clinic version of this rule had none, because there the only
         // constraint was a fixed budget and the per-lever limits were slack. Here they bind,
         // and omitting them makes the rule infeasible whenever stock exceeds total backlog —
-        // which §4.4.6 rejects rather than letting the model absorb.
+        // which a state-dependent declaration rejects rather than letting the model absorb.
         val cap = DoubleArray(n) {
             if (useFeasibleSet) ctx.actions.bounds(it).endInclusive else max(observation[it], 0.0)
         }

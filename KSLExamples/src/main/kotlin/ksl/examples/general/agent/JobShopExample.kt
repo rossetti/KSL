@@ -37,13 +37,13 @@ import ksl.utilities.random.rvariable.ExponentialRV
  *  A task-oriented agentic workflow example: a dispatcher allocates
  *  arriving jobs to one of several worker agents using Contract-Net.
  *
- *  This is the canonical "agents-as-task-coordinators" use case from the
- *  design doc — no spatial component, no agent movement, just typed
- *  message-based negotiation. It exercises every piece of Phase 1a–1c:
- *   - `AgentModel` / `Agent` (Phase 1a)
- *   - `AgentMailbox` and FIPA-style `AgentMessage` performatives (1a)
+ *  This is the canonical "agents-as-task-coordinators" use case: no
+ *  spatial component, no agent movement, just typed message-based
+ *  negotiation. It exercises every piece of the agent messaging layer:
+ *   - `AgentModel` / `Agent`
+ *   - `AgentMailbox` and FIPA-style `AgentMessage` performatives
  *   - `process { }` agent behavior (existing ProcessModel)
- *   - `contractNet` Contract-Net helper (Phase 1c)
+ *   - `contractNet` Contract-Net helper
  *
  *  The model:
  *   - `Dispatcher` generates new jobs at exponential inter-arrival times.

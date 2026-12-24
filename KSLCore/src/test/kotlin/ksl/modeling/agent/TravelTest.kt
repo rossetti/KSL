@@ -27,7 +27,7 @@ import kotlin.math.abs
 import kotlin.test.assertTrue
 
 /**
- *  Phase 4.2 regression tests: the continuous-movement primitive
+ *  Regression tests for the continuous-movement primitive
  *  [travelTo]. Verifies that distance / velocity / time relate
  *  correctly, that mid-travel positions interpolate, and that edge
  *  cases (zero distance, short hops, sequential waypoints) behave

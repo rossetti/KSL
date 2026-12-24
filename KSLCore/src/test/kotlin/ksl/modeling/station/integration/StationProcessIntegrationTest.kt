@@ -8,7 +8,7 @@ import org.junit.jupiter.api.TestInstance
 import ksl.utilities.random.rvariable.ConstantRV
 
 /**
- * Phase-3i (slice B) test for [ProcessStation]: a station whose activity is a
+ * Test for [ProcessStation]: a station whose activity is a
  * process-view process. The instance is sent onward when the process completes.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

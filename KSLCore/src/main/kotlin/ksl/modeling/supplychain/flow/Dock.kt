@@ -1,13 +1,11 @@
 /*
- * Phase 1.E — default Dock implementation.
+ * Default Dock implementation.
  *
  * A Dock is a DeliveryEndpointIfc that holds a demand in the
  * Delivered state for a service time before invoking the
  * destination's terminal action (store or re-ship).  Models the
  * unload-time delay between "carrier dropped it off" and "items
  * available at the destination."
- *
- * See `docs/supply-chain-framework-design.md` §3.5.
  */
 package ksl.modeling.supplychain.flow
 
@@ -105,7 +103,7 @@ open class Dock @JvmOverloads constructor(
 
     /**
      * Service-time distribution.  Reassigning swaps the underlying
-     * source on the inner [RandomVariable] (per porting-plan §4.1).
+     * source on the inner [RandomVariable].
      */
     var serviceTime: RVariableIfc
         get() = myServiceTime.initialRandomSource

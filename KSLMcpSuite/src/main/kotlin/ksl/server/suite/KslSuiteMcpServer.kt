@@ -107,7 +107,7 @@ private suspend fun ApplicationCall.allowLoopbackOnly(): Boolean {
  * `/ready` `/version`, and the `mcp { }` SSE endpoint. Registering the tools is delegated to the
  * capabilities, so the aggregator no longer knows the individual tool surfaces.
  *
- * Transport note (D9): this serves the SDK's SSE transport (proven, multi-session). Streamable HTTP
+ * Transport note: this serves the SDK's SSE transport (proven, multi-session). Streamable HTTP
  * is a deferred refinement — the bridge connects via the client-side `mcpSse` transport.
  */
 object KslSuiteMcpServer {
@@ -234,7 +234,7 @@ object KslSuiteMcpServer {
                         ContentType.Application.Json,
                     )
                 }
-                // The built-in web console (Phase E): the six operator regions, server-rendered.
+                // The built-in web console: the six operator regions, server-rendered.
                 get("/admin") {
                     val loopback = AdminConsole.isLoopbackAddress(call.request.local.remoteAddress)
                     call.respondText(

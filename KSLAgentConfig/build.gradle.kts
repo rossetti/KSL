@@ -1,4 +1,4 @@
-// KSLAgentConfig — the single client-config library for the KSL server stack (Phase A1).
+// KSLAgentConfig — the single client-config library for the KSL server stack.
 //
 // Unifies the merge/remove logic that was copied into each server's AgentSetup (KSLServerMcp,
 // KSLBookServer, KSLCodeMCPServer) and the manager's SuiteConfigurator: it writes/removes a single

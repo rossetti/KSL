@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
  * Loads the authored `.toml` / `.json` spec files shipped under
  * `KSLExamples` resources, then builds and simulates them — the
  * end-to-end "a topology authored as a file builds and runs"
- * acceptance for DSL plan Phase D3.  Also asserts the TOML and JSON
+ * acceptance.  Also asserts the TOML and JSON
  * forms of the same network parse to the identical [NetworkSpec].
  */
 class NetworkSpecFileLoadTest {

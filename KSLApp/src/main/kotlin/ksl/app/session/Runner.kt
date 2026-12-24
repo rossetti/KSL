@@ -36,7 +36,7 @@ private val logger = KotlinLogging.logger {}
  *
  * This is intentionally small, but larger than one event so an immediate
  * subscriber that starts just after a very fast run begins can still observe
- * the Phase 1 acceptance sequence for a modest replication count.
+ * the whole event sequence of a run with a modest replication count.
  */
 private const val RUN_EVENT_REPLAY = 128
 

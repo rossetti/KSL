@@ -127,7 +127,6 @@ class ContinuousProjection<A : AgentLike> @JvmOverloads constructor(
         context.addProjection(this)
     }
 
-    /** Number of agents currently placed in this projection. */
     /**
      *  This projection's coordinates, seen as a spatial-layer [ksl.modeling.spatial.SpatialModel].
      *
@@ -138,6 +137,7 @@ class ContinuousProjection<A : AgentLike> @JvmOverloads constructor(
      */
     val spatialModel: ProjectionSpatialModel by lazy { ProjectionSpatialModel(this) }
 
+    /** Number of agents currently placed in this projection. */
     val size: Int
         get() = positions.size
 
@@ -188,7 +188,7 @@ class ContinuousProjection<A : AgentLike> @JvmOverloads constructor(
         agentBucket[agent] = newBucket
         buckets.getOrPut(newBucket) { mutableSetOf() }.add(agent)
         // Universal position chokepoint: travel, steering dynamics, and manual moves all
-        // route through here, so one emission animates every kind of agent movement (D6/3A.1).
+        // route through here, so one emission animates every kind of agent movement.
         val sink = context.model.animationSink
         if (sink.isActive) {
             sink.emit(AnimationEvent.AgentPositionChanged(context.time, agent.name, name, point.x, point.y))
@@ -208,7 +208,7 @@ class ContinuousProjection<A : AgentLike> @JvmOverloads constructor(
     /**
      * Re-emits every placed agent's current position as an [AnimationEvent.AgentPositionChanged] to
      * [sink] at [time], mirroring [placeAt]'s emission. Used by the animation opening-frame snapshotter
-     * (9B.2b) so a mid-run capture window shows agents where they already are. Internal: an animation
+     * so a mid-run capture window shows agents where they already are. Internal: an animation
      * concern, not part of the modeling API.
      */
     internal fun snapshotPositions(sink: ksl.animation.AnimationSink, time: Double) {

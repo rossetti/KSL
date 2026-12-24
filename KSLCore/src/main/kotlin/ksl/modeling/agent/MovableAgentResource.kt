@@ -47,7 +47,8 @@ import ksl.modeling.spatial.VehicleMovementIfc
  *     other code that updates the projection's positions). No
  *     built-in `KSLProcess.transportWith(this)` integration — for
  *     that path, use the spatial-layer `MovableResource` directly
- *     (possibly with the Phase 4.1 bridge for shared coordinates).
+ *     (possibly with [ContinuousProjection.spatialModel] for shared
+ *     coordinates).
  *   - Velocity isn't a fixed property of the resource. Each travel
  *     specifies its own velocity, which is more flexible (allows
  *     loaded vs. empty velocities, fast vs. slow modes) at the

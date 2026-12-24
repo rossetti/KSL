@@ -217,11 +217,6 @@ abstract class MetalogDistribution(
     }
 
     /**
-     *  The density of the random variable at the value corresponding to the supplied cumulative
-     *  probability. The metalog density in fitting space is scaled by the boundedness density
-     *  factor, which is strictly positive.
-     */
-    /**
      *  The value of the random variable at the cumulative probability with the supplied logit.
      *
      *  This reaches far further into the tails than the probability-based route, because a
@@ -234,6 +229,11 @@ abstract class MetalogDistribution(
         return myBoundedness.fromFittingSpace(z, myLowerBound, myUpperBound)
     }
 
+    /**
+     *  The density of the random variable at the value corresponding to the supplied cumulative
+     *  probability. The metalog density in fitting space is scaled by the boundedness density
+     *  factor, which is strictly positive.
+     */
     protected fun densityAtProbability(y: Double): Double {
         val z = MetalogFunctions.quantile(myCoefficients, y)
         val base = MetalogFunctions.density(myCoefficients, y)

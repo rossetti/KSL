@@ -41,7 +41,7 @@ import javax.swing.ListSelectionModel
 
 /**
  * The **Capture** tab: authors *what* and *when* the next run records into its `.atf` trace, by mutating
- * the controller's capture spec. Mirrors the Layout editor (V1): per-kind **tables** with a **Capture**
+ * the controller's capture spec. Mirrors the Layout editor: per-kind **tables** with a **Capture**
  * column whose value is *Default* / *Include* / *Exclude* (so inclusion/exclusion is unambiguous), with
  * multi-select bulk actions and select/clear-all. Responses are split into separate **Responses** (tally)
  * and **Time-Weighted Responses** tabs. Plus the mode toggle, capture-window fields, and a validation strip.

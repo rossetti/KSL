@@ -80,7 +80,7 @@ class ComparisonWithStandardProcedureTest {
 
     @Test
     fun differenceVarianceIsTheSumOfVariancesNotTheMax() {
-        // A2: Kim (2005) drives the walk with S^2_i, the variance of the DIFFERENCE. Under
+        // Kim (2005) drives the walk with S^2_i, the variance of the DIFFERENCE. Under
         // independent sampling (COMPASS neighbors, no CRN) that is Var(a) + Var(b), not max(·,·).
         val proc = ComparisonWithStandardProcedure(alpha = 0.05, delta = 1.0, n0 = 10)
         val a = Solution(pd.toInputMap(doubleArrayOf(1.0)), EstimatedResponse(pd.objFnResponseName, 0.0, 3.0, 5.0), emptyList(), 1)

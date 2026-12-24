@@ -47,7 +47,7 @@ object Example01DriveThroughPharmacy {
         // The Model and the ProcessModel must have distinct names; response names use the
         // ProcessModel's name ($MODEL_NAME), so only that one feeds the layout keys.
         val m = Model("${MODEL_NAME}PharmacyModel")
-        // Two pharmacists, so the resource animates as 2 units (N-of-C busy/idle, 8A.3).
+        // Two pharmacists, so the resource animates as 2 units (N-of-C busy/idle).
         DriveThroughPharmacy(m, numPharmacists = 2, name = MODEL_NAME)
         m.numberOfReplications = 1
         m.lengthOfReplication = 240.0 // minutes; ~240 customers at the default arrival rate

@@ -37,10 +37,8 @@ import kotlin.test.assertTrue
  *  per-replication reset of runtime membership, and end-to-end smoke tests that
  *  drive a context and its projection together through real example models.
  *
- *  **Phase D.** This file was a 1274-line umbrella covering `Context` and all three
- *  projections. The projection sections now live in `ContinuousProjectionTest`,
- *  `GridProjectionTest` and `NetworkProjectionTest`; what remains is `Context`
- *  itself, which is what the file is named for.
+ *  The three projections are tested in `ContinuousProjectionTest`, `GridProjectionTest`
+ *  and `NetworkProjectionTest`.
  */
 class ContextTest {
 

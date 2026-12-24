@@ -62,7 +62,7 @@ class AnnotatedClinic(parent: ksl.simulation.ModelElement, name: String? = "Clin
     private val tbaPatient = RandomVariable(this, ExponentialRV(8.0))
     private val tbaVip = RandomVariable(this, ExponentialRV(30.0))
 
-    // Declared animatable entity types (10.1a): surfaced to the inventory before any run.
+    // Declared animatable entity types: surfaced to the inventory before any run.
     val patientType = entityType<Patient>()
     val vipType = entityType<VipPatient>()
 

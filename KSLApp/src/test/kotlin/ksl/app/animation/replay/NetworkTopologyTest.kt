@@ -7,13 +7,14 @@ import ksl.app.animation.layout.ObjectClassDefinition
 import ksl.app.animation.io.AnimationSource
 import ksl.examples.general.agent.NetworkRumorExample
 import ksl.simulation.Model
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import ksl.app.animation.io.load
 
 /**
- * G7: a NetworkProjection (non-spatial graph) is snapshotted at replication start with an auto circular
+ * A NetworkProjection (non-spatial graph) is snapshotted at replication start with an auto circular
  * layout — emitting a NetworkDefined backdrop (positioned nodes + weighted edges) and placing each agent at
  * its node slot so state colors render on top. This drives the whole pipeline through the real capture/replay
  * path: the model's friendship graph becomes a drawable Network space with the people placed on it.
@@ -21,7 +22,8 @@ import ksl.app.animation.io.load
 class NetworkTopologyTest {
 
     @Test
-    fun `NetworkRumor friendship graph becomes a drawable Network space with agents on it (G7)`() {
+    @DisplayName("NetworkRumor friendship graph becomes a drawable Network space with agents on it")
+    fun networkRumorGraphBecomesDrawableNetworkSpaceWithAgents() {
         val m = Model("RumorModel")
         NetworkRumorExample(m, "rumor").apply { population = 30 }
         m.numberOfReplications = 1; m.lengthOfReplication = 40.0

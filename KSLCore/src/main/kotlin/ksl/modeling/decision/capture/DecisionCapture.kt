@@ -8,7 +8,7 @@ import java.io.Closeable
 import java.nio.file.Path
 
 /**
- *  Every [DecisionElement] in this model, in construction order (§4.8.2).
+ *  Every [DecisionElement] in this model, in construction order.
  *
  *  The counterpart of `ksl.animation.animatableModelElements()`, and written the same way over the
  *  same source, because the problem is the same: a layer added after the model was built has to be
@@ -19,13 +19,12 @@ fun Model.decisionElements(): List<DecisionElement> =
     getModelElements().filterIsInstance<DecisionElement>()
 
 /**
- *  Attaches transition capture to a model that is **already built**, and takes it back off again
- *  (§4.8.2).
+ *  Attaches transition capture to a model that is **already built**, and takes it back off again.
  *
  *  ### The problem it solves
  *
- *  Capture used to be declarable only inside `decisionElement { … }`, which meant that recording a
- *  model's decisions required editing the model. That is the wrong place for the decision: whether
+ *  If capture were declarable only inside `decisionElement { … }`, recording a model's decisions
+ *  would require editing the model. That is the wrong place for the decision: whether
  *  this run is being recorded is a property of *the run*, not of the subsystem being simulated. A
  *  user with somebody else's model, a script sweeping ten configurations of which two are worth
  *  recording, or a tool layer offering a "record decisions" checkbox all need to attach from
@@ -141,7 +140,7 @@ class DecisionCapture private constructor(
          *  the common case, so a caller needs only a model and a destination.
          *
          *  One [TabularSink] per element per experiment, named `<element>-<experiment>`, because
-         *  both vary: a model may hold several decision elements, and §4.9's k-rule comparison runs
+         *  both vary: a model may hold several decision elements, and a comparison of k rules runs
          *  one model k times.
          *
          *  **The file name is sanitised, not just the columns.** KSL element names are

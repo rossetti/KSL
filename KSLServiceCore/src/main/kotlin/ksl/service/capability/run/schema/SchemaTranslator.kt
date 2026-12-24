@@ -33,7 +33,7 @@ import ksl.utilities.random.rvariable.parameters.RVParameterSetter
 /**
  * Translates a [ModelDescriptor] into a JSON Schema for a model's run arguments
  * and its result shape — the bridge that makes a bundled model an agent-callable
- * tool (strategic plan §5.4, realizing Phase 6 §9.2).
+ * tool.
  *
  * The translation is **structural and per-descriptor**, not per-model: one
  * implementation serves every bundle the registry knows.

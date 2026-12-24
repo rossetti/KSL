@@ -77,7 +77,7 @@ open class Dispatcher @JvmOverloads constructor(
      * The order a vehicle visits the stops it has committed to. Substitutable while not running.
      *
      * The dispatcher's, not the vehicle's: with more than one task the order decides which loads a
-     * vehicle takes and in what sequence, and that is a dispatching decision (`A7`). A vehicle
+     * vehicle takes and in what sequence, and that is a dispatching decision. A vehicle
      * executes tours and never authors one.
      */
     var tourPolicy: TourPolicyIfc = tourPolicy
@@ -243,9 +243,9 @@ open class Dispatcher @JvmOverloads constructor(
                 TaskState.POSTED -> next == TaskState.ASSIGNED || next == TaskState.CANCELLED
                 // ASSIGNED -> COMPLETED is legal only for a task with nothing waiting on it.
                 // IN_PROGRESS means *the load is aboard*, which is also the instant the assignment
-                // stops being revocable (`A4`). A task with no load never has that instant, so
+                // stops being revocable. A task with no load never has that instant, so
                 // requiring it to pass through IN_PROGRESS would demand a transition that can never
-                // legitimately happen -- and did: a service task that ran to completion raised here.
+                // legitimately happen.
                 // The consequence is right as well as necessary: a vehicle on a self-directed errand
                 // stays re-taskable until the errand is done, which is exactly what `cancel` promises.
                 TaskState.ASSIGNED ->
@@ -496,8 +496,8 @@ open class Dispatcher @JvmOverloads constructor(
      * which is what a rule such as `LeastUsedVehiclePolicy` and a `FailureBasis.TASKS_COMPLETED`
      * failure model should both see.
      *
-     * **It shares the reported waiting line, and that is worth knowing before you use it.** `A11`
-     * says `TaskQ`'s time in queue *is* the wait for transport, which holds exactly while every task
+     * **It shares the reported waiting line, and that is worth knowing before you use it.** `TaskQ`'s
+     * time in queue *is* the wait for transport, which holds exactly while every task
      * in it is a transport request. Post errands and the row becomes the wait for *any* work the
      * fleet was asked to do. That is the honest reading of one queue serving one fleet, and the
      * alternative — a second queue — would give a policy two boards to allocate over and this
@@ -751,13 +751,6 @@ open class Dispatcher @JvmOverloads constructor(
     }
 
     /**
-     * A vehicle has the load. Dequeues the task, ending its recorded wait.
-     *
-     * This call, and not the assignment, is what defines the queue's time in queue as the wait for
-     * transport. Dequeuing at assignment instead would silently redefine the subsystem's headline
-     * statistic to mean something narrower.
-     */
-    /**
      * Frees this dispatcher of a task whose load was terminated, whatever state the task is in.
      *
      * A task not yet collected leaves the board and is cancelled, and a vehicle committed to it is
@@ -783,6 +776,13 @@ open class Dispatcher @JvmOverloads constructor(
         system.releaseVehicleAwaiting(task)
     }
 
+    /**
+     * A vehicle has the load. Dequeues the task, ending its recorded wait.
+     *
+     * This call, and not the assignment, is what defines the queue's time in queue as the wait for
+     * transport. Dequeuing at assignment instead would silently redefine the subsystem's headline
+     * statistic to mean something narrower.
+     */
     internal fun tookPossession(assignment: Assignment) {
         val task = assignment.task
         myTaskQ.remove(task)

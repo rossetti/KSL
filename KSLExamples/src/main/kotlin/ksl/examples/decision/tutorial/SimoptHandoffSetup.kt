@@ -51,8 +51,8 @@ import ksl.utilities.Interval
  *  sDelta`, makes every point of the box a legal rule by construction. The solver then
  *  searches a rectangle and every corner of it means something. This is the same
  *  reparameterisation KSL uses for its own `(r, S)` inventory policies, and it is the
- *  reason R16 (a control's declared bounds are the exact domain of the property it writes)
- *  is a rule of this subsystem rather than an observation about one model.
+ *  reason the rule that a control's declared bounds are the exact domain of the property it
+ *  writes is a rule of this subsystem rather than an observation about one model.
  *
  *  @param parent the model element to attach to
  *  @param s the reorder point; ordering is triggered at or below it
@@ -67,7 +67,7 @@ class ParameterizedOrderUpTo(
 
     /**
      *  The reorder point. Ordering is triggered when the inventory position is at or below
-     *  this. The declared bounds are the exact domain of the setter, per R16 — the setter
+     *  this. The declared bounds are the exact domain of the setter: the setter
      *  accepts any finite non-negative value, and the control cannot deliver anything else.
      */
     @set:KSLControl(controlType = ControlType.DOUBLE, lowerBound = 0.0, upperBound = 60.0)
@@ -159,7 +159,7 @@ fun makeStockRoomProblem(): ProblemDefinition {
         optimizationType = ksl.simopt.problem.OptimizationType.MAXIMIZE
     )
     // Integer-ordered, so integer-ordered solvers (R-SPLINE, COMPASS, ISC) can play. The
-    // ranges are the SAME numbers the controls declare; R16 says a control's bounds are
+    // ranges are the SAME numbers the controls declare; a control's bounds are
     // the exact domain of its property, so a problem that stayed inside them can never
     // propose a value the model would silently clamp.
     problem.inputVariable(name = STOCK_ROOM_S, interval = Interval(0.0, 60.0), granularity = 1.0)

@@ -23,7 +23,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 
 /**
- * Acceptance tests for Phase 1: ksl.app.session run driver and event bus.
+ * Acceptance tests for the ksl.app.session run driver and event bus.
  *
  * Model: GIGcQueue M/M/1 (arrivals ExponentialRV(1.0), service ExponentialRV(0.5)).
  */
@@ -45,12 +45,9 @@ class RunnerTest {
     }
 
     /**
-     * Schedules a call to `model.endSimulation()` at [stopAtTime] so that a
-     * replication with an infinite (or very long) length terminates cleanly.
-     * Used in the infinite-horizon warning test to avoid a hanging simulation.
-     */
-    /**
-     * Stops the current replication at [stopAtTime] by calling [stopReplication].
+     * Stops the current replication at [stopAtTime] by calling [stopReplication], so that a
+     * replication with an infinite (or very long) length terminates cleanly. Used in the
+     * infinite-horizon warning test to avoid a hanging simulation.
      *
      * [stopReplication] signals the Executive's inner event loop to halt the
      * current replication immediately.  It is the correct call when stopping

@@ -32,8 +32,7 @@ import org.hipparchus.optim.nonlinear.scalar.GoalType
  *  up. On any unexpected solver state the checker delegates to a [BruteForceRedundancyChecker] so a
  *  decision is always returned.
  *
- *  This is the LP upgrade described in the ISC implementation plan; it requires the `hipparchus-optim`
- *  dependency.
+ *  It requires the `hipparchus-optim` dependency.
  *
  *  @param tolerance the slack used when comparing the LP optimum to the bound; defaults to
  *  [HalfSpace.defaultTolerance]

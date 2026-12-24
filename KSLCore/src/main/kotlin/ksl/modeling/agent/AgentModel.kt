@@ -109,10 +109,10 @@ open class AgentModel(
 
     private val _agents: MutableList<AgentLike> = mutableListOf()
 
-    /** Contexts created in this model, for the animation layer to enumerate spaces (8K.6a). */
+    /** Contexts created in this model, for the animation layer to enumerate spaces. */
     private val _animationContexts: MutableList<Context<*>> = mutableListOf()
 
-    /** The model's contexts, so the animation coordinator can emit their projections' spaces (8K.6a). */
+    /** The model's contexts, so the animation coordinator can emit their projections' spaces. */
     internal fun animationContexts(): List<Context<*>> = _animationContexts
 
     /**
@@ -685,8 +685,8 @@ open class AgentModel(
      *     auto-starts the chart immediately since the simulation is
      *     already running.
      *
-     *  Hierarchical states, history, and `onSignal` are not in this
-     *  version (planned as Phase 1b.1).
+     *  Hierarchical states, history, and `onSignal` are not
+     *  supported.
      */
     inner class Statechart internal constructor(
         val owner: AgentLike,
@@ -1157,7 +1157,7 @@ open class AgentModel(
         completionHandler: ((finalStateName: String) -> Unit)? = null,
     ): Statechart = Statechart(owner, initialStateName, states, statechartName, completionHandler)
 
-    // ── Active-statechart registry (§14.8) ──────────────────────────────────
+    // ── Active-statechart registry ──────────────────────────────────────────
 
     /**
      *  Every statechart that is currently started registers here, so
@@ -1227,6 +1227,69 @@ open class AgentModel(
     // ── Transient agent ──────────────────────────────────────────────────────
 
     /**
+     *  Emits an animation state-change for [agentName], reusing [AnimationEvent.AgentStateEntered]
+     *  (which the renderer already consumes for state-based coloring). Lets a plain-field agent — one
+     *  without a statechart — drive `agentStateColor` styling. Guarded, so it costs nothing when no
+     *  animation sink is installed.
+     */
+    internal fun emitAgentAnimationState(agentName: String, stateName: String) {
+        val sink = model.animationSink
+        if (sink.isActive) sink.emit(AnimationEvent.AgentStateEntered(time, agentName, stateName))
+    }
+
+    /** Whether the planned-path overlay is being captured this run; set by the animation coordinator. */
+    private var capturePlannedPaths = false
+    internal fun setCapturePlannedPaths(on: Boolean) { capturePlannedPaths = on }
+
+    /**
+     * Report a route the model just planned for [agentName] as the world-coordinate polyline [worldPoints]
+     * for the planned-path overlay. A no-op unless the planned-path overlay is being captured, so models can call it
+     * unconditionally with zero cost when the overlay is off. Needs ≥ 2 points to draw.
+     */
+    fun reportPlannedPath(agentName: String, worldPoints: List<Point2D>) {
+        if (!capturePlannedPaths || worldPoints.size < 2) return
+        val sink = model.animationSink
+        if (sink.isActive) sink.emit(AnimationEvent.PlannedPath(time, agentName, worldPoints.map { ksl.animation.PathPoint(it.x, it.y) }))
+    }
+
+    /**
+     * Report a route the model just planned for [agentName] through 3D space, as the world-coordinate polyline
+     * [worldPoints] with each point's height; otherwise as `reportPlannedPath`. Its name differs from the 2D
+     * form's because the two would have the same JVM signature.
+     */
+    fun reportPlannedPath3D(agentName: String, worldPoints: List<Point3D>) {
+        if (!capturePlannedPaths || worldPoints.size < 2) return
+        val sink = model.animationSink
+        if (sink.isActive) sink.emit(AnimationEvent.PlannedPath(time, agentName, worldPoints.map { ksl.animation.PathPoint(it.x, it.y, it.z) }))
+    }
+
+    /** Whether the marker-pulse overlay is being captured this run; set by the animation coordinator. */
+    private var captureMarkerPulses = false
+    internal fun setCaptureMarkerPulses(on: Boolean) { captureMarkerPulses = on }
+
+    /**
+     * Report a transient highlight ("pulse") at world location ([x],[y]) — e.g. when a delivery completes at a
+     * drop-off point. The renderer draws an expanding, fading ring over the window
+     * `[now, now + holdTime]` (model time). A no-op unless the marker-pulse overlay is being captured, so models
+     * can call it unconditionally with zero cost when the overlay is off. [label]/[colorHex] are optional styling.
+     */
+    fun reportMarkerPulse(x: Double, y: Double, holdTime: Double = 1.0, label: String? = null, colorHex: String? = null) {
+        if (!captureMarkerPulses) return
+        val sink = model.animationSink
+        if (sink.isActive) sink.emit(AnimationEvent.MarkerPulsed(time, x, y, holdTime = holdTime, label = label, colorHex = colorHex))
+    }
+
+    /**
+     * Report a transient highlight at the 3D [point], keeping its height; otherwise as the x-y form of
+     * `reportMarkerPulse`. A no-op unless the marker-pulse overlay is being captured.
+     */
+    fun reportMarkerPulse(point: Point3D, holdTime: Double = 1.0, label: String? = null, colorHex: String? = null) {
+        if (!captureMarkerPulses) return
+        val sink = model.animationSink
+        if (sink.isActive) sink.emit(AnimationEvent.MarkerPulsed(time, point.x, point.y, point.z, holdTime, label, colorHex))
+    }
+
+    /**
      *  An autonomous, reactive actor. An `Agent` is a
      *  [ProcessModel.Entity] (and therefore a `QObject`, not a
      *  `ModelElement`), so instances can be constructed at any time —
@@ -1253,76 +1316,13 @@ open class AgentModel(
      *
      *  @param aName an optional name for the agent
      */
-    /**
-     *  Emits an animation state-change for [agentName] (8I.2), reusing [AnimationEvent.AgentStateEntered]
-     *  (which the renderer already consumes for state-based coloring). Lets a plain-field agent — one
-     *  without a statechart — drive `agentStateColor` styling. Guarded, so it costs nothing when no
-     *  animation sink is installed.
-     */
-    internal fun emitAgentAnimationState(agentName: String, stateName: String) {
-        val sink = model.animationSink
-        if (sink.isActive) sink.emit(AnimationEvent.AgentStateEntered(time, agentName, stateName))
-    }
-
-    /** Whether the planned-path overlay (G12) is being captured this run; set by the animation coordinator. */
-    private var capturePlannedPaths = false
-    internal fun setCapturePlannedPaths(on: Boolean) { capturePlannedPaths = on }
-
-    /**
-     * Report a route the model just planned for [agentName] as the world-coordinate polyline [worldPoints]
-     * (G12 overlay). A no-op unless the planned-path overlay is being captured, so models can call it
-     * unconditionally with zero cost when the overlay is off. Needs ≥ 2 points to draw.
-     */
-    fun reportPlannedPath(agentName: String, worldPoints: List<Point2D>) {
-        if (!capturePlannedPaths || worldPoints.size < 2) return
-        val sink = model.animationSink
-        if (sink.isActive) sink.emit(AnimationEvent.PlannedPath(time, agentName, worldPoints.map { ksl.animation.PathPoint(it.x, it.y) }))
-    }
-
-    /**
-     * Report a route the model just planned for [agentName] through 3D space, as the world-coordinate polyline
-     * [worldPoints] with each point's height; otherwise as `reportPlannedPath`. Its name differs from the 2D
-     * form's because the two would have the same JVM signature.
-     */
-    fun reportPlannedPath3D(agentName: String, worldPoints: List<Point3D>) {
-        if (!capturePlannedPaths || worldPoints.size < 2) return
-        val sink = model.animationSink
-        if (sink.isActive) sink.emit(AnimationEvent.PlannedPath(time, agentName, worldPoints.map { ksl.animation.PathPoint(it.x, it.y, it.z) }))
-    }
-
-    /** Whether the marker-pulse overlay (G-animated) is being captured this run; set by the animation coordinator. */
-    private var captureMarkerPulses = false
-    internal fun setCaptureMarkerPulses(on: Boolean) { captureMarkerPulses = on }
-
-    /**
-     * Report a transient highlight ("pulse") at world location ([x],[y]) — e.g. when a delivery completes at a
-     * drop-off point (G-animated overlay). The renderer draws an expanding, fading ring over the window
-     * `[now, now + holdTime]` (model time). A no-op unless the marker-pulse overlay is being captured, so models
-     * can call it unconditionally with zero cost when the overlay is off. [label]/[colorHex] are optional styling.
-     */
-    fun reportMarkerPulse(x: Double, y: Double, holdTime: Double = 1.0, label: String? = null, colorHex: String? = null) {
-        if (!captureMarkerPulses) return
-        val sink = model.animationSink
-        if (sink.isActive) sink.emit(AnimationEvent.MarkerPulsed(time, x, y, holdTime = holdTime, label = label, colorHex = colorHex))
-    }
-
-    /**
-     * Report a transient highlight at the 3D [point], keeping its height; otherwise as the x-y form of
-     * `reportMarkerPulse`. A no-op unless the marker-pulse overlay is being captured.
-     */
-    fun reportMarkerPulse(point: Point3D, holdTime: Double = 1.0, label: String? = null, colorHex: String? = null) {
-        if (!captureMarkerPulses) return
-        val sink = model.animationSink
-        if (sink.isActive) sink.emit(AnimationEvent.MarkerPulsed(time, point.x, point.y, point.z, holdTime, label, colorHex))
-    }
-
     open inner class Agent(aName: String? = null) : Entity(aName), AgentLike {
 
         /** The enclosing [AgentModel] (for helpers like Contract-Net). */
         internal val agentModel: AgentModel get() = this@AgentModel
 
         /**
-         *  Reports a state change for animation (8I.2). For a plain-field agent (no statechart), call
+         *  Reports a state change for animation. For a plain-field agent (no statechart), call
          *  this whenever the agent's state changes to drive state-based coloring (`agentStateColor`).
          *  A no-op when no animation sink is installed.
          */
@@ -1618,7 +1618,7 @@ open class AgentModel(
             get() = time
 
         /**
-         *  Reports a state change for animation (8I.2). For a plain-field agent (no statechart), call
+         *  Reports a state change for animation. For a plain-field agent (no statechart), call
          *  this whenever the agent's state changes to drive state-based coloring (`agentStateColor`).
          *  A no-op when no animation sink is installed.
          */
@@ -1756,7 +1756,7 @@ open class AgentModel(
         ModelElement(this@AgentModel, name) {
 
         init {
-            // Register so the animation layer can enumerate this model's spaces (8K.6a).
+            // Register so the animation layer can enumerate this model's spaces.
             this@AgentModel._animationContexts.add(this)
         }
 
@@ -1794,14 +1794,14 @@ open class AgentModel(
         val projections: List<Projection<A>>
             get() = _projections
 
-        /** Obstacle/cost geometry declared for a projection, keyed by the projection's name (P5a/G2). */
+        /** Obstacle/cost geometry declared for a projection, keyed by the projection's name. */
         private val _geometries: MutableMap<String, GridGraph> = mutableMapOf()
 
         /**
          *  Declare that [graph] supplies the obstacles/costs for the space drawn as [projection]. This is for
          *  animation/extraction only — it does **not** change simulation behavior (the model still uses the
          *  graph however it already does). Lets the animation layer find a graph it otherwise can't discover
-         *  (a [GridGraph] is not a model element and projections don't reference one). P5a/G2.
+         *  (a [GridGraph] is not a model element and projections don't reference one).
          */
         fun attachGeometry(projection: Projection<*>, graph: GridGraph) {
             _voxelGeometries.remove(projection.name)
@@ -1863,12 +1863,12 @@ open class AgentModel(
         val namedLocations3D: Map<String, Point3D>
             get() = _namedLocations
 
-        /** Flow fields declared for the flow-field overlay (G11), keyed by the space they overlay. */
+        /** Flow fields declared for the flow-field overlay, keyed by the space they overlay. */
         private val _flowFields: MutableMap<String, FlowField> = mutableMapOf()
 
         /**
          *  Declare that [flowField] is the distance gradient drawn over the space named [spaceName], for the
-         *  opt-in flow-field overlay (G11). Animation-only — no effect on the simulation. A [FlowField] is not
+         *  opt-in flow-field overlay. Animation-only — no effect on the simulation. A [FlowField] is not
          *  a model element and projections don't reference one, so the animation layer can't find it otherwise.
          */
         fun attachFlowField(spaceName: String, flowField: FlowField) {
@@ -1897,11 +1897,11 @@ open class AgentModel(
         val flowFields3D: Map<String, FlowField3D>
             get() = _flowFields3D
 
-        /** Dynamics declared for the velocity/force overlay (G10), keyed by the projection space they drive. */
+        /** Dynamics declared for the velocity/force overlay, keyed by the projection space they drive. */
         private val _dynamics: MutableMap<String, Dynamics<*>> = mutableMapOf()
 
         /**
-         *  Declare a [dynamics] so the velocity/force overlay (G10) can sample its per-agent velocities and net
+         *  Declare a [dynamics] so the velocity/force overlay can sample its per-agent velocities and net
          *  forces. Animation-only — no effect on the simulation. A [Dynamics] is a plain object the model holds,
          *  so the animation layer can't find it otherwise. Keyed by space name, so re-declaring each replication
          *  (e.g. from initialize()) overwrites rather than accumulates.
@@ -1918,7 +1918,7 @@ open class AgentModel(
         private val _dynamics3D: MutableMap<String, Dynamics3D<*>> = mutableMapOf()
 
         /**
-         *  Declare a 3D [dynamics] so the velocity/force overlay (G10) can sample it —
+         *  Declare a 3D [dynamics] so the velocity/force overlay can sample it —
          *  the [ContinuousVolume] counterpart of the [Dynamics] overload above, and
          *  keyed the same way, so re-declaring each replication overwrites rather than
          *  accumulates.

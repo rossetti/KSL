@@ -1,10 +1,11 @@
 package ksl.app.animation.layout
 
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** V7b: agent state colors and spatial spaces can be authored (edit transforms). */
+/** Agent state colors and spatial spaces can be authored (edit transforms). */
 class AgentConfigTest {
 
     @Test
@@ -35,7 +36,8 @@ class AgentConfigTest {
     }
 
     @Test
-    fun `grid origin and torus are authorable (P7)`() {
+    @DisplayName("grid origin and torus are authorable")
+    fun gridOriginAndTorusAreAuthorable() {
         val layout = AnimationLayout().withGridSpace("g", cols = 20, rows = 20, cellSize = 1.0, originX = 5.0, originY = -3.0, torus = true)
         val g = layout.spaces.single() as SpatialSpaceDescriptor.Grid
         assertEquals(5.0, g.originX)
@@ -47,7 +49,8 @@ class AgentConfigTest {
     }
 
     @Test
-    fun `network spaces are authorable with nodes and edges (P8)`() {
+    @DisplayName("network spaces are authorable with nodes and edges")
+    fun networkSpacesAreAuthorableWithNodesAndEdges() {
         val nodes = listOf(NetworkNode("A", LayoutPoint(0.0, 0.0)),
             NetworkNode("B", LayoutPoint(10.0, 0.0)))
         val edges = listOf(NetworkEdge("A", "B", 2.5))

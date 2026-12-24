@@ -27,7 +27,7 @@ dependencies {
     api(project(":KSLCore"))
     api(project(":KSLApp"))
 
-    // --- test suite (per-module; Phase 7) ---
+    // --- test suite (per-module) ---
     // KSLTestModels carries a tiny self-test of its own fixture bundles.
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testImplementation(kotlin("test"))

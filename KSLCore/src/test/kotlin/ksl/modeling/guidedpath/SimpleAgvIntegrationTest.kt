@@ -50,8 +50,8 @@ import kotlin.test.assertTrue
  *  A model that let both in would run to completion and report better numbers, which is exactly why
  *  this is asserted rather than eyeballed.
  *
- *  Domain rules exercised: `R2` (a zone holds one transporter), `R8` (a spur admits one), `R9` (an
- *  idle transporter still occupies space), and use cases `UC-4` and `UC-5`.
+ *  Rules exercised: a zone holds one transporter, a spur admits one, and an idle transporter still
+ *  occupies space.
  */
 class SimpleAgvIntegrationTest {
 

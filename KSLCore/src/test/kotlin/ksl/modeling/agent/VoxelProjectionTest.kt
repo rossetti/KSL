@@ -27,7 +27,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- *  Phase 6.3 tests for [VoxelProjection] — the 3D analog of
+ *  Tests for [VoxelProjection] — the 3D analog of
  *  [GridProjection]. Covers placement, occupancy, neighborhood
  *  queries, and torus wrapping.
  */

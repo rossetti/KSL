@@ -27,7 +27,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import ksl.service.capability.run.BundleInfo
 
 /**
- * Guided "do-X" workflows exposed as MCP *prompts* (Phase 8.7). Where tools are
+ * Guided "do-X" workflows exposed as MCP *prompts*. Where tools are
  * the verbs an agent calls, a prompt is a user-selectable starting point that
  * hands the agent a concrete, correctly-ordered plan stitched from those tools —
  * discovery → describe → author/validate → run → drill-in — so the agent does
@@ -36,10 +36,9 @@ import ksl.service.capability.run.BundleInfo
  * The guidance text is rendered by pure functions ([runModelGuidance],
  * [optimizeGuidance], [fitGuidance], [exploreModelGuidance], [experimentGuidance],
  * [getStartedGuidance]) so it is directly unit-testable, and it is parameterized
- * with the *live* bundle catalog (reflecting Phase 8.6 dynamic loading) plus any
+ * with the *live* bundle catalog (reflecting dynamic loading) plus any
  * arguments the caller supplies. The server stays the source of the workflow; it
- * does not parse natural-language intent (that remains the agent's job, plan
- * §3.4 / §10).
+ * does not parse natural-language intent (that remains the agent's job).
  *
  * Each renderer follows a teaching loop (Orient → Do → Interpret → Check → Offer)
  * with a shared [teachingPreamble] and [glossary], so the prompts actively teach a

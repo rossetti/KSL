@@ -7,6 +7,7 @@ import ksl.app.animation.layout.ObjectClassDefinition
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
 import java.awt.image.BufferedImage
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -40,7 +41,8 @@ class LegendAndFanTest {
     }
 
     @Test
-    fun `legend draws in the top-right and the View toggle hides it (8I3a)`() {
+    @DisplayName("legend draws in the top-right and the View toggle hides it")
+    fun legendDrawsTopRightAndViewToggleHidesIt() {
         val withLegend = renderTopRightNonWhite(showLegend = true)
         val without = renderTopRightNonWhite(showLegend = false)
         assertTrue(withLegend > 50, "legend should paint swatches/text/border, got $withLegend px")

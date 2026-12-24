@@ -38,7 +38,7 @@ class PlaybackController(timeRange: ClosedRange<Double> = 0.0..0.0) {
         }
 
     /**
-     * Optional in/out focus sub-range (8I.7). When set, play/scrub/loop all operate within it (the
+     * Optional in/out focus sub-range. When set, play/scrub/loop all operate within it (the
      * scrubber zooms to it); `null` reproduces full-range behavior. Setting it clamps the current time
      * into the focus.
      */
@@ -78,10 +78,10 @@ class PlaybackController(timeRange: ClosedRange<Double> = 0.0..0.0) {
         isPlaying = true
     }
 
-    /** Sets the in-point of the focus to [t] (8I.7), keeping the current out-point (clamped/ordered). */
+    /** Sets the in-point of the focus to [t], keeping the current out-point (clamped/ordered). */
     fun setIn(t: Double) = setInOut(t, focus?.endInclusive ?: timeRange.endInclusive)
 
-    /** Sets the out-point of the focus to [t] (8I.7), keeping the current in-point (clamped/ordered). */
+    /** Sets the out-point of the focus to [t], keeping the current in-point (clamped/ordered). */
     fun setOut(t: Double) = setInOut(focus?.start ?: timeRange.start, t)
 
     /** Sets the focus to the span between [a] and [b] (order-independent, clamped to [timeRange]). */
@@ -91,7 +91,7 @@ class PlaybackController(timeRange: ClosedRange<Double> = 0.0..0.0) {
         focus = lo..hi
     }
 
-    /** Clears the focus, restoring full-range playback (8I.7). */
+    /** Clears the focus, restoring full-range playback. */
     fun clearFocus() {
         focus = null
     }
@@ -100,7 +100,7 @@ class PlaybackController(timeRange: ClosedRange<Double> = 0.0..0.0) {
         isPlaying = false
     }
 
-    /** Stops playback and rewinds to the start of the active range (P1). */
+    /** Stops playback and rewinds to the start of the active range. */
     fun stop() {
         isPlaying = false
         currentTime = effectiveRange.start

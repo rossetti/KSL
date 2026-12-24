@@ -33,7 +33,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Endpoint tests for the Phase A artifact surface: list + download over REST.
+ * Endpoint tests for the artifact surface: list + download over REST.
  * A single temp directory backs both the [ResultStore] and the [ArtifactStore]
  * so artifacts seeded on disk under `<root>/<resultId>/artifacts/` are visible
  * to the service, exercising the discover -> list -> download path end to end.

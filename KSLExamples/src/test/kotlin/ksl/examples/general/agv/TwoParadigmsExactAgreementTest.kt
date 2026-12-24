@@ -34,7 +34,7 @@ import kotlin.test.assertTrue
  *  if that stopped being true. A regression in either subsystem would leave the example compiling,
  *  running, and printing a table that only a reader who checked the digits would question.
  *
- *  `GateAEquivalenceTest` does not cover this. It is a different shop, and it accepts agreement to
+ *  `PassiveActiveEquivalenceTest` does not cover this. It is a different shop, and it accepts agreement to
  *  within two percent -- deliberately, since a difference of event ordering could plausibly produce
  *  one; it computes exact agreement and reports it rather than requiring it. `StatisticParityTest`
  *  compares the two subsystems' statistic *names*, not their values. `WorkInFlightParityTest`

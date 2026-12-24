@@ -33,7 +33,7 @@ import javax.swing.event.DocumentListener
  *
  * The substrate's [CESamplerSpec] is a sealed type designed for
  * future sampler variants, but only [CESamplerSpec.Normal] is
- * implemented today.  Per the Phase O6 design decision, this editor
+ * implemented today.  This editor
  * commits to the Normal variant — no type picker, just the four
  * Normal-specific fields.  When a new sampler lands in the substrate
  * we can re-introduce a picker and a CardLayout body.

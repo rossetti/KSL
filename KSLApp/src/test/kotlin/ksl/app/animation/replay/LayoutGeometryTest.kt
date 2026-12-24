@@ -10,7 +10,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- * Phase 3: `withSpaceGeometry` stamps faithful static space geometry onto a layout — matched by space name,
+ * `withSpaceGeometry` stamps faithful static space geometry onto a layout — matched by space name,
  * only for spaces the layout has, never overriding geometry the layout already carries. This is the overlay
  * the trace path uses (a trace has space descriptors but no obstacle geometry).
  */

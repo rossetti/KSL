@@ -28,7 +28,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertTrue
 
 /**
- *  Phase 4.4 regression tests for [MovableAgentResource]: a
+ *  Regression tests for [MovableAgentResource]: a
  *  seizable agent-layer resource whose position is tracked in a
  *  ContinuousProjection.
  */
@@ -231,7 +231,7 @@ class MovableAgentResourceTest {
         assertEquals(5.1, tm.driverSeizedAt, 1e-9)
     }
 
-    // ── AutonomousDeliveryExample (Phase 4.5) smoke test ────────────────────
+    // ── AutonomousDeliveryExample smoke test ────────────────────
 
     @Test
     fun autonomousDeliveryExampleProcessesOrdersEndToEnd() {

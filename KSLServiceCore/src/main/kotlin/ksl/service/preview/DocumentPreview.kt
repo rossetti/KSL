@@ -37,7 +37,7 @@ import ksl.service.capability.fit.FitDocuments
 import ksl.service.capability.run.ExperimentDocuments
 
 /**
- * The last two authoring layers (Phase 8 plan §3.2 layers 6–7), folded into one
+ * The last two authoring layers, folded into one
  * pre-run operation per document type:
  *
  * - **canonical echo** — the document re-encoded through its authoritative codec,

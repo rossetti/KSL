@@ -44,7 +44,7 @@ data class BuildResult(
 /**
  * Instantiates a running [MultiEchelonNetwork] from a [NetworkSpec].
  *
- * This is the single consumer of the spec layer (§4 of the DSL plan):
+ * This is the single consumer of the spec layer:
  * the Kotlin DSL and the TOML/JSON loaders all *produce* a
  * [NetworkSpec]; this object is the only thing that *consumes* one and
  * touches runtime framework types.
@@ -157,8 +157,8 @@ object SupplyChainBuilder {
 
     /**
      * Materialize an [RVSpec] into the KSL random variable carrying its
-     * stream number — the single choke point for stream-number handling
-     * (CLAUDE.md §4.1).  Reproducibility is the spec author's
+     * stream number — the single choke point for stream-number handling.
+     * Reproducibility is the spec author's
      * responsibility; the builder does no implicit stream assignment.
      *
      * @param spec the random-variable description

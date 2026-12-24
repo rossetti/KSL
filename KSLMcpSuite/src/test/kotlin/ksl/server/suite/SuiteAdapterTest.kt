@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
 /**
  * Smoke test for the suite-side MCP adapters copied from the old servers and retargeted onto the
  * KSLBookSearch / KSLCodeSearch libraries, plus the capability wiring. The full tools/list union
- * (including the simulation surface) is verified live through the bridge at the Phase B gate.
+ * (including the simulation surface) is verified live through the bridge.
  */
 class SuiteAdapterTest {
 

@@ -165,7 +165,7 @@ open class MultiEchelonNetwork @JvmOverloads constructor(
         }
     }
 
-    // -- cost-formulation registry (cost redesign, Phase 2) -------------
+    // -- cost-formulation registry ----------------------------------------
     // Each attached CostFormulation is itself a ModelElement parented
     // to this network, so KSL's tree walk handles its replicationEnded
     // lifecycle automatically.  This registry is used only for
@@ -434,8 +434,8 @@ open class MultiEchelonNetwork @JvmOverloads constructor(
             carrier.getLoadBuilder(customer)
         } else {
             // Pre-create one TWResponse per known item type so the
-            // cost model can compute per-(builder, item) holding cost
-            // (design doc §10 item #3).  itemTypes pulled from the ES
+            // cost model can compute per-(builder, item) holding cost.
+            // itemTypes pulled from the ES
             // — every item type passes through addItemType, which
             // registers a lead time with the ES.
             carrier.assignLoadBuilder(
@@ -706,13 +706,10 @@ open class MultiEchelonNetwork @JvmOverloads constructor(
     // attached [ksl.modeling.supplychain.cost.DefaultMultiEchelonCostFormulation]
     // (typically constructed by the user after building the topology)
     // and delegate to its rollups.  They return null when no default
-    // formulation is attached.  See `docs/supply-chain-cost-redesign.md`.
+    // formulation is attached.
     //
-    // The legacy 16 internal `myTotal*` Response fields and the
-    // cost-computation block in `replicationEnded()` were retired in
-    // Phase 4; the new architecture computes line items via per-source
-    // observer calculators owned by the formulation, which roll up to
-    // per-line, per-tier, per-(tier, line), and total Responses on the
+    // Line items are computed by per-source observer calculators
+    // owned by the formulation, which roll up to per-line, per-tier, per-(tier, line), and total Responses on the
     // formulation itself, the last three in each basis.
 
     private val firstDefaultFormulation:

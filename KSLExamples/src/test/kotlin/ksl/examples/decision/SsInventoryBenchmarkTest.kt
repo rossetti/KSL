@@ -10,18 +10,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  The (s, S) inventory exercise of §8.2. This is the canonical Markov decision process,
+ *  The (s, S) inventory exercise. This is the canonical Markov decision process,
  *  so the design has to handle it well or the design has a problem.
  *
  *  Three things are being tested and only the first is about inventory:
  *
  *   1. Does an (s, S) rule expressed as a PolicyIfc actually work, and can a parameter
  *      sweep find the optimum?
- *   2. Does the Level-2 baseline the whole compatibility argument rests on mean anything
- *      when the action is a transaction rather than a setting? It did not — that is the
- *      finding of §8.2.2 — and §8.2.3's declared neutral is why it does now.
- *   3. What is left of the defect once the repair is in? The elision still drops orders
- *      under a lever DECLARED a setting, and the last test here measures exactly that.
+ *   2. Does the do-nothing baseline the whole compatibility argument rests on mean anything
+ *      when the action is a transaction rather than a setting? The declared neutral is
+ *      what makes it mean something.
+ *   3. What can still go wrong? The elision still drops orders under a lever DECLARED a
+ *      setting, and the last test here measures exactly that.
  */
 class SsInventoryBenchmarkTest {
 
@@ -138,9 +138,9 @@ class SsInventoryBenchmarkTest {
         model.counters.first { it.name == "Inv:OrderCount" }.acrossReplicationStatistic.average
 
     /**
-     *  The exercise proper: sweep (s, S) and find the optimum. This is §4.1.4's
-     *  parameterization story and B.5's "simulation optimization as policy search"
-     *  reduced to a nested loop, with no machinery beyond swapping the policy.
+     *  The exercise proper: sweep (s, S) and find the optimum. This is policy
+     *  parameterization and "simulation optimization as policy search" reduced to a
+     *  nested loop, with no machinery beyond swapping the policy.
      */
     @Test
     fun anSsSweepFindsAnOptimumAndBeatsDoingNothing() {
@@ -187,17 +187,15 @@ class SsInventoryBenchmarkTest {
     }
 
     /**
-     *  The prediction this exercise was chosen to test, now inverted — which is what the
-     *  earlier version of this test asked whoever fixed the design to do.
+     *  The prediction this exercise was chosen to test.
      *
      *  The order quantity is a TRANSACTION. There is no "current order quantity" to read,
-     *  so `DecisionContext.currentAction` has nothing to return, so `HoldCurrentPolicy` —
-     *  the Level-2 compatibility baseline of §6.2 — could not be evaluated at all, and the
-     *  design's central guarantee was unavailable for the canonical MDP example (§8.2.2).
+     *  so `DecisionContext.currentAction` has nothing to return, and `HoldCurrentPolicy`
+     *  cannot serve as the do-nothing baseline for it.
      *
-     *  With a declared neutral (§8.2.3) the baseline is generic: `NeutralPolicy` orders the
+     *  With a declared neutral the baseline is generic: `NeutralPolicy` orders the
      *  declared amount, which for this lever is zero, so it must agree exactly with the
-     *  hand-written `OrderNothingPolicy` the exercise had to supply in its absence.
+     *  hand-written `OrderNothingPolicy`.
      */
     @Test
     fun theLevelTwoBaselineIsAvailableForATransactionalLever() {
@@ -205,32 +203,30 @@ class SsInventoryBenchmarkTest {
         val handWritten = cost(OrderNothingPolicy)
 
         println()
-        println("Level-2 baseline on an order-quantity lever:")
+        println("Do-nothing baseline on an order-quantity lever:")
         println("  NeutralPolicy       total = %8.4f".format(generic.total))
-        println("  OrderNothingPolicy  total = %8.4f  (hand-written, was the only option)"
+        println("  OrderNothingPolicy  total = %8.4f  (hand-written)"
             .format(handWritten.total))
 
         assertEquals(
             handWritten.total, generic.total, 1e-9,
             "NeutralPolicy did not reproduce the hand-written do-nothing arm, so the neutral " +
-                "declared on the lever is not what the baseline writes (§8.2.3)"
+                "declared on the lever is not what the baseline writes"
         )
     }
 
     /**
      *  The second prediction, and the sharper one.
      *
-     *  §4.4 plans every write as `from -> to` and DefaultActionBinding ELIDES a step whose
-     *  target equals its source. That elision is required for a setting: §6.2's fine-grained
-     *  Level-2 assertion depends on it. For a transaction it is silent data loss — two
-     *  consecutive orders of the same size are one order, and the second is dropped.
+     *  Every write is planned as `from -> to`, and DefaultActionBinding ELIDES a step whose
+     *  target equals its source. That elision is required for a setting: the guarantee that
+     *  holding the current value changes nothing depends on it. For a transaction it is silent
+     *  data loss: two consecutive orders of the same size are one order, and the second is
+     *  dropped.
      *
-     *  What §8.2.3 changes is **which of the two a modeler ends up with**. Before it, the
-     *  declaration could not say, `supportsCurrentValue = false` meant either "there is
-     *  nothing to read" or "nobody supplied a reader", and §4.1.2.3 advised supplying one —
-     *  so the design pushed a modeler toward the losing arm. Now the two arms are two
-     *  spellings, the correct one is the shorter, and `LeverDescriptor.kind` carries the
-     *  claim where a reviewer or a codec can see it.
+     *  The declared neutral decides **which of the two a modeler ends up with**. The two arms
+     *  are two spellings, the correct one is the shorter, and `LeverDescriptor.kind` carries
+     *  the claim where a reviewer or a codec can see it.
      *
      *  It is worth being exact about the limit of the repair: **the bug is still reachable.**
      *  The library cannot know that an order is not a capacity. What it can do is refuse to
@@ -266,7 +262,7 @@ class SsInventoryBenchmarkTest {
             ordersWrong < ordersCorrect,
             "Expected the elision to drop repeated same-size orders when the lever is " +
                 "DECLARED a setting. If this no longer happens, the elision has stopped " +
-                "applying to settings, which §6.2 depends on."
+                "applying to settings, which the hold-current guarantee depends on."
         )
     }
 }

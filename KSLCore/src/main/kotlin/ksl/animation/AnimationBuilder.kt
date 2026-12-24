@@ -114,7 +114,7 @@ class AnimationBuilder {
         queues.add(QueueBuilder(name, LayoutPoint(x, y)).apply(block).build())
     }
 
-    /** Places a queue by passing the queue itself; its trace name is taken from [queue] (8K.1). */
+    /** Places a queue by passing the queue itself; its trace name is taken from [queue]. */
     fun queue(queue: QueueCIfc<*>, x: Double, y: Double, block: QueueBuilder.() -> Unit = {}) =
         queue(queue.name, x, y, block)
 
@@ -123,7 +123,7 @@ class AnimationBuilder {
         resources.add(ResourceBuilder(name, LayoutPoint(x, y)).apply(block).build())
     }
 
-    /** Places a resource by passing the resource itself; its trace name is taken from [resource] (8K.1). */
+    /** Places a resource by passing the resource itself; its trace name is taken from [resource]. */
     fun resource(resource: ResourceCIfc, x: Double, y: Double, block: ResourceBuilder.() -> Unit = {}) =
         resource(resource.name, x, y, block)
 
@@ -131,7 +131,7 @@ class AnimationBuilder {
      * Composes a `ResourceWithQ`: a resource at `(x, y)` plus its waiting queue, auto-named
      * `"$name:Q"` (KSL's convention). The queue **head** is placed [queueGap] units from the resource
      * along [growthDegrees] and the line extends further that way, so the front of the line is nearest
-     * the server (8B.1/8I.6). [growthDegrees]: 0° = right, clockwise (default 180° = line extends left,
+     * the server. [growthDegrees]: 0° = right, clockwise (default 180° = line extends left,
      * head at the resource). Saves authoring the resource and queue separately and keeping them in sync.
      */
     fun resourceWithQ(
@@ -146,9 +146,9 @@ class AnimationBuilder {
     }
 
     /**
-     * Composes a `ResourceWithQ` by passing the resource itself (8K.1). The resource trace name and its
-     * **actual** waiting-queue name are taken from [resource] (so a custom queue name stays correct,
-     * 8K.1b); placement matches the name-based [resourceWithQ].
+     * Composes a `ResourceWithQ` by passing the resource itself. The resource trace name and its
+     * **actual** waiting-queue name are taken from [resource] (so a custom queue name stays
+     * correct); placement matches the name-based [resourceWithQ].
      */
     fun resourceWithQ(
         resource: ResourceWithQCIfc, x: Double, y: Double,
@@ -168,7 +168,7 @@ class AnimationBuilder {
     }
 
     /**
-     * Declares a movable/transport resource to animate (8K.5). It has **no fixed position** — the
+     * Declares a movable/transport resource to animate. It has **no fixed position** — the
      * renderer draws it at its interpolated location from `SpatialElementMoved` events, including empty
      * repositioning. Keyed by the resource's trace [name].
      */
@@ -177,19 +177,19 @@ class AnimationBuilder {
     }
 
     /**
-     * Places a guide path (V13), keyed by its space's name. Its geometry comes from the trace; [element]
+     * Places a guide path, keyed by its space's name. Its geometry comes from the trace; [element]
      * gives the offset, scale, floor separation and styling.
      */
     fun guidedPath(element: GuidedPathLayoutElement) {
         guidedPaths.add(element)
     }
 
-    /** Styles a guided transporter (V13), keyed by its name. */
+    /** Styles a guided transporter, keyed by its name. */
     fun guidedTransporter(element: GuidedTransporterLayoutElement) {
         guidedTransporters.add(element)
     }
 
-    /** Declares a movable resource by passing it directly; its trace name is taken from it (8K.1/8K.5). */
+    /** Declares a movable resource by passing it directly; its trace name is taken from it. */
     fun movableResource(resource: MoveableResourceCIfc, block: MovableResourceBuilder.() -> Unit = {}) =
         movableResource(resource.name, block)
 
@@ -208,16 +208,16 @@ class AnimationBuilder {
         locations.add(LocationLayoutElement(name, null, label))
     }
 
-    /** Places a station by passing the station itself; its trace name is taken from [station] (8K.1). */
+    /** Places a station by passing the station itself; its trace name is taken from [station]. */
     fun station(station: Station, x: Double, y: Double, label: String? = null) =
         station(station.name, x, y, label)
 
     /**
      * Places a `location(...)` for every location of a [DistancesModel] at coordinates derived from its
-     * distance matrix via classical MDS (8K.6b) — so a coordinate-free distance model is laid out without
+     * distance matrix via classical MDS — so a coordinate-free distance model is laid out without
      * hand-picking positions. Coordinates fit the canvas with [margin] padding; MDS orientation is arbitrary
      * (rotation/reflection-invariant). The location names match the move events' location names, so entity /
-     * movable-resource moves resolve against these markers (8H.3).
+     * movable-resource moves resolve against these markers.
      */
     fun placeLocations(distancesModel: DistancesModel, margin: Double = 60.0) {
         for ((name, p) in distancesModel.proposeCoordinates(width, height, margin)) location(name, p.x, p.y, label = name)
@@ -231,13 +231,13 @@ class AnimationBuilder {
         for ((name, p) in distancesModel.proposeCoordinates(width, height, margin)) station(name, p.x, p.y, label = name)
     }
 
-    // ── Process-construct helpers (8K.3) ──────────────────────────────────────────────────────────
+    // ── Process-construct helpers ──────────────────────────────────────────────────────────
     // Each composes existing layout elements bound to the trace names these constructs already emit.
 
     /**
      * Places a `BlockingQueue`'s waiting items: the **channel** queue (`"$name:ChannelQ"`, items parked
      * waiting to be received) at `(x, y)`. Optionally also the sender (`:SenderQ`) and request
-     * (`:RequestQ`) queues, stacked [gap] units below (8K.3). Binds by KSL's naming convention.
+     * (`:RequestQ`) queues, stacked [gap] units below. Binds by KSL's naming convention.
      */
     fun blockingQueue(
         name: String, x: Double, y: Double, growthDegrees: Double = 0.0,
@@ -250,7 +250,7 @@ class AnimationBuilder {
         if (showRequest) { oy += gap; queue("$name:RequestQ", x, oy) { this.growthDegrees = growthDegrees } }
     }
 
-    /** Places a `BlockingQueue` by passing it directly; the queue trace names are read from [bq] (8K.3). */
+    /** Places a `BlockingQueue` by passing it directly; the queue trace names are read from [bq]. */
     fun blockingQueue(
         bq: BlockingQueue<*>, x: Double, y: Double, growthDegrees: Double = 0.0,
         showSender: Boolean = false, showRequest: Boolean = false, gap: Double = 40.0,
@@ -262,19 +262,19 @@ class AnimationBuilder {
         if (showRequest) { oy += gap; queue(bq.requestQ.name, x, oy) { this.growthDegrees = growthDegrees } }
     }
 
-    /** Places a `Signal`'s waiting set: its hold queue (`"$name:HoldQ"`) at `(x, y)` (8K.3). */
+    /** Places a `Signal`'s waiting set: its hold queue (`"$name:HoldQ"`) at `(x, y)`. */
     fun signal(name: String, x: Double, y: Double, growthDegrees: Double = 0.0, block: QueueBuilder.() -> Unit = {}) =
         queue("$name:HoldQ", x, y) { this.growthDegrees = growthDegrees; block() }
 
-    /** Places a `Signal` by passing it directly; the hold-queue trace name is read from [signal] (8K.3). */
+    /** Places a `Signal` by passing it directly; the hold-queue trace name is read from [signal]. */
     fun signal(signal: Signal, x: Double, y: Double, growthDegrees: Double = 0.0, block: QueueBuilder.() -> Unit = {}) =
         queue(signal.waitingQ.name, x, y) { this.growthDegrees = growthDegrees; block() }
 
-    /** Places a `HoldQueue` (a `Queue`) by trace name — readable sugar for [queue] (8K.3). */
+    /** Places a `HoldQueue` (a `Queue`) by trace name — readable sugar for [queue]. */
     fun holdQueue(name: String, x: Double, y: Double, block: QueueBuilder.() -> Unit = {}) =
         queue(name, x, y, block)
 
-    /** Places a `HoldQueue` by passing it directly; its trace name is read from [holdQueue] (8K.3). */
+    /** Places a `HoldQueue` by passing it directly; its trace name is read from [holdQueue]. */
     fun holdQueue(holdQueue: HoldQueue, x: Double, y: Double, block: QueueBuilder.() -> Unit = {}) =
         queue(holdQueue.name, x, y, block)
 
@@ -282,7 +282,7 @@ class AnimationBuilder {
      * Places each member of a `ResourcePool` as its own resource glyph (the pool itself is not a
      * `Resource`), laid out from `(x, y)` along [growthDegrees] with [unitGap] spacing; each member
      * animates its own busy/idle state. When [withBusyValue] is true, also shows the pool's busy-count
-     * (`numBusyUnits`, `"$pool:NumBusy"`) just above the row (8K.3). Object-only: member names come from
+     * (`numBusyUnits`, `"$pool:NumBusy"`) just above the row. Object-only: member names come from
      * the pool.
      */
     fun resourcePool(
@@ -301,7 +301,7 @@ class AnimationBuilder {
 
     /**
      * Places a `ResourcePoolWithQ`: its member units (via [resourcePool]) plus the pool's waiting queue
-     * (`"$pool:Q"`) whose head leads to the units, using the 8I.6 head placement (8K.3).
+     * (`"$pool:Q"`) whose head leads to the units, placed head-first as [QueueLayoutElement] describes.
      */
     fun resourcePoolWithQ(
         pool: ResourcePoolWithQ, x: Double, y: Double,
@@ -319,11 +319,11 @@ class AnimationBuilder {
         bars.add(BarBuilder(responseName, LayoutPoint(x, y)).apply(block).build())
     }
 
-    /** Binds a live bar by passing the response/counter itself; its name is taken from it (8K.1). */
+    /** Binds a live bar by passing the response/counter itself; its name is taken from it. */
     fun bar(response: ResponseCIfc, x: Double, y: Double, block: BarBuilder.() -> Unit = {}) =
         bar(response.name, x, y, block)
 
-    /** Binds a live bar by passing the counter itself; its name is taken from it (8K.1). */
+    /** Binds a live bar by passing the counter itself; its name is taken from it. */
     fun bar(counter: CounterCIfc, x: Double, y: Double, block: BarBuilder.() -> Unit = {}) =
         bar(counter.name, x, y, block)
 
@@ -332,11 +332,11 @@ class AnimationBuilder {
         plots.add(PlotBuilder(responseName, LayoutPoint(x, y)).apply(block).build())
     }
 
-    /** Binds a live plot by passing the response/counter itself; its name is taken from it (8K.1). */
+    /** Binds a live plot by passing the response/counter itself; its name is taken from it. */
     fun plot(response: ResponseCIfc, x: Double, y: Double, block: PlotBuilder.() -> Unit = {}) =
         plot(response.name, x, y, block)
 
-    /** Binds a live plot by passing the counter itself; its name is taken from it (8K.1). */
+    /** Binds a live plot by passing the counter itself; its name is taken from it. */
     fun plot(counter: CounterCIfc, x: Double, y: Double, block: PlotBuilder.() -> Unit = {}) =
         plot(counter.name, x, y, block)
 
@@ -348,56 +348,56 @@ class AnimationBuilder {
         values.add(ValueDisplayElement(responseName, LayoutPoint(x, y), label, decimals))
     }
 
-    /** Displays a response's value by passing the response itself; its name is taken from it (8K.1). */
+    /** Displays a response's value by passing the response itself; its name is taken from it. */
     fun value(response: ResponseCIfc, x: Double, y: Double, label: String? = null, decimals: Int = 1) =
         value(response.name, x, y, label, decimals)
 
-    /** Displays a counter's value by passing the counter itself; its name is taken from it (8K.1). */
+    /** Displays a counter's value by passing the counter itself; its name is taken from it. */
     fun value(counter: CounterCIfc, x: Double, y: Double, label: String? = null, decimals: Int = 1) =
         value(counter.name, x, y, label, decimals)
 
     /**
      * Displays the live within-replication statistics (count, mean, min, max) of a response,
-     * emitted by the engine (D11). Bound by trace [responseName].
+     * emitted by the engine. Bound by trace [responseName].
      */
     fun summary(responseName: String, x: Double, y: Double, label: String? = null, decimals: Int = 2) {
         summaries.add(SummaryDisplayElement(responseName, LayoutPoint(x, y), label, decimals))
     }
 
-    /** Within-replication statistics summary by passing the response itself; name taken from it (8K.1). */
+    /** Within-replication statistics summary by passing the response itself; name taken from it. */
     fun summary(response: ResponseCIfc, x: Double, y: Double, label: String? = null, decimals: Int = 2) =
         summary(response.name, x, y, label, decimals)
 
     /**
      * A live histogram of a response's observed values, binned **in the viewer** from the raw value
-     * stream (D12). [bins] equal-width bins over the observed range.
+     * stream. [bins] equal-width bins over the observed range.
      */
     fun histogram(responseName: String, x: Double, y: Double, bins: Int = 10, block: HistogramBuilder.() -> Unit = {}) {
         histograms.add(HistogramBuilder(responseName, LayoutPoint(x, y), bins, discrete = false).apply(block).build())
     }
 
-    /** A live histogram by passing the response itself; its name is taken from it (8K.1). */
+    /** A live histogram by passing the response itself; its name is taken from it. */
     fun histogram(response: ResponseCIfc, x: Double, y: Double, bins: Int = 10, block: HistogramBuilder.() -> Unit = {}) =
         histogram(response.name, x, y, bins, block)
 
     /**
      * A live integer-frequency chart of a response's observed values, tallied **in the viewer** from
-     * the raw value stream (D12) — for integer-valued responses.
+     * the raw value stream — for integer-valued responses.
      */
     fun frequency(responseName: String, x: Double, y: Double, block: HistogramBuilder.() -> Unit = {}) {
         histograms.add(HistogramBuilder(responseName, LayoutPoint(x, y), bins = 10, discrete = true).apply(block).build())
     }
 
-    /** A live integer-frequency chart by passing the response itself; its name is taken from it (8K.1). */
+    /** A live integer-frequency chart by passing the response itself; its name is taken from it. */
     fun frequency(response: ResponseCIfc, x: Double, y: Double, block: HistogramBuilder.() -> Unit = {}) =
         frequency(response.name, x, y, block)
 
-    /** A live integer-frequency chart by passing the counter itself; its name is taken from it (8K.1). */
+    /** A live integer-frequency chart by passing the counter itself; its name is taken from it. */
     fun frequency(counter: CounterCIfc, x: Double, y: Double, block: HistogramBuilder.() -> Unit = {}) =
         frequency(counter.name, x, y, block)
 
     /**
-     * A holding area showing entities currently in a delay (8K.4). [name] matches a delay's
+     * A holding area showing entities currently in a delay. [name] matches a delay's
      * `suspensionName`; for **unnamed** delays, bind to the entity's **type name** instead (the renderer
      * keys those by type — a stable, shared default). Default style is a progress belt (entities drift
      * from entry to exit as the delay elapses). See [StorageBuilder] for style/capacity/layout options.
@@ -406,7 +406,7 @@ class AnimationBuilder {
         storages.add(StorageBuilder(name, LayoutPoint(x, y)).apply(block).build())
     }
 
-    /** Alias for [storage] (8K.4) — reads naturally for synchronization-style waits. */
+    /** Alias for [storage] — reads naturally for synchronization-style waits. */
     fun holdingArea(name: String, x: Double, y: Double, block: StorageBuilder.() -> Unit = {}) =
         storage(name, x, y, block)
 
@@ -418,7 +418,7 @@ class AnimationBuilder {
     /**
      * Colors agents whose current statechart state name contains [state] (case-insensitive) with
      * [color] (e.g. `agentStateColor("Working", "#2ca02c")`). State styling overrides the agent's
-     * type color while it is in that state (8F.1).
+     * type color while it is in that state.
      */
     fun agentStateColor(state: String, color: String) {
         agentStateColors[state] = color
@@ -457,7 +457,7 @@ class AnimationBuilder {
     }
 
     /**
-     * Defines a path through already-placed stations by name, reusing their positions (8B.3) so the
+     * Defines a path through already-placed stations by name, reusing their positions so the
      * belt/route geometry isn't re-authored. The referenced stations must be declared first.
      */
     fun pathThrough(name: String, vararg stationNames: String) {
@@ -492,7 +492,7 @@ class AnimationBuilder {
         )
     }
 
-    /** The position of a previously-placed station, for positioning elements relative to it (8B.3). */
+    /** The position of a previously-placed station, for positioning elements relative to it. */
     fun stationPosition(stationName: String): Pair<Double, Double> {
         val p = stations.firstOrNull { it.stationName == stationName }?.position
             ?: error("stationPosition('$stationName'): station is not defined")
@@ -500,7 +500,7 @@ class AnimationBuilder {
     }
 
     /** The position of a previously-placed location (e.g. from `placeLocations`), for positioning elements
-     *  relative to it — the location analogue of [stationPosition] (Phase 6). */
+     *  relative to it — the location analogue of [stationPosition]. */
     fun locationPosition(locationName: String): Pair<Double, Double> {
         val p = locations.firstOrNull { it.locationName == locationName }?.position
             ?: error("locationPosition('$locationName'): location is not defined or has no position")
@@ -517,12 +517,12 @@ class AnimationBuilder {
         spaces.add(SpatialSpaceDescriptor.Grid(name, cols, rows, cellSize, originX, originY, torus))
     }
 
-    /** Authors grid obstacle/cost geometry for the space named in [spec] (P5a/G2). */
+    /** Authors grid obstacle/cost geometry for the space named in [spec]. */
     fun gridGeometry(spec: ksl.modeling.agent.GridGeometrySpec) {
         spaceGeometry.add(spec)
     }
 
-    /** Authors obstacles/costs for [spaceName] by extracting them from [graph] — the model-driven walls (P5a/G2). */
+    /** Authors obstacles/costs for [spaceName] by extracting them from [graph] — the model-driven walls. */
     fun obstaclesFrom(spaceName: String, graph: ksl.modeling.agent.GridGraph, originX: Double? = null, originY: Double? = null, cellSize: Double? = null) {
         spaceGeometry.add(graph.toSpec(spaceName, originX, originY, cellSize))
     }
@@ -541,7 +541,7 @@ class AnimationBuilder {
     )
 }
 
-/** Sub-builder for a [MovableResourceLayoutElement] (8K.5). */
+/** Sub-builder for a [MovableResourceLayoutElement]. */
 @AnimationDsl
 @Deprecated(LAYOUT_LEAVES_CORE)
 class MovableResourceBuilder(private val name: String) {
@@ -553,7 +553,7 @@ class MovableResourceBuilder(private val name: String) {
     fun build() = MovableResourceLayoutElement(name, shape, color, size, imageRef, label)
 }
 
-/** Sub-builder for a [StorageLayoutElement] (8K.4). */
+/** Sub-builder for a [StorageLayoutElement]. */
 @AnimationDsl
 @Deprecated(LAYOUT_LEAVES_CORE)
 class StorageBuilder(private val suspensionName: String, private val position: LayoutPoint) {

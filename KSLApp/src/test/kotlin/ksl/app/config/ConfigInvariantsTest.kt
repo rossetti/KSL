@@ -10,7 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Phase 5.85 Step 3.5 acceptance: domain invariants for `ksl.app.config`
+ * Domain invariants for `ksl.app.config`
  * data classes (excluding the `optimization` sub-package, which is covered
  * by [ksl.app.config.optimization.OptimizationInvariantsTest]).
  *

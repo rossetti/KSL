@@ -26,7 +26,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  Phase A3 — force factories and the integrator, checked **analytically**.
+ *  Force factories and the integrator, checked **analytically**.
  *
  *  Each Reynolds / Helbing force has a closed form that can be evaluated by hand on
  *  a two- or three-agent configuration. Asserting the exact expected vector is a
@@ -74,10 +74,10 @@ class ForceAnalyticTest {
     private fun unclamped(m: ForceModel, mass: Double = 1.0): Dynamics<AgentModel.Agent> =
         Dynamics(m.space, mass = { mass }, maxSpeed = 1.0e6, minSpeed = 0.0)
 
-    // ── A3.1 — exact force values ────────────────────────────────────────────
+    // ── Exact force values ───────────────────────────────────────────────────
 
     @Test
-    @DisplayName("A3.1: alignment with one neighbour is exactly the velocity difference")
+    @DisplayName("Alignment with one neighbour is exactly the velocity difference")
     fun alignmentWithOneNeighbourIsVelocityDifference() {
         val m = model()
         val a = m.place("a", 0.0, 0.0)
@@ -90,7 +90,7 @@ class ForceAnalyticTest {
     }
 
     @Test
-    @DisplayName("A3.1: alignment averages over several neighbours")
+    @DisplayName("Alignment averages over several neighbours")
     fun alignmentAveragesOverNeighbours() {
         val m = model()
         val a = m.place("a", 0.0, 0.0)
@@ -106,7 +106,7 @@ class ForceAnalyticTest {
     }
 
     @Test
-    @DisplayName("A3.1: cohesion is the mean offset toward neighbours")
+    @DisplayName("Cohesion is the mean offset toward neighbours")
     fun cohesionIsMeanOffsetTowardNeighbours() {
         val m = model()
         val a = m.place("a", 0.0, 0.0)
@@ -119,7 +119,7 @@ class ForceAnalyticTest {
     }
 
     @Test
-    @DisplayName("A3.1: separation is equal and opposite and falls off as 1/d")
+    @DisplayName("Separation is equal and opposite and falls off as 1/d")
     fun separationIsEqualAndOppositeWithInverseDistanceFalloff() {
         val m = model()
         val a = m.place("a", 0.0, 0.0)
@@ -135,7 +135,7 @@ class ForceAnalyticTest {
     }
 
     @Test
-    @DisplayName("A3.1: viscous drag opposes velocity linearly")
+    @DisplayName("Viscous drag opposes velocity linearly")
     fun viscousDragOpposesVelocity() {
         val m = model()
         val a = m.place("a", 0.0, 0.0)
@@ -146,7 +146,7 @@ class ForceAnalyticTest {
     }
 
     @Test
-    @DisplayName("A3.1: desiredVelocity relaxes toward the target and scales with mass")
+    @DisplayName("desiredVelocity relaxes toward the target and scales with mass")
     fun desiredVelocityRelaxesTowardTargetAndScalesWithMass() {
         for (mass in listOf(1.0, 2.0)) {
             val m = model()
@@ -162,7 +162,7 @@ class ForceAnalyticTest {
     }
 
     @Test
-    @DisplayName("A3.1: weighted scales the underlying force")
+    @DisplayName("weighted scales the underlying force")
     fun weightedScalesTheUnderlyingForce() {
         val m = model()
         val a = m.place("a", 0.0, 0.0)
@@ -172,7 +172,7 @@ class ForceAnalyticTest {
         assertPoint(-2.0, 3.0, dyn.netForceOn(a), "weighted doubles the drag")
     }
 
-    // ── A3.2 — radius boundary and self-exclusion ────────────────────────────
+    // ── Radius boundary and self-exclusion ───────────────────────────────────
 
     /**
      *  `ContinuousProjection.within` uses `d <= radius`, so a peer sitting exactly on
@@ -180,7 +180,7 @@ class ForceAnalyticTest {
      *  the sort of detail that drifts, and it must be consistent across factories.
      */
     @Test
-    @DisplayName("A3.2: a peer exactly at the radius counts; just beyond does not")
+    @DisplayName("A peer exactly at the radius counts; just beyond does not")
     fun radiusBoundaryIsInclusive() {
         val m = model()
         val a = m.place("a", 0.0, 0.0)
@@ -202,7 +202,7 @@ class ForceAnalyticTest {
     }
 
     @Test
-    @DisplayName("A3.2: an agent with no peers feels no peer force from any factory")
+    @DisplayName("An agent with no peers feels no peer force from any factory")
     fun soleAgentFeelsNoPeerForces() {
         for (force in listOf(
             alignment<AgentModel.Agent>(radius = 10.0),
@@ -218,7 +218,7 @@ class ForceAnalyticTest {
         }
     }
 
-    // ── A3.3 — torus-aware deltas ────────────────────────────────────────────
+    // ── Torus-aware deltas ───────────────────────────────────────────────────
 
     /**
      *  On a torus of span 10, agents at x = 0.5 and x = 9.5 are 1 apart across the
@@ -226,7 +226,7 @@ class ForceAnalyticTest {
      *  cohesion pulls `a` toward the boundary (negative x), not back across the world.
      */
     @Test
-    @DisplayName("A3.3: cohesion uses the wrapped delta on a torus")
+    @DisplayName("Cohesion uses the wrapped delta on a torus")
     fun cohesionUsesWrappedDeltaOnTorus() {
         val m = model(torus = true, size = 10.0)
         val a = m.place("a", 0.5, 5.0)
@@ -237,7 +237,7 @@ class ForceAnalyticTest {
     }
 
     @Test
-    @DisplayName("A3.3: separation pushes across the wrap on a torus")
+    @DisplayName("Separation pushes across the wrap on a torus")
     fun separationPushesAcrossTheWrapOnTorus() {
         val m = model(torus = true, size = 10.0)
         val a = m.place("a", 0.5, 5.0)
@@ -253,7 +253,7 @@ class ForceAnalyticTest {
      *  The same velocity configuration gives the same force on a torus and off it.
      */
     @Test
-    @DisplayName("A3.3: alignment is unaffected by torus geometry")
+    @DisplayName("Alignment is unaffected by torus geometry")
     fun alignmentIsUnaffectedByTorusGeometry() {
         val results = listOf(true, false).map { torus ->
             val m = model(torus = torus, size = 10.0)
@@ -269,7 +269,7 @@ class ForceAnalyticTest {
         assertPoint(2.0, 4.0, results[1], "alignment off a torus")
     }
 
-    // ── A3.4 — integrator characterization ───────────────────────────────────
+    // ── Integrator characterization ──────────────────────────────────────────
 
     /**
      *  Semi-implicit Euler: `v1 = v0 + (F/m)·dt`, then `p1 = p0 + v1·dt` using the
@@ -278,7 +278,7 @@ class ForceAnalyticTest {
      *  the two decisively.
      */
     @Test
-    @DisplayName("A3.4: step advances position with the new velocity (semi-implicit Euler)")
+    @DisplayName("step advances position with the new velocity (semi-implicit Euler)")
     fun stepUsesSemiImplicitEuler() {
         val m = model()
         val a = m.place("a", 0.0, 0.0)
@@ -291,7 +291,7 @@ class ForceAnalyticTest {
     }
 
     @Test
-    @DisplayName("A3.4: the speed clamp is applied before the position update")
+    @DisplayName("The speed clamp is applied before the position update")
     fun speedClampAppliedBeforePositionUpdate() {
         val m = model()
         val a = m.place("a", 0.0, 0.0)
@@ -309,7 +309,7 @@ class ForceAnalyticTest {
      *  rather than leaving the agent frozen.
      */
     @Test
-    @DisplayName("A3.4: minSpeed rescues a stationary agent at exactly minSpeed")
+    @DisplayName("minSpeed rescues a stationary agent at exactly minSpeed")
     fun minSpeedRescuesStationaryAgent() {
         val m = model()
         val a = m.place("a", 0.0, 0.0)
@@ -320,7 +320,7 @@ class ForceAnalyticTest {
     }
 
     @Test
-    @DisplayName("A3.4: stepAll is order-independent where per-agent step is not")
+    @DisplayName("stepAll is order-independent where per-agent step is not")
     fun stepAllIsIndependentOfIterationOrder() {
         val m = model()
         val a = m.place("a", 0.0, 0.0)

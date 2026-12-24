@@ -28,6 +28,7 @@ import ksl.app.editor.BundleLibraryController
 import ksl.app.session.RunResult
 import ksl.examples.general.appsupport.MM1ModelBuilder
 import ksl.examples.general.appsupport.ManifestBundleFixtures
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -39,7 +40,7 @@ import kotlin.test.assertTrue
 import kotlin.test.assertFailsWith
 
 /**
- *  Phase C tests for [ScenarioAppController]: document state,
+ *  Tests for [ScenarioAppController]: document state,
  *  scenario list mutators, save/load, dirty tracking.  No Swing
  *  components instantiated — all assertions hit the StateFlow
  *  surfaces directly.
@@ -569,7 +570,7 @@ class ScenarioAppControllerTest {
         assertFalse(c.isDirty.value)
     }
 
-    // ── Identity-coupled lifecycle (Design X + R1) ─────────────────────
+    // ── Identity-coupled lifecycle and run lifecycle ───────────────────
 
     @Test
     fun `deleteScenario drops the matching snapshot from lastResult`() {
@@ -630,7 +631,7 @@ class ScenarioAppControllerTest {
                 "S2" to ScenarioAppController.ScenarioStatus.COMPLETED
             )
         )
-        // Rename S2 → S2x.  Per Design X + Q2 this is delete-old +
+        // Rename S2 → S2x.  This is delete-old +
         // add-new at the result level: the S2 snapshot is dropped
         // and the new name has no snapshot until the next Simulate.
         c.updateScenario(1, c.scenarios.value[1].copy(name = "S2x"))
@@ -653,7 +654,8 @@ class ScenarioAppControllerTest {
     }
 
     @Test
-    fun `submit clears lastResult before launching (R1 lifecycle)`() {
+    @DisplayName("submit clears lastResult before launching")
+    fun submitClearsLastResultBeforeLaunching() {
         val c = fresh()
         c.addScenario(spec("S1"))
         c.seedRunStateForTesting(lastResult = batchOf("S1"))
@@ -661,25 +663,27 @@ class ScenarioAppControllerTest {
         // 'MM1' through Embedded ref in this minimal fixture); what
         // we care about is that lastResult is nulled before the run
         // kicks off.  If submit returns false the assertion still
-        // holds — R1 nulls happen before the early-return paths that
+        // holds: the clear happens before the early-return paths that
         // could leave the prior result hanging.
         c.submit()
         assertNull(c.lastResult.value)
     }
 
     @Test
-    fun `submit returns false when scenarios is empty (Q4 gate)`() {
+    @DisplayName("submit returns false when scenarios is empty")
+    fun submitReturnsFalseWhenScenariosIsEmpty() {
         val c = fresh()
         assertFalse(c.submit())
     }
 
     @Test
-    fun `submit returns false when every scenario is skipOnRun (Q4 gate)`() {
+    @DisplayName("submit returns false when every scenario is skipOnRun")
+    fun submitReturnsFalseWhenEveryScenarioIsSkipOnRun() {
         val c = fresh()
         c.addScenario(spec("S1").copy(skipOnRun = true))
         c.addScenario(spec("S2").copy(skipOnRun = true))
         assertFalse(c.submit())
-        // And the prior result, if any, must already be cleared per R1.
+        // And no prior result is left behind.
         assertNull(c.lastResult.value)
     }
 

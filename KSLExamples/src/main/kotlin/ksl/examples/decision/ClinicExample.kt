@@ -26,11 +26,11 @@ class ClinicSubsystem(
     /**
      * Where to record this clinic's decisions, or `null` to record nothing.
      *
-     * The *declared* form of capture (§4.10.3): a model that always records says so here, and
-     * the sink is made and closed per experiment. It is no longer the only form — a caller
-     * holding a built model can attach a sink to `shiftReview` directly, or capture the whole
-     * model with `DecisionCapture` — so this parameter now exists because a worked example
-     * should show the declared form, not because the declared form is compulsory.
+     * The *declared* form of capture: a model that always records says so here, and
+     * the sink is made and closed per experiment. It is one of three forms: a caller holding
+     * a built model can also attach a sink to `shiftReview` directly, or capture the whole
+     * model with `DecisionCapture`. This parameter exists because a worked example should
+     * show the declared form, not because the declared form is compulsory.
      * `OverheadBenchmarkTest` uses it to measure what capture costs.
      */
     private val decisionSink: ((RunProvenance) -> TransitionSink)? = null,
@@ -38,7 +38,7 @@ class ClinicSubsystem(
      * How often this clinic reviews its staffing — one shift.
      *
      * It is a constructor parameter rather than a property of the decision element because the
-     * element no longer owns its timing (S§C.0): a caller schedules the reviews, so the period is
+     * element does not own its timing: a caller schedules the reviews, so the period is
      * the model's to state. `OverheadBenchmarkTest` sweeps it to vary the epoch count.
      */
     val reviewPeriod: Double = 480.0,
@@ -72,7 +72,7 @@ class ClinicSubsystem(
 
         // lever(...) returns the lever's own identity; budget names levers, not targets.
         // A capacity is a SETTING: doing nothing means leaving it where it stands, so the
-        // neutral carries the reader (§8.2.3). That reader is what lets the element answer
+        // neutral carries the reader. That reader is what lets the element answer
         // "where does this lever stand now?" and skip a write that would change nothing.
         val t = lever(triageStaff, limits = 0..10,
             neutral = Neutral.Current { capacity.toDouble() }) { v -> changeCapacity(v.toInt()) }
@@ -85,7 +85,7 @@ class ClinicSubsystem(
         // This is a **mixed-sense** objective, and it is the one the clinic did not have before —
         // it ran with no estimand at all. Each rate is written as a positive number in the units
         // the modeler thinks in, and `sense` says which way it pushes; `COST` is negated once,
-        // here, so nothing downstream tracks a sign (§4.2.5).
+        // here, so nothing downstream tracks a sign.
         //
         // Note which term the decision actually moves. Throughput is arrival-limited, so revenue is
         // much the same whatever the allocation; what reallocating staff changes is where patients
@@ -188,12 +188,11 @@ object ProportionalStaffing : ShapeAwarePolicyIfc {
 
         // The rule normalizes by the SUM of the observations, so they must be commensurable.
         // The library cannot know that — only this rule knows it sums its weights — which is
-        // why §4.2.4 carries the unit to `configure` rather than checking it centrally
-        // (G.9 row 7).
+        // why the unit is carried to `configure` rather than checked centrally.
         //
-        // Be exact about what this catches. The §8.1.2 defect was choosing the wrong basis,
-        // and the two worst arms of that benchmark — an instantaneous read of busy units at
-        // 68.84 and its time-average at 19.03 — are BOTH declared "server-units", correctly.
+        // Be exact about what this catches. The costly mistake is choosing the wrong basis,
+        // and the two worst arms of the staffing benchmark (an instantaneous read of busy units at
+        // 68.84 and its time-average at 19.03) are BOTH declared "server-units", correctly.
         // This check is blind to a factor of three and a half. What it catches is weighting
         // one station on jobs and another on server-units, where the sum in the denominator
         // is not a quantity at all. Units answer "are these the same kind of thing?", never

@@ -6,8 +6,8 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- *  §8.2.6 — the experiment §4.1.10 now demands of every worked example: does an adaptive
- *  rule beat the **best constant**, not merely the incumbent one?
+ *  The experiment every worked example owes: does an adaptive rule beat the **best
+ *  constant**, not merely the incumbent one?
  *
  *  Two demand processes, both non-homogeneous Poisson from `ksl.modeling.nhpp`, both with
  *  a mean rate of 1.0 over a repeating 100-unit cycle:
@@ -105,8 +105,8 @@ class NonStationarySsBenchmarkTest {
 
     /**
      *  The experiment. With the same mean demand arriving in a season, the dynamic rule
-     *  should beat the best static rule — and if it does not, §4.1.10's requirement is not
-     *  met by this model and the fault is in the cadence, the observation, or the claim.
+     *  should beat the best static rule; if it does not, the adaptive rule has not
+     *  earned its place in this model and the fault is in the cadence, the observation, or the claim.
      */
     @Test
     fun onSeasonalDemandTheDynamicRuleBeatsTheBestStaticRule() {
@@ -124,7 +124,7 @@ class NonStationarySsBenchmarkTest {
             dyn.cost < stat.cost,
             "the adaptive rule did not beat the best static rule on non-stationary demand. " +
                 "Either the review cadence cannot track the season, the observation is wrong, " +
-                "or the capability does not pay here — see §8.2.6."
+                "or the capability does not pay here."
         )
     }
 }

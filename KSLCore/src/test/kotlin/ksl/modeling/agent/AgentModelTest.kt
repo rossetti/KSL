@@ -29,7 +29,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- *  Regression tests for the Phase 1a agent-based modeling scaffolding:
+ *  Regression tests for the agent-based modeling scaffolding:
  *   - `AgentModel` / `Agent` construction and registration
  *   - `AgentMailbox` send / receive via `KSLProcessBuilder` extensions
  *   - Sealed `AgentMessage` performative hierarchy
@@ -145,11 +145,10 @@ class AgentModelTest {
     }
 
     /**
-     *  Verifies the §8.2 refactor: an Agent (with its default mailbox)
-     *  can now be constructed *during* a replication, which used to
-     *  fail because AgentMailbox was a ModelElement. This test models
-     *  arrival-driven population growth — the canonical case the
-     *  previous design couldn't express.
+     *  Verifies that an Agent (with its default mailbox) can be
+     *  constructed *during* a replication, which works because
+     *  AgentMailbox is not a ModelElement. This test models
+     *  arrival-driven population growth.
      */
     private class RuntimeAgentScenario(parent: ModelElement, name: String? = null) :
         AgentModel(parent, name) {

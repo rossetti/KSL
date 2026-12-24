@@ -11,7 +11,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Phase 1: the positional accumulators mine real coordinates from a trace in one pass, and the gate that
+ * The positional accumulators mine real coordinates from a trace in one pass, and the gate that
  * makes it robust — non-Cartesian models emit `NaN` coordinates (see `LocationIfc.x`), which every
  * accumulator skips, so coordinate-based traces get real centroids/homes while distance/network traces fall
  * back to the crude placement. Also covers `autoLayout`'s use of the mined positions.

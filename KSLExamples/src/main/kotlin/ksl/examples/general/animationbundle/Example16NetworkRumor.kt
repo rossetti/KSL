@@ -22,7 +22,7 @@ import ksl.examples.general.agent.NetworkRumorExample
 import ksl.simulation.Model
 
 /**
- * Example 16 — rumor spread on a social network (G7). A `NetworkProjection` holds a `G(n, p)` friendship
+ * Example 16 — rumor spread on a social network. A `NetworkProjection` holds a `G(n, p)` friendship
  * graph; one seed agent starts informed and tells neighbors each step. The graph is non-spatial, so the
  * animation lays the people out on a **circle** (auto layout) and draws the friendship edges; each person
  * recolors from **uninformed** (blue) to **informed** (red) as the rumor reaches them.

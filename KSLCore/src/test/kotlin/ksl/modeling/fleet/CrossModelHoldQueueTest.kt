@@ -14,9 +14,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  V1 of the AGV plan's Phase 0. The one Phase 0 finding that could change the design, so it is
- *  verified before anything is built on it.
- *
  *  The design has an entity of the *modeller's* `ProcessModel` suspend in a `HoldQueue` owned by
  *  `AgvSystem`, which is an `AgentModel` and therefore a `ProcessModel` in its own right. The
  *  passive subsystem does the same thing successfully, but its transport system is a plain
@@ -32,9 +29,6 @@ import kotlin.test.assertTrue
  *     receive disposal callbacks for entities it knows nothing about, and any modeller who
  *     overrode `dispose` to recycle entities would silently stop being called.
  *  3. The entity is out of the queue afterwards, so the wait leaves nothing behind.
- *
- *  If any of this had failed, the fallback recorded in the plan is for `AgvSystem` to own a plain
- *  `ModelElement` that holds the queues instead.
  */
 class CrossModelHoldQueueTest {
 
@@ -86,7 +80,7 @@ class CrossModelHoldQueueTest {
     }
 
     @Test
-    @DisplayName("V1: an entity holds in another process model's queue, and is disposed by its own")
+    @DisplayName("An entity holds in another process model's queue, and is disposed by its own")
     fun entityHoldsInAnotherProcessModelsQueue() {
         val m = Model("CrossModelHold")
         val holder = Holder(m)

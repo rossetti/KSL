@@ -14,7 +14,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * Acceptance tests for Phase 5: SingleRunOrchestrator.
+ * Acceptance tests for SingleRunOrchestrator.
  *
  * Model: GIGcQueue M/M/1 (arrivals ExponentialRV(1.0), service ExponentialRV(0.5)).
  */

@@ -849,11 +849,6 @@ class SingleAppFrame(
     }
 
     /**
-     * *File → Save As…*.  Prompts for a destination under
-     * `<workspace>/configs/`, defaulting the file name to the app name.
-     * Adds the `.toml` extension if the user didn't.
-     */
-    /**
      *  Default filename suggested in the Save Configuration As… dialog.
      *  Preference order: user-set analysisName (sanitised) → currently
      *  loaded file's name → application name.  See the same helper on
@@ -876,6 +871,11 @@ class SingleAppFrame(
         return d ?: controller.settingsStore.activeWorkspace()
     }
 
+    /**
+     * *File → Save As…*.  Prompts for a destination under
+     * `<workspace>/configs/`, defaulting the file name to
+     * [defaultSaveAsName].  Adds the `.toml` extension if the user didn't.
+     */
     private fun handleSaveAs() {
         val workspace = controller.appWorkspace
         // Compute the chooser's starting directory without eagerly
@@ -1075,21 +1075,6 @@ class SingleAppFrame(
         return tabs
     }
 
-    /**
-     * Keep the window title synchronized with `appName`, the optional
-     * current file name (basename only), and the dirty flag.  Format:
-     *
-     * ```
-     * M/M/1 Queue                       (no file, clean)
-     * M/M/1 Queue *                     (no file, edited)
-     * M/M/1 Queue — MM1.toml            (file open, saved)
-     * M/M/1 Queue — MM1.toml *          (file open, edited)
-     * ```
-     *
-     * Two collectors keep the binding cheap and easy to reason about —
-     * StateFlows are conflated so each combine() emission is the latest
-     * pair.
-     */
     /** Reset the session-scoped [approvedWorkspacePaths] when the
      *  active working directory changes.  Different working directory
      *  means different actual paths even for the same analysis name,
@@ -1128,6 +1113,21 @@ class SingleAppFrame(
         }
     }
 
+    /**
+     * Keep the window title synchronized with `appName`, the optional
+     * current file name (basename only), and the dirty flag.  Format:
+     *
+     * ```
+     * M/M/1 Queue                       (no file, clean)
+     * M/M/1 Queue *                     (no file, edited)
+     * M/M/1 Queue — MM1.toml            (file open, saved)
+     * M/M/1 Queue — MM1.toml *          (file open, edited)
+     * ```
+     *
+     * One collector of the combined flows keeps the binding cheap and
+     * easy to reason about: StateFlows are conflated so each combine()
+     * emission is the latest pair.
+     */
     private fun wireWindowTitle() {
         controller.edtScope.launch {
             kotlinx.coroutines.flow.combine(

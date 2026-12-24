@@ -23,8 +23,8 @@ import kotlinx.serialization.json.put
 
 /**
  * The build version a server reports about itself — read from the jar manifest's
- * `Implementation-Version` (stamped from `gradle.properties` `kslServerVersion`,
- * A7), or `"dev"` when running from compiled classes rather than a packaged jar
+ * `Implementation-Version` (stamped from `gradle.properties` `kslServerVersion`),
+ * or `"dev"` when running from compiled classes rather than a packaged jar
  * (e.g. in tests or `./gradlew run`).
  */
 object BuildInfo {
@@ -33,7 +33,7 @@ object BuildInfo {
 
 /**
  * Shared bodies for the `/health` (liveness) and `/ready` (readiness) endpoints,
- * so the REST and MCP-HTTP servers report the same shape (Phase 9 A4).
+ * so the REST and MCP-HTTP servers report the same shape.
  *
  * - **Liveness** answers "is the process up and responsive at all?" — always
  *   `UP` once the routes are serving.
@@ -61,7 +61,7 @@ object HealthEndpoints {
         }.toString()
 
     /**
-     * `{"service":<name>,"version":<ver>}` — the body of `GET /version` (A7). [version] defaults to the
+     * `{"service":<name>,"version":<ver>}` — the body of `GET /version`. [version] defaults to the
      * server-stack [BuildInfo.version]; the suite passes its own distribution version.
      */
     fun versionJson(service: String, version: String = BuildInfo.version): String =

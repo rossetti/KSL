@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertTrue
 
 /**
- *  Phase 5.3 smoke test for [FlockingExample]: 40 boids in a toroidal
+ *  Smoke test for [FlockingExample]: 40 boids in a toroidal
  *  world for 60 simulated seconds. Verifies the three Reynolds force
  *  terms produce emergent flocking — polarization rises well above
  *  the random baseline, boids find each other (positive average

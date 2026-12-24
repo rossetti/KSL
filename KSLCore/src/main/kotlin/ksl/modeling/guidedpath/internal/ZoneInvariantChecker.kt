@@ -322,17 +322,16 @@ internal class ZoneInvariantChecker(
      *
      * The all-or-nothing grant is what makes this true -- a holder holds nothing until every zone
      * of its request has drained -- and the space enforces one request per holder on top of it.
-     * Asserting it is worth the two lines because it was a property of the *type* until
-     * `ZoneOccupier` was deleted, and is now a property of the mechanism instead.
+     * Asserting it is worth the two lines because it is a property of the mechanism, not of the
+     * holder's type.
      *
-     * **What this does not establish**, and what §18.2 of the design record wrongly claimed it
-     * did, is that such a holder cannot lie on a circular wait. Holding nothing removes one edge:
-     * the holder holding what a vehicle wants. It leaves two others. A *pending* closure waits on
-     * every vehicle occupying the zones it has reserved, and the reservation is what a vehicle
-     * refused entry is waiting on. Two closures over adjacent regions can each trap a vehicle in
-     * the other's way -- see `PendingClosureCycleTest` -- so acyclicity is not an invariant here
-     * and is not asserted. The detector is what reports that case, and reporting it is the remedy
-     * the subsystem offers for every other circular wait too.
+     * **What this does not establish** is that such a holder cannot lie on a circular wait.
+     * Holding nothing removes one edge: the holder holding what a vehicle wants. It leaves two
+     * others. A *pending* closure waits on every vehicle occupying the zones it has reserved, and
+     * the reservation is what a vehicle refused entry is waiting on. Two closures over adjacent
+     * regions can each trap a vehicle in the other's way -- see `PendingClosureCycleTest` -- so
+     * acyclicity is not an invariant here and is not asserted. The detector is what reports that
+     * case, and reporting it is the remedy the subsystem offers for every other circular wait too.
      *
      * [ZoneHolderIfc.awaitedZone] is checked as well, for a narrower reason: the detector treats a
      * non-null answer as a vehicle-style edge, so a holder that reported one would be counted twice

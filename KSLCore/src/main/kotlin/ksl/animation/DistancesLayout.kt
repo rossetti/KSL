@@ -26,7 +26,7 @@ import ksl.modeling.spatial.LocationIfc
 
 /**
  * Proposes 2-D coordinates for the named locations of this [DistancesModel] via classical (Torgerson)
- * multidimensional scaling (8K.6b) — so a coordinate-free distance model can be placed in a layout
+ * multidimensional scaling — so a coordinate-free distance model can be placed in a layout
  * without hand-picking coordinates that honor the distance matrix. The directed matrix is symmetrized and, for a
  * sparse model (one that defines only some pairs, e.g. a tandem line), completed by shortest paths; coordinates
  * are uniformly scaled (shape-preserving) and centered to fit a [width] × [height] box with [margin] padding.

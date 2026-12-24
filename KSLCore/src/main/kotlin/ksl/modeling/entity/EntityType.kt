@@ -22,7 +22,7 @@ import ksl.simulation.ModelElement
 import kotlin.reflect.KClass
 
 /**
- * A declared, animatable entity **type** (Phase 10.1a).
+ * A declared, animatable entity **type**.
  *
  * `EntityType` is a no-behavior [ModelElement] whose [name] is the simple class name of a
  * [ProcessModel.Entity] subclass — exactly the label the engine emits in `EntityCreated.entityType`. Declaring
@@ -34,8 +34,8 @@ import kotlin.reflect.KClass
  * Create instances with [entityType] rather than calling the constructor directly, so the name is derived from
  * the type and matches the trace by construction.
  *
- * @property entityClass the declared `Entity` subclass. Retained so a later phase can reflect this class's
- *   `@KSLAnimatedProcess` members rooted at it (Phase 10.1b); unused by 10.1a beyond carrying the type.
+ * @property entityClass the declared `Entity` subclass. The animation inventory reflects this class for its
+ *   `@KSLAnimatedProcess` members.
  */
 class EntityType @PublishedApi internal constructor(
     parent: ProcessModel,

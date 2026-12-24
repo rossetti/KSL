@@ -13,10 +13,9 @@ import kotlin.test.assertTrue
  *  Can a modeler write a value-function policy against the design as it stands — their own
  *  action enumeration, their own `V̄` — and have it fit?
  *
- *  The answer splits, and the split is the finding. Evaluating a value function works with the
- *  interfaces that exist. Learning one did not, because the interface that exists for it was
- *  never called — and M1 steps 7b and 7c have since fixed that, so the second half of this test
- *  now asserts the contract rather than its absence.
+ *  It does, in two halves. Evaluating a value function works with the interfaces that exist, and
+ *  so does learning one: the epoch loop calls the learning hooks, and the second half of this test
+ *  asserts that contract.
  */
 class VfaInventoryTest {
 
@@ -95,9 +94,8 @@ class VfaInventoryTest {
     }
 
     /**
-     *  The action set as an object. Before §4.4.6.5 a rule could ask for bounds and test
-     *  membership but had no way to ask **how many** actions there were — so it could not
-     *  tell a set it could walk from one it could not.
+     *  The action set as an object. A rule can ask for bounds, test membership, and ask
+     *  **how many** actions there are, so it can tell a set it could walk from one it could not.
      */
     @Test
     fun theActionSetReportsItsOwnSize() {
@@ -132,20 +130,16 @@ class VfaInventoryTest {
     // ------------------------------------------------------------------ learning
 
     /**
-     *  The other half of the question, and the one that used to fail.
+     *  The other half of the question.
      *
-     *  `ManagedPolicyIfc` declares the three hooks an adaptive rule needs — `beforeEpisode`,
-     *  `onTransition`, `afterEpisode` — and for a long time **nothing called them**. The epoch loop
-     *  had no transition to give and no reward to put in one, so a rule that wanted to learn from
-     *  its own experience had an interface to implement and no experience delivered to it. This
-     *  test asserted that gap, and said in its failure message that it should be inverted when the
-     *  plumbing landed. M1 steps 7b and 7c landed it (§7.1.1).
+     *  `ManagedPolicyIfc` declares the three hooks an adaptive rule needs (`beforeEpisode`,
+     *  `onTransition`, `afterEpisode`), and the epoch loop calls them, delivering each completed
+     *  transition and its reward so a rule can learn from its own experience.
      *
-     *  What is asserted now is the contract rather than its absence, and the counts are the
-     *  contract: **one episode per replication** (§4.6.3), so `beforeEpisode` and `afterEpisode`
+     *  The counts are the contract: **one episode per replication**, so `beforeEpisode` and `afterEpisode`
      *  fire once each per replication and never more; and one transition per completed interval,
      *  which is fewer than the number of decisions because the first interval of each episode has
-     *  no predecessor to close and the last may have no duration (§4.8.3).
+     *  no predecessor to close and the last may have no duration.
      */
     @Test
     fun theLearningHooksAreCalledWithOneEpisodePerReplication() {
@@ -164,29 +158,28 @@ class VfaInventoryTest {
 
         assertTrue(probe.actionsTaken > 1000, "the policy did not run")
         assertEquals(reps, probe.episodesStarted,
-            "one episode per replication (§4.6.3), so exactly $reps beginnings")
+            "one episode per replication, so exactly $reps beginnings")
         assertEquals(reps, probe.episodesEnded,
             "and exactly $reps endings — an episode that ends early must not also be ended again " +
                 "by replicationEnded()")
-        // §4.7. The element closes what the element OPENED, and it did not open this policy.
+        // The element closes what the element OPENED, and it did not open this policy.
         assertEquals(0, probe.closes,
-            "the element must not close a policy it was handed. It used to close at " +
-                "afterExperiment(), which left a second model.simulate() running against " +
-                "released resources — the per-experiment pair below is what replaced it")
+            "the element must not close a policy it was handed. Closing at afterExperiment() " +
+                "would leave a second model.simulate() running against released resources; " +
+                "the per-experiment pair below is what a policy gets instead")
         assertEquals(1, probe.experimentsStarted, "beforeExperiment() is per experiment")
         assertEquals(1, probe.experimentsEnded, "and afterExperiment() pairs with it")
         assertEquals(0, probe.actionsAfterClose, "and nothing decided after a close")
 
         assertTrue(probe.transitionsSeen > 0,
-            "a rule can now learn from its own experience; this is the assertion the earlier " +
-                "version of this test was written to be replaced by")
+            "no transition reached the rule, so it cannot learn from its own experience")
         assertTrue(probe.transitionsSeen < probe.actionsTaken,
             "there must be fewer transitions than decisions: the first interval of each episode " +
-                "has no predecessor to close (§4.10.2 step 4)")
+                "has no predecessor to close")
         assertTrue(probe.transitionsSeen >= probe.actionsTaken - 2 * reps,
             "but only a little fewer — ${probe.actionsTaken - probe.transitionsSeen} were " +
                 "discarded across $reps replications. The gap is bounded by two per episode: " +
-                "§4.10.2.1 gives attempts = decisions + 1 and discards = 1 + [warm-up] + " +
+                "attempts = decisions + 1 and discards = 1 + [warm-up] + " +
                 "[horizon on an epoch boundary], so gap = discards - 1 <= 2. This run has both " +
                 "terms, so three transitions are discarded per episode and the gap is exactly two")
     }

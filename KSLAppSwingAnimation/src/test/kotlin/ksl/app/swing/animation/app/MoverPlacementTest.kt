@@ -18,7 +18,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * P6b (C4/C5): a movable resource can be placed on the canvas with an editable position, and — when it has a
+ * A movable resource can be placed on the canvas with an editable position, and — when it has a
  * home base whose location is placed — its tool drops it at home.
  */
 class MoverPlacementTest {

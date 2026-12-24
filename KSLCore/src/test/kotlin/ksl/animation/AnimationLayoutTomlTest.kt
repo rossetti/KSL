@@ -6,7 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Verifies an [AnimationLayout] round-trips through the TOML codec (8E.2), including the sealed
+/** Verifies an [AnimationLayout] round-trips through the TOML codec, including the sealed
  *  spatial-space hierarchy and the agent-state-color map. */
 class AnimationLayoutTomlTest {
 

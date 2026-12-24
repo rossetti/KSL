@@ -19,7 +19,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * Phase 4: the unified `autoLayout` smart-selects its source. AUTO uses a trace only when it carries real
+ * The unified `autoLayout` smart-selects its source. AUTO uses a trace only when it carries real
  * (Cartesian) coordinates; a coordinate-free (NaN) trace defers to the scaffold's faithful MDS placement,
  * and MODEL always forces the scaffold. Driven with synthetic traces so the gate is exercised directly.
  */

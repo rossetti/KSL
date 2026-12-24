@@ -66,8 +66,7 @@ import kotlin.system.exitProcess
  * [ModelReference.ByJar(jarPath, fqcn)][ModelReference.ByJar] —
  * same JAR, same compiled class, no extra packaging.  An inline
  * lambda would hide the builder behind a synthetic class name and
- * foreclose that cross-app reuse path.  See workflow-single.md §2
- * OQ 2.
+ * foreclose that cross-app reuse path.
  *
  * @param appName window title (and the default model name used to
  *   construct [ModelReference.Embedded] when the app saves a

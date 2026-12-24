@@ -29,7 +29,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Tests for the per-result [ArtifactStore] (Phase A artifact substrate). */
+/** Tests for the per-result [ArtifactStore]. */
 class ArtifactStoreTest {
 
     @Test

@@ -22,7 +22,7 @@ import ksl.app.animation.layout.AnimationLayout
 
 /**
  * How well a chosen layout lines up with a chosen trace — the binding check at the heart of the Replay
- * pairing (9F.4). A layout binds elements by name; this reports the two ways a pairing can be imperfect:
+ * pairing. A layout binds elements by name; this reports the two ways a pairing can be imperfect:
  *  - [bindingsWithoutData]: layout elements whose name has no data in this trace, so they render but never
  *    animate (e.g. a layout authored for a fuller run, paired with a selectively-captured trace).
  *  - [animatedButUnlaid]: resources/queues present in the trace that the layout doesn't place, so their
@@ -76,7 +76,7 @@ fun layoutTraceCompatibility(layout: AnimationLayout, model: ReplayModel): Layou
     val transporters = model.vehicles.transporterNames + model.vehicles.fleetVehicleNames
     model.resourceNames.forEach { if (it !in laidResources && it !in transporters) unlaid += "resource '$it'" }
     model.queueNames.forEach { if (it !in laidQueues && !model.vehicles.isVehicleInternalQueue(it)) unlaid += "queue '$it'" }
-    // Movers present in the trace but not placed won't show their motion — call that out (UX U3).
+    // Movers present in the trace but not placed won't show their motion — call that out.
     model.spatialElementNames.forEach { if (it !in laidMovers) unlaid += "mover '$it'" }
 
     return LayoutTraceCompatibility(without, unlaid)

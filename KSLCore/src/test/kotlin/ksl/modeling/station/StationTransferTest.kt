@@ -7,7 +7,7 @@ import org.junit.jupiter.api.TestInstance
 import ksl.utilities.random.rvariable.ConstantRV
 
 /**
- * Phase-3i (slice A) test for network-to-network transfer via [TransferStation]
+ * Test for network-to-network transfer via [TransferStation]
  * and [IngressStation]: an instance flows through network A, transfers (with a
  * transport delay) to network B, and is disposed there with end-to-end timing.
  */

@@ -1,4 +1,4 @@
-// KSLBridge — a thin stdio->HTTP MCP bridge (WS2c). A stdio-only client (Claude Desktop) launches
+// KSLBridge — a thin stdio->HTTP MCP bridge. A stdio-only client (a desktop assistant app) launches
 // this as its MCP server; internally it connects to the long-running KSLMcpSuite over SSE and pumps
 // JSON-RPC both ways. It holds NONE of the heavy KSL state — no KSLCore, no Lucene indexes — so it
 // is a lightweight per-session process; all the weight lives in the one shared suite server.

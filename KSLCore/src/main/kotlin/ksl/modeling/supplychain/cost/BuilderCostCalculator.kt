@@ -18,7 +18,7 @@ import ksl.simulation.ModelElement
  *
  * `avgUnitsOnHand(item)` is sourced from the builder's per-item
  * on-hand `TWResponse` (created at builder construction when
- * `itemTypes` is non-empty — Phase-3 follow-up #3 work).  Builders
+ * `itemTypes` is non-empty).  Builders
  * constructed without `itemTypes` (the default) have an empty
  * `trackedItemTypes` set and emit 0.0.
  *

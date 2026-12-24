@@ -27,17 +27,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- *  Gate E1. Termination now leaves the entity in `ProcessEnded`; normal completion did not, and left
- *  it `Active` — a state the textbook defines as "executing non-suspending code within its process",
- *  which a finished entity is not. Re-activation worked from there only because `Active` happens to
- *  implement `schedule()`.
+ *  Both ways a process can end, termination and normal completion, leave the entity in
+ *  `ProcessEnded`. It is not left `Active`, a state the textbook defines as "executing
+ *  non-suspending code within its process", which a finished entity is not; so
+ *  `Entity.isProcessEnded` is true after either.
  *
- *  With completion routed through the same state, both ways a process can end agree, and
- *  `Entity.isProcessEnded` becomes a property that can actually be true — it never could be before
- *  this effort, because nothing anywhere called `processEnded()`.
- *
- *  Nothing outside `ProcessModel` reads `isActive` or `isProcessEnded`, which is what made this
- *  cheap. What it must not disturb is the two ways an entity carries on after finishing a process:
+ *  What this must not disturb is the two ways an entity carries on after finishing a process:
  *  the process sequence, and a fresh process activated from the `afterRunningProcess` hook.
  */
 class CompletedProcessStateTest {
@@ -73,7 +68,7 @@ class CompletedProcessStateTest {
     }
 
     @Test
-    @DisplayName("E1: an entity whose process completed is left in ProcessEnded, not Active")
+    @DisplayName("An entity whose process completed is left in ProcessEnded, not Active")
     fun completedEntityIsInProcessEnded() {
         val m = simulate("completedState") { SingleProcessModel(it) }
         assertTrue(m.worker.isProcessEnded, "isProcessEnded must be true after a normal completion")
@@ -114,7 +109,7 @@ class CompletedProcessStateTest {
     }
 
     @Test
-    @DisplayName("E1: the process-sequence path still runs every process in order")
+    @DisplayName("The process-sequence path still runs every process in order")
     fun processSequenceStillRuns() {
         val m = simulate("sequence") { SequenceModel(it) }
         assertEquals(
@@ -154,7 +149,7 @@ class CompletedProcessStateTest {
     }
 
     @Test
-    @DisplayName("E1: a fresh process activated from afterRunningProcess still works")
+    @DisplayName("A fresh process activated from afterRunningProcess still works")
     fun freshProcessFromHookStillActivates() {
         val m = simulate("hookActivation") { HookActivationModel(it) }
         assertTrue(m.secondRan, "the hook runs after the transition and must still be able to schedule")

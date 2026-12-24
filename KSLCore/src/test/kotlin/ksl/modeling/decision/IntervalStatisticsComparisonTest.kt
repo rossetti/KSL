@@ -11,12 +11,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  KSL already collects statistics over repeating intervals, in two places, and §5 commits this work
- *  to using what exists rather than building an equivalent. So before `ObservationKind`
- *  (§4.2.4.1) is implemented, the question is whether `ResponseInterval` and `TimeSeriesResponse`
- *  are the thing to delegate to.
+ *  KSL already collects statistics over repeating intervals, in two places, and the decision
+ *  subsystem uses what exists rather than building an equivalent. So the question is whether
+ *  `ResponseInterval` and `TimeSeriesResponse` agree with the reward accumulator.
  *
- *  **They use the same algorithm as `RewardBinding`, and they were written first.** Both snapshot
+ *  **They use the same algorithm as `RewardBinding`.** Both snapshot
  *  `weightedSum`, `sumOfWeights` and `count` at the interval start and difference them at the end:
  *
  *  ```kotlin
@@ -27,12 +26,12 @@ import kotlin.test.assertTrue
  *  else if (denom != 0.0)          data.myResponse.value = sum / denom
  *  ```
  *
- *  That is convergent evidence for the shape of §4.2.5's reward: difference an accumulation across
- *  a boundary, and handle the no-observations case specially. The design did not invent it.
+ *  That is the shape of the reward: difference an accumulation across a boundary, and handle the
+ *  no-observations case specially.
  *
- *  It is also where the two part company, and this test exists to establish which of them is right
- *  by measurement rather than by reading. §8.1.4's defect B was `weightedSum` lagging behind the
- *  area in flight; these classes read the same lagging quantity, at both ends.
+ *  The risk is that `weightedSum` lags behind the area in flight, and a difference read at both
+ *  ends inherits the lag. This test establishes by measurement, rather than by reading, that all
+ *  three include the segment in progress.
  */
 class IntervalStatisticsComparisonTest {
 
@@ -57,9 +56,10 @@ class IntervalStatisticsComparisonTest {
      *  `ResponseInterval`, `TimeSeriesResponse` and the reward accumulator, over the same interval
      *  of the same model.
      *
-     *  The first two report the average over `[timeOfChange_at_start, timeOfChange_at_end]` rather
-     *  than over `[start, end]`, because `weightedSum` and `sumOfWeights` both stop at the last
-     *  change. When the value moves once mid-interval, that window is not the interval.
+     *  `weightedSum` and `sumOfWeights` both stop at the last change, so a facility that read only
+     *  them would report the average from the `timeOfChange` at the start to the `timeOfChange` at
+     *  the end, rather than over the interval itself. When the value moves once mid-interval, that
+     *  window is not the interval.
      */
     @Test
     fun theTwoKslFacilitiesAndTheRewardAccumulatorDisagreeOnAMidIntervalChange() {
@@ -99,31 +99,22 @@ class IntervalStatisticsComparisonTest {
 
         assertEquals(trueAverage, rewardAvg, 1e-9,
             "the reward accumulator adds the in-flight segment at both ends, so its difference is " +
-                "the exact area over the interval (§8.1.4)")
+                "the exact area over the interval")
 
         assertEquals(intervalReported, seriesReported, 1e-9,
             "ResponseInterval and TimeSeriesResponse implement the same algorithm and must agree")
 
-        // **This assertion is inverted from what it was, and the inversion is the point.**
-        //
-        // It used to require the two KSL facilities to DISAGREE with the true average, because
-        // they reported over [lastChangeBefore(start), timeOfChange] rather than over the
-        // interval — the same in-flight-segment defect §8.1.4 found in the reward accumulator,
-        // present in KSL's own interval machinery. §5.1 cited that difference as the reason this
-        // subsystem accumulates rewards itself instead of reusing those facilities.
-        //
-        // KSL fixed it upstream, independently, in `c555be2` "Include the segment in progress when
-        // an interval reads a time-weighted response". All three now agree, and the justification
-        // §5.1 rested on is gone. The response is not to keep asserting a disagreement that no
-        // longer exists but to assert the agreement, and to delegate: `rewardSourceFor` now reads
+        // An interval facility that read only `weightedSum` would report over
+        // [lastChangeBefore(start), timeOfChange] rather than over the interval. All three include
+        // the segment in progress and agree, and `rewardSourceFor` reads
         // `TWResponse.withinReplicationWeightedSum` rather than recomputing the same expression,
         // so there is one definition of "area so far" in the library instead of two.
         assertEquals(trueAverage, intervalReported, 1e-9,
-            "ResponseInterval now includes the segment in progress, so it reports the average over " +
-                "the interval asked for. If this fails, the upstream fix has regressed and §5.1's " +
-                "reuse argument needs revisiting again")
+            "ResponseInterval includes the segment in progress, so it reports the average over " +
+                "the interval asked for. If this fails, it has stopped including the segment in " +
+                "progress and no longer agrees with the reward accumulator")
         println()
-        println("  → all three agree: the two KSL facilities and the reward accumulator now")
+        println("  → all three agree: the two KSL facilities and the reward accumulator")
         println("    compute the same area, and the accumulator reads KSL's accessor for it")
     }
 
@@ -172,11 +163,11 @@ class IntervalStatisticsComparisonTest {
 
     /**
      *  A `Counter` over an interval is exact in both, and for the same reason: a counter's total is
-     *  live, so there is nothing in flight to lag. §4.2.5's `COUNTER_TOTAL` differences `value`
+     *  live, so there is nothing in flight to lag. The reward's `COUNTER_TOTAL` differences `value`
      *  exactly as `ResponseInterval.EndIntervalAction` does — `key.value - data.myTotalAtStart`.
      *
-     *  Recorded because it locates the disagreement precisely: it is not about differencing across
-     *  a boundary, which all three do identically. It is about what a `TWResponse`'s accumulation
+     *  Recorded because it locates the risk precisely: it is not about differencing across a
+     *  boundary, which all three do identically. It is about what a `TWResponse`'s accumulation
      *  reads mid-interval.
      */
     @Test

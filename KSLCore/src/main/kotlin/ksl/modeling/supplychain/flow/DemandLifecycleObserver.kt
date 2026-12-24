@@ -1,7 +1,5 @@
 /*
- * Phase 0 — flow substrate.
- *
- * Helper B (Demand variant): named lifecycle hooks.
+ * Flow substrate: named lifecycle hooks for demands.
  *
  * Replaces the boilerplate
  *   DemandStateChangeListener { d, _, to ->

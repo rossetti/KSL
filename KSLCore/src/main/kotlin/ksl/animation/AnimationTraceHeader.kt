@@ -27,7 +27,7 @@ import kotlinx.serialization.encodeToString
  * begins interpreting [AnimationEvent] records.
  *
  * The header is written as the first line of the file by the trace writer
- * (Phase 0.5) and is distinguishable from event lines because it has no `"event"`
+ * and is distinguishable from event lines because it has no `"event"`
  * discriminator field. A reader consumes line 1 as the header, checks
  * [formatVersion] against the version it understands, then reads the remaining
  * lines as events.

@@ -32,7 +32,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Proves C1: the per-replication response values captured by the batch orchestrators
+ * Shows that the per-replication response values captured by the batch orchestrators
  * survive the DTO projection. A two-level factorial (2^2 → four design points, three
  * reps each) is projected with [toDto], and every design point's `replicationObservations`
  * must carry, per response, an array of length = rep count whose mean equals the aggregate
@@ -94,7 +94,7 @@ class BatchReplicationObservationsTest {
 
     @Test
     fun `an old-shape batch item without the new field still deserializes`() {
-        // A payload retained before C1: no replicationObservations / numReplications.
+        // A payload in the older form: no replicationObservations / numReplications.
         val oldShape = """{"itemName":"scenario-1","responses":[]}"""
         val item = Json.decodeFromString(BatchItemDto.serializer(), oldShape)
         assertEquals("scenario-1", item.itemName)

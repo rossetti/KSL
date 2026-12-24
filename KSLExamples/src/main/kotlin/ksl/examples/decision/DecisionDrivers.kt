@@ -9,7 +9,7 @@ import ksl.simulation.ModelElement
 /**
  *  Callers that drive a [DecisionElement] on a schedule.
  *
- *  **These live outside KSLCore on purpose** (plan D4). The element no longer owns its epoch timing:
+ *  **These live outside KSLCore on purpose**. The element does not own its epoch timing:
  *  a modeler decides when a decision is due and calls `decide(reason)`. The commonest thing they will
  *  want is a periodic review, and something has to provide it — but if that something lived in
  *  KSLCore, the library would still contain a timing concept and the claim that it does not would be
@@ -53,7 +53,7 @@ class PeriodicReview @JvmOverloads constructor(
      *  timing owned by the caller it is a parameter of the caller instead — which is where it
      *  belongs, and which `simopt` reaches identically.
      *
-     *  The declared bounds are the exact domain of the setter (R16): a numeric control clamps, so a
+     *  The declared bounds are the exact domain of the setter: a numeric control clamps, so a
      *  bound outside the domain would deliver a value the setter refuses. `Double.MIN_VALUE` and
      *  `Double.MAX_VALUE` are precisely the smallest and largest values satisfying "finite and
      *  `> 0.0`".
@@ -156,7 +156,7 @@ class CalendarReview @JvmOverloads constructor(
  *  copy-paste error hides.
  *
  *  [parent] is explicit because `ModelElement.parent` is `internal` to KSLCore and these drivers live
- *  outside it (D4) -- which is the point, and worth the extra argument.
+ *  outside it -- which is the point, and worth the extra argument.
  */
 fun DecisionElement.reviewEvery(
     parent: ModelElement,

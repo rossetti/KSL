@@ -27,9 +27,9 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- *  Geometry and identity of a built network. Verifies domain rules R13 (a link's length is an
- *  integral multiple of its zone length, with positive quantities throughout) and the structural
- *  invariants of the network, its links, and its zones.
+ *  Geometry and identity of a built network. Verifies that a link's length is an integral multiple
+ *  of its zone length, with positive quantities throughout, and the structural invariants of the
+ *  network, its links, and its zones.
  *
  *  Nothing here constructs a Model, an Executive, or a replication, which is the point: the
  *  topology is meant to be buildable and checkable on its own.

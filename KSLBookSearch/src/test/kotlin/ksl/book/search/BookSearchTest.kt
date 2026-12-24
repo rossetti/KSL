@@ -11,7 +11,7 @@ class BookSearchTest {
     private val search = BookSearch(store)
 
     companion object {
-        // D3 graceful degradation: skip when the book was not rendered into _book/
+        // Graceful degradation: skip when the book was not rendered into _book/
         // at build time (empty bundled content).
         @JvmStatic
         @BeforeAll

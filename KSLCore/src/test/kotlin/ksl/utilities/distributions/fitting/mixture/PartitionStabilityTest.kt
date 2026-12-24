@@ -81,7 +81,7 @@ class PartitionStabilityTest {
 
     @Test
     fun `a blended sample moves further than a well-separated one`() {
-        // Gate E, stated as the property that holds whatever the threshold turns out to be.
+        // Stated as the property that holds whatever the threshold turns out to be.
         val separatedMovement = measure(separated(200, 311)).maximumMovement!!
         val blendedMovement = measure(blended(200, 321)).maximumMovement!!
         assertTrue(

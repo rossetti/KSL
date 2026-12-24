@@ -10,7 +10,7 @@ repositories {
 }
 
 dependencies {
-    // Common is upstream of every Phase-6 Swing app.  It depends on the
+    // Common is upstream of every KSL Swing app.  It depends on the
     // substrate (KSLCore) and on kotlinx-coroutines-swing for EDT-aware
     // coroutine scopes.  It must NOT depend on KSLExamples or on any
     // app-specific module.
@@ -21,7 +21,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
     // FlatLaf — IntelliJ-flavored look-and-feel.  Used by
     // ksl.app.swing.common.appearance.LookAndFeel to bootstrap the
-    // four Phase-6 Swing apps with a consistent modern appearance.
+    // KSL Swing apps with a consistent modern appearance.
     implementation("com.formdev:flatlaf:3.7.2")
 
     testImplementation(kotlin("test"))

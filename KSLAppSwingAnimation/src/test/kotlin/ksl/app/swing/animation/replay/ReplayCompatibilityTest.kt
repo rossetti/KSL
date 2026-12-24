@@ -11,7 +11,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Unit tests for the Replay trace × layout compatibility check (9F.4). */
+/** Unit tests for the Replay trace × layout compatibility check. */
 class ReplayCompatibilityTest {
 
     private val events = listOf(

@@ -22,7 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  V2 of the AGV plan's Phase 0. Verifies that an *active* vehicle can command a passive body.
+ *  Verifies that an *active* vehicle can command a passive body.
  *
  *  The active design keeps the space layer exactly as the passive subsystem built it and changes
  *  only who decides. A vehicle agent seizes its own body, calls `beginJourney` passing **itself**
@@ -32,8 +32,8 @@ import kotlin.test.assertTrue
  *  **`sendTo` is not the way in.** It refuses while the body is allocated, which is correct for its
  *  own purpose -- a passive transporter that belongs to an entity must not wander off -- but it
  *  makes `sendTo` unusable for a vehicle that has deliberately seized its own body to record
- *  commitment (invariant `A12`). `beginJourney` is the entry point, and the refusal is asserted
- *  here so that a later contributor reaching for the public function finds out why it is not used.
+ *  commitment. `beginJourney` is the entry point, and the refusal is asserted here so that a later
+ *  contributor reaching for the public function finds out why it is not used.
  *
  *  **The agent is the waiter, never the load.** The space layer's movement hold queue holds
  *  whatever was passed to `beginJourney`. Pass the load instead and the model still works -- it
@@ -44,7 +44,7 @@ import kotlin.test.assertTrue
  *
  *  **The load is suspended somewhere else entirely, and it is not the modeller's model.** The load
  *  belongs to an ordinary `ProcessModel` and waits in a `HoldQueue` owned by the `AgentModel`,
- *  which is the arrangement V1 established.
+ *  which is the arrangement `CrossModelHoldQueueTest` verifies.
  */
 class BodyCommandTest {
 
@@ -141,7 +141,7 @@ class BodyCommandTest {
     }
 
     @Test
-    @DisplayName("V2: an agent seizes its own body, drives it, and is the waiter -- not the load")
+    @DisplayName("An agent seizes its own body, drives it, and is the waiter -- not the load")
     fun agentDrivesItsOwnBody() {
         val m = Model("BodyCommand")
         val depot = Depot(m)

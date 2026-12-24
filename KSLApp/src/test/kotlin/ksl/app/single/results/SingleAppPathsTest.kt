@@ -26,8 +26,6 @@ import kotlin.test.assertEquals
  *  Substrate tests for [SingleAppPaths] — pure path-resolution
  *  primitives for the single-document app layout.  No filesystem
  *  touch required.
- *
- *  Backfilled in Phase E.4 — single-app substrate gap closure.
  */
 class SingleAppPathsTest {
 

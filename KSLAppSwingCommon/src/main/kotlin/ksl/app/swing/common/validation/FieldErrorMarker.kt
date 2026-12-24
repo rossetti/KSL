@@ -63,7 +63,7 @@ import javax.swing.border.Border
  * Subscription lifecycle: the supplied [CoroutineScope] owns the
  * flow collection.  Cancel the scope to detach the marker.
  *
- * Errors-win-over-warnings per scenario workflow §4: a field with one
+ * Errors win over warnings: a field with one
  * error and three warnings shows the error border and icon; the
  * tooltip lists all four messages with their per-line severity icon.
  */

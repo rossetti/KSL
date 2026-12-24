@@ -72,7 +72,7 @@ class ComponentCountEvidenceTest {
 
     @Test
     fun `no user-visible string presents the lead as evidence about the truth`() {
-        // Gate C. The wording is the deliverable here, so it is asserted rather than reviewed.
+        // The wording is the deliverable here, so it is asserted rather than reviewed.
         for (range in listOf(1..3, 1..5)) {
             val evidence = MixtureModeler(data).fit(numComponentsRange = range)
                 .componentCountEvidence()

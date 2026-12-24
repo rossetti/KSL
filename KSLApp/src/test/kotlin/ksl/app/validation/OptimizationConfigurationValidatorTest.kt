@@ -25,9 +25,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Phase 5.85 Step 4 acceptance: cross-reference and model-dependent
- * validation in [OptimizationConfigurationValidator].  Single-field
- * invariants are enforced in `init` blocks (Step 3.5) and are not
+ * Cross-reference and model-dependent validation in
+ * [OptimizationConfigurationValidator].  Single-field
+ * invariants are enforced in `init` blocks and are not
  * exercised here.
  */
 class OptimizationConfigurationValidatorTest {

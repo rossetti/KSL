@@ -48,14 +48,13 @@ import ksl.utilities.random.rvariable.ExponentialRV
 /**
  *  Warehouse with autonomous AGVs — the canonical "agentic resources
  *  on a grid with obstacles" worked example. Ties together every
- *  shipped phase of `ksl.modeling.agent` except the spatial bridge
- *  (4.1), with a focus on the parts the other worked examples don't
+ *  part of `ksl.modeling.agent` except the spatial bridge, with a focus on the parts the other worked examples don't
  *  exercise:
  *
- *   - **Grid layout with rack obstacles** ([GridGraph], Phase 3.6).
+ *   - **Grid layout with rack obstacles** ([GridGraph]).
  *     The warehouse floor is a 30×30 lattice with blocked-out rack
  *     rows; AGVs plan routes around them.
- *   - **Multi-source distance field** (Phase 3.6). Computed once at
+ *   - **Multi-source distance field**. Computed once at
  *     each replication's `initialize()` from the set of charging
  *     stations, then every AGV that needs to charge follows the
  *     gradient — O(neighbors) per step instead of a per-AGV
@@ -67,12 +66,12 @@ import ksl.utilities.random.rvariable.ExponentialRV
  *     is the standard pattern when a physical resource needs to be
  *     both *acted on* by other entities (seize / release) and
  *     *decide for itself* (bid in a protocol).
- *   - **Contract-Net Protocol for task allocation** ([contractNet],
- *     Phase 1c). Per task, the dispatcher broadcasts a
+ *   - **Contract-Net Protocol for task allocation** ([contractNet]).
+ *     Per task, the dispatcher broadcasts a
  *     call-for-proposals; each idle controller bids its shortest-path
  *     distance to the pickup cell; the dispatcher awards to the
  *     lowest bidder. Losers stay idle for the next round.
- *   - **Hierarchical statechart with stats** (Phase 1b.1 + 2.7). Each
+ *   - **Hierarchical statechart with stats**. Each
  *     controller's statechart cycles `Idle → Bidding → Working →
  *     Idle` (or `Charging → Idle`). With `collectPerformance()`,
  *     time-in-state TWResponses appear in the report automatically.
@@ -118,8 +117,7 @@ import ksl.utilities.random.rvariable.ExponentialRV
  *
  *  Start with [AGV] (the physical body), then [AGVController] (the
  *  brain), then [Dispatcher] (the protocol), then [TaskGenerator]
- *  (the workload). See `design/warehouse-agv-walkthrough.md` for a
- *  step-by-step incremental construction.
+ *  (the workload).
  */
 class WarehouseAGVExample(parent: ModelElement, name: String? = null) :
     AgentModel(parent, name) {
@@ -419,7 +417,7 @@ class WarehouseAGVExample(parent: ModelElement, name: String? = null) :
             if (agv.currentCell == target) return
             val path = graph.shortestPath(agv.currentCell, target)
                 ?: error("no path from ${agv.currentCell} to $target in warehouse graph")
-            reportPlannedPath(agv.name, path.nodes.map { cellCenter(it) }) // G12 overlay (no-op unless captured)
+            reportPlannedPath(agv.name, path.nodes.map { cellCenter(it) }) // path overlay (no-op unless captured)
             val waypoints = path.nodes.drop(1).map { cellCenter(it) }
             travelThrough(
                 agent = agv, space = space,

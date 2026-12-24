@@ -66,7 +66,7 @@ jobs:
     # a Kotlin stdlib member that only exists on the JVM, such as removeIf, toSortedMap, toSortedSet or
     # putIfAbsent — to a shared file compiles perfectly for the JVM and fails only here.
     #
-    # Retired at Path A, when those sources move into the module for real and it joins the root build.
+    # This job goes away once those sources move into the module and it joins the root build.
     name: animation web core (Kotlin/JS)
     runs-on: ubuntu-latest
     timeout-minutes: 20

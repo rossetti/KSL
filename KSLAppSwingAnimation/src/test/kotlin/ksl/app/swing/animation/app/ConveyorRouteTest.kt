@@ -21,7 +21,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * 10.5c (§6.7): with an authored ConveyorLayoutElement, cells distribute along the routed polyline
+ * With an authored ConveyorLayoutElement, cells distribute along the routed polyline
  * (entry → waypoints → exit) by arc length; with no route the belt stays a straight anchor-to-anchor line.
  */
 class ConveyorRouteTest {
@@ -59,7 +59,7 @@ class ConveyorRouteTest {
             "straight belt midpoint near (50,0), got (${mid.x}, ${mid.y})")
     }
 
-    // ── 10.5d: the editor Conveyor tool ──
+    // ── The editor Conveyor tool ──
 
     private val builder = object : ModelBuilderIfc {
         override fun build(modelConfiguration: Map<String, String>?, experimentRunParameters: ExperimentRunParametersIfc?): Model =

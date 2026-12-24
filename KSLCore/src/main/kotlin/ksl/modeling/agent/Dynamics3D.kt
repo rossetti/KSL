@@ -151,7 +151,7 @@ class Dynamics3D<A : AgentLike> @JvmOverloads constructor(
     }
 
     /**
-     * Type-erased per-agent velocity/force samples for the animation overlay (G10),
+     * Type-erased per-agent velocity/force samples for the animation overlay,
      * the 3D analog of [Dynamics.overlaySample]. NaN marks an uncaptured component.
      * Each sample carries all three components of the velocity and the net force;
      * a 2D player draws the x-y components.

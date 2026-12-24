@@ -8,7 +8,7 @@ package ksl.app.bundle
  *
  * The layout is a public contract. New entries may be added freely; existing
  * entries are not renamed or removed without a major-version bump of the
- * bundle SPI (see Phase 6 plan §4.8).
+ * bundle SPI.
  *
  * Per-model subdirectories live under `MODELS_ROOT/<modelId>/`.
  */

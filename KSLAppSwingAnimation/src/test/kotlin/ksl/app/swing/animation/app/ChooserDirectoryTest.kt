@@ -14,7 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * U1: file choosers open in the model's own folders even before anything is saved (the dirs are created
+ * File choosers open in the model's own folders even before anything is saved (the dirs are created
  * on demand), instead of silently falling back to the user home.
  */
 class ChooserDirectoryTest {

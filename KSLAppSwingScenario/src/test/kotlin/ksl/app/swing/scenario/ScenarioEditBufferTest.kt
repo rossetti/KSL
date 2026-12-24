@@ -34,7 +34,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- *  Phase F tests for [ScenarioEditBuffer].  Exercises the per-scenario
+ *  Tests for [ScenarioEditBuffer].  Exercises the per-scenario
  *  edit buffer used by the modeless editor window.
  */
 class ScenarioEditBufferTest {

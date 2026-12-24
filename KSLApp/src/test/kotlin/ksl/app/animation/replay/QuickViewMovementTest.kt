@@ -10,7 +10,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * UX U3: the Replay "Quick view" auto layout shows movement — a name-resolved (DistancesModel) mover is
+ * The Replay "Quick view" auto layout shows movement — a name-resolved (DistancesModel) mover is
  * placed with ring station anchors and resolves to a position; and the compatibility check flags movers a
  * layout omits.
  */

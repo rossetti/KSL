@@ -58,7 +58,7 @@ class StaffingPolicyBenchmarkTest {
         )
 
         val shiftReview: DecisionElement = decisionElement("ShiftReview") {
-            // Each basis declares what it is measured in (§4.2.4). Note what this does and
+            // Each basis declares what it is measured in. Note what this does and
             // does not buy: QUEUE and BUSY_AVERAGE are both internally consistent, so units
             // cannot tell you that one of them scores 68.84 and the other 19.03. What they
             // can tell you is that MIXED is not a quantity at all.
@@ -89,7 +89,7 @@ class StaffingPolicyBenchmarkTest {
                 }
                 // Two stations weighted on different things. Nothing about the model forbids
                 // it, both readings are legal, and the sum ProportionalStaffing forms from
-                // them is meaningless (§4.2.4, G.9 row 7).
+                // them is meaningless.
                 Basis.MIXED -> {
                     observe(triage.waitingQ.numInQ, unit = "jobs")
                     observe(examStaff.numBusyUnits, unit = "server-units")
@@ -177,9 +177,8 @@ class StaffingPolicyBenchmarkTest {
     }
 
     /**
-     *  G.9 row 7. `unit` used to be a field nothing read — the shape of fault D.10 names —
-     *  and this is the whole of what making it load-bearing bought, stated so the claim can
-     *  be checked rather than believed.
+     *  What a declared `unit` buys, and only that, stated so the claim can be checked rather
+     *  than believed.
      *
      *  Three arms, and the middle one is the finding:
      *
@@ -188,7 +187,8 @@ class StaffingPolicyBenchmarkTest {
      *     divides by is not a quantity. Nothing else in the design could catch this: the two
      *     values have the same type, the same domain, and similar magnitudes.
      *   - **QUEUE is not refused, and scores 68.84 against BUSY_AVERAGE's 19.03.** This is
-     *     the §8.1.2 defect, and units are blind to it, because "jobs" is a perfectly
+     *     the wrong-basis defect (weighting on congestion rather than demand), and units are
+     *     blind to it, because "jobs" is a perfectly
      *     consistent basis — just the wrong one. Units answer *are these the same kind of
      *     thing*, never *is this the right thing*.
      *   - **A surface that declares no units passes every unit check trivially**, and looks
@@ -215,7 +215,8 @@ class StaffingPolicyBenchmarkTest {
         println("Consistent but wrong is still accepted, and still costs:")
         println("  QUEUE        (jobs, consistent)         mean system time %6.2f".format(queue))
         println("  BUSY_AVERAGE (server-units, consistent) mean system time %6.2f".format(load))
-        assertTrue(queue > load, "the §8.1.2 result no longer holds; re-read this test's premise")
+        assertTrue(queue > load,
+            "the queue basis no longer does worse than the busy average; re-read this test's premise")
 
         // What the optionality costs, made countable rather than argued about.
         val model = Model("UnitCoverage")

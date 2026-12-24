@@ -28,7 +28,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
- * Proves bundle-version cache invalidation (Phase 8 §9): the result-cache
+ * Proves bundle-version cache invalidation: the result-cache
  * version salt is derived from the providing bundle's content hash, so a
  * *rebuilt* jar (same model id, new bytes) changes the salt — and thus the cache
  * key — while an identical rebuild does not. This is what stops a reloaded model

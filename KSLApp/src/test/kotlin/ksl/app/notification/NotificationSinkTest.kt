@@ -28,8 +28,7 @@ import kotlin.test.assertTrue
 
 /**
  *  Substrate contract tests for [NotificationSink] — the host-agnostic
- *  notification sink hoisted in Phase D-Common-3 and adjusted in Phase
- *  E.1.1 (the `Collecting` access-path fix).  Covers:
+ *  notification sink.  Covers:
  *
  *  - `NOOP` silently discards; remains accessible as a singleton.
  *  - `Collecting.emit(spec)` accumulates into the spec list.
@@ -42,8 +41,6 @@ import kotlin.test.assertTrue
  *  - `Collecting` is thread-safe — concurrent emits across N threads
  *    produce a final history matching the total emission count with
  *    no `ConcurrentModificationException`.
- *
- *  Backfilled in Phase E.3 — substrate API coverage for hoisted types.
  */
 class NotificationSinkTest {
 

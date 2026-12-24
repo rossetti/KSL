@@ -213,7 +213,7 @@ class SupplyChainScope internal constructor(
         costFormulations += CostFormulationSpec.Default(name, params)
     }
 
-    /** Attach a per-node-override cost formulation (built last; needs D5 runtime). */
+    /** Attach a per-node-override cost formulation (built last). */
     fun perNodeCost(
         name: String? = null,
         default: CostParamsSpec = CostParamsSpec(),

@@ -20,7 +20,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- *  Gate B: the acceptance case for "this paradigm does what the other cannot".
+ *  The case where one paradigm does what the other cannot: re-tasking a vehicle in flight.
  *
  *  A cart is three-quarters of the way to a distant pickup when a nearer task appears for it. Under
  *  the passive paradigm the cart goes on to the far one, and not because the movement machinery
@@ -46,7 +46,7 @@ import kotlin.test.assertTrue
  *  What matters is that both outcomes are computed from the layout rather than asserted, so the test
  *  states a saving it can defend.
  */
-class GateBReassignmentTest {
+class MidRouteReassignmentTest {
 
     companion object {
         const val NEAR = AgvTestNetworks.NEAR
@@ -97,7 +97,7 @@ class GateBReassignmentTest {
     }
 
     private fun run(threshold: Double?, nearPostedAt: Double): Shop {
-        val m = Model("GateB")
+        val m = Model("Reassignment")
         val shop = Shop(m, threshold, nearPostedAt)
         m.numberOfReplications = 1
         m.lengthOfReplication = 2000.0
@@ -106,7 +106,7 @@ class GateBReassignmentTest {
     }
 
     @Test
-    @DisplayName("Gate B: a cart en route to a far pickup is turned round for a nearer one")
+    @DisplayName("A cart en route to a far pickup is turned round for a nearer one")
     fun aVehicleIsRetaskedInFlight() {
         // Without re-tasking: the cart commits to the far pickup at time 0 and serves it first,
         // whatever appears afterwards. This is what the passive paradigm can express.
@@ -170,9 +170,9 @@ class GateBReassignmentTest {
     @Test
     @DisplayName("Revoking once the load is aboard is refused, naming both participants")
     fun revokingALoadedAssignmentIsRefused() {
-        // The negative half of the gate. Re-tasking a vehicle on its way to collect is legitimate;
+        // The negative half of the case. Re-tasking a vehicle on its way to collect is legitimate;
         // re-tasking one with the load aboard is not, because there is nowhere to put the load down.
-        val m = Model("GateBLoaded")
+        val m = Model("ReassignmentLoaded")
         lateinit var caught: Throwable
         val shop = object : ProcessModel(m, "Shop") {
             val network = create()

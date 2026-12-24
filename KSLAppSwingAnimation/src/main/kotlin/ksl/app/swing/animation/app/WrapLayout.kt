@@ -26,7 +26,7 @@ import javax.swing.SwingUtilities
 
 /**
  * A [FlowLayout] that reports its preferred size based on the available width, so a wrapped row is
- * accounted for in the height instead of being clipped (G5).
+ * accounted for in the height instead of being clipped.
  *
  * Plain `FlowLayout` always reports a single-row preferred height. When such a panel sits in a
  * `BorderLayout.NORTH` region and the window narrows, the layout *wraps* its components onto a second

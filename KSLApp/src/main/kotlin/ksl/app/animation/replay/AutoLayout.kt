@@ -43,7 +43,7 @@ import kotlin.math.sin
  * single streaming pass mines the trace (see the trace accumulators): movable/transport resources become
  * `movableResource` glyphs seeded at their mined home position; the named locations they travel between become
  * station anchors at their real centroids (the renderer interpolates movers between those); and the canvas is
- * framed to the declared spatial space unioned with where movement actually happened (9F.6 / UX U3).
+ * framed to the declared spatial space unioned with where movement actually happened.
  *
  * Non-Cartesian models (distance-, network-, conveyor-based) emit `NaN` coordinates (see `LocationIfc.x`), so
  * they carry no extent or centroids; for those the layout uses flow-ordered columns of resources/queues, plus
@@ -132,7 +132,7 @@ fun ReplayModel.autoLayout(
         .filterNot { vehicles.isVehicleInternalQueue(it) }
 
     // Seed an editable, space-scaled object-class per discovered entity/agent type, so glyphs are sized to the
-    // model (not the invisible default) and appearance becomes explicit, persisted layout data (C1).
+    // model (not the invisible default) and appearance becomes explicit, persisted layout data.
     // A fleet's control agents are entities too, and would otherwise be listed in the legend as though they
     // were drawn: the types seen only in the fleet's own queues are left out.
     val controlTypes = events.asSequence()
@@ -142,7 +142,7 @@ fun ReplayModel.autoLayout(
     val objectTypes = typeAcc.result() - controlTypes - excludedEntityTypes
     val glyphSize = objectGlyphSize(effectiveSpaces)
 
-    // Agent state colors from the trace, so agent-state coloring works in Quick view (P5): assign a palette to the
+    // Agent state colors from the trace, so agent-state coloring works in Quick view: assign a palette to the
     // distinct states the trace reports (the renderer falls back to the type color for any unmapped state). Sort the
     // states first so the assignment is deterministic across runs, not dependent on trace first-seen order.
     val agentStateColors = stateAcc.result().sorted().mapIndexed { i, s -> s to PALETTE[i % PALETTE.size] }.associate { it }
@@ -152,7 +152,7 @@ fun ReplayModel.autoLayout(
     val movers = mover.names.sorted().map { MovableResourceLayoutElement(name = it, position = mover.homes[it]) }
 
     // Frame the canvas to the declared spatial space (grid/continuous), if any, unioned with where movement
-    // actually happened — so agents/movers fill the view instead of clumping in a corner (P5).
+    // actually happened — so agents/movers fill the view instead of clumping in a corner.
     val spaceBox = effectiveSpaces.mapNotNull { spaceBounds(it) }
         .reduceOrNull { a, b -> a.union(b) }
     // A guide path carries its own coordinates, so it frames the canvas the way movement does. A path that
@@ -203,8 +203,8 @@ fun ReplayModel.autoLayout(
         staticQueues.filter { it !in placedQueues }.sorted().forEach { q ->
             queues += QueueLayoutElement(queueName = q, position = LayoutPoint(qHeadX, rowY(extraRow++)), growthDegrees = 180.0, spacing = unit * 0.7, maxShown = maxShownFor(q))
         }
-        // Named travel locations with a mined centroid become location anchors at their true positions (Phase 5:
-        // these are locations, not network stations; the renderer interpolates movers between them).
+        // Named travel locations with a mined centroid become location anchors at their true positions (these
+        // are locations, not network stations; the renderer interpolates movers between them).
         val locations = location.names.sorted().mapNotNull { name ->
             location.centroids[name]?.let { LocationLayoutElement(locationName = name, position = it, label = name) }
         }
@@ -302,8 +302,8 @@ fun ReplayModel.autoLayout(
     }
     val lastRank = byRank.keys.maxOrNull() ?: 0
 
-    // B1: network stations (from StationEntered) placed left-to-right by observed flow, in a lane below the
-    // resources — the renderer draws station-network entities at these positions, so they finally render (07).
+    // Network stations (from StationEntered) placed left-to-right by observed flow, in a lane below the
+    // resources — the renderer draws station-network entities at these positions.
     var laneY = originY + maxRows * rowGap + 60.0
     val stationOrder = stationFlow.keys.sortedWith(compareBy({ stationFlow[it] ?: 0 }, { it }))
     val stationGap = 150.0
@@ -314,21 +314,19 @@ fun ReplayModel.autoLayout(
         }
     }
 
-    // B2: conveyors (from ConveyorDefined). A straight horizontal line by default, anchors spaced by cell
-    // index, so the belt resolves and draws; a synthesized route adds color + direction arrows (08).
+    // Conveyors (from ConveyorDefined). A straight horizontal line by default, anchors spaced by cell
+    // index, so the belt resolves and draws; a synthesized route adds color + direction arrows.
     //
-    // A *circular* belt is placed on a ring instead. The original note here said "not a meaningless ring",
-    // which is true of a linear belt and was applied to every belt: a loop then drew as a line that stopped
-    // at its last station, asserting an end the model does not have. The closing anchor was discarded
-    // outright, since a loop's anchor list repeats its first location at the end and `getOrPut` keeps the
-    // first placement.
+    // A *circular* belt is placed on a ring instead: drawn as a line, a loop would stop at its last station,
+    // asserting an end the model does not have. A loop's anchor list repeats its first location at the end,
+    // and `getOrPut` keeps the first placement.
     //
     // The loop is *stated* in the trace rather than guessed -- first anchor name == last -- and needs no new
     // drawing: the renderer already walks the anchors in cell order, so a ring closes itself.
     //
     // Honest about what it is: a ring is the truth about the belt's TOPOLOGY and a guess about its geometry.
     // A real floor is rarely a circle, so polishing still moves stations to where they physically are. What
-    // changes is that the starting point no longer says something false.
+    // the ring gives is a starting point that says nothing false.
     val beltSpan = 600.0
     // The widest horizontal extent any belt claimed, so the canvas fits a ring as well as a line.
     var conveyorSpan = 0.0
@@ -367,7 +365,7 @@ fun ReplayModel.autoLayout(
         }
         conveyorElements += ConveyorLayoutElement(conveyorName = conveyorName, showDirection = true)
     }
-    // Conveyor anchors are locations, not network stations (Phase 5); exclude any name that is a network station.
+    // Conveyor anchors are locations, not network stations; exclude any name that is a network station.
     val stationNameSet = stationOrder.toSet()
     val conveyorLocations = conveyorAnchorPos.filterKeys { it !in stationNameSet }
         .map { (loc, p) -> LocationLayoutElement(locationName = loc, position = p, label = loc) }
@@ -378,7 +376,7 @@ fun ReplayModel.autoLayout(
         firstColX + (stationOrder.size - 1).coerceAtLeast(0) * stationGap
     ) + 320.0).coerceAtLeast(800.0)
 
-    // D1: storages for named delays + entity-types with bare-delay activity, as a wrapping row below the lanes.
+    // Storages for named delays + entity-types with bare-delay activity, as a wrapping row below the lanes.
     val (storages, storageBottom) = layoutStorages(storageKeys, storagePeakAcc.result(), originX, laneY + 30.0, width)
 
     val height = (maxOf(storageBottom, laneY, originY + maxRows * rowGap) + 80.0).coerceAtLeast(400.0)
@@ -387,7 +385,7 @@ fun ReplayModel.autoLayout(
     // station or a conveyor anchor: a ring, so name-resolved mover movement still animates.
     val placedNames = stationNameSet + conveyorAnchorPos.keys
     val ringNames = location.names.filter { it !in placedNames }.sorted()
-    // Coordinate-free travel locations on a ring (Phase 5: locations, not stations). A DistancesModel's MDS
+    // Coordinate-free travel locations on a ring (locations, not stations). A DistancesModel's MDS
     // positions later override these via withModelLocations (inventory positions are authoritative).
     val ringLocations = if (ringNames.isEmpty()) emptyList() else {
         val cx = width / 2.0; val cy = height / 2.0
@@ -414,7 +412,6 @@ fun ReplayModel.autoLayout(
     ).withSeededObjectClasses(objectTypes, glyphSize)
 }
 
-/** A standard categorical palette for assigning colors to agent states discovered in a trace (P5). */
 /**
  * World units of belt per conveyor cell, used to size a circular belt's ring.
  *
@@ -424,6 +421,7 @@ fun ReplayModel.autoLayout(
  */
 private const val CONVEYOR_CELL_PITCH = 14.0
 
+/** A standard categorical palette for assigning colors to agent states discovered in a trace. */
 private val PALETTE = listOf(
     "#1f77b4", "#d62728", "#2ca02c", "#ff7f0e", "#9467bd", "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf"
 )
@@ -442,7 +440,7 @@ private fun spaceBounds(s: ksl.app.animation.layout.SpatialSpaceDescriptor): Bou
 
 /**
  * Lays storages out as a wrapping row of boxes from ([x0], [y0]) within [maxX]; returns the placed elements and
- * the bottom y they reach, so the caller can grow the canvas to fit them (D1).
+ * the bottom y they reach, so the caller can grow the canvas to fit them.
  */
 private fun layoutStorages(
     keys: List<String>, peaks: Map<String, Int>, x0: Double, y0: Double, maxX: Double

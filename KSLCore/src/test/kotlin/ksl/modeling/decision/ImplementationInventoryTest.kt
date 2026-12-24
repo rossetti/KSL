@@ -6,15 +6,12 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- *  Appendix E.2 is the implementer's checklist: every type, its package, and the milestone that
- *  carries it. **This test is that inventory**, and E.2's tables are generated from it.
+ *  The implementation inventory of the decision packages: every type, its package, and the
+ *  milestone that carries it. **This test is that inventory.**
  *
- *  It exists because E.2 drifted and Appendix G did not, and the difference is not diligence.
- *  Appendix G's listings are copied from the tree on every revision and mechanically verified as
- *  exact slices of it, so a listing cannot silently disagree with the code. E.2 was maintained by
- *  hand, and by the time anyone checked it had seven types in the wrong package — including six
- *  placed in `…decision.descriptor` that reference `DecisionElement` and would therefore fail
- *  [PackageLayeringTest] if anyone had put them where the inventory said.
+ *  A hand-maintained inventory drifts: types end up listed in the wrong package, including types
+ *  that reference `DecisionElement` placed in `…decision.descriptor`, where they would fail
+ *  [PackageLayeringTest]. An inventory checked against the tree cannot silently disagree with it.
  *
  *  Two assertions, and the second is the one worth having:
  *
@@ -24,9 +21,8 @@ import kotlin.test.fail
  *      below. A new type cannot reach the tree without being added to the inventory, so the
  *      inventory cannot fall behind the way a hand-maintained table does.
  *
- *  The second is D.24's argument applied to the document rather than to the library: an absent
- *  entry is invisible and a surplus one is auditable, so the design's job is to convert the first
- *  into the second.
+ *  The second matters because an absent entry is invisible and a surplus one is auditable, so the
+ *  check's job is to convert the first into the second.
  */
 class ImplementationInventoryTest {
 
@@ -73,10 +69,10 @@ class ImplementationInventoryTest {
             "RewardSourceCIfc" m 1,
             "RewardDecl" m 1,
             "RewardBinding" m 1,
-            // The feasible set and the score-and-pick skeleton (§4.4.6, §4.5.5). These are in
+            // The feasible set and the score-and-pick skeleton. These are in
             // THIS package and not in `descriptor`: `ElementActionSet` reads `DecisionElement`
             // and delegates membership to `DefaultActionBinding.prepare`, so placing them in
-            // the descriptor package would invert E.1's layering.
+            // the descriptor package would invert the package layering.
             "ActionSet" m 1,
             "ElementActionSet" m 1,
             "ActionSearch" m 1,
@@ -87,18 +83,16 @@ class ImplementationInventoryTest {
             "LearnableValueApproximationIfc" m 2,
             "LookaheadPolicy" m 1,
             // The capture CONTRACT lives with its producer; only implementations live in
-            // ksl.modeling.decision.capture (E.1, D.19). M1 since §7.1.1: §4.10.2 step 4 emits, and §4.10.4's
-            // acceptance matrix asserts what it emits, so M1 cannot be tested without them.
-            // `RunProvenance` stays M3 — it is wiring for durable sinks, not for the loop.
+            // ksl.modeling.decision.capture. The epoch loop emits transitions, and the timeline
+            // tests assert what it emits, so the loop cannot be tested without them.
             "TransitionRecord" m 1,
             "RunProvenance" m 1,
             "TransitionSink" m 1,
             // A decorator over that contract rather than a destination: it makes a fresh delegate
             // per experiment and closes it, which IS the beginExperiment/endExperiment protocol.
-            // It sat among the implementations until the layering guard was taught to see
-            // fully-qualified references and found the DSL reaching downstream for it.
+            // It lives here because the DSL refers to it, and the DSL may not reach downstream.
             "RollingSink" m 2,
-            // Exceptions (E.3).
+            // Exceptions.
             "ActionValidationException" m 1,
             "ActionApplicationException" m 1,
             "BindingException" m 1,
@@ -151,7 +145,7 @@ class ImplementationInventoryTest {
             "TabularSink" m 2,
             "TrajectoryFile" m 2,
             "StoredTransition" m 2,
-            // External attachment (§4.8.2). The animation layer's `AnimationCapture` in decision
+            // External attachment. The animation layer's `AnimationCapture` in decision
             // form: install on construction, reverse on close.
             "DecisionCapture" m 2
         )
@@ -192,7 +186,7 @@ class ImplementationInventoryTest {
             for (e in entries) if (e.type !in found) missing += "${e.pkg}.${e.type}"
         }
         println()
-        println("Appendix E.2: ${inventory().size} types across ${byPackage.size} packages")
+        println("Implementation inventory: ${inventory().size} types across ${byPackage.size} packages")
         assertTrue(missing.isEmpty(),
             "the inventory names types that do not exist, or that exist in a different package " +
                 "than it claims: $missing")
@@ -206,23 +200,23 @@ class ImplementationInventoryTest {
             for (t in declaredIn(pkg)) if ("$pkg.$t" !in declared) surplus += "$pkg.$t"
         }
         println()
-        println("Types in the tree but not in Appendix E.2: ${surplus.size}")
+        println("Types in the tree but not in the inventory: ${surplus.size}")
         surplus.forEach { println("  $it") }
         assertTrue(surplus.isEmpty(),
             "these types exist and the implementation inventory does not list them. Add them to " +
-                "this test and regenerate E.2 — a checklist that a new type can be added behind " +
-                "is the one that drifted: $surplus")
+                "this test; a checklist that a new type can be added behind " +
+                "is one that drifts: $surplus")
     }
 
     /**
      *  A type name that already means something else in KSL is a collision waiting to become an
-     *  import alias in user code, and this design walked into one: `ValueFunctionIfc` was declared
-     *  in `ksl.modeling.decision` while `ksl.utilities.moda.ValueFunctionIfc` already existed —
-     *  both `fun interface`s with a `value(...)` method, and both plausibly imported by a study
-     *  scoring decision policies on several criteria.
+     *  import alias in user code. A `ValueFunctionIfc` in `ksl.modeling.decision` beside
+     *  `ksl.utilities.moda.ValueFunctionIfc` (both `fun interface`s with a `value(...)` method, and
+     *  both plausibly imported by a study scoring decision policies on several criteria) is the
+     *  kind of collision this check refuses.
      *
-     *  §5 commits this work to reusing what KSL has, and knowing what KSL has is the same check.
-     *  Here it runs.
+     *  The decision packages reuse what KSL has, and knowing what KSL has is the same check. Here it
+     *  runs.
      */
     @Test
     fun noTypeNameCollidesWithAnExistingKslTypeElsewhere() {

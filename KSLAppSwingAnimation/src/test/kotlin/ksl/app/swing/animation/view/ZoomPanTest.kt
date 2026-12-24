@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** V3: programmatic zoom controls change/clamp the zoom and reset restores the fit view. */
+/** Programmatic zoom controls change/clamp the zoom and reset restores the fit view. */
 class ZoomPanTest {
 
     private fun canvas() = SimulationCanvas().apply {

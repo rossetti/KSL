@@ -4,7 +4,7 @@ import ksl.modeling.decision.descriptor.LeverDomain
 import ksl.modeling.decision.descriptor.LeverKind
 import ksl.utilities.GetValueIfc
 
-/** §4.3 — actuators: the only things that write a model during a decision. */
+/** Actuators: the only things that write a model during a decision. */
 
 internal interface LeverActuator {
     val domain: LeverDomain
@@ -19,15 +19,15 @@ internal interface LeverActuator {
  *  The element needs it to plan a write as `from → to`, which is what allows a setting already at
  *  its target to be **elided** rather than written. That elision is not an optimisation: writing a
  *  value back to a KSL response collects an observation and notifies observers whether or not the
- *  value changed, so without it a do-nothing rule would be visible in the output and §6.2's
- *  Level-2 guarantee would fail at the fine grain.
+ *  value changed, so without it a do-nothing rule would be visible in the output, and the
+ *  guarantee that a do-nothing rule leaves the model's output unchanged would fail at the fine grain.
  */
 internal interface StatefulLeverActuator : LeverActuator {
     fun currentValue(): Double
 }
 
 /**
- *  §4.4.5 — a model-authored write that moves several levers in **one act**.
+ *  A model-authored write that moves several levers in **one act**.
  *
  *  The element's ordering rule keeps the common case feasible at every intermediate point, and that
  *  is not atomicity: between two individual writes a joint constraint can be momentarily violated,
@@ -45,16 +45,14 @@ internal interface BatchLeverActuator {
 }
 
 /**
- *  Every lever declares what doing nothing means. This is the repair §8.2.3 specifies, and
- *  it is a required argument rather than an optional one.
+ *  Every lever declares what doing nothing means, as a required argument rather than an
+ *  optional one.
  *
- *  Before it, a lever had an optional `read` and the design inferred everything from whether
- *  a modeler had supplied one. That conflated two different facts — *no reader was given* and
- *  *there is nothing to read* — with three measured consequences (§8.2.2): `HoldCurrentPolicy`
- *  could not run at all on a transactional model, so **the Level-2 safety argument of §6.2 was
- *  unavailable for the canonical MDP example**; §4.1.2.3's advice to always supply a reader
- *  pushed a modeler toward supplying a meaningless one; and having done so, the no-op elision
- *  silently dropped 1.5% of orders.
+ *  An optional reader, with everything inferred from whether a modeler supplied one, would
+ *  conflate two different facts: *no reader was given* and *there is nothing to read*. Then a
+ *  rule that holds each lever at its current value could not run on a transactional model, a
+ *  modeler would be pushed toward supplying a meaningless reader, and with one supplied the
+ *  no-op elision would silently drop transactions.
  *
  *  Naming the neutral value resolves all of it, because the reader stops being a separate
  *  optional thing and becomes the content of one of the two cases.
@@ -76,7 +74,7 @@ sealed interface Neutral<in T> {
     class Value<T>(val amount: Double) : Neutral<T>
 }
 
-/** The descriptive half of a lever. Holding one cannot write anything (§4.3.1.1). */
+/** The descriptive half of a lever. Holding one cannot write anything. */
 data class LeverInfo(
     val name: String,
     val domain: LeverDomain,
@@ -98,14 +96,14 @@ interface RewardSourceCIfc : GetValueIfc {
 
 /**
  *  How much of a decision surface's units were declared, and how much of the checking that
- *  makes possible actually ran (§4.2.4, G.9 row 7).
+ *  makes possible actually ran.
  *
  *  `unit` is optional, so every check built on it is conditional on someone having declared
  *  one. That is a defensible design and an easy one to let rot: a surface where nothing
  *  declares a unit passes every unit check trivially, and looks identical in a green test run
  *  to one where every check fired. This type is what makes the difference visible, and it is
- *  the answer to D.10's objection that a field documenting an unenforced invariant is a fault —
- *  the invariant is enforced where it can be, and the coverage of that enforcement is reported
+ *  the answer to the objection that a field documenting an unenforced invariant is a fault: the
+ *  invariant is enforced where it can be, and the coverage of that enforcement is reported
  *  rather than assumed.
  */
 data class UnitCoverage(

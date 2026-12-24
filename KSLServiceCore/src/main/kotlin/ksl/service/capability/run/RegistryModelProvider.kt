@@ -25,7 +25,7 @@ import ksl.simulation.ModelProviderIfc
 
 /**
  * A [ModelProviderIfc] that resolves against the registry's *current* bundle
- * set on every call, so models added at runtime (Phase 8.6 dynamic loading)
+ * set on every call, so models added at runtime (dynamic loading)
  * become resolvable without rebuilding the session. A `KSLAppSession` built over
  * this provider therefore sees newly-dropped bundles.
  */

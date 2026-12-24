@@ -24,9 +24,8 @@ import javax.swing.AbstractAction
 
 /**
  * Reveals a `KSLDatabase` file by opening its containing directory
- * in the OS file manager.  Per scenario workflow §11 OQ 2, v1
- * surfaces the `.db` file via the file manager rather than
- * embedding an in-app database browser (deferred to Phase 6E).
+ * in the OS file manager.  The `.db` file is surfaced via the file
+ * manager rather than an in-app database browser.
  *
  * Implemented as `Desktop.open(file.parentFile)` rather than
  * `Desktop.browseFileDirectory(file)` because `browseFileDirectory`

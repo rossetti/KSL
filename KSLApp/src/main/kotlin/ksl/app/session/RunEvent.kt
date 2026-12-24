@@ -194,10 +194,10 @@ sealed class RunEvent {
     /**
      * Carries the current simulation clock value and event execution count.
      *
-     * Defined here so the sealed hierarchy is stable, but **not emitted in
-     * Phase 1**.  Emission requires a mechanism to bridge the Executive's
-     * synchronous event loop to the coroutine flow during a replication;
-     * that mechanism is deferred to a later phase.
+     * Defined here so the sealed hierarchy is stable, but **not emitted**.
+     * Emission would require a mechanism to bridge the Executive's
+     * synchronous event loop to the coroutine flow during a replication,
+     * and none exists.
      *
      * @property simTime current value of the simulation clock
      * @property eventsExecuted cumulative events executed since experiment start
@@ -251,7 +251,7 @@ sealed class RunEvent {
      */
     data class RunCompleted(val summary: RunSummary) : RunEvent()
 
-    // ── Orchestrator events (Phase 5) ─────────────────────────────────────────
+    // ── Orchestrator events ─────────────────────────────────────────
 
     /**
      * Emitted by `ScenarioOrchestrator` when an individual scenario's

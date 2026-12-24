@@ -21,6 +21,7 @@ import ksl.simulation.Model
 import ksl.simulation.ModelBuilderIfc
 import java.nio.file.Files
 import java.nio.file.Path
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.io.TempDir
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -28,7 +29,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * V7: the authoring app runs and replays the agent-based and conveyor paradigms end-to-end — not just the
+ * The authoring app runs and replays the agent-based and conveyor paradigms end-to-end — not just the
  * process-with-movement demo. Agents resolve to positions (via the trace-derived grid space); the conveyor
  * belt resolves once its anchor locations are placed (Quick view does this).
  */
@@ -51,7 +52,8 @@ class ParadigmEndToEndTest {
     }
 
     @Test
-    fun `a transport mover emits TRANSPORTING moves carrying an entity (C2)`() {
+    @DisplayName("a transport mover emits TRANSPORTING moves carrying an entity")
+    fun transportMoverEmitsTransportingMoves() {
         val (c, events) = run("mover", builderOf({ Example13MovableResources.buildModel() }, 480.0))
         try {
             val moves = events.filterIsInstance<AnimationEvent.SpatialElementMoved>()

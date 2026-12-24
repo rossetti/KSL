@@ -7,7 +7,7 @@ import ksl.simulation.Model
 
 /**
  * Loads a supply-chain network from a hand-authored `.toml` file and
- * runs it (DSL plan Phase D3).  The TOML resource
+ * runs it.  The TOML resource
  * `me-ss-network.toml` describes the same warehouse-serves-five-retailers
  * (s, S) topology as `MultiEchelonNetworkSSPolicyExample`, but as data
  * rather than code; `NetworkSpec.fromToml` parses it and one

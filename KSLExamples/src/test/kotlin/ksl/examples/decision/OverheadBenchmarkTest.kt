@@ -16,9 +16,9 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- *  §16.4 / **G11** — what a decision epoch costs, measured (§18.2 item 7).
+ *  What a decision epoch costs, measured.
  *
- *  G11's criterion is that the per-epoch cost be **known**, not that it meet a target chosen before
+ *  The criterion is that the per-epoch cost be **known**, not that it meet a target chosen before
  *  anyone measured. So this class asserts almost nothing about the numbers and prints all of them;
  *  what it asserts is that the measurement was actually taken and that each arm did the work it
  *  claims. A benchmark that fails the build when a shared machine is busy teaches nobody anything,
@@ -37,8 +37,7 @@ import kotlin.test.assertTrue
  *
  *  where **slope is the per-epoch cost** and **intercept is what the model costs with no epochs at
  *  all** — the undecorated arm, obtained by extrapolation rather than by building one. Dividing the
- *  intercept by the event count gives the per-event cost that §16.4 asks the numbers to be quoted
- *  against.
+ *  intercept by the event count gives the per-event cost the numbers are quoted against.
  *
  *  This works only because neither reference model's *trajectory* depends on the epoch interval
  *  under the neutral policy, and that is a fact about them rather than an assumption: the clinic's
@@ -47,7 +46,7 @@ import kotlin.test.assertTrue
  *  scheduling anything. Both are checked below — the event count must not move across the sweep, or
  *  the regression is fitting something other than epoch cost.
  *
- *  ### The three parts §16.4 asks for
+ *  ### The three parts
  *
  *  Each is a slope, so each is measured the same way and they are directly comparable:
  *
@@ -58,7 +57,7 @@ import kotlin.test.assertTrue
  *  Part 3 uses a rule that enumerates and scores the entire feasible set and then **returns the
  *  neutral action anyway**. That is deliberate: a rule that acted would change the trajectory, and
  *  the difference would then mix the cost of searching with the cost of whatever the decisions did
- *  to the model. Scoring without acting isolates the search, which is the quantity §16.4 says
+ *  to the model. Scoring without acting isolates the search, which is the quantity that
  *  matters for design feedback.
  *
  *  ### Not run in CI
@@ -268,7 +267,7 @@ class OverheadBenchmarkTest {
     fun theCostOfADecisionEpochIsMeasuredOnBothReferenceModels() {
         println()
         println("=".repeat(96))
-        println("G11 / §16.4 — per-epoch cost of a decision element")
+        println("Per-epoch cost of a decision element")
         println(hardware())
         println("=".repeat(96))
 
@@ -321,7 +320,7 @@ class OverheadBenchmarkTest {
 
                 // A negative per-epoch cost is not a fast element; it is a failed measurement, and
                 // saying so is the difference between reporting a number and reporting a number
-                // that means something. G11 asks that the cost be KNOWN.
+                // that means something. The point is that the cost be KNOWN.
                 assertTrue(slope > 0.0,
                     "${subject.name}/$arm fitted a per-epoch cost of %.0f ns. Time cannot fall as ".format(slope) +
                         "epochs are added, so this fit is dominated by noise and no figure derived " +
@@ -397,7 +396,7 @@ class OverheadBenchmarkTest {
 
             // The one smoke bound. It is three orders of magnitude above anything observed and
             // exists to catch a regression that makes an epoch catastrophically expensive — not to
-            // encode a target, which G11 explicitly does not ask for.
+            // encode a target, which this benchmark deliberately does not have.
             assertTrue(elementNs < 1_000_000.0,
                 "an epoch cost ${elementNs / 1000} microseconds on ${subject.name}. That is not a " +
                     "slow machine, it is a defect: the element does a bounded amount of work per " +

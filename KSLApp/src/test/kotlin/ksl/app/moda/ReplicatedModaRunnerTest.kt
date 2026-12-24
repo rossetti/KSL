@@ -155,7 +155,7 @@ class ReplicatedModaRunnerTest {
     // ------------------------------------------------------------------------------------------
 
     /**
-     *  This is the rule the plan singles out: alternatives observed different numbers of times
+     *  Alternatives observed different numbers of times
      *  cannot be compared replication by replication, because the comparison is between runs made
      *  under the same conditions and there is no such pairing.
      */

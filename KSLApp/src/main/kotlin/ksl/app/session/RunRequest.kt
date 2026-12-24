@@ -23,10 +23,9 @@ import ksl.simulation.Model
 /**
  * Describes a simulation run to be submitted to [Runner].
  *
- * The sealed hierarchy is intentionally minimal in Phase 1: only [SingleRun]
- * is implemented.  Variants for scenario sweeps, designed experiments, and
- * simulation optimisation are added in Phase 5 once the underlying
- * orchestrators are in place.
+ * The sealed hierarchy is intentionally minimal: only [SingleRun] is
+ * implemented.  Scenario sweeps, designed experiments, and simulation
+ * optimisation run through their own orchestrators.
  */
 sealed class RunRequest {
 
@@ -47,11 +46,6 @@ sealed class RunRequest {
      * [Runner.submit].  [Runner] does not retain the model after the run
      * completes; reconfiguring and re-running typically requires rebuilding
      * the model, as `ConcurrentScenarioRunner` already does.
-     *
-     * Phase 2 will add `RunConfiguration`-based construction so that a model
-     * can be fully specified as a serialisable input bundle.  At that point
-     * `SingleRun` may optionally accept a `RunConfiguration` as an alternative
-     * to a live [Model] instance.
      *
      * @property model the simulation model to execute; must be fully configured
      *           before being passed here

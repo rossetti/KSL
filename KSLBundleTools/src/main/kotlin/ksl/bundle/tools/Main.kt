@@ -26,7 +26,7 @@ private val quietLoggingStartup: Unit = run {
  *
  * Argument parsing is intentionally hand-rolled. With two commands and a
  * handful of flags the cost of a parsing library outweighs the benefit;
- * if the command surface grows substantially in Phase 6D we can promote
+ * if the command surface grows substantially we can promote
  * to a dedicated library at that point.
  */
 fun main(args: Array<String>) {

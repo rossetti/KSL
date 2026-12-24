@@ -161,7 +161,7 @@ class PoolWaiterWakeupTest {
         assertTrue(m.trucks.hasAvailableUnits, "the truck went back to the pool")
     }
 
-    // ── Gate G2: the same defect on an ordinary pool ────────────────────────
+    // ── The same defect on an ordinary pool ────────────────────────
 
     /**
      *  `ResourcePoolAllocation.allocations` is public, so a modeller can release a member-level

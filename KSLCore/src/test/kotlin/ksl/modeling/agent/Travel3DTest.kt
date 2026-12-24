@@ -28,7 +28,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- *  Phase 6.4 regression tests: the 3D continuous-movement primitives
+ *  Regression tests for the 3D continuous-movement primitives
  *  [travelTo3D] / [travelThrough3D]. Mirrors [TravelTest] for 2D,
  *  extended to a third axis.
  */

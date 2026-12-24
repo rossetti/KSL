@@ -25,7 +25,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- *  Phase 5.1 regression tests for [FlowField]: distance-from-sources
+ *  Regression tests for [FlowField]: distance-from-sources
  *  field over a [GridGraph] with point-level conversions for
  *  continuous-space agents.
  */

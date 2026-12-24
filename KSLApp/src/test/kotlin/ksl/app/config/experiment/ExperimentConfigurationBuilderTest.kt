@@ -270,8 +270,8 @@ class ExperimentConfigurationBuilderTest {
         // streamPolicy in this branch — verified by the absence of an
         // exception and the returned type being the sequential
         // variant.  (The controller is responsible for surfacing a
-        // warning when SEQUENTIAL + CRN is configured; that surface
-        // is Phase E3, not Phase E2.)
+        // warning when SEQUENTIAL + CRN is configured; the builder
+        // does not.)
         val cfg = lkConfig(
             executionMode = ExecutionMode.SEQUENTIAL,
             streamPolicy = StreamPolicy.CommonRandomNumbers

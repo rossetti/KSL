@@ -50,7 +50,7 @@ import org.junit.jupiter.api.DisplayName
  *     taking the midpoint of the value range with a `TiedScores` warning naming the metric, which is
  *     the behaviour to hold onto. It is the one block that was ever expected to move.
  *
- *  Canonicalization follows the rules the plan sets out. Surrogate database ids and database
+ *  Canonicalization follows these rules. Surrogate database ids and database
  *  metadata are excluded, since they are counters rather than results. Ordering is made stable by
  *  sorting on name rather than relying on map iteration order. Categorical output — names,
  *  directions, orderings, exception types — is compared exactly. Floating point output is rounded

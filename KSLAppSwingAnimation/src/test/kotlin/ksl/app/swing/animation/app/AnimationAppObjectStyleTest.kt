@@ -10,11 +10,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * G3: before a run the object-style list offers process-entity types (always drawn by the process-view machinery)
+ * Before a run the object-style list offers process-entity types (always drawn by the process-view machinery)
  * but defers agent types (whose visual-ness is a runtime property) — so control-only agents never appear as styleable.
  * Post-run agent types are added from the trace (movers only); that path is covered by the trace-accumulator tests.
  */
-class AnimationAppObjectStyleG3Test {
+class AnimationAppObjectStyleTest {
 
     private class MixedModel(parent: ModelElement) : AgentModel(parent, "mixed") {
         @Suppress("unused") inner class Drone : Agent("d")   // AgentModel.Agent subclass -> deferred pre-run

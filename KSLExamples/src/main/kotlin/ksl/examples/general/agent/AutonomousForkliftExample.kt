@@ -36,12 +36,11 @@ import ksl.utilities.random.rvariable.ExponentialRV
  *  battery drops below a threshold the forklift takes itself off-shift;
  *  when fully charged it returns on-shift and resumes service.
  *
- *  This is the canonical "resources-as-agents" use case from the design
- *  doc: the resource is the *primary identity* of the actor (it is what
+ *  This is the canonical "resources-as-agents" use case: the resource is the *primary identity* of the actor (it is what
  *  you `seize`), but it also has internal state and reactive behavior
  *  that affects when it is available.
  *
- *  Phase 2 building blocks exercised:
+ *  Building blocks exercised:
  *   - `AgentResource` as a fully usable Resource (seize / release)
  *   - Statechart on a non-Agent owner via the `AgentLike` interface
  *   - `goOffShift` / `goOnShift` driven by a statechart `onCondition`

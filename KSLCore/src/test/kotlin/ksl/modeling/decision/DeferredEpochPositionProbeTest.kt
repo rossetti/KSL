@@ -102,7 +102,7 @@ class DeferredEpochPositionProbeTest {
     private enum class Route { SCHEDULED, SCHEDULED_FIRST, DEFERRED, SCANNED }
 
     private fun trace(route: Route): List<String> {
-        val model = Model("O1-$route")
+        val model = Model("DeferredPosition-$route")
         val trace = mutableListOf<String>()
         val host = Instant(model, trace, route)
         host.element = host.decisionElement("D") {
@@ -117,7 +117,7 @@ class DeferredEpochPositionProbeTest {
     }
 
     @Test
-    @DisplayName("O1 — where a decision lands within an instant, by the route it arrives on")
+    @DisplayName("Where a decision lands within an instant, by the route it arrives on")
     fun whereADecisionLandsWithinAnInstant() {
         val scheduled = trace(Route.SCHEDULED)
         val scheduledFirst = trace(Route.SCHEDULED_FIRST)
@@ -125,7 +125,7 @@ class DeferredEpochPositionProbeTest {
         val scanned = trace(Route.SCANNED)
 
         println()
-        println("=== O1: position of the decision among the model's own events at t = 10 ===")
+        println("=== Position of the decision among the model's own events at t = 10 ===")
         println("  model events: early(10 000)  same(100 000)  late(1 000 000)")
         println("  epoch priority: 100 000 — equal to `same`, so the tie-break decides")
         println()

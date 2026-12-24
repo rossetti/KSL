@@ -88,14 +88,12 @@ import kotlin.time.Duration.Companion.minutes
  * State + lifecycle façade for the SimOpt App.
  *
  * Modelled on `ExperimentAppController` and `ScenarioAppController` —
- * the same controller/frame split via `StateFlow`s, the same R1
+ * the same controller/frame split via `StateFlow`s, the same run
  * lifecycle (structural edits drop `lastResult`; preferences mark
  * dirty only), the same identity-coupling to the loaded document.
  *
- * Phase O2 lands the skeleton: every `StateFlow` is declared and
- * every mutator marks dirty appropriately, but the run lifecycle
- * (`submit` / `cancel`) is intentionally stubbed.  Phase O7b wires
- * the live `KSLAppSession` submission path.
+ * Every mutator marks dirty appropriately; [submit] hands the run to
+ * an `OptimizationOrchestrator` and [cancel] stops it.
  *
  * @property appName user-facing application name; surfaces in the
  *           frame title and in the workspace subdirectory layout
@@ -194,8 +192,8 @@ class SimoptAppController(
     private val myResponseNames = MutableStateFlow<List<String>>(emptyList())
     /** Additional response names referenced by response constraints
      *  (the objective response is implied and need not be repeated).
-     *  Phase O5 lands the chip-row editor; O4 only carries the flow
-     *  so TOML round-trip preserves the list. */
+     *  Edited in the Constraints step's chip row; TOML round-trip
+     *  preserves the list. */
     val responseNames: StateFlow<List<String>> = myResponseNames.asStateFlow()
 
     private val myLinearConstraints = MutableStateFlow<List<LinearConstraintSpec>>(emptyList())
@@ -269,9 +267,8 @@ class SimoptAppController(
     val commonSolverName: StateFlow<String?> = myCommonSolverName.asStateFlow()
 
     private val myCommonStartingPoint = MutableStateFlow<Map<String, Double>?>(null)
-    /** Optional decision-variable-keyed starting point.  Not GUI-editable
-     *  in Phase O6 (deferred to a later polish phase); round-trips
-     *  through TOML untouched.  `null` = "use solver default". */
+    /** Optional decision-variable-keyed starting point.  Not editable
+     *  in the GUI; round-trips through TOML untouched.  `null` = "use solver default". */
     val commonStartingPoint: StateFlow<Map<String, Double>?> = myCommonStartingPoint.asStateFlow()
 
     private val myCommonReplicationsPerEvaluation = MutableStateFlow(30)
@@ -351,8 +348,8 @@ class SimoptAppController(
     // ── Bundle library ─────────────────────────────────────────────────────
 
     /**
-     *  Substrate-owned bundle-library bookkeeping.  Composed
-     *  (E.5.8); this controller delegates [loadedBundles],
+     *  Substrate-owned bundle-library bookkeeping.  Composed;
+     *  this controller delegates [loadedBundles],
      *  [bundleProvider], [loadBundleJar], and bundle-ID lookups to
      *  this object.  The [onBundlesChanged] callback wires the
      *  Simopt-specific [refreshModelDescriptor] fan-out so a
@@ -385,10 +382,10 @@ class SimoptAppController(
      *  doesn't carry their introspection paths) and for refs whose
      *  bundle isn't loaded yet.
      *
-     *  Phase O4 reads this to populate the decision-variable picker;
-     *  Phase O5 reads `responseNames`; Phase O7a reads
-     *  `experimentRunDefaults` to display "model default: …" labels
-     *  on the Run Setup overrides panel.
+     *  The Problem step reads this to populate the decision-variable
+     *  picker; the Constraints step reads `responseNames`; the Model
+     *  step reads `experimentRunDefaults` to display "model
+     *  default: …" labels next to the run-parameter overrides.
      */
     val currentModelDescriptor: StateFlow<ModelDescriptor?> = myCurrentModelDescriptor.asStateFlow()
 
@@ -409,7 +406,7 @@ class SimoptAppController(
     // ── Document lifecycle ─────────────────────────────────────────────────
 
     /**
-     *  Substrate-owned file + dirty bookkeeping.  Composed (E.5.4);
+     *  Substrate-owned file + dirty bookkeeping.  Composed;
      *  this controller delegates [currentFile], [isDirty],
      *  [markSaved], and the file/dirty mutations inside
      *  [newDocument] / [loadConfiguration] (plus the shared first
@@ -431,8 +428,8 @@ class SimoptAppController(
     val isDirty: StateFlow<Boolean> = documentLifecycle.isDirty
 
     /**
-     *  Substrate-owned run-lifecycle bookkeeping.  Composed
-     *  (E.5.6); this controller delegates [lastResult] and
+     *  Substrate-owned run-lifecycle bookkeeping.  Composed;
+     *  this controller delegates [lastResult] and
      *  [editedSinceLastRun] to this object.  Simopt-specific
      *  cross-flows on each edit — [modelAwareStale], the structural-
      *  vs-preference refresher fan-out (validation, step completion),
@@ -456,20 +453,19 @@ class SimoptAppController(
         replay = 0,
         extraBufferCapacity = 256
     )
-    /** Live stream of run events forwarded from the active
-     *  `KSLAppSession` submission.  Phase O7b wires the source;
-     *  Phase O2 leaves the flow empty. */
+    /** Live stream of run events forwarded from the active run's
+     *  handle.  Emits nothing while no run is in flight. */
     val eventFlow: SharedFlow<RunEvent> = myEventFlow.asSharedFlow()
 
     /** Result of the most recent successful run, or `null` if no
-     *  run has completed or the result was cleared by an R1
+     *  run has completed or the result was cleared by a
      *  structural edit. */
     val lastResult: StateFlow<RunResult.OptimizationCompleted?> = runLifecycle.lastResult
 
     private val myLatestIteration = MutableStateFlow<RunEvent.IterationCompleted?>(null)
     /**
      *  Most recent [RunEvent.IterationCompleted] from the in-flight
-     *  run.  Phase O7b's live-progress panels read iteration count,
+     *  run.  The Execute step's live-progress panels read iteration count,
      *  best inputs, best estimated objective, and solver-specific
      *  state from this single event — the full history is returned in
      *  [lastResult] when the run terminates, so we don't accumulate
@@ -637,7 +633,7 @@ class SimoptAppController(
     fun loadBundleJar(jarPath: Path): BundleLibraryController.LoadBundleResult =
         bundleLibrary.loadJar(jarPath)
 
-    // ── R1 lifecycle helpers ───────────────────────────────────────────────
+    // ── Run lifecycle helpers ──────────────────────────────────────────────
 
     /** Mark the document dirty AND stale.  Called from every
      *  structural mutator.  Also drops [lastResult] since the
@@ -821,9 +817,7 @@ class SimoptAppController(
      *  is set.  Structural — drops [lastResult].  This value is the
      *  baseline `numberOfReplications` saved on
      *  `ModelRunTemplate.runParameters`; the algorithm step's
-     *  `replicationsPerEvaluation` is independent (a future phase
-     *  may default the algorithm field from this baseline when the
-     *  user has not explicitly set it). */
+     *  `replicationsPerEvaluation` is independent of it. */
     fun setNumberOfReplications(value: Int) {
         require(value >= 1) {
             "numberOfReplications must be >= 1; was $value"
@@ -2366,9 +2360,8 @@ class SimoptAppController(
         // users can visit it to author constraints + penalty defaults.
         val constraints = problem
         val solver = constraints && mySolverSpec.value != null
-        // RUN_SETUP is complete in O2 as soon as ALGORITHM is complete.
-        // Phase O7a tightens this to require validation pass against
-        // the live model.
+        // RUN_SETUP is complete as soon as ALGORITHM is complete; it
+        // does not wait for a validation pass against the live model.
         val runSetup = solver
         val execute = runSetup && runLifecycle.lastResult.value != null
         // RESULTS is "complete" the moment a run exists — it's the
@@ -2390,10 +2383,8 @@ class SimoptAppController(
         currentRunHandle = null
         currentRunJob?.cancel()
         currentRunJob = null
-        // E.5.8: close loaded bundles via the substrate — Simopt
-        // previously skipped this step (Scenario + Experiment had
-        // it inline).  Picks up uniform bundle-classloader
-        // cleanup as a side-benefit of the substrate extraction.
+        // Close loaded bundles via the substrate, which gives the
+        // same bundle-classloader cleanup as the other apps.
         bundleLibrary.close()
         edtScope.cancel("SimoptAppController closed")
     }

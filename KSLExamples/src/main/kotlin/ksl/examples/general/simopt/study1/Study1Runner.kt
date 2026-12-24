@@ -12,8 +12,8 @@ import ksl.simopt.solvers.concurrent.ConfirmationOptions
 /**
  *  Configuration for one run of the Study-1 grid: the two replication-budget tiers
  *  (dimension ≤ 3 and dimension = 5), the macro-replication count, and the confirmation
- *  and verification settings. The smoke phase uses reduced budgets and few reps; the
- *  main run uses the design numbers of the study plan §4.
+ *  and verification settings. The smoke run uses reduced budgets and few reps; the
+ *  main run uses the study's design numbers.
  *
  *  @param experimentPrefix a prefix for the two per-tier experiment names (so smoke and
  *  main runs are distinguishable in one database)
@@ -113,8 +113,7 @@ fun study1Roster(): List<SolverCase> {
     // incompatible with a fixed-budget benchmark: it overruns the sub-stream block (1M) and
     // overlaps neighboring cells' streams, and no in-study configuration bounds it without
     // dropping the guarantee. ISC needs an absolute replication cap in its clean-up/COMPASS
-    // phases (a KSLCore change) before it can participate in equal-budget comparisons; that
-    // and the other ISC findings are recorded for follow-on work (see the study plan §11).
+    // phases (a KSLCore change) before it can participate in equal-budget comparisons.
     // The eight remaining solvers each consume well under the sub-stream block.
     return standardSolverCases() + listOf(
         geneticAlgorithmCase(),
@@ -132,7 +131,7 @@ const val STUDY1_BO_ARCHIVE_CAP: Int = 100
 
 /**
  *  Per-problem solver exclusions for Study 1 (problem name → solver labels that do NOT
- *  run on it), from the smoke-phase V&V findings. BO and CE do not retain a feasible
+ *  run on it), from the V&V findings of the smoke run. BO and CE do not retain a feasible
  *  incumbent on the budget-constrained multi-item newsvendor (its feasible region is a
  *  small fraction of the box), so they are excluded there and reported as a finding; all
  *  other solvers run on it, and BO/CE run on every other problem.

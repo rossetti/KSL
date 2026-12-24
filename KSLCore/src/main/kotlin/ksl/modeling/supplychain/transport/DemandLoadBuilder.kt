@@ -158,7 +158,7 @@ open class DemandLoadBuilder @JvmOverloads constructor(
         TWResponse(this, name = "${this.name}Cube")
 
     /**
-     * Phase-1 (cost redesign): cumulative count of loads this builder
+     * Cumulative count of loads this builder
      * has formed in the current replication (post-warmup).
      * Incremented every time a `formLoad*` path enqueues a new load
      * into [loadQueue].  Drives the per-builder per-load attribution

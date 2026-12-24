@@ -43,7 +43,7 @@ import ksl.service.config.BuildInfo
  * Builds an MCP [Server] that exposes KSL's bundled-model discovery and
  * description over the KSL service core. The server is transport-agnostic; the
  * entrypoint ([main]) attaches a stdio transport, and a future cut can attach
- * Streamable HTTP to the same server (strategic plan §4.2).
+ * Streamable HTTP to the same server.
  *
  * The registered tools delegate to [KslMcpTools], which is independently
  * unit-tested against the real example bundles.
@@ -56,12 +56,12 @@ object KslMcpServer {
             options = ServerOptions(
                 capabilities = ServerCapabilities(
                     tools = ServerCapabilities.Tools(listChanged = true),
-                    // Guided "do-X" workflows (Phase 8.7); the catalog can change at
-                    // runtime (8.6), but the prompt *set* is fixed, so listChanged = false.
+                    // Guided "do-X" workflows; the catalog can change at
+                    // runtime, but the prompt *set* is fixed, so listChanged = false.
                     prompts = ServerCapabilities.Prompts(listChanged = false),
                 ),
             ),
-            // Turn-one orientation surfaced by MCP clients on connect (B0): what the server is,
+            // Turn-one orientation surfaced by MCP clients on connect: what the server is,
             // the scope boundary, "call get_started if unsure", and example asks. Single-sourced
             // from the same renderer the get_started tool/prompt use.
             instructions = KslMcpPrompts.serverInstructions(tools.availableBundles()),
@@ -521,7 +521,7 @@ object KslMcpServer {
             outputSchema = McpResultSchemas.run,
         ) { request -> tools.runExperiment(request.arguments) }
 
-        // The real per-field schema for each document family (B1), including the object-or-string
+        // The real per-field schema for each document family, including the object-or-string
         // `anyOf` that keeps the documented "paste a .toml" path working. See
         // configDocumentInputSchema for why the shape is what it is.
         val configDocSchema = { documentType: String -> configDocumentInputSchema(documentType) }
@@ -1789,7 +1789,7 @@ object KslMcpServer {
             outputSchema = McpResultSchemas.workspace,
         ) { request -> tools.setWorkspace(request.arguments) }
 
-        // Guided-workflow prompts (Phase 8.7) over the same live catalog.
+        // Guided-workflow prompts over the same live catalog.
         KslMcpPrompts.register(server, tools)
     }
 }

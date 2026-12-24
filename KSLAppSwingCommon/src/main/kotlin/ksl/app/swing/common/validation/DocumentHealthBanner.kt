@@ -60,7 +60,7 @@ import javax.swing.UIManager
  * banner does no further work — the caller decides whether to
  * surface a fallback.
  *
- * Persistent posture per scenario workflow §4 OQ 3: the banner
+ * Persistent posture: the banner
  * stays visible while issues remain; the chevron toggles the
  * detail panel, not the banner itself.
  *

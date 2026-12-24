@@ -21,7 +21,7 @@ package ksl.app.dist.data
 /**
  * Reshape helpers for moving between wide and long tabular layouts.
  *
- * Phase 1 ships only the long-to-datasets split, which is the operation
+ * Only the long-to-datasets split is provided, which is the operation
  * the importer needs to support LONG-layout files. Wide-to-long and
  * long-to-wide DataFrame helpers will be added when a downstream consumer
  * (e.g. batch expansion) requires them.

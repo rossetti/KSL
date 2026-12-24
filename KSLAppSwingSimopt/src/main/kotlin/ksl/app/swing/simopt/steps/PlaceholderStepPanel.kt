@@ -29,18 +29,17 @@ import javax.swing.JPanel
 import javax.swing.SwingConstants
 
 /**
- * Shared base for the six Phase-O2 step-panel shells.
+ * Shared base for a step panel whose authoring UI is not yet
+ * available.
  *
  * Renders a centred title + a one-paragraph summary + a small pill
- * that names the future phase that will replace this placeholder.
- * Once a real step panel lands (Phases O3 onward), the corresponding
- * subclass is rewritten with the proper authoring UI; this base
- * class can be deleted when no placeholders remain.
+ * saying when the step will be available.  No step uses it at
+ * present; each step has its own authoring UI.
  *
  * @param title human-readable step title (matches `Step.title`)
  * @param summary one-paragraph description of what this step does
- * @param pendingPhase short label naming the phase that will replace
- *        this shell (e.g. "Phase O3")
+ * @param pendingPhase short label naming when the step will be
+ *        available, shown after "Coming in" (e.g. "a later release")
  */
 open class PlaceholderStepPanel(
     private val title: String,

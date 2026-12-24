@@ -33,7 +33,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * End-to-end guard for the server's job-level deadline (Phase 9 A5). A run with
+ * End-to-end guard for the server's job-level deadline. A run with
  * an effectively infinite replication horizon is submitted to a [RunService]
  * configured with a short deadline; the run must terminate as
  * `RunResult.Cancelled` (not `Completed`) well within the outer safety timeout.

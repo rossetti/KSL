@@ -59,7 +59,7 @@ import kotlin.reflect.full.declaredMemberProperties
 import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.full.isSubclassOf
 
-/** A spatial space derived from an agent projection (its name + dimensions), for the layout side (9A.3). */
+/** A spatial space derived from an agent projection (its name + dimensions), for the layout side. */
 @Serializable
 data class SpaceInfo(
     val name: String,
@@ -71,7 +71,7 @@ data class SpaceInfo(
     val yMin: Double? = null,
     val yMax: Double? = null,
     val torus: Boolean = false,
-    /** Obstacle/cost geometry extracted from a graph the modeler linked via `Context.attachGeometry` (P5a/G2). */
+    /** Obstacle/cost geometry extracted from a graph the modeler linked via `Context.attachGeometry`. */
     val geometry: GridGeometrySpec? = null,
     /** A continuous volume's lowest height; null for a flat space. */
     val zMin: Double? = null,
@@ -89,12 +89,12 @@ data class SpaceInfo(
     enum class SpaceKind { GRID, CONTINUOUS }
 }
 
-/** An animatable process of an entity type (10.1b): its trace [name] and whether it is animated/captured. */
+/** An animatable process of an entity type: its trace [name] and whether it is animated/captured. */
 @Serializable
 data class ProcessInfo(val name: String, val include: Boolean = true)
 
 /**
- * A queue's reporting intent (P5/C1), read pre-run from the model's [ksl.modeling.queue.Queue]. [reporting]
+ * A queue's reporting intent, read pre-run from the model's [ksl.modeling.queue.Queue]. [reporting]
  * mirrors `defaultReportingOption` and [waitTimeStats] mirrors `waitTimeStatOption`. The editor uses these as
  * a hint: non-reporting queues (e.g. a movable resource's internal `:HomeBaseQ`) are captured but not
  * auto-placed.
@@ -102,12 +102,12 @@ data class ProcessInfo(val name: String, val include: Boolean = true)
 @Serializable
 data class QueueInfo(val name: String, val reporting: Boolean = true, val waitTimeStats: Boolean = true)
 
-/** One chained segment of a conveyor (10.5a): its named [entryLocation]→[exitLocation] anchors and cell length. */
+/** One chained segment of a conveyor: its named [entryLocation]→[exitLocation] anchors and cell length. */
 @Serializable
 data class SegmentInfo(val entryLocation: String, val exitLocation: String, val lengthCells: Int)
 
 /**
- * A conveyor's structure exposed pre-run from the built [ksl.modeling.entity.Conveyor] (10.5a): its [cellSize],
+ * A conveyor's structure exposed pre-run from the built [ksl.modeling.entity.Conveyor]: its [cellSize],
  * whether it is [accumulating], and its ordered, chained [segments]. Lets the editor route the belt against the
  * stations/locations its segments connect before any run.
  */
@@ -120,7 +120,7 @@ data class ConveyorInfo(
 )
 
 /**
- * An animatable entity/agent **type** (10.1b): its [typeName] (the class `simpleName`, matching
+ * An animatable entity/agent **type**: its [typeName] (the class `simpleName`, matching
  * `EntityCreated.entityType`) and the [processes] declared on it (from `@KSLAnimatedProcess`, or — when none are
  * annotated — a best-effort list of its `KSLProcess`-valued properties, keyed by property name).
  */
@@ -128,10 +128,10 @@ data class ConveyorInfo(
 data class EntityTypeInfo(
     val typeName: String,
     val processes: List<ProcessInfo> = emptyList(),
-    /** Whether the type is animated/captured; `false` from `@KSLAnimatedEntity(include=false)` (10.1d). */
+    /** Whether the type is animated/captured; `false` from `@KSLAnimatedEntity(include=false)`. */
     val include: Boolean = true,
     /** True when the type is an agent (an `AgentModel.Agent` subclass): its visual-ness is runtime-conditional
-     *  (drawn only if projected/moved), unlike a process entity which the process-view machinery always draws (G3). */
+     *  (drawn only if projected/moved), unlike a process entity which the process-view machinery always draws. */
     val isAgent: Boolean = false
 ) {
     /** True when the library itself creates the type for an element, such as the entity that runs a resource's
@@ -145,8 +145,8 @@ data class EntityTypeInfo(
 }
 
 /**
- * A named spatial location (landmark / point of interest) an agent context declared via `Context.location(...)`
- * (G1): its [name] and, when the coordinates are known, its ([x], [y]) — so auto-layout can place it. A
+ * A named spatial location (landmark / point of interest) an agent context declared via `Context.location(...)`:
+ * its [name] and, when the coordinates are known, its ([x], [y]) — so auto-layout can place it. A
  * coordinate-free location (e.g. a `DistancesModel` name) has null [x]/[y]; the application places it.
  */
 @Serializable
@@ -211,14 +211,14 @@ data class FleetInfo(
 }
 
 /**
- * The animatable elements a model exposes (9A.3): the structural model elements, plus spatial spaces
+ * The animatable elements a model exposes: the structural model elements, plus spatial spaces
  * (from agent projections) and location names (from any `DistancesModel`). Built from a *probe* model —
- * no simulation — and used to drive the editor pick-lists and author-time validation (9A.5), so capture
+ * no simulation — and used to drive the editor pick-lists and author-time validation, so capture
  * selection and layout key off one identifier space ([ElementKind]).
  *
  * **Not included (runtime, not structural):** entity/agent **type** names (transient `QObject`s; types
- * appear only in the trace) and storage `suspensionName`s. Those are validated against a produced trace
- * (8K.2b), not the inventory.
+ * appear only in the trace) and storage `suspensionName`s. Those can be checked only against a produced
+ * trace, not the inventory.
  */
 @Serializable
 data class AnimationInventory(
@@ -237,8 +237,8 @@ data class AnimationInventory(
     val agentModels: List<String> = emptyList(),        // agent-capture granularity (individual agents are runtime)
     val spaces: List<SpaceInfo> = emptyList(),
     val locations: List<String> = emptyList(),           // named spatial locations (DistancesModel + agent Context.location)
-    val entityTypes: List<EntityTypeInfo> = emptyList(),  // entity/agent types + their processes (10.1a/10.1b)
-    val locationInfos: List<LocationInfo> = emptyList(),  // named locations with positions where known (G1)
+    val entityTypes: List<EntityTypeInfo> = emptyList(),  // entity/agent types + their processes
+    val locationInfos: List<LocationInfo> = emptyList(),  // named locations with positions where known
     val guidedPaths: List<GuidedPathInfo> = emptyList(),  // guide paths, keyed by space name (a bare network by its own)
     val guidedTransporters: List<String> = emptyList(),   // transporters on guide paths (not in resources)
     val fleets: List<FleetInfo> = emptyList(),            // fleet systems (not in agentModels)
@@ -277,7 +277,7 @@ data class AnimationInventory(
     /** True when [responseName] is backed by a time-weighted response (`TWResponse`) rather than a tally. */
     fun isTimeWeighted(responseName: String): Boolean = responseName in timeWeightedResponses
 
-    /** Whether queue [name] is a reporting queue (default true); false ⇒ captured but not auto-placed (P5). */
+    /** Whether queue [name] is a reporting queue (default true); false ⇒ captured but not auto-placed. */
     fun queueReports(name: String): Boolean = queueInfos.firstOrNull { it.name == name }?.reporting ?: true
 
     /** The element names of the given [kind], for matching a [CaptureSpec] selector or layout binding. */
@@ -293,7 +293,7 @@ data class AnimationInventory(
         ElementKind.AGENT -> agentModels
         ElementKind.SPACE -> spaces.map { it.name }
         ElementKind.ENTITY_TYPE -> entityTypes.map { it.typeName }
-        // The PROCESS vocabulary is the composite "Type.process" identity (10.1d), disambiguating
+        // The PROCESS vocabulary is the composite "Type.process" identity, disambiguating
         // same-named processes across types via the entityId -> type join.
         ElementKind.PROCESS -> entityTypes.flatMap { t -> t.processes.map { "${t.typeName}.${it.name}" } }
         ElementKind.LOCATION -> locations
@@ -334,12 +334,12 @@ private fun entityIncluded(cls: KClass<out ProcessModel.Entity>): Boolean =
 private fun entityIsInternal(cls: KClass<out ProcessModel.Entity>): Boolean =
     try { cls.findAnnotation<KSLInternalEntity>() != null } catch (_: Throwable) { false }
 
-/** Whether [cls] is an agent type (an `AgentModel.Agent` subclass); its visual-ness is runtime-conditional (G3). */
+/** Whether [cls] is an agent type (an `AgentModel.Agent` subclass); its visual-ness is runtime-conditional. */
 private fun entityIsAgent(cls: KClass<out ProcessModel.Entity>): Boolean =
     try { cls.isSubclassOf(AgentModel.Agent::class) } catch (_: Throwable) { false }
 
 /**
- * The animatable processes declared on entity class [cls] (10.1b): the `@KSLAnimatedProcess`-annotated
+ * The animatable processes declared on entity class [cls]: the `@KSLAnimatedProcess`-annotated
  * properties (using each annotation's `name`, defaulting to the property name, and its `include` flag); or — if
  * none are annotated — a best-effort fallback of the class's declared `KSLProcess`-valued properties, keyed by
  * property name (approximate: the property name may differ from the trace process name). `declaredMemberProperties`
@@ -358,11 +358,6 @@ private fun processesOf(cls: KClass<out ProcessModel.Entity>): List<ProcessInfo>
     emptyList()
 }
 
-/**
- * Enumerates this model's animatable elements (9A.3) by walking [Model.getModelElements] (structural
- * elements), each element's `spatialModel` (DistancesModel locations), and agent projections (spaces).
- * Reads only — no simulation. Safe to call on a probe model built from a bundle.
- */
 /**
  * The [ElementKind] of a structural model element (the single source of truth shared by the inventory
  * extractor and the trace attachment's selective emitter registration, so they can't drift). Returns
@@ -384,7 +379,7 @@ fun elementKindOf(e: ModelElement): ElementKind? = when (e) {
     is StationNetwork -> ElementKind.NETWORK
     is Station -> ElementKind.STATION
     // Network boundary ports (source/sink/transfer/ingress/NHPP-source) are nodes too, but extend ModelElement
-    // rather than Station — classify them as placeable stations so the layout editor lists them (G3). They get
+    // rather than Station — classify them as placeable stations so the layout editor lists them. They get
     // no station emitter below (they are not `is Station`); their flow is traced via the StationNetwork.
     is NetworkIngress -> ElementKind.STATION
     is NetworkEgress -> ElementKind.STATION
@@ -420,12 +415,17 @@ internal fun clashingBareGuidedPathNetworks(model: Model): Set<GuidedPathNetwork
     return bare.filter { it.name in spaceNames || counts.getValue(it.name) > 1 }.toSet()
 }
 
+/**
+ * Enumerates this model's animatable elements by walking [Model.getModelElements] (structural
+ * elements), each element's `spatialModel` (DistancesModel locations), and agent projections (spaces).
+ * Reads only — no simulation. Safe to call on a probe model built from a bundle.
+ */
 fun Model.animationInventory(): AnimationInventory {
     val queues = LinkedHashSet<String>()
     val queueInfos = mutableListOf<QueueInfo>()
     val resources = LinkedHashSet<String>()
     val movableResources = LinkedHashSet<String>()
-    val movableHomeBases = LinkedHashMap<String, String>() // mover name -> home-base location name (10.8/C5)
+    val movableHomeBases = LinkedHashMap<String, String>() // mover name -> home-base location name
     val stations = LinkedHashSet<String>()
     val networks = LinkedHashSet<String>()
     val conveyors = LinkedHashSet<String>()
@@ -435,7 +435,7 @@ fun Model.animationInventory(): AnimationInventory {
     val locations = LinkedHashSet<String>()
     val locationInfos = LinkedHashMap<String, LocationInfo>()
     // Entity types are collected as KClasses (keyed by simpleName) so their @KSLAnimatedProcess members can be
-    // reflected (10.1b); EntityType elements are handled here rather than in the when below.
+    // reflected; EntityType elements are handled here rather than in the when below.
     val entityClasses = LinkedHashMap<String, KClass<out ProcessModel.Entity>>()
     val guidedPaths = mutableListOf<GuidedPathInfo>()
     val guidedTransporters = LinkedHashSet<String>()
@@ -526,7 +526,7 @@ fun Model.animationInventory(): AnimationInventory {
                         }
                         else -> {} // Network projections have no drawn backdrop yet
                     }
-                    // Named locations (landmarks / points of interest) declared on the context (G1): carry their
+                    // Named locations (landmarks / points of interest) declared on the context: carry their
                     // positions so auto-layout can place them without any hand-authored layout.
                     for ((locName, pt) in ctx.namedLocations3D) {
                         locations += locName
@@ -551,7 +551,7 @@ fun Model.animationInventory(): AnimationInventory {
         }
     }
 
-    // Entity types (10.1a/b): declared entityType<T>() registrations give the KClass directly; a best-effort
+    // Entity types: declared entityType<T>() registrations give the KClass directly; a best-effort
     // reflection fallback adds nested Entity subclasses of each ProcessModel, so an undeclared model still
     // surfaces its types. Keyed by simpleName (== EntityCreated.entityType). Skips the framework base Entity and
     // swallows reflection failures so the probe never breaks.
@@ -582,7 +582,7 @@ fun Model.animationInventory(): AnimationInventory {
             // reflection unsupported for this ProcessModel's class — skip it
         }
     }
-    // Keep all discovered types (10.1d): a @KSLAnimatedEntity(include=false) is recorded with include=false
+    // Keep all discovered types: a @KSLAnimatedEntity(include=false) is recorded with include=false
     // rather than dropped, so the manifest can drive capture exclusion and the editor can show/toggle it.
     val entityTypes = entityClasses
         .map { (name, cls) ->

@@ -26,7 +26,7 @@ abstract class InventoryHolderAbstract @JvmOverloads constructor(
 ) : DemandFillerAbstract(parent, initialAvailability, name),
     DemandSenderIfc, AggregateInventoryResponseIfc {
 
-    /** Per-item-type inventories. LinkedHashMap per porting plan §4.3. */
+    /** Per-item-type inventories, in insertion order. */
     protected val myInventory: MutableMap<ItemType, Inventory> = linkedMapOf()
 
     private val myAggregateResponse: AggregateInventoryResponse =

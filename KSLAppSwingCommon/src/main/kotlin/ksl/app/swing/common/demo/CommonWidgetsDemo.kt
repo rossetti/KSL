@@ -83,8 +83,8 @@ import javax.swing.SwingUtilities
 import javax.swing.WindowConstants
 
 /**
- * Hand-runnable demo composing every Phase-6C Common widget into a
- * single JFrame.  Exists for visual evaluation during Phase 6C —
+ * Hand-runnable demo composing every Common widget into a
+ * single JFrame.  Exists for visual evaluation —
  * not part of the test suite, not shipped in any app.
  *
  * Run from an IDE: right-click `main` → Run.  No bundles, no
@@ -250,7 +250,7 @@ object CommonWidgetsDemo {
             initialMode = ExecutionMode.SEQUENTIAL,
             onValueChange = { println("[demo] executionMode → $it") }
         )
-        // Disable the toggle while a run is in flight (per scenario §10).
+        // Disable the toggle while a run is in flight.
         scope.launch { runningFlow.collect { executionModeToggle.isEnabled = !it } }
 
         val actionStrip = JPanel(FlowLayout(FlowLayout.LEFT, 6, 4)).apply {

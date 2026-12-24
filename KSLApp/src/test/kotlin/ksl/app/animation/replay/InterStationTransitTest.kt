@@ -6,11 +6,12 @@ import ksl.app.animation.layout.LayoutPoint
 import ksl.app.animation.layout.NetworkStationLayoutElement
 import ksl.app.animation.io.AnimationSource
 import ksl.animation.AnimationEvent
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Verifies 8I.4: a station transfer that spans time interpolates along the connector; an instantaneous one does not. */
+/** Verifies that a station transfer that spans time interpolates along the connector; an instantaneous one does not. */
 class InterStationTransitTest {
 
     private val layout = AnimationLayout(
@@ -21,7 +22,8 @@ class InterStationTransitTest {
     )
 
     @Test
-    fun `a timed transfer slides the entity between stations (8I4)`() {
+    @DisplayName("a timed transfer slides the entity between stations")
+    fun timedTransferSlidesEntityBetweenStations() {
         val events = listOf(
             AnimationEvent.StationEntered(0.0, 1L, "A"),
             AnimationEvent.StationExited(10.0, 1L, "A"),
@@ -37,7 +39,8 @@ class InterStationTransitTest {
     }
 
     @Test
-    fun `an instantaneous transfer produces no transit segment (8I4)`() {
+    @DisplayName("an instantaneous transfer produces no transit segment")
+    fun instantaneousTransferProducesNoTransitSegment() {
         val events = listOf(
             AnimationEvent.StationEntered(0.0, 1L, "A"),
             AnimationEvent.StationExited(10.0, 1L, "A"),

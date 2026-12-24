@@ -22,8 +22,8 @@ import ksl.animation.ElementKind
 
 /**
  * Pure, immutable editing transforms over an [AnimationLayout], keyed by an element's ([ElementKind],
- * name) — the same name space the inventory and capture spec use. The Layout-stage backbone (9F.2) and
- * editor UI (9F.3) build on these; keeping them as side-effect-free functions makes them unit-testable
+ * name) — the same name space the inventory and capture spec use. The Layout-stage backbone and
+ * editor UI build on these; keeping them as side-effect-free functions makes them unit-testable
  * without a controller or a display.
  *
  * Supported kinds are the positioned, single-representation process-view elements
@@ -37,7 +37,7 @@ val SUPPORTED_LAYOUT_KINDS: Set<ElementKind> = setOf(
     ElementKind.COUNTER, ElementKind.MOVABLE_RESOURCE
 )
 
-/** How a response/counter is displayed (V5c). */
+/** How a response/counter is displayed. */
 enum class ResponseDisplay { VALUE, BAR, PLOT, SUMMARY, HISTOGRAM }
 
 /** All response/counter names placed across any display kind (value/bar/plot/summary/histogram). */
@@ -75,7 +75,7 @@ fun AnimationLayout.positionOf(kind: ElementKind, name: String): LayoutPoint? = 
             ?: summaries.firstOrNull { it.responseName == name }?.position
             ?: histograms.firstOrNull { it.responseName == name }?.position
     // Prefer the home-base's position when known (location first, then station), so the editor's selection/hit-box
-    // tracks where the glyph is actually drawn (anchored to its home) rather than a vestigial parked position (10.8).
+    // tracks where the glyph is actually drawn (anchored to its home) rather than a vestigial parked position.
     ElementKind.MOVABLE_RESOURCE -> movableResources.firstOrNull { it.name == name }?.let { mr ->
         mr.homeBase?.let { hb ->
             locations.firstOrNull { it.locationName == hb }?.position ?: stations.firstOrNull { it.stationName == hb }?.position
@@ -201,7 +201,7 @@ fun AnimationLayout.pickElement(x: Double, y: Double, radius: Double): Pair<Elem
     return best
 }
 
-/** A copy with an agent state→color mapping set (V7); e.g. "Infected" -> "#d62728". */
+/** A copy with an agent state→color mapping set; e.g. "Infected" -> "#d62728". */
 fun AnimationLayout.withAgentStateColor(state: String, color: String): AnimationLayout =
     copy(agentStateColors = agentStateColors + (state to color))
 
@@ -209,7 +209,7 @@ fun AnimationLayout.withAgentStateColor(state: String, color: String): Animation
 fun AnimationLayout.withAgentStateColorRemoved(state: String): AnimationLayout =
     copy(agentStateColors = agentStateColors - state)
 
-/** A copy with an entity process→color mapping set (10.1e); e.g. "Triage" -> "#ff7f0e". */
+/** A copy with an entity process→color mapping set; e.g. "Triage" -> "#ff7f0e". */
 fun AnimationLayout.withProcessColor(process: String, color: String): AnimationLayout =
     copy(processColors = processColors + (process to color))
 
@@ -250,7 +250,7 @@ fun AnimationLayout.withSpaceGeometryRemoved(spaceName: String): AnimationLayout
 fun AnimationLayout.withConveyorLayout(element: ConveyorLayoutElement): AnimationLayout =
     copy(conveyors = conveyors.filterNot { it.conveyorName == element.conveyorName } + element)
 
-// ── Storages (#15): author a named delay / type holding area drawn by the renderer (no core change needed) ──
+// ── Storages: author a named delay / type holding area drawn by the renderer (no core change needed) ──
 
 /** A copy with a storage for [suspensionName] added/replaced, spanning the rectangle at ([x],[y]) of [width]×[height]. */
 fun AnimationLayout.withStorageAdded(
@@ -272,7 +272,7 @@ fun AnimationLayout.withStorageRemoved(suspensionName: String): AnimationLayout 
 fun AnimationLayout.withStorageStyle(suspensionName: String, style: StorageStyle): AnimationLayout =
     copy(storages = storages.map { if (it.suspensionName == suspensionName) it.copy(style = style) else it })
 
-/** A copy with all of storage [suspensionName]'s editable properties replaced (the double-click editor, G6). */
+/** A copy with all of storage [suspensionName]'s editable properties replaced (the double-click editor). */
 fun AnimationLayout.withStorageProperties(
     suspensionName: String, x: Double, y: Double, style: StorageStyle, width: Double, height: Double,
     growthDegrees: Double, spacing: Double, maxShown: Int, capacity: Int, byType: Boolean, label: String?
@@ -285,11 +285,11 @@ fun AnimationLayout.withStorageProperties(
     )
 })
 
-/** This element's label override, or null (defaults apply) — 10.8/C3. */
+/** This element's label override, or null (defaults apply). */
 fun AnimationLayout.labelFor(kind: ElementKind, name: String): ElementLabel? =
     labels.firstOrNull { it.kind == kind && it.name == name }
 
-/** A copy with the ([kind],[name]) label override set/replaced — 10.8/C3, batch 4 (name + value placement). */
+/** A copy with the ([kind],[name]) label override set/replaced (name + value placement). */
 fun AnimationLayout.withElementLabel(
     kind: ElementKind, name: String, text: String?, dx: Double, dy: Double, visible: Boolean,
     valueDx: Double, valueDy: Double, valueVisible: Boolean
@@ -348,19 +348,19 @@ fun AnimationLayout.withBackgroundImage(imageRef: String, x1: Double, y1: Double
     copy(background = background + BackgroundElement(
         kind = BackgroundKind.IMAGE, points = listOf(LayoutPoint(x1, y1), LayoutPoint(x2, y2)), imageRef = imageRef))
 
-/** A copy with a background rectangle spanning ([x1],[y1])–([x2],[y2]) — e.g. a hand-drawn wall (G1). */
+/** A copy with a background rectangle spanning ([x1],[y1])–([x2],[y2]) — e.g. a hand-drawn wall. */
 fun AnimationLayout.withBackgroundRect(x1: Double, y1: Double, x2: Double, y2: Double, color: String, strokeWidth: Double): AnimationLayout =
     copy(background = background + BackgroundElement(
         kind = BackgroundKind.RECT, points = listOf(LayoutPoint(x1, y1), LayoutPoint(x2, y2)),
         color = color, strokeWidth = strokeWidth.coerceAtLeast(0.5)))
 
-/** A copy with a background line segment from ([x1],[y1]) to ([x2],[y2]) (G1). */
+/** A copy with a background line segment from ([x1],[y1]) to ([x2],[y2]). */
 fun AnimationLayout.withBackgroundLine(x1: Double, y1: Double, x2: Double, y2: Double, color: String, strokeWidth: Double): AnimationLayout =
     copy(background = background + BackgroundElement(
         kind = BackgroundKind.LINE, points = listOf(LayoutPoint(x1, y1), LayoutPoint(x2, y2)),
         color = color, strokeWidth = strokeWidth.coerceAtLeast(0.5)))
 
-/** A copy with a background text label [text] anchored at ([x],[y]) (G1). */
+/** A copy with a background text label [text] anchored at ([x],[y]). */
 fun AnimationLayout.withBackgroundText(
     x: Double, y: Double, text: String, color: String, fontSize: Double = 12.0, fontFamily: String? = null
 ): AnimationLayout = copy(background = background + BackgroundElement(
@@ -411,7 +411,7 @@ fun AnimationLayout.withPath(name: String, points: List<LayoutPoint>): Animation
     copy(paths = paths.filterNot { it.name == name } + PathDefinition(name, points))
 
 /** A copy with a **functional** path [name]: intermediate [waypoints] between anchors [from] and [to], so movement
- *  between them follows the polyline (Phase 6). Replaces any path of the same name. */
+ *  between them follows the polyline. Replaces any path of the same name. */
 fun AnimationLayout.withFunctionalPath(
     name: String, from: AnchorRef, to: AnchorRef, waypoints: List<LayoutPoint>, bidirectional: Boolean = true
 ): AnimationLayout =
@@ -435,7 +435,7 @@ fun AnimationLayout.withQueueProperties(name: String, growthDegrees: Double, spa
 fun AnimationLayout.withResourceSize(name: String, size: Double): AnimationLayout =
     copy(resources = resources.map { if (it.resourceName == name) it.copy(size = size.coerceAtLeast(2.0)) else it })
 
-/** A copy with the resource [name]'s live "busy/capacity" read-out toggled (P4). */
+/** A copy with the resource [name]'s live "busy/capacity" read-out toggled. */
 fun AnimationLayout.withResourceShowValue(name: String, show: Boolean): AnimationLayout =
     copy(resources = resources.map { if (it.resourceName == name) it.copy(showValue = show) else it })
 

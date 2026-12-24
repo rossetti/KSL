@@ -21,8 +21,7 @@ package ksl.app.notification
 /**
  * Severity bucket used by the notification surface.  Independent from the
  * `ValidationSeverity` used by the validation framework — toast
- * notifications announce *events*, not validation state (per
- * scenario workflow §4 surface 5).
+ * notifications announce *events*, not validation state.
  *
  *  - [INFO]    — neutral / success events (file saved, run
  *    submitted).

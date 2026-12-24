@@ -11,7 +11,7 @@ import ksl.utilities.random.rvariable.parameters.RVData
 import kotlin.test.assertTrue
 
 /**
- * Phase-4 DTO/TOML coverage for fork-join: structure (the join's identity and the
+ * DTO/TOML coverage for fork-join: structure (the join's identity and the
  * fork's pairing with it, plus parent and child routings) serializes; behavior
  * (child count, child configuration) is supplied via named-hook registries on
  * the builder. An unknown hook fails the build loudly.

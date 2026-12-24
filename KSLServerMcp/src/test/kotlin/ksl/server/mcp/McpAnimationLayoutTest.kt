@@ -41,7 +41,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * Covers Theme E2: the model-only animation-layout tools. A scaffold validates clean by
+ * Covers the model-only animation-layout tools. A scaffold validates clean by
  * construction; a mis-named binding is surfaced with the expected UNMATCHED_* issue and a
  * nearest-name hint — no run, no trace.
  */

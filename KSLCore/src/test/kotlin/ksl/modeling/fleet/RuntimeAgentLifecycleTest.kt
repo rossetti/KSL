@@ -14,7 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  V3 of the AGV plan's Phase 0. The lifecycle of a *runtime* agent -- one created inside
+ *  The lifecycle of a *runtime* agent -- one created inside
  *  `initialize()` rather than at setup time -- over several replications.
  *
  *  A `KSLProcess` is a coroutine that runs once, and `AgentModel.initialize()` restarts registered
@@ -41,7 +41,7 @@ import kotlin.test.assertTrue
  *     `Queue.afterReplication`. Because there is no subsystem code doing this, there is nothing a
  *     maintainer could read to discover that the property holds -- hence the test.
  *
- *  This is the shape §11.3 of the OOD specifies for `VehicleAgent`, reduced to the lifecycle facts.
+ *  This is the shape of `VehicleAgent`, reduced to the lifecycle facts.
  */
 class RuntimeAgentLifecycleTest {
 
@@ -112,7 +112,7 @@ class RuntimeAgentLifecycleTest {
     }
 
     @Test
-    @DisplayName("V3: a runtime agent is fresh each replication, absent from the registry, and terminated cleanly")
+    @DisplayName("A runtime agent is fresh each replication, absent from the registry, and terminated cleanly")
     fun runtimeAgentLifecycle() {
         val m = Model("RuntimeAgent")
         val depot = Depot(m)
@@ -142,8 +142,8 @@ class RuntimeAgentLifecycleTest {
 
         // 1. The agents are never in the registry, so the fleet cannot be enumerated from it.
         assertTrue(obs.all { it.contains("registry=0") },
-            "a runtime agent reached AgentModel.agents; the plan's enumeration rule (finding 1.3) " +
-                    "no longer holds: $obs")
+            "a runtime agent reached AgentModel.agents; the rule that the fleet is enumerated " +
+                    "from the subsystem no longer holds: $obs")
 
         // 2 and 3. Every later replication begins clean, and the observation says exactly why.
         //

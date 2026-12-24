@@ -25,7 +25,7 @@ import javax.swing.AbstractAction
 /**
  * Reveals a directory in the OS file manager via `Desktop.open`.
  * Used in the results pane's per-scenario *Open in File Browser*
- * button (scenario workflow §11), in workspace status-bar
+ * button, in workspace status-bar
  * right-click menus, and anywhere else the user expects a "show
  * this folder" shortcut.
  *

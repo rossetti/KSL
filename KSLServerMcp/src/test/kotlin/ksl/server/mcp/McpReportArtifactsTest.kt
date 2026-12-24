@@ -43,7 +43,7 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * End-to-end Phase B wiring over the MCP run_config tool: a capture-enabled
+ * End-to-end report-artifact wiring over the MCP run_config tool: a capture-enabled
  * RunConfiguration auto-materializes Welch + trace report artifacts, listed by
  * get_artifacts. The lets-plot Swing frontend is excluded from this module, so
  * rendering runs headless.

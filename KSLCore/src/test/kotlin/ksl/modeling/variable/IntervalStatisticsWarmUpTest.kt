@@ -177,7 +177,7 @@ class IntervalStatisticsWarmUpTest {
         )
     }
 
-    // ── The counter case found in Phase 0 ───────────────────────────────────
+    // ── The counter case ────────────────────────────────────────────────────
 
     /**
      *  `Counter.warmUp()` resets the count, so an interval straddling it differenced 5 against a
@@ -304,9 +304,9 @@ class IntervalStatisticsWarmUpTest {
     }
 
     /**
-     *  A counter period straddling the warm-up. `Counter.warmUp()` zeroes the count, so differencing
-     *  the counter's own value across it produced a negative period count — the defect from §10.6,
-     *  reported here rather than discarded.
+     *  A counter period straddling the warm-up. `Counter.warmUp()` zeroes the count, so
+     *  differencing the counter's own value across it would produce a negative period count; the
+     *  true count is reported here rather than discarded.
      */
     @Test
     @DisplayName("A time-series counter period straddling a warm-up reports its true count")

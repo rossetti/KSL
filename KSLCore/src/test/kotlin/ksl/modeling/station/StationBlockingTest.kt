@@ -8,7 +8,7 @@ import ksl.utilities.random.rvariable.ConstantRV
 import kotlin.test.assertTrue
 
 /**
- * Phase-3 (slice E) test for [BlockingStation]: a two-station line with a
+ * Test for [BlockingStation]: a two-station line with a
  * single-slot downstream buffer forces block-after-service on the upstream server.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

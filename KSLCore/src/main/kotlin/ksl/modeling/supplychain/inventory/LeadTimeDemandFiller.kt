@@ -31,7 +31,7 @@ open class LeadTimeDemandFiller @JvmOverloads constructor(
 
     /**
      * Lead-time random variables keyed by item type. LinkedHashMap preserves
-     * insertion order (porting plan §4.3 — Java used HashMap).
+     * insertion order.
      */
     protected val myLeadTimes: MutableMap<ItemType, RandomVariable> = linkedMapOf()
 
@@ -59,7 +59,7 @@ open class LeadTimeDemandFiller @JvmOverloads constructor(
      * [TWResponse] / [Response] children of this filler.
      *
      * The caller is responsible for stream-number assignment when
-     * constructing [distribution] (porting plan §4.1).
+     * constructing [distribution].
      */
     fun addLeadTime(itemType: ItemType, distribution: RVariableIfc) {
         val existing = myLeadTimes[itemType]

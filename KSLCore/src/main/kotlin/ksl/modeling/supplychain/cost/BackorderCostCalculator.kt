@@ -12,11 +12,10 @@ import ksl.simulation.ModelElement
  * [CostLine.Backorder] line.
  *
  * Formula: `avgBacklogInQ × backorderRate`.  Both factors are pure
- * numerics; the framework performs no time-unit conversion (see
- * `docs/supply-chain-cost-redesign.md` §2).  The emitted Response
+ * numerics; the framework performs no time-unit conversion.  The emitted Response
  * is a rate in the time unit of the modeler's `backorderRate`.
  *
- * Tier attribution: [NodeTier.IHP].  Backlogs live on IHPs in v1
+ * Tier attribution: [NodeTier.IHP].  Backlogs live on IHPs
  * (cross-docks hold no inventory and therefore no backlog).
  *
  * @param parent the [ModelElement] parent

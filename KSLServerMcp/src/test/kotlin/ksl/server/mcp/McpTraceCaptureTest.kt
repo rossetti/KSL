@@ -40,7 +40,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * Covers Theme E1: an opt-in animation trace is captured by a server run and registered as a
+ * Covers an opt-in animation trace is captured by a server run and registered as a
  * downloadable `.atf` artifact that parses back to events with the KSLCore reader.
  */
 class McpTraceCaptureTest {

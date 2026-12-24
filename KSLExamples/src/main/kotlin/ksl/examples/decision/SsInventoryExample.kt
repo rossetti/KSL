@@ -18,7 +18,7 @@ import kotlin.math.sqrt
 /**
  * Demand rate patterns for [SsInventory]. Both have a mean rate of 1.0 per unit time over
  * a 100-unit cycle, so the two models see the same total demand and differ only in when it
- * arrives. That is what makes the comparison in §8.2.6 clean.
+ * arrives. That is what makes the comparison in `NonStationarySsBenchmarkTest` clean.
  */
 object DemandRates {
     /** Flat. Equivalent to a stationary Poisson process at rate 1. */
@@ -31,30 +31,6 @@ object DemandRates {
             doubleArrayOf(40.0, 20.0, 40.0), doubleArrayOf(0.5, 3.0, 0.5))
 }
 
-/**
- * A periodic-review inventory system, built from scratch — it uses no KSL inventory
- * package, only `ModelElement`, `TWResponse`, and `Counter`.
- *
- * This is the textbook Markov decision process. The state at a review epoch is the
- * **inventory position** — on hand, less backorders, plus what is already on order — and
- * it is a genuine sufficient statistic rather than a proxy for one. The action is the
- * **order quantity**. Cost has four components, and between them they exercise all three
- * of the reward kinds in §4.2.5:
- *
- * ```
- *   K per order placed          COUNTER_TOTAL     orderCount
- *   c per unit ordered          COUNTER_TOTAL     unitsOrdered
- *   h per unit of stock, per unit time            TIME_INTEGRAL   onHand
- *   p per unit backordered, per unit time         TIME_INTEGRAL   backorder
- * ```
- *
- * Demand is unit-sized and arrives in a Poisson stream. Unmet demand is backordered and
- * filled from the next replenishment. An order placed at a review epoch arrives one lead
- * time later.
- *
- * The decision element declares one lever — the order quantity — and one observation, the
- * inventory position. What that reveals about the design is the subject of §8.2.
- */
 /** How [SsInventory] decides *when* to review. */
 enum class ReviewWiring {
     /** A `PeriodicDecisionElement`: the element and its review in one construction. */
@@ -73,6 +49,31 @@ enum class ReviewWiring {
     PER_DEMAND
 }
 
+/**
+ * A periodic-review inventory system, built from scratch — it uses no KSL inventory
+ * package, only `ModelElement`, `TWResponse`, and `Counter`.
+ *
+ * This is the textbook Markov decision process. The state at a review epoch is the
+ * **inventory position** — on hand, less backorders, plus what is already on order — and
+ * it is a genuine sufficient statistic rather than a proxy for one. The action is the
+ * **order quantity**. Cost has four components, and between them they exercise all three
+ * of the reward kinds:
+ *
+ * ```
+ *   K per order placed          COUNTER_TOTAL     orderCount
+ *   c per unit ordered          COUNTER_TOTAL     unitsOrdered
+ *   h per unit of stock, per unit time            TIME_INTEGRAL   onHand
+ *   p per unit backordered, per unit time         TIME_INTEGRAL   backorder
+ * ```
+ *
+ * Demand is unit-sized and arrives in a Poisson stream. Unmet demand is backordered and
+ * filled from the next replenishment. An order placed at a review epoch arrives one lead
+ * time later.
+ *
+ * The decision element declares one lever, the order quantity, and three observations: the
+ * inventory position, the expected demand over the protection interval, and the demand since
+ * the last review.
+ */
 class SsInventory(
     parent: ModelElement,
     initialOnHand: Int = 60,
@@ -103,15 +104,13 @@ class SsInventory(
      *
      * An order quantity is a transaction: there is no "current order quantity", and the
      * closest thing — the size of the last order — is only meaningful if you believe an
-     * order is a setting. Before §8.2.3 the declaration could not say which it was, and
-     * §4.1.2.3's advice to always supply a reader pushed a modeler toward the wrong one.
-     * It can now be said, and this flag exists to declare it **wrong on purpose** so the
-     * consequence stays measurable (§8.2.2).
+     * order is a setting. The declaration says which it is, and this flag exists to declare
+     * it **wrong on purpose** so the consequence stays measurable.
      */
     declareOrderAsSetting: Boolean = false,
     /**
      * Where to record this inventory's decisions, or `null` to record nothing. This is the
-     * *declared* form of capture (§4.10.3), which is one of two: a caller holding a built model
+     * *declared* form of capture, which is one of two: a caller holding a built model
      * can instead attach a sink to `review` from outside, or capture every decision element at
      * once with `DecisionCapture`. `OverheadBenchmarkTest` uses this one to measure what capture
      * costs per epoch.
@@ -184,9 +183,8 @@ class SsInventory(
     val currentDemandRate: Double get() = rateFunction.rate(time % cycleLength)
 
     /**
-     * Demand observed since the previous review — a REACTIVE signal, and one the design
-     * cannot express today. This is exactly `INTERVAL_DELTA` over [myDemandCount]
-     * (§4.2.4.1), hand-rolled in the model because the observation kind does not exist.
+     * Demand observed since the previous review: a REACTIVE signal, computed in the model as
+     * the change in the demand counter since the last review.
      */
     private var demandCountAtLastReview: Double = 0.0
     val demandSinceLastReview: Double
@@ -224,22 +222,21 @@ class SsInventory(
 
     // ---- The decision -----------------------------------------------------------
     /**
-     *  §4.1.9. The name is qualified with the subsystem's own, exactly as every other child of
-     *  this class is (`${this.name}:OnHand`, `${this.name}:OrderCount`, …). It was the bare
-     *  literal "Review" until a multi-element interrogation found that two `SsInventory`
-     *  instances in one model then collide on it — KSL requires element names to be unique
-     *  model-wide — so this class could not be used twice. The DSL reads as though the name were
+     *  The name is qualified with the subsystem's own, exactly as every other child of
+     *  this class is (`${this.name}:OnHand`, `${this.name}:OrderCount`, …). A bare literal
+     *  "Review" would make two `SsInventory` instances in one model collide on it (KSL requires
+     *  element names to be unique model-wide), so the class could not be used twice. The DSL reads as though the name were
      *  local, which is the trap: `decisionElement("Review")` looks like a label, while
      *  `TWResponse(this, name = …)` visibly demands an identifier.
      */
     private val declaration: DecisionElementBuilder.() -> Unit = {
-        // Declaration order is the vector order (§4.2.3).
+        // Declaration order is the vector order.
         observe("$name:Position") { inventoryPosition }                         // 0
         observe("$name:ExpectedDemand") { expectedDemandOverProtection }        // 1
         observe("$name:DemandSinceReview") { demandSinceLastReview }            // 2
         // Placing an order is a TRANSACTION. Doing nothing is ordering zero — an action
-        // with a declared amount, not an abstention (§8.2.3). Declaring it as a SETTING is
-        // the mistake the old design encouraged, and `declareOrderAsSetting` reproduces it.
+        // with a declared amount, not an abstention. Declaring it as a SETTING is
+        // the mistake `declareOrderAsSetting` reproduces on purpose.
         lever(
             this@SsInventory, limits = 0..maxOrder, alias = "$name:OrderQty",
             neutral = if (declareOrderAsSetting) Neutral.Current { lastOrderQuantity }
@@ -289,11 +286,11 @@ class SsInventory(
  * observation it wants.** This rule needs one number — the inventory position — out of a
  * positional vector whose other entries belong to other rules. It cannot ask for it by
  * meaning, so whoever wires a model to this rule must supply the index by hand, and a
- * wrong index compiles, binds, and produces plausible nonsense. See §8.2.6.
+ * wrong index compiles, binds, and produces plausible nonsense.
  *
  * `configure` can therefore only check that the vector is long enough. Checking
- * `observations.size == 1`, which an earlier version did, broke the moment the element
- * declared an observation for a different rule.
+ * `observations.size == 1` would break the moment the element declared an observation for
+ * a different rule.
  */
 class SsPolicy(
     private val s: Int,
@@ -339,7 +336,7 @@ class SsPolicy(
  *
  * It is **anticipative**: `mu` comes from the model's known rate function, so the rule sees
  * the season coming. A reactive variant reading observed demand instead is a one-word
- * change at the call site, and §8.2.6 measures both.
+ * change at the call site.
  */
 class DynamicSsPolicy(
     private val a: Double,
@@ -375,13 +372,10 @@ class DynamicSsPolicy(
 }
 
 /**
- * Order nothing, ever. The do-nothing reference arm every benchmark needs (§4.1.10).
+ * Order nothing, ever. The do-nothing reference arm every benchmark needs.
  *
- * **This class no longer needs to exist**, and that is the point of §8.2.3. It was written by
- * hand because `HoldCurrentPolicy` could not run on a transactional model at all — the
- * Level-2 baseline of §6.2 was unavailable for the canonical MDP example, and every
- * transactional model would have had to write its own arm. With a declared neutral,
- * `NeutralPolicy` does this generically. It is kept only so the benchmarks that name it keep
+ * **This class is not needed**: with a declared neutral, `NeutralPolicy` does this
+ * generically for any transactional model. It is kept only so the benchmarks that name it keep
  * comparing what they compared before; `SsInventoryBenchmarkTest` asserts the two agree.
  */
 object OrderNothingPolicy : PolicyIfc {
@@ -391,7 +385,7 @@ object OrderNothingPolicy : PolicyIfc {
 
 /**
  * Average cost per unit time, assembled from the model's own responses. Doing this by
- * hand is what a reward estimand (§4.2.5) automates — M1 step 7b built it — and note that all
+ * hand is what a reward estimand automates, and note that all
  * three reward kinds appear here.
  */
 data class InventoryCost(

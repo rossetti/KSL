@@ -61,9 +61,9 @@ data class UndoState(
 
 /**
  * Per-document undo / redo stack used by the editor's master-pane
- * operations (Add, Clone, Remove, Reorder, Enable/Disable, Rename
- * per scenario workflow §6 — and any other reversible action).
- * Bounded by [limit] (default 20 per §6); pushing past the cap
+ * operations (Add, Clone, Remove, Reorder, Enable/Disable, Rename,
+ * and any other reversible action).
+ * Bounded by [limit] (default 20); pushing past the cap
  * discards the oldest entry.
  *
  * The stack is **caller-applies**: the editor performs the user's
@@ -159,7 +159,7 @@ class UndoStack(val limit: Int = DEFAULT_LIMIT) {
     }
 
     companion object {
-        /** Default cap per scenario workflow §6. */
+        /** The default number of operations the stack holds. */
         const val DEFAULT_LIMIT: Int = 20
     }
 }

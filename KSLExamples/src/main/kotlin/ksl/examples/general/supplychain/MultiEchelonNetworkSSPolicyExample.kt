@@ -39,7 +39,7 @@ private fun buildModel(sc: SupplyChainModel) {
     )
 
     // Item types with per-item production lead times at the supplier.
-    // Stream numbers are explicit per CLAUDE.md §4.1 (reproducibility).
+    // Stream numbers are explicit, for reproducibility.
     val type1 = net.addItemType("Type-1", ExponentialRV(1.0, streamNum = 1))
     val type2 = net.addItemType("Type-2", ExponentialRV(0.5, streamNum = 2))
     val type3 = net.addItemType("Type-3", ExponentialRV(1.5, streamNum = 3))

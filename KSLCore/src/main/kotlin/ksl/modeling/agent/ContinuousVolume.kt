@@ -40,7 +40,7 @@ import kotlin.math.sqrt
  *  The default [cellSize] is `min(xSize, ySize, zSize) / cellSizeDivisor`,
  *  where the divisor defaults to 10 (settable on [Defaults]). For
  *  typical UAV-airspace use cases — large horizontal extent, sparse
- *  vertical density — the §13.6 Q3 resolution is to start with the
+ *  vertical density — the chosen approach is to start with the
  *  direct 3D bucket map and benchmark on a real model before
  *  considering an octree. Sparse-layer scenarios still work; they
  *  just allocate a `Triple`-keyed map entry per occupied layer (cheap
@@ -115,9 +115,8 @@ class ContinuousVolume<A : AgentLike> @JvmOverloads constructor(
 
     /**
      *  Spatial-hash buckets: (col, row, layer) → set of agents
-     *  currently bucketed there. Direct 3D bucket map (the §13.6 Q3
-     *  resolution); benchmark before switching to an octree for
-     *  sparse-vertical scenarios.
+     *  currently bucketed there. Direct 3D bucket map; benchmark
+     *  before switching to an octree for sparse-vertical scenarios.
      */
     private val buckets: MutableMap<Triple<Int, Int, Int>, MutableSet<A>> = mutableMapOf()
 
@@ -190,7 +189,7 @@ class ContinuousVolume<A : AgentLike> @JvmOverloads constructor(
         agentBucket[agent] = newBucket
         buckets.getOrPut(newBucket) { mutableSetOf() }.add(agent)
         // Universal position chokepoint (mirrors ContinuousProjection): emit so 3D agents animate, flattened
-        // to the x–y plane (z is carried but the 2D renderer ignores it) — G8.
+        // to the x–y plane (z is carried but the 2D renderer ignores it).
         val sink = context.model.animationSink
         if (sink.isActive) {
             sink.emit(AnimationEvent.AgentPositionChanged(context.time, agent.name, name, point.x, point.y, point.z))
@@ -207,7 +206,7 @@ class ContinuousVolume<A : AgentLike> @JvmOverloads constructor(
      */
     fun positionOf(agent: A): Point3D? = positions[agent]
 
-    /** Re-emits every placed agent's current position (flattened to x–y) for the opening-frame snapshot — G8. */
+    /** Re-emits every placed agent's current position (flattened to x–y) for the opening-frame snapshot. */
     internal fun snapshotPositions(sink: ksl.animation.AnimationSink, time: Double) {
         for ((agent, point) in positions) {
             sink.emit(AnimationEvent.AgentPositionChanged(time, agent.name, name, point.x, point.y, point.z))

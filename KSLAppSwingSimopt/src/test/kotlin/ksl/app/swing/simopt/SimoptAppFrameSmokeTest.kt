@@ -31,12 +31,11 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- *  Smoke test for [SimoptAppFrame].  Verifies the Phase O2 skeleton
- *  constructs without throwing, the controller exposes the expected
- *  initial state, and the file menu carries the expected items.
- *  Interactive behaviour (clicking menu items, step navigation under
- *  user input, etc.) is exercised in later-phase tests once those
- *  phases land their actual UIs.
+ *  Smoke test for [SimoptAppFrame].  Verifies the frame constructs
+ *  without throwing, the controller exposes the expected initial
+ *  state, and the file menu carries the expected items.  Interactive
+ *  behaviour (clicking menu items, step navigation under user input,
+ *  etc.) is not exercised here.
  *
  *  Headless-safe: skipped automatically when the JVM is headless
  *  (Swing component construction fails without a display).
@@ -180,7 +179,7 @@ class SimoptAppFrameSmokeTest {
             assertTrue(controller.canAdvanceTo(Step.ALGORITHM))
             assertFalse(controller.canAdvanceTo(Step.RUN_SETUP))
 
-            // Setting a solver unlocks RUN_SETUP and EXECUTE (in O2 the
+            // Setting a solver unlocks RUN_SETUP and EXECUTE (the
             // RUN_SETUP completion gate is purely structural).
             val solver = ksl.app.config.optimization.SolverSpec.StochasticHillClimbing(
                 maxIterations = 1,

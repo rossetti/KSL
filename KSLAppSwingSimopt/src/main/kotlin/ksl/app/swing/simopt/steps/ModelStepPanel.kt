@@ -46,7 +46,7 @@ import javax.swing.JTextField
 import javax.swing.SwingConstants
 
 /**
- *  *Model* step — Phase O3.
+ *  *Model* step.
  *
  *  Three-card layout via [CardLayout]:
  *
@@ -67,10 +67,8 @@ import javax.swing.SwingConstants
  *
  *  Note on the Replications field: this is the *baseline*
  *  replication count saved on `ModelRunTemplate.runParameters`.  The
- *  algorithm step's `replicationsPerEvaluation` is independent;
- *  per the design discussion, a future phase may default the
- *  algorithm-level value from this baseline when the user has not
- *  explicitly set it.
+ *  algorithm step's `replicationsPerEvaluation` is independent of
+ *  it.
  */
 class ModelStepPanel(
     private val controller: SimoptAppController,
@@ -119,7 +117,7 @@ class ModelStepPanel(
     private val lengthModelDefaultLabel = mutedLabel()
     private val warmUpModelDefaultLabel = mutedLabel()
 
-    // Advanced disclosure (read-only summary in O3; full editor lands later).
+    // Advanced disclosure (a read-only summary; there is no editor here).
     private val advancedToggle = JLabel("▸ Fixed baseline controls (advanced) — 0 overrides").apply {
         foreground = Color(0x33, 0x55, 0x88)
         cursor = java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR)
@@ -392,7 +390,7 @@ class ModelStepPanel(
             else -> {
                 unresolvedLabel.text = "<html><div style='text-align:center;'>" +
                     "Document references a model via <b>${ref::class.simpleName}</b>.<br>" +
-                    "This Phase O3 UI only supports bundle-based model references.<br>" +
+                    "This app only supports bundle-based model references.<br>" +
                     "Use File → New to start a fresh document, or hand-edit the TOML." +
                     "</div></html>"
                 cards.show(cardsPanel, CARD_UNRESOLVED)

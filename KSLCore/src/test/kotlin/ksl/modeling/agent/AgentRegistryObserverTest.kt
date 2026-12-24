@@ -25,7 +25,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  Phase B of the station-integration API asks: [AgentModel.AgentRegistryObserver]
+ *  [AgentModel.AgentRegistryObserver]
  *  hands external/integration code a reference to every agent as it is
  *  created — crucially including transient agents created during a
  *  replication, which are not in the [AgentModel.agents] registry and

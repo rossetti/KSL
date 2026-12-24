@@ -155,8 +155,8 @@ class GridEpidemicExample(parent: ModelElement, name: String? = null) :
      *  Population for the current replication. Filled in [initialize]
      *  using the user-configurable [population] field, so tests can
      *  override [population] before calling `simulate()`. Person
-     *  construction at runtime is safe because the Phase 2.5
-     *  refactor made AgentMailbox a POJO.
+     *  construction at runtime is safe because an agent's mailbox
+     *  is a plain object, not a model element.
      */
     val population_list: MutableList<Person> = mutableListOf()
 

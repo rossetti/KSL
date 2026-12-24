@@ -23,12 +23,16 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+/** Why a movable/transport resource is moving: repositioning empty, carrying an entity, or going home. */
+@Serializable
+enum class MoverMode { EMPTY, TRANSPORTING, RETURNING_HOME }
+
 /**
  * The root of the strongly-typed animation event hierarchy. Each concrete
  * subclass describes one thing that happened during a simulation run that a
  * replay renderer may want to visualize.
  *
- * Design contract (see the animation implementation plan, requirement F3):
+ * Design contract:
  *  - Every event records the simulated time at which it occurred via [simTime].
  *  - Every field is a primitive, a `String`, or an enum-like `String` tag. No
  *    field references a live KSL object. This keeps events safe to hand to
@@ -41,7 +45,7 @@ import kotlinx.serialization.json.Json
  *    numeric-to-string conversion.
  *  - Spatial events carry `x`/`y`/`z`. `z` defaults to `0.0` so 2D models read
  *    naturally while 3D agent models (Dynamics3D, Voxel, Travel3D) are supported
- *    without a later breaking change (decision D7).
+ *    without a later breaking change.
  *
  * The hierarchy is `sealed` so the compiler can check that event-handling
  * `when` blocks are exhaustive, and so `kotlinx.serialization` can emit and read
@@ -53,10 +57,6 @@ import kotlinx.serialization.json.Json
  * @property simTime the simulated time, in the model's base time unit, at which
  *           the event occurred
  */
-/** Why a movable/transport resource is moving (10.8/C2): repositioning empty, carrying an entity, or going home. */
-@Serializable
-enum class MoverMode { EMPTY, TRANSPORTING, RETURNING_HOME }
-
 @Serializable
 sealed class AnimationEvent {
 
@@ -362,7 +362,7 @@ sealed class AnimationEvent {
 
     /**
      * A specific QObject/entity entered a queue. Lets a renderer show the *identified* members of any
-     * queue (and style them by type), not just a count (8C.2). Covers every queue type.
+     * queue (and style them by type), not just a count. Covers every queue type.
      */
     @Serializable
     @SerialName("QObjectEnqueued")
@@ -372,7 +372,7 @@ sealed class AnimationEvent {
         val queueName: String
     ) : AnimationEvent()
 
-    /** A specific QObject/entity left a queue (8C.2). */
+    /** A specific QObject/entity left a queue. */
     @Serializable
     @SerialName("QObjectDequeued")
     data class QObjectDequeued(
@@ -468,7 +468,7 @@ sealed class AnimationEvent {
          * Names of the origin/destination locations, when the move is between named locations.
          * Carried so a renderer can place the move by **name** for spatial models that have no
          * coordinates (e.g. `DistancesModel`, whose `from*`/`to*` are `NaN`): the renderer resolves
-         * the names against the layout (decision 8H.3). Null for coordinate-only moves.
+         * the names against the layout. Null for coordinate-only moves.
          */
         val fromLocationName: String? = null,
         val toLocationName: String? = null,
@@ -502,10 +502,10 @@ sealed class AnimationEvent {
     ) : AnimationEvent()
 
     /**
-     * A named spatial element (e.g. a movable/transport resource) started moving (8K.5). Mirrors
+     * A named spatial element (e.g. a movable/transport resource) started moving. Mirrors
      * [MoveStarted] but is keyed by [name] (the spatial element's name) rather than an entity id, so
      * the renderer can animate the resource itself — including *empty* repositioning that carries no
-     * entity. Carries location names so coordinate-free spaces (DistancesModel) resolve by name (8H.3).
+     * entity. Carries location names so coordinate-free spaces (DistancesModel) resolve by name.
      * Its [waypoints], [spatialModelName], [fromGeo] and [toGeo] mean what they mean on [MoveStarted]; a
      * free-path fleet's body moves are linked to their space by [spatialModelName].
      */
@@ -521,7 +521,7 @@ sealed class AnimationEvent {
         val arrivalTime: Double,
         val fromLocationName: String? = null,
         val toLocationName: String? = null,
-        /** Why the mover is moving (10.8/C2): EMPTY repositioning, TRANSPORTING an entity, or RETURNING_HOME. */
+        /** Why the mover is moving: EMPTY repositioning, TRANSPORTING an entity, or RETURNING_HOME. */
         val mode: MoverMode = MoverMode.EMPTY,
         /** The carried entity when [mode] is TRANSPORTING (else null), so the renderer can draw it on the mover. */
         val carriedEntityId: Long? = null,
@@ -533,7 +533,7 @@ sealed class AnimationEvent {
     ) : AnimationEvent()
 
     /**
-     * A named spatial element finished moving (8K.5), in the spatial model named [spatialModelName];
+     * A named spatial element finished moving, in the spatial model named [spatialModelName];
      * [toGeo] gives the latitude and longitude on a great-circle model. [toLocationName] names the
      * location it reached, as [SpatialElementMoved.toLocationName] does; it is null for a point the move
      * stopped at part way along a leg, and in a trace written before it was recorded.
@@ -550,7 +550,7 @@ sealed class AnimationEvent {
     ) : AnimationEvent()
 
     /**
-     * Records an agent projection's spatial dimensions (8K.6a), so the renderer can draw the space
+     * Records an agent projection's spatial dimensions, so the renderer can draw the space
      * backdrop **from the trace** when the layout omits a `gridSpace`/`continuousSpace`. [kind] is
      * "Grid" (uses [cols]/[rows]/[cellSize]) or "Continuous" (uses [xMin]/[xMax]/[yMin]/[yMax]).
      * [units] says what the coordinates count: `SpaceUnits.CELLS` for a grid (a cell has no physical
@@ -609,7 +609,7 @@ sealed class AnimationEvent {
     ) : AnimationEvent()
 
     /**
-     * Defines a network (graph) backdrop with auto-laid-out [nodes] and weighted [edges] (G7). Emitted once per
+     * Defines a network (graph) backdrop with auto-laid-out [nodes] and weighted [edges]. Emitted once per
      * replication after the model wires the graph (e.g. in `initialize()`), since a
      * [ksl.modeling.agent.NetworkProjection] is non-spatial — node positions are assigned by a layout at
      * snapshot time. Agents are emitted at the same node positions ([AgentPositionChanged]) so their state
@@ -630,7 +630,7 @@ sealed class AnimationEvent {
     ) : AnimationEvent()
 
     /**
-     * A flow-field distance gradient over the grid space [spaceName] (G11): a one-time per-replication
+     * A flow-field distance gradient over the grid space [spaceName]: a one-time per-replication
      * snapshot (the field is computed once at initialize()). [cells] gives reachable cells with their
      * distance-to-goal; [maxDistance] anchors the heatmap color ramp; [cellSize]/[originX]/[originY] place
      * the grid in world coordinates. Opt-in (off by default) — an "agent debugging / teaching" overlay.
@@ -655,7 +655,7 @@ sealed class AnimationEvent {
     ) : AnimationEvent()
 
     /**
-     * A route the model planned for an agent (G12): the polyline [points] in world coordinates, reported by the
+     * A route the model planned for an agent: the polyline [points] in world coordinates, reported by the
      * model right after it computes a path (e.g. A-star / network shortest path). Opt-in (off by default), emitted
      * only when the model calls reportPlannedPath — a teaching/debugging overlay showing intended vs actual.
      */
@@ -669,11 +669,11 @@ sealed class AnimationEvent {
 
     /**
      * A transient highlight ("pulse") the model reports at a world location when something noteworthy happens
-     * there — e.g. a delivery completes at a drop-off point (G-animated). Reported by the model via
+     * there — e.g. a delivery completes at a drop-off point. Reported by the model via
      * `reportMarkerPulse`; opt-in (off by default), so a normal run pays zero cost. The renderer draws an
      * expanding, fading ring centered on ([x],[y]) over the window `[simTime, simTime + holdTime]` (model time);
      * [label] and [colorHex] (e.g. "#1f77b4") are optional styling. A teaching/demo overlay — it visualizes a
-     * domain event, not agent internals, but rides the same capture/display gates as G10–G12.
+     * domain event, not agent internals, but rides the same capture/display gates as the [OverlaySpec] overlays.
      */
     @Serializable
     @SerialName("MarkerPulsed")
@@ -766,7 +766,7 @@ sealed class AnimationEvent {
      * The static cell structure of a conveyor (emitted once per replication, at the conveyor's
      * initialize). [anchorLocations] and [anchorCells] are parallel lists giving each named entry/
      * exit location and its cell index along the belt, so a renderer can map any cell index to a
-     * world position by interpolating between the (layout-positioned) named anchors (8G.6).
+     * world position by interpolating between the (layout-positioned) named anchors.
      */
     @Serializable
     @SerialName("ConveyorDefined")
@@ -781,7 +781,7 @@ sealed class AnimationEvent {
      * A conveyed item advanced to cell [cellIndex] of its conveyor (the single
      * `ConveyorRequest.moveForwardOneCell` chokepoint). The renderer maps the cell index to a world
      * position via the conveyor's [ConveyorDefined] anchors and interpolates between consecutive
-     * samples — the conveyor analog of the agent position stream (8G.5). Captures accumulation and
+     * samples — the conveyor analog of the agent position stream. Captures accumulation and
      * blocking for free: when an item cannot advance, no event fires and it holds on the belt.
      */
     @Serializable
@@ -1026,7 +1026,7 @@ sealed class AnimationEvent {
      * plots. Covers `Response`, `TWResponse`, and `Counter` (the renderer does not
      * need to distinguish which). For responses, the current **within-replication**
      * statistics ([count]/[average]/[min]/[max]) are carried so a renderer can show
-     * a live summary without recomputing (decision D11); they are `NaN` for counters
+     * a live summary without recomputing; they are `NaN` for counters
      * and any source without within-replication statistics.
      */
     @Serializable
@@ -1149,7 +1149,7 @@ sealed class AnimationEvent {
     /**
      * An agent's position in a projection changed. Emitted from the projection's
      * `placeAt`/`moveTo` chokepoint, so it uniformly captures travel, steering
-     * dynamics, and manual moves (decision D6, Phase 3A.1).
+     * dynamics, and manual moves.
      */
     @Serializable
     @SerialName("AgentPositionChanged")
@@ -1164,7 +1164,7 @@ sealed class AnimationEvent {
 
     /**
      * An agent's position as read by a timed sampler (the non-invasive position
-     * option, decision D6 option b, Phase 2A.4).
+     * option).
      */
     @Serializable
     @SerialName("AgentPositionSampled")
@@ -1185,7 +1185,7 @@ sealed class AnimationEvent {
      * An entity entered a station network through an ingress. [qObjectType] is the QObject's
      * integer type id (1 by default; a `QObjectClass.typeId` in multi-class networks) and
      * [qObjectTypeName] is the resolved class name when one is registered (else null), so a
-     * renderer can style station entities by class (8G.1).
+     * renderer can style station entities by class.
      */
     @Serializable
     @SerialName("EnteredNetwork")
@@ -1262,7 +1262,7 @@ sealed class AnimationEvent {
             encodeDefaults = true
             prettyPrint = false
             // Coordinate-free spatial models (e.g. DistancesModel) emit NaN positions; the renderer
-            // resolves those by location name (8H.3). Allow NaN/Infinity so such traces serialize.
+            // resolves those by location name. Allow NaN/Infinity so such traces serialize.
             allowSpecialFloatingPointValues = true
             // A field added to an event after a reader was built must not make that reader fail.
             // Every addition to the format is a defaulted field or a new event type, so an older
@@ -1295,7 +1295,7 @@ internal val AnimationEvent.isLifecycleMarker: Boolean
  * The id of the entity (a `ProcessModel.Entity`, including transient agents and station QObjects) this event is
  * about, or `null` for events not keyed to an entity (lifecycle markers, resource/queue/response state, named
  * spatial elements, agents-by-name, conveyor/space definitions). Lets capture filters that gate by an entity's
- * type/process recover the entity from any of its events (10.1d). `BatchFormed` reports its batch entity's id.
+ * type/process recover the entity from any of its events. `BatchFormed` reports its batch entity's id.
  */
 internal val AnimationEvent.entityIdOrNull: Long?
     get() = when (this) {
@@ -1394,11 +1394,11 @@ data class GuidedTransporterDef(
     val vehicleName: String? = null
 )
 
-/** A laid-out node in a [AnimationEvent.NetworkDefined]: an agent [id] at world position ([x],[y]) — G7. */
+/** A laid-out node in a [AnimationEvent.NetworkDefined]: an agent [id] at world position ([x],[y]). */
 @Serializable
 data class NetworkNodeDef(val id: String, val x: Double, val y: Double)
 
-/** A weighted edge in a [AnimationEvent.NetworkDefined], referencing node ids [from] and [to] — G7. */
+/** A weighted edge in a [AnimationEvent.NetworkDefined], referencing node ids [from] and [to]. */
 @Serializable
 data class NetworkEdgeDef(val from: String, val to: String, val weight: Double = 1.0)
 

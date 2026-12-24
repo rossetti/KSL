@@ -497,7 +497,8 @@ class SimoptAppFrame(
     /** Push the toolbar text-field value into the controller before
      *  derived calls (file-name defaults, save) read it.  The field
      *  only commits on Enter / focus-lost; this is the standard
-     *  flush-pending-value pattern (mirrors `ExperimentAppFrame.E7.5`). */
+     *  flush-pending-value pattern (mirrors
+     *  `ExperimentAppFrame.flushPendingAnalysisName`). */
     private fun flushPendingAnalysisName() {
         controller.setAnalysisName(analysisNameField.text)
     }

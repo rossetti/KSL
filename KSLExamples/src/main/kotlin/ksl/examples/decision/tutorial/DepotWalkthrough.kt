@@ -151,7 +151,7 @@ fun runDepotWalkthrough(reps: Int = 20): DepotWalkthroughResult {
     val refusalText = (refusal as? ActionValidationException)?.violations?.toString()
         ?: refusal?.message
 
-    println("  §4.4.6 declaration — the model states its own conservation law:")
+    println("  State-dependent declaration: the model states its own conservation law:")
     println()
     println("      lever(..., bounds = { 0.0..backlog(i) })")
     println("      atMost(*refs, envelope = truckCapacity) { shippableNow }")

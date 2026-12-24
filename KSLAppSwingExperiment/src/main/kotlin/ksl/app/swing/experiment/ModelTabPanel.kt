@@ -56,9 +56,9 @@ import javax.swing.SwingConstants
  *    `Embedded`, `ByJar`) or its bundle isn't loaded yet.  Lets the
  *    user know to load the matching JAR.
  *
- *  Phase E6 (Factors tab) reads
+ *  The Factors tab reads
  *  [ExperimentAppController.currentModelDescriptor] to populate its
- *  binding picker; Phase E9 (Regression tab) reads `responseNames`.
+ *  binding picker; the Regression tab reads `responseNames`.
  *  This panel just drives that state — it doesn't consume the
  *  descriptor's contents directly beyond surfacing the summary.
  */
@@ -67,11 +67,10 @@ class ModelTabPanel(
     private val notifier: NotificationSink = NotificationSink.NOOP
 ) : JPanel(BorderLayout()) {
 
-    // The outer layout is BorderLayout (added in E7.9 to host the
-    // Edited / Saved badge in SOUTH).  The original card switching
-    // moved into [cardsPanel] (BorderLayout.CENTER) so the badge
-    // and other persistent footer content sit below regardless of
-    // which card is showing.
+    // The outer layout is BorderLayout (hosts the Edited / Saved
+    // badge in SOUTH).  The card switching lives in [cardsPanel]
+    // (BorderLayout.CENTER) so the badge and other persistent footer
+    // content sit below regardless of which card is showing.
     private val cards = CardLayout()
     private val cardsPanel = JPanel(cards)
     private val emptyCard = JPanel(BorderLayout())
@@ -311,7 +310,7 @@ class ModelTabPanel(
     }
 
     private fun refreshRepsFieldFromController() {
-        // E7.11 #2 — don't trample the user's in-progress edit.
+        // Don't trample the user's in-progress edit.
         // Unrelated state changes (dirty-flag flip, summary refresh,
         // …) used to fire the replications collector and rewrite the
         // field text mid-keystroke, which reset the caret and made
@@ -339,7 +338,7 @@ class ModelTabPanel(
     }
 
     private fun refreshLengthFieldFromController() {
-        // E7.11 #2 — see refreshRepsFieldFromController KDoc above.
+        // See the comment in refreshRepsFieldFromController above.
         if (lengthField.hasFocus()) return
         suppressRunDefaultsEvents = true
         try {
@@ -349,7 +348,7 @@ class ModelTabPanel(
     }
 
     private fun refreshWarmUpFieldFromController() {
-        // E7.11 #2 — see refreshRepsFieldFromController KDoc above.
+        // See the comment in refreshRepsFieldFromController above.
         if (warmUpField.hasFocus()) return
         suppressRunDefaultsEvents = true
         try {

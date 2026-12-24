@@ -46,7 +46,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- *  Phase O8 — Results step tests.
+ *  Results step tests.
  *
  *  Two surfaces under test:
  *

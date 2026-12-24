@@ -29,7 +29,7 @@ import ksl.utilities.random.rvariable.TriangularRV
 import ksl.utilities.random.rvariable.UniformRV
 
 /**
- *  Test and Repair Shop expressed with the Phase-1 builder DSL. Same model as
+ *  Test and Repair Shop expressed with the builder DSL. Same model as
  *  [TestAndRepairStation], rendered top-down inside `queueingNetwork { ... }`.
  *  The plan dispatch uses the source marking hook to attach one of four
  *  Route senders to each Part.

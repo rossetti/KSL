@@ -12,9 +12,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * Tests for the cost-formulation spec wiring (DSL plan Phase D5 /
- * cost-redesign Phase 6): a [CostFormulationSpec] builds the matching
- * runtime formulation, multiple named formulations coexist and report
+ * Tests for the cost-formulation spec wiring: a [CostFormulationSpec]
+ * builds the matching runtime formulation, multiple named formulations coexist and report
  * independently, and per-node overrides actually change the targeted
  * node's cost.
  *

@@ -13,7 +13,7 @@ class BookStoreTest {
     private val store = BookStore.instance
 
     companion object {
-        // D3 graceful degradation: skip when the book was not rendered into _book/
+        // Graceful degradation: skip when the book was not rendered into _book/
         // at build time (empty bundled content).
         @JvmStatic
         @BeforeAll

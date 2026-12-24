@@ -16,7 +16,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * Acceptance tests for Phase 5: OptimizationOrchestrator.
+ * Acceptance tests for OptimizationOrchestrator.
  *
  * Model: LK Inventory with stochastic hill climbing, 3 iterations max.
  * Reps kept very small to ensure the test completes quickly.

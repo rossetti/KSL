@@ -29,7 +29,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertTrue
 
 /**
- *  Regression tests for the Phase 3.6 grid-graph abstraction:
+ *  Regression tests for the grid-graph abstraction:
  *   - Shortest path basics on uniform-cost grids (Moore + Von Neumann)
  *   - Pathfinding around obstacles
  *   - Variable-cost terrain affecting path choice

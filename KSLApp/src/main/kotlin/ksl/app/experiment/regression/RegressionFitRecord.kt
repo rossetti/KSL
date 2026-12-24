@@ -26,7 +26,7 @@ import java.time.LocalDateTime
  *  One record in the experiment-app regression-fit history.  Records
  *  are appended on every successful fit and survive until the host's
  *  bound (typically `MAX_RECENT_FITS` on its controller) evicts them,
- *  the user removes them, or an R1 lifecycle event (Simulate /
+ *  the user removes them, or a lifecycle event (Simulate /
  *  structural mutation / reset) clears the whole list.
  *
  *  Substrate-level DTO so any experiment-app host (Swing today; web

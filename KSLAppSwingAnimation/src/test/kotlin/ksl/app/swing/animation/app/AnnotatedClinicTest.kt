@@ -5,6 +5,7 @@ import ksl.app.swing.animation.examples.AnimationDemo
 import ksl.examples.general.animationbundle.Example14AnnotatedClinic
 import ksl.examples.general.animationbundle.ShippedLayouts
 import javax.swing.SwingUtilities
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -12,7 +13,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * P9 (#21): the annotated example model surfaces its discovery constructs in the pre-run inventory —
+ * The annotated example model surfaces its discovery constructs in the pre-run inventory —
  * declared entity types via entityType<T>(), annotated processes, and the opted-out internal Janitor.
  */
 class AnnotatedClinicTest {
@@ -36,7 +37,8 @@ class AnnotatedClinicTest {
     }
 
     @Test
-    fun `object styles and process colors are editable tables of the model's types and processes (batch 3)`() {
+    @DisplayName("object styles and process colors are editable tables of the model's types and processes")
+    fun objectStylesAndProcessColorsAreEditableTables() {
         val c = AnimationAppController("clinic", object : ksl.simulation.ModelBuilderIfc {
             override fun build(modelConfiguration: Map<String, String>?, experimentRunParameters: ksl.simulation.ExperimentRunParametersIfc?) =
                 Example14AnnotatedClinic.buildModel()

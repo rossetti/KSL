@@ -37,7 +37,7 @@ import java.nio.file.Path
 /**
  * Tests for the benchmark results database: round-tripping a small experiment through
  * the schema, the append semantics that let a trace-enabled rerun land in the same
- * database (decision D3), the multiple-comparison feed shape, and performance-profile
+ * database, the multiple-comparison feed shape, and performance-profile
  * data computed from captured traces.
  */
 @Timeout(120)
@@ -100,7 +100,7 @@ class BenchmarkResultsDbTest {
     }
 
 
-    // ── Constrained fixture (A1/A2/A3) ────────────────────────────────────────
+    // ── Constrained fixture ───────────────────────────────────────────────────
 
     /**
      * A problem with TWO response constraints of which exactly ONE binds, which is the shape the
@@ -182,7 +182,7 @@ class BenchmarkResultsDbTest {
     }
 
 
-    // ── Solver-state fixture (B1/B2/B3) ───────────────────────────────────────
+    // ── Solver-state fixture ──────────────────────────────────────────────────
 
     /**
      * A particle swarm on a mildly noisy sphere. PSO is the solver whose state map carries
@@ -561,7 +561,7 @@ class BenchmarkResultsDbTest {
     }
 
     @Test
-    @DisplayName("D3: a later trace-enabled rerun appends into the same database under a fresh id")
+    @DisplayName("A later trace-enabled rerun appends into the same database under a fresh id")
     fun traceEnabledRerunAppendsIntoSameDatabase() {
         val db = BenchmarkResultsDb("bench.db", tempDir).also { openDatabases += it }
         val exp1 = db.saveSummary(runExperiment(traces = false))
@@ -707,7 +707,7 @@ class BenchmarkResultsDbTest {
         assertTrue(wholeProfile.isNotEmpty()) { "The profile fixture produced no points" }
     }
 
-    // ── A1/A2/A3: per-constraint and per-response recording ───────────────────
+    // ── Per-constraint and per-response recording ─────────────────────────────
 
     private fun runConstrainedExperiment(name: String = "constrainedExp"): BenchmarkSummary {
         return BenchmarkExperiment(
@@ -784,7 +784,7 @@ class BenchmarkResultsDbTest {
     }
 
     /**
-     * A3's reason for existing. `tblRun` preserves the best point's INPUTS, which is enough to
+     * Why per-response recording exists. `tblRun` preserves the best point's INPUTS, which is enough to
      * re-simulate but not to re-select: ranking needs each response's average, variance and count.
      * This rebuilds solutions from the stored rows alone and asserts they rank identically to the
      * in-memory ones under the rule confirmation actually uses — which is the precondition for
@@ -828,8 +828,8 @@ class BenchmarkResultsDbTest {
         }
 
         // The ranking check. FeasibilityFirstComparator judges an infeasible candidate by its
-        // total response-constraint violation -- which tblRun recorded independently, as a single
-        // aggregate column, before any of this phase's tables existed. So ordering the rebuilt
+        // total response-constraint violation -- which tblRun records independently, as a single
+        // aggregate column, apart from the per-response tables. So ordering the rebuilt
         // solutions with the comparator and ordering the run rows by that column are two routes to
         // the same answer, and they must agree. If the stored per-response estimates were
         // insufficient to reconstruct a rankable solution, they would not.
@@ -859,13 +859,12 @@ class BenchmarkResultsDbTest {
         }
     }
 
-    // ── B1/B2/B3: solver state on iteration traces ────────────────────────────
+    // ── Solver state on iteration traces ──────────────────────────────────────
 
     /**
-     * The measurement this item exists for. PSO publishes `swarmDiameter` on every iteration and
-     * the library was discarding it, so the conclusion that a swarm collapsed prematurely rested on
-     * inference — identical results across a ninefold budget increase — rather than on the number
-     * the solver had already computed.
+     * The measurement solver-state recording exists for. PSO publishes `swarmDiameter` on every
+     * iteration; recording it lets a conclusion that a swarm collapsed prematurely rest on the number
+     * the solver computed rather than on inference from identical results across budgets.
      *
      * Note what is asserted about its shape. The swarm CONTRACTS over a converging run, but it does
      * not contract monotonically: measured on this fixture it falls from 0.58 to 0.18 while rising
@@ -971,7 +970,7 @@ class BenchmarkResultsDbTest {
         }
     }
 
-    // ── D1–D4: incremental persistence and problem-level resume ───────────────
+    // ── Incremental persistence and problem-level resume ──────────────────────
 
     /** Simulates a crash: delegates to the real sink but dies partway through a nominated problem. */
     private class CrashingSink(

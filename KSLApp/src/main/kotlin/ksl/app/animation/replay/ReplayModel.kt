@@ -31,7 +31,7 @@ import ksl.app.animation.io.AnimationSource
 /** A resource's state at a point in time. */
 data class ResourceSnapshot(val state: String, val busyUnits: Int, val capacity: Int)
 
-/** The bounds of a toroidal (edge-wrapping) space, for wrap-aware agent motion/drawing (8F.7). */
+/** The bounds of a toroidal (edge-wrapping) space, for wrap-aware agent motion/drawing. */
 data class TorusBounds(val xMin: Double, val yMin: Double, val width: Double, val height: Double) {
     private fun mod(a: Double, m: Double) = if (m <= 0.0) a else ((a % m) + m) % m
     /** Wraps [p] into the toroidal bounds. */
@@ -44,17 +44,17 @@ data class ResponseStats(val count: Double, val average: Double, val min: Double
 /** What an entity is doing, so it can be drawn in a queue or inside a resource rather than in free space. */
 enum class EntityActivityKind { IN_QUEUE, IN_SERVICE, FREE }
 
-/** An entity occupying a storage at a point in time, with the delay window for progress (8K.4). */
+/** An entity occupying a storage at a point in time, with the delay window for progress. */
 data class StorageMember(val entityId: Long, val startTime: Double, val arrivalTime: Double)
 
-/** A network entity's transit between two stations over [tStart, tEnd] (8I.4); [via] carries an authored path's
+/** A network entity's transit between two stations over [tStart, tEnd]; [via] carries an authored path's
  *  intermediate waypoints when one exists (else empty = straight line). */
 data class TransitSegment(
     val tStart: Double, val from: WorldPoint, val tEnd: Double, val to: WorldPoint,
     val via: List<WorldPoint> = emptyList()
 )
 
-/** Bookkeeping for an entity's currently-open delay, so [DelayEnded] can find its storage key (8K.4). */
+/** Bookkeeping for an entity's currently-open delay, so [DelayEnded] can find its storage key. */
 internal data class OpenDelay(val key: String, val member: StorageMember)
 
 /** An entity's current association with a resource/queue (from seize/allocate/release events). */
@@ -75,33 +75,29 @@ class EntityTrack(val id: Long, val typeName: String, val createTime: Double) {
 /**
  * A station-network entity (a `QObject`, not a `ProcessModel.Entity`, so it has no `EntityCreated`).
  * Existence spans `EnteredNetwork → ExitedNetwork`; [station] holds the name of the station it is
- * currently at (empty between stations), used to place it at that station's layout position (8G.2).
+ * currently at (empty between stations), used to place it at that station's layout position.
  */
 class NetworkEntityTrack(val id: Long, val createTime: Double) {
     var endTime: Double = Double.POSITIVE_INFINITY
     val station: StepTimeline<String> = StepTimeline()
 
-    /** The QObject's integer type id and resolved class name (8G.1), set at EnteredNetwork. */
+    /** The QObject's integer type id and resolved class name, set at EnteredNetwork. */
     var typeId: Int = 1
     var typeName: String? = null
 
     fun existsAt(t: Double): Boolean = t >= createTime && t <= endTime
 }
 
-/**
- * Maps a conveyor cell index to a world position by linearly interpolating between named anchor
- * cells (from [AnimationEvent.ConveyorDefined], resolved against the layout's station positions).
- * Lets the renderer place a conveyed item from its cell index along the belt geometry (8G.6).
- */
-/**
- * Maps a conveyor cell index to a world position. Each chained segment (between consecutive named anchors)
- * carries a polyline `entry → waypoints → exit`; a cell in that segment's range is placed along the polyline
- * **by arc length** (10.5c). With no authored route, a segment is the straight `entry → exit` line — identical
- * to the previous anchor-to-anchor interpolation.
- */
-/** A movable/transport resource's animation state at an instant (10.8/C2): why it's moving and what it carries. */
+/** A movable/transport resource's animation state at an instant: why it's moving and what it carries. */
 data class MoverState(val mode: ksl.animation.MoverMode, val carriedEntityId: Long?, val carriedEntityType: String?)
 
+/**
+ * Maps a conveyor cell index to a world position, so the renderer can place a conveyed item from its cell index
+ * along the belt geometry. The named anchor cells come from [AnimationEvent.ConveyorDefined], resolved against
+ * the layout's positions. Each chained segment (between consecutive named anchors) carries a polyline
+ * `entry → waypoints → exit`; a cell in that segment's range is placed along the polyline **by arc length**.
+ * With no authored route, a segment is the straight `entry → exit` line, interpolated linearly between anchors.
+ */
 class ConveyorGeometry private constructor(private val segments: List<Seg>) {
     private class Seg(val startCell: Int, val endCell: Int, val poly: List<WorldPoint>)
 
@@ -201,19 +197,19 @@ class ReplayModel(
     private val conveyorGeom: Map<String, ConveyorGeometry>,
     private val conveyorMaxCell: Map<String, Int>,
     private val conveyorOccupied: Map<String, StepTimeline<Set<Int>>>,
-    /** Per movable/transport resource: its mode + carried entity over time (10.8/C2). */
+    /** Per movable/transport resource: its mode + carried entity over time. */
     private val moverStates: Map<String, StepTimeline<MoverState>>,
-    /** The toroidal space bounds, if any, for wrap-aware agent drawing (8F.7). */
+    /** The toroidal space bounds, if any, for wrap-aware agent drawing. */
     val torusBounds: TorusBounds? = null,
     /** Where relative image references resolve against: a directory path, or a URL prefix in a browser. */
     val assetBase: String? = null,
-    /** Flow-field gradient overlays captured in the trace (G11); empty unless the overlay was enabled. */
+    /** Flow-field gradient overlays captured in the trace; empty unless the overlay was enabled. */
     val flowFieldOverlays: List<AnimationEvent.FlowFieldDefined> = emptyList(),
-    /** Per-agent planned routes over time (G12); empty unless the overlay was enabled. */
+    /** Per-agent planned routes over time; empty unless the overlay was enabled. */
     private val plannedPaths: Map<String, StepTimeline<List<WorldPoint>>> = emptyMap(),
-    /** Per-agent sampled velocity/force vectors over time (G10); empty unless the overlay was enabled. */
+    /** Per-agent sampled velocity/force vectors over time; empty unless the overlay was enabled. */
     private val agentVectors: Map<String, StepTimeline<AnimationEvent.AgentVectorSampled>> = emptyMap(),
-    /** Transient location highlights (G-animated); empty unless the overlay was enabled. */
+    /** Transient location highlights; empty unless the overlay was enabled. */
     private val markerPulses: List<AnimationEvent.MarkerPulsed> = emptyList(),
     /** Guide paths, guided transporters, closures, fleet assignments and carried loads; empty for a trace
      *  with no vehicles. */
@@ -260,8 +256,8 @@ class ReplayModel(
     fun queueLengthAt(name: String, t: Double): Int = queues[name]?.valueAt(t) ?: 0
 
     /**
-     * The identified members (entity ids) of a queue at [t], in arrival order (8C.2), or empty. For a
-     * resource's `RequestQ` the seize-stream membership (entity ids, 8I.1b) takes precedence over the
+     * The identified members (entity ids) of a queue at [t], in arrival order, or empty. For a
+     * resource's `RequestQ` the seize-stream membership (entity ids) takes precedence over the
      * `QObjectEnqueued` membership (which would carry the Request's id, rendering anonymous).
      */
     fun queueMembersAt(name: String, t: Double): List<Long> =
@@ -273,12 +269,12 @@ class ReplayModel(
     /** An entity's type name (from EntityCreated; null for un-typed station QObjects). */
     fun entityTypeOf(id: Long): String? = entities[id]?.typeName
 
-    /** The entity's current process at [t] (from ProcessActivated; null between processes or unknown) (10.1e). */
+    /** The entity's current process at [t] (from ProcessActivated; null between processes or unknown). */
     fun entityProcessAt(id: Long, t: Double): String? =
         entityProcess[id]?.valueAt(t)?.takeIf { it.isNotEmpty() }
 
     /**
-     * A single label for what the entity is doing at [t] (10.1e Tier 2), by precedence: the current named
+     * A single label for what the entity is doing at [t], by precedence: the current named
      * process, else in-service `"service:<resource>"`, else waiting `"queue:<queue>"`, else `"delay:<key>"`,
      * else `"idle"`. Aggregates the existing activity queries so styling/legends key off one string.
      */
@@ -292,7 +288,7 @@ class ReplayModel(
     /** Resource state at [t], or null if unknown at [t]. */
     fun resourceStateAt(name: String, t: Double): ResourceSnapshot? = resources[name]?.valueAt(t)
 
-    /** The entity id occupying each busy unit of a resource at [t], in allocation order (8C.3). */
+    /** The entity id occupying each busy unit of a resource at [t], in allocation order. */
     fun resourceUnitsAt(name: String, t: Double): List<Long> = resourceUnits[name]?.valueAt(t) ?: emptyList()
 
     /** Most recent observed value of a response/counter at [t], or null if none yet. */
@@ -312,7 +308,7 @@ class ReplayModel(
     fun responseMax(name: String): Double? =
         responses[name]?.samplesUpTo(Double.MAX_VALUE)?.maxOfOrNull { it.second }
 
-    /** The response's within-replication statistics at [t] (D11), or null if none observed yet (8A.4). */
+    /** The response's within-replication statistics at [t], or null if none observed yet. */
     fun responseStatsAt(name: String, t: Double): ResponseStats? = responseStats[name]?.valueAt(t)
 
     /** Entities that exist at [t]. */
@@ -327,7 +323,7 @@ class ReplayModel(
     /** Whether entity [id] is moving at [t]. */
     fun entityMovingAt(id: Long, t: Double): Boolean = entityMotion[id]?.isMovingAt(t) == true
 
-    /** The interpolated position of a movable/transport resource (by name) at [t], or null (8K.5). */
+    /** The interpolated position of a movable/transport resource (by name) at [t], or null. */
     fun spatialElementPositionAt(name: String, t: Double): WorldPoint? = spatialMotion[name]?.positionAt(t)
 
     /** The way the spatial element [name] (a movable resource) faces at [t], as [entityHeadingAt] says for an entity. */
@@ -336,7 +332,7 @@ class ReplayModel(
     /** Whether the spatial element [name] is moving at [t]. */
     fun spatialElementMovingAt(name: String, t: Double): Boolean = spatialMotion[name]?.isMovingAt(t) == true
 
-    /** The movable resource [name]'s mode + carried entity at time [t] (10.8/C2), or null if unknown/at rest. */
+    /** The movable resource [name]'s mode + carried entity at time [t], or null if unknown/at rest. */
     fun moverStateAt(name: String, t: Double): MoverState? = moverStates[name]?.valueAt(t)
 
     /** Names of the movable/transport resources that moved in this trace. */
@@ -345,7 +341,7 @@ class ReplayModel(
     /**
      * Bounding box (world/layout coordinates) of all coordinate-based movement — process entities and
      * movable/transport resources — or null when there is none. The renderer unions this with the layout
-     * bounds so continuous-space movers whose coordinates fall outside the authored canvas (Regime B) are
+     * bounds so continuous-space movers whose coordinates fall outside the authored canvas are
      * still framed on-screen. Agents are excluded — they have their own space-aware (grid/torus) placement.
      */
     fun coordinateBounds(): BoundingBox? {
@@ -392,33 +388,33 @@ class ReplayModel(
     /** The agent's type (its class name from [AnimationEvent.AgentRegistered]), or null if unknown. */
     fun agentTypeOf(name: String): String? = agentTypes[name]
 
-    /** The agent's current statechart leaf state at [t] (from AgentStateEntered), or null (8F.1). */
+    /** The agent's current statechart leaf state at [t] (from AgentStateEntered), or null. */
     fun agentStateAt(name: String, t: Double): String? =
         agentState[name]?.valueAt(t)?.takeIf { it.isNotEmpty() }
 
-    /** The route planned for agent [name] active at time [t], or null — the G12 overlay. */
+    /** The route planned for agent [name] active at time [t], or null — the planned-route overlay. */
     fun plannedPathAt(name: String, t: Double): List<WorldPoint>? = plannedPaths[name]?.valueAt(t)
 
-    /** Agents that have any planned route in this trace (G12). */
+    /** Agents that have any planned route in this trace. */
     val agentsWithPaths: Set<String> get() = plannedPaths.keys
 
-    /** The sampled velocity/force vectors for agent [name] at time [t], or null — the G10 overlay. */
+    /** The sampled velocity/force vectors for agent [name] at time [t], or null — the velocity/force overlay. */
     fun agentVectorAt(name: String, t: Double): AnimationEvent.AgentVectorSampled? = agentVectors[name]?.valueAt(t)
 
-    /** Agents that have any sampled velocity/force vectors in this trace (G10). */
+    /** Agents that have any sampled velocity/force vectors in this trace. */
     val agentsWithVectors: Set<String> get() = agentVectors.keys
 
-    /** A marker pulse active at a replay instant, with its [progress] (0 at fire → 1 at fade-out) — G-animated. */
+    /** A marker pulse active at a replay instant, with its [progress] (0 at fire → 1 at fade-out). */
     data class ActivePulse(
         val x: Double, val y: Double, val progress: Double, val label: String?, val colorHex: String?
     )
 
-    /** Whether this trace carries any marker-pulse highlights (G-animated). */
+    /** Whether this trace carries any marker-pulse highlights. */
     val hasMarkerPulses: Boolean get() = markerPulses.isNotEmpty()
 
     /**
      * The marker pulses "live" at time [t] — those whose window `[simTime, simTime + holdTime]` contains [t]
-     * — each with a 0→1 progress the renderer uses to expand and fade the ring (G-animated).
+     * — each with a 0→1 progress the renderer uses to expand and fade the ring.
      */
     fun markerPulsesActiveAt(t: Double): List<ActivePulse> {
         if (markerPulses.isEmpty()) return emptyList()
@@ -435,7 +431,7 @@ class ReplayModel(
     /**
      * Whether an agent should be drawn at [t]: present from its first recorded position until it is
      * removed ([AnimationEvent.AgentRemoved]). Stops departed agents from ghosting at their last
-     * position (8F.2), and keeps a not-yet-spawned agent hidden.
+     * position, and keeps a not-yet-spawned agent hidden.
      */
     fun agentPresentAt(name: String, t: Double): Boolean {
         val seen = agentFirstSeen[name] ?: return false
@@ -452,11 +448,11 @@ class ReplayModel(
     fun entityQueueAt(id: Long, t: Double): String? =
         entityActivity[id]?.valueAt(t)?.takeIf { it.kind == EntityActivityKind.IN_QUEUE }?.queueName
 
-    /** The members of the storage [key] (a suspension or process name) at [t], for drawing (8K.4). */
+    /** The members of the storage [key] (a suspension or process name) at [t], for drawing. */
     fun storageMembersAt(key: String, t: Double): List<StorageMember> =
         storageMembers[key]?.valueAt(t) ?: emptyList()
 
-    /** The storage key an entity is currently delaying under at [t] (suspension/process name), or null (8K.4). */
+    /** The storage key an entity is currently delaying under at [t] (suspension/process name), or null. */
     fun entityStorageAt(id: Long, t: Double): String? =
         entityStorage[id]?.valueAt(t)?.takeIf { it.isNotEmpty() }
 
@@ -464,14 +460,14 @@ class ReplayModel(
     fun networkEntitiesAt(t: Double): List<Long> =
         networkEntities.values.filter { it.existsAt(t) }.map { it.id }
 
-    /** The station a network entity is currently at, or null if between stations / unknown (8G.2). */
+    /** The station a network entity is currently at, or null if between stations / unknown. */
     fun entityStationAt(id: Long, t: Double): String? =
         networkEntities[id]?.station?.valueAt(t)?.takeIf { it.isNotEmpty() }
 
-    /** A network entity's class name for styling (8G.1), or null when no class is registered. */
+    /** A network entity's class name for styling, or null when no class is registered. */
     fun networkEntityTypeOf(id: Long): String? = networkEntities[id]?.typeName
 
-    /** A network entity's interpolated position while between stations on a timed transfer, else null (8I.4). */
+    /** A network entity's interpolated position while between stations on a timed transfer, else null. */
     fun networkEntityTransitAt(id: Long, t: Double): WorldPoint? {
         val seg = networkTransit[id]?.firstOrNull { t >= it.tStart && t < it.tEnd } ?: return null
         val f = ((t - seg.tStart) / (seg.tEnd - seg.tStart)).coerceIn(0.0, 1.0)
@@ -504,11 +500,11 @@ class ReplayModel(
         return null
     }
 
-    /** The conveyor entry location an entity is blocked at (waiting to board) at [t], else null (8G.8). */
+    /** The conveyor entry location an entity is blocked at (waiting to board) at [t], else null. */
     fun entityBlockedLocationAt(id: Long, t: Double): String? =
         conveyorBlocked[id]?.valueAt(t)?.takeIf { it.isNotEmpty() }
 
-    /** Names of conveyors that declared their geometry (8G.6/8G.9). */
+    /** Names of conveyors that declared their geometry. */
     val conveyorNames: Set<String> get() = conveyorGeom.keys
 
     /** The world position of cell [cell] on conveyor [name], or null if unknown. */
@@ -520,7 +516,7 @@ class ReplayModel(
     /** The highest cell index on conveyor [name] (its belt length in cells). */
     fun conveyorMaxCellOf(name: String): Int = conveyorMaxCell[name] ?: 0
 
-    /** The set of occupied cell indices on conveyor [name] at [t] (8G.9), derived from item moves. */
+    /** The set of occupied cell indices on conveyor [name] at [t], derived from item moves. */
     fun conveyorOccupiedCellsAt(name: String, t: Double): Set<Int> = conveyorOccupied[name]?.valueAt(t) ?: emptySet()
 
     companion object {
@@ -569,7 +565,7 @@ class ReplayModel(
             val queues = LinkedHashMap<String, StepTimeline<Int>>()
             val queueMembers = LinkedHashMap<String, StepTimeline<List<Long>>>()
             val runningQueueMembers = HashMap<String, MutableList<Long>>()
-            // Typed resource-queue members from the seize stream (8I.1b): entity ids, not Request ids.
+            // Typed resource-queue members from the seize stream: entity ids, not Request ids.
             val resourceQueueMembers = LinkedHashMap<String, StepTimeline<List<Long>>>()
             val runningSeizeQueue = HashMap<String, MutableList<Long>>()
             // entity -> the (queue, resource) pairs it is waiting in: more than one in a wait for the first of
@@ -598,27 +594,27 @@ class ReplayModel(
             val responses = LinkedHashMap<String, StepTimeline<Double>>()
             val responseStats = LinkedHashMap<String, StepTimeline<ResponseStats>>()
             val entityMotion = LinkedHashMap<Long, MotionTrack>()
-            val spatialMotion = LinkedHashMap<String, MotionTrack>() // movable/transport resources (8K.5)
-            val moverStates = LinkedHashMap<String, StepTimeline<MoverState>>() // mover mode + carried entity (10.8/C2)
+            val spatialMotion = LinkedHashMap<String, MotionTrack>() // movable/transport resources
+            val moverStates = LinkedHashMap<String, StepTimeline<MoverState>>() // mover mode + carried entity
             val agentMotion = LinkedHashMap<String, MotionTrack>()
             val agentTypes = LinkedHashMap<String, String>()
             val entityActivity = LinkedHashMap<Long, StepTimeline<EntityActivity>>()
             val entityProcess = LinkedHashMap<Long, StepTimeline<String>>() // entity -> current process ("" = none)
             val networkEntities = LinkedHashMap<Long, NetworkEntityTrack>()
-            // Inter-station transit segments (8I.4): when a transfer spans time, slide the entity along
+            // Inter-station transit segments: when a transfer spans time, slide the entity along
             // the connector. lastStationExit remembers where/when the entity left, to close a segment.
             val networkTransit = LinkedHashMap<Long, MutableList<TransitSegment>>()
             val lastStationExit = HashMap<Long, Pair<String, Double>>() // entity -> (station, exitTime)
             val agentFirstSeen = LinkedHashMap<String, Double>()
             val agentRemovedAt = LinkedHashMap<String, Double>()
             val agentState = LinkedHashMap<String, StepTimeline<String>>()
-            // Spaces derived from the trace (8K.6a), used as a backdrop when the layout declares none.
+            // Spaces derived from the trace, used as a backdrop when the layout declares none.
             val derivedSpaces = LinkedHashMap<String, SpatialSpaceDescriptor>()
-            val flowFieldOverlays = ArrayList<AnimationEvent.FlowFieldDefined>() // G11: captured gradient snapshots
-            val plannedPaths = LinkedHashMap<String, StepTimeline<List<WorldPoint>>>() // G12: per-agent routes over time
-            val agentVectors = LinkedHashMap<String, StepTimeline<AnimationEvent.AgentVectorSampled>>() // G10: per-agent vectors
-            val markerPulses = ArrayList<AnimationEvent.MarkerPulsed>() // G-animated: transient location highlights
-            // Storages (8K.4): entities currently in a named delay, keyed by the delay's suspensionName
+            val flowFieldOverlays = ArrayList<AnimationEvent.FlowFieldDefined>() // captured gradient snapshots
+            val plannedPaths = LinkedHashMap<String, StepTimeline<List<WorldPoint>>>() // per-agent routes over time
+            val agentVectors = LinkedHashMap<String, StepTimeline<AnimationEvent.AgentVectorSampled>>() // per-agent vectors
+            val markerPulses = ArrayList<AnimationEvent.MarkerPulsed>() // transient location highlights
+            // Storages: entities currently in a named delay, keyed by the delay's suspensionName
             // or — for unnamed delays — the entity's type name (a stable, shared default key).
             val storageMembers = LinkedHashMap<String, StepTimeline<List<StorageMember>>>()
             val entityStorage = LinkedHashMap<Long, StepTimeline<String>>() // entity -> current storage key ("" = none)
@@ -632,7 +628,7 @@ class ReplayModel(
             // For name-based moves (e.g. DistancesModel, whose coordinates are NaN), resolve the
             // move's endpoints against the layout's named positions. A move endpoint / conveyor anchor is a
             // *location*, so resolve location-first, then fall back to a station (keeps legacy layouts that
-            // stored those places as stations working — L1 / disentanglement Phase 2).
+            // stored those places as stations working).
             val anchorResolver = AnchorResolver.from(source.layout)
 
             // Toroidal space bounds, for wrap-correcting agent segments and drawing. Taken from the same spaces the
@@ -677,12 +673,12 @@ class ReplayModel(
             }
 
             // Conveyor cell-index -> world position geometry, and the last belt sample per item, to
-            // turn the per-cell ConveyorItemMoved stream into interpolated motion (8G.5/8G.7).
+            // turn the per-cell ConveyorItemMoved stream into interpolated motion.
             val conveyorGeom = HashMap<String, ConveyorGeometry>()
             val lastConveyorSample = HashMap<Long, Pair<Double, WorldPoint>>()
             val conveyorBlocked = LinkedHashMap<Long, StepTimeline<String>>()
             val currentlyBlocked = HashSet<Long>()
-            // Per-conveyor belt occupancy (8G.9), derived from the item-move stream.
+            // Per-conveyor belt occupancy, derived from the item-move stream.
             val conveyorMaxCell = HashMap<String, Int>()
             val conveyorOccupied = LinkedHashMap<String, StepTimeline<Set<Int>>>()
             val perConveyorOccupied = HashMap<String, MutableSet<Int>>()
@@ -741,7 +737,7 @@ class ReplayModel(
                             .add(MotionSegment(event.simTime, event.arrivalTime, fx, fy, fz, tx, ty, tz, via))
                     }
                     is AnimationEvent.SpatialElementMoved -> {
-                        // A movable/transport resource moving (8K.5); same interpolation + name resolution as entities.
+                        // A movable/transport resource moving; same interpolation + name resolution as entities.
                         val (fx, fy, fz) = resolvePoint(event.fromX, event.fromY, event.fromZ, event.fromLocationName)
                         val (tx, ty, tz) = resolvePoint(event.toX, event.toY, event.toZ, event.toLocationName)
                         val via = anchorResolver.pathBetween(event.fromLocationName, event.toLocationName) ?: emptyList()
@@ -769,7 +765,7 @@ class ReplayModel(
                             )
                         } else {
                             // First sample: seed a zero-duration rest segment so a never-moving agent (e.g. a
-                            // network node placed once) still has a drawable position (G7). A later sample
+                            // network node placed once) still has a drawable position. A later sample
                             // appends the real motion segment, which wins for t past it.
                             agentMotion.getOrPut(event.agentName) { MotionTrack() }.add(
                                 MotionSegment(event.simTime, event.simTime, event.x, event.y, event.z, event.x, event.y, event.z)
@@ -798,12 +794,12 @@ class ReplayModel(
                             edges = event.edges.map { NetworkEdge(it.from, it.to, it.weight) }
                         )
                     }
-                    is AnimationEvent.FlowFieldDefined -> flowFieldOverlays.add(event) // G11 heatmap snapshot
+                    is AnimationEvent.FlowFieldDefined -> flowFieldOverlays.add(event) // heatmap snapshot
                     is AnimationEvent.PlannedPath -> plannedPaths.getOrPut(event.agentName) { StepTimeline() }
                         .add(event.simTime, event.points.map { WorldPoint(it.x, it.y, it.z) }) // the planned route
                     is AnimationEvent.AgentVectorSampled -> agentVectors.getOrPut(event.agentName) { StepTimeline() }
-                        .add(event.simTime, event) // G10 velocity/force sample
-                    is AnimationEvent.MarkerPulsed -> markerPulses.add(event) // G-animated transient highlight
+                        .add(event.simTime, event) // velocity/force sample
+                    is AnimationEvent.MarkerPulsed -> markerPulses.add(event) // transient highlight
                     is AnimationEvent.ConveyorDefined -> {
                         // A conveyor anchor is a place that may be authored as a location or a network station
                         // (explicit dual-kind resolution — distinct from move endpoints, which are strictly locations).
@@ -812,7 +808,7 @@ class ReplayModel(
                                 (anchorResolver.resolve(loc) ?: anchorResolver.station(loc))?.let { Triple(loc, cell, it) }
                             }
                         val route = source.layout?.conveyors?.firstOrNull { it.conveyorName == event.conveyorName }
-                        conveyorGeom[event.conveyorName] = ConveyorGeometry.build(anchors, route) // arc-length routing (10.5c)
+                        conveyorGeom[event.conveyorName] = ConveyorGeometry.build(anchors, route) // arc-length routing
                         conveyorMaxCell[event.conveyorName] = event.anchorCells.maxOrNull() ?: 0
                     }
                     is AnimationEvent.ConveyorEntryBlocked -> {
@@ -823,7 +819,7 @@ class ReplayModel(
                         if (currentlyBlocked.remove(event.entityId)) {
                             conveyorBlocked[event.entityId]?.add(event.simTime, "") // boarded — no longer blocked
                         }
-                        // Belt occupancy (8G.9): the item vacates its old cell and occupies the new one.
+                        // Belt occupancy: the item vacates its old cell and occupies the new one.
                         val occ = perConveyorOccupied.getOrPut(event.conveyorName) { HashSet() }
                         itemCell[event.entityId]?.let { if (it.first == event.conveyorName) occ.remove(it.second) }
                         occ.add(event.cellIndex)
@@ -853,7 +849,7 @@ class ReplayModel(
                     is AnimationEvent.SeizeQueued -> {
                         entityActivity.getOrPut(event.entityId) { StepTimeline() }
                             .add(event.simTime, EntityActivity(EntityActivityKind.IN_QUEUE, event.resourceName, event.queueName))
-                        // Typed resource-queue members (8I.1b): the seize stream carries the *entity* id,
+                        // Typed resource-queue members: the seize stream carries the *entity* id,
                         // unlike QObjectEnqueued (which carries the RequestQ's Request id).
                         entityWaitingQueues.getOrPut(event.entityId) { ArrayList() }.add(event.queueName to event.resourceName)
                         val mem = runningSeizeQueue.getOrPut(event.queueName) { ArrayList() }
@@ -863,10 +859,10 @@ class ReplayModel(
                     is AnimationEvent.SeizeAllocated -> {
                         entityActivity.getOrPut(event.entityId) { StepTimeline() }
                             .add(event.simTime, EntityActivity(EntityActivityKind.IN_SERVICE, event.resourceName))
-                        // The entity left its waiting queue when allocated (8I.1b), and with it the queues of
+                        // The entity left its waiting queue when allocated, and with it the queues of
                         // the other resources it was waiting for in the same wait.
                         leaveSeizeQueues(event.entityId, event.simTime)
-                        // Per-unit identity (8C.3): the entity occupies amountAllocated unit slots.
+                        // Per-unit identity: the entity occupies amountAllocated unit slots.
                         val units = runningResourceUnits.getOrPut(event.resourceName) { ArrayList() }
                         repeat(event.amountAllocated) { units.add(event.entityId) }
                         resourceUnits.getOrPut(event.resourceName) { StepTimeline() }.add(event.simTime, units.toList())
@@ -875,7 +871,7 @@ class ReplayModel(
                         entityActivity.getOrPut(event.entityId) { StepTimeline() }
                             .add(event.simTime, EntityActivity(EntityActivityKind.FREE))
                         // Defensive: if the entity somehow left without a SeizeAllocated (balk/cancel), drop
-                        // it from any waiting queue too (8I.1b).
+                        // it from any waiting queue too.
                         leaveSeizeQueues(event.entityId, event.simTime)
                         val units = runningResourceUnits.getOrPut(event.resourceName) { ArrayList() }
                         repeat(event.amountReleased) { units.remove(event.entityId) }
@@ -931,7 +927,7 @@ class ReplayModel(
                         networkEntities.getOrPut(event.entityId) { NetworkEntityTrack(event.entityId, event.simTime) }
                             .station.add(event.simTime, event.stationName)
                         // If the entity left another station earlier and this arrival is later, it was in
-                        // transit over [exitTime, now]; record a segment between the two station positions (8I.4).
+                        // transit over [exitTime, now]; record a segment between the two station positions.
                         lastStationExit.remove(event.entityId)?.let { (fromName, exitTime) ->
                             val from = anchorResolver.station(fromName); val to = anchorResolver.station(event.stationName)
                             if (from != null && to != null && event.simTime > exitTime) {
@@ -946,7 +942,7 @@ class ReplayModel(
                         lastStationExit[event.entityId] = event.stationName to event.simTime
                     }
                     is AnimationEvent.DelayStarted -> {
-                        // Key by the delay's name, or fall back to the entity's type name (8K.4).
+                        // Key by the delay's name, or fall back to the entity's type name.
                         val key = event.suspensionName
                             ?: entities[event.entityId]?.typeName
                             ?: "(delay)"

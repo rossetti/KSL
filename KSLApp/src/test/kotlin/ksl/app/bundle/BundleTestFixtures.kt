@@ -15,12 +15,12 @@ import ksl.utilities.random.rvariable.ExponentialRV
  * Its built model carries one response so the extracted `ModelDescriptor` has
  * observable content.
  */
-class Phase1TestBuilder : ModelBuilderIfc {
+class FixtureTestBuilder : ModelBuilderIfc {
     override fun build(
         modelConfiguration: Map<String, String>?,
         experimentRunParameters: ExperimentRunParametersIfc?
     ): Model {
-        val model = Model("p1-model", autoCSVReports = false)
+        val model = Model("fixture-model", autoCSVReports = false)
         Response(model, name = "throughput")
         model.numberOfReplications = 2
         model.lengthOfReplication = 100.0
@@ -29,12 +29,12 @@ class Phase1TestBuilder : ModelBuilderIfc {
 }
 
 /** A second builder, used to confirm a Kotlin `object` builder is also supported. */
-object Phase1ObjectBuilder : ModelBuilderIfc {
+object FixtureObjectBuilder : ModelBuilderIfc {
     override fun build(
         modelConfiguration: Map<String, String>?,
         experimentRunParameters: ExperimentRunParametersIfc?
     ): Model {
-        val model = Model("p1-object-model", autoCSVReports = false)
+        val model = Model("fixture-object-model", autoCSVReports = false)
         Response(model, name = "utilization")
         model.numberOfReplications = 1
         model.lengthOfReplication = 50.0
@@ -49,12 +49,12 @@ object Phase1ObjectBuilder : ModelBuilderIfc {
  * `inputNames.size == 2` entirely from `rvParameterData`. Used to prove that an RV-only
  * model still qualifies for EXPERIMENT by default (the controls path is not the only one).
  */
-class Phase1RvFactorBuilder : ModelBuilderIfc {
+class FixtureRvFactorBuilder : ModelBuilderIfc {
     override fun build(
         modelConfiguration: Map<String, String>?,
         experimentRunParameters: ExperimentRunParametersIfc?
     ): Model {
-        val model = Model("p1-rv-model", autoCSVReports = false)
+        val model = Model("fixture-rv-model", autoCSVReports = false)
         RandomVariable(model, ExponentialRV(6.0, 1), name = "arrivalRV")
         RandomVariable(model, ExponentialRV(3.0, 2), name = "serviceRV")
         Response(model, name = "wq")

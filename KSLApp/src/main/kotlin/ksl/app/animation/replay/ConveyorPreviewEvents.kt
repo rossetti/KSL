@@ -35,7 +35,7 @@ import ksl.animation.ConveyorInfo
  */
 /**
  * Synthesizes [AnimationEvent.ConveyorDefined] events from the inventory's conveyor structure ([infos]) so the
- * static Layout-tab preview can draw the belt cells without a trace (E2). Each conveyor's chained segments become
+ * static Layout-tab preview can draw the belt cells without a trace. Each conveyor's chained segments become
  * ordered anchor locations at cumulative cell indices — the same shape the runtime emits — so the existing
  * ConveyorDefined handler resolves those anchors against the layout's placed locations/stations and builds the
  * belt geometry. Conveyors whose anchor places aren't placed in the layout simply resolve to nothing (no belt).

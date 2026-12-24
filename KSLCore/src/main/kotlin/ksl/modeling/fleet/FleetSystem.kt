@@ -521,8 +521,6 @@ abstract class FleetSystem @JvmOverloads constructor(
     private val myNumAssignmentsStillOpen = Response(this, "${this.name}:NumAssignmentsStillOpen")
     val numAssignmentsStillOpen: ResponseCIfc get() = myNumAssignmentsStillOpen
 
-    /** Emits the one thing a viewer cannot infer from watching vehicles move: that a decision was
-     *  made. Guarded, so it costs nothing when no animation sink is installed. */
     /**
      * Reports an AGV's loading or unloading phase to the animation, or with a null [phase] its actual
      * state again once the phase is over. Animation only: nothing about the vehicle changes.
@@ -587,6 +585,8 @@ abstract class FleetSystem @JvmOverloads constructor(
         emitVehicleState(assignment.vehicle)
     }
 
+    /** Emits the one thing a viewer cannot infer from watching vehicles move: that a decision was
+     *  made. Guarded, so it costs nothing when no animation sink is installed. */
     internal fun emitAssignment(assignment: Assignment) {
         val sink = model.animationSink
         if (!sink.isActive) return
@@ -616,7 +616,7 @@ abstract class FleetSystem @JvmOverloads constructor(
      * to a parking spur is doing work nobody needs while a load waits, and the passive subsystem
      * has always been able to turn one round, because its cart is unallocated while returning and
      * the next entity simply seizes it. Withdrawing the vehicle for the duration of its disposition
-     * looked tidier and cost roughly ten per cent of the mean time in system -- which Gate A caught.
+     * would lengthen the mean time in system and make the two paradigms' answers disagree.
      *
      * A vehicle part-way through a *revoked* task reaches this the same way and for the same reason:
      * `revoke` re-declares it before abandoning its tour, so it is available again while still
@@ -1598,7 +1598,7 @@ abstract class FleetSystem @JvmOverloads constructor(
                     dispatcher.board, dispatcher.availableVehicles, space, time, dispatcher
                 )
                 // The policy may consume simulated time -- that is what makes batching and auctions
-                // expressible -- so this call is a suspension point even though Phase 1's policy
+                // expressible -- so this call is a suspension point even though the default policy
                 // returns immediately. `with` supplies this process builder as the policy's
                 // receiver, which KSLProcessBuilder's @RestrictsSuspension requires and which is
                 // also what lets a policy delay, hold or run an auction.

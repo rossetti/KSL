@@ -108,7 +108,7 @@ open class LeadTimeOrderFiller @JvmOverloads constructor(
             val rv = myLeadTimes[type]
                 ?: error("no lead time configured for $type on ${this.name}")
             val leadTime = rv.value
-            // TWResponse-balance note (see docs/supply-chain-architecture.md §7):
+            // TWResponse-balance note:
             // these increments are NOT cosmetic — the inherited LeadTimeAction
             // does matching decrements when the lead-time event fires. JSL's
             // TimeWeighted tolerated the asymmetry; KSL's TWResponse rejects

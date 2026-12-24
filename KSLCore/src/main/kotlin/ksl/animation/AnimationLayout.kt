@@ -42,7 +42,7 @@ data class LayoutPoint(val x: Double, val y: Double, val z: Double = 0.0)
 enum class LayoutShape { CIRCLE, SQUARE, TRIANGLE, DIAMOND, IMAGE }
 
 /**
- * How a [StorageLayoutElement] arranges the entities currently delaying in it (8K.4). A storage is
+ * How a [StorageLayoutElement] arranges the entities currently delaying in it. A storage is
  * unordered, so position carries no rank. `PROGRESS_BELT` drifts each entity from entry to exit as its
  * delay elapses (needs a known duration; falls back to `PACKED_REGION` otherwise); `PACKED_REGION`
  * grid-packs into a box; `LINE` is queue-like along the growth angle; `PILE` is a jittered cluster;
@@ -74,7 +74,7 @@ data class ObjectClassDefinition(
  * Where and how to draw a queue's waiting members. Keyed by [queueName] from the trace. [position] is
  * the **head** (front of the line, nearest service); members extend away from it along [growthDegrees]
  * (0° = right, increasing clockwise on screen: 90° = down, 180° = left, 270° = up). Member *i* is drawn
- * at `head + i·spacing·(cos θ, sin θ)` (8I.6).
+ * at `head + i·spacing·(cos θ, sin θ)`.
  */
 @Serializable
 @Deprecated(LAYOUT_LEAVES_CORE)
@@ -89,7 +89,7 @@ data class QueueLayoutElement(
 )
 
 /**
- * A holding area showing the entities currently in a named delay (8K.4). [suspensionName] matches a
+ * A holding area showing the entities currently in a named delay. [suspensionName] matches a
  * delay's `suspensionName`; when a delay is unnamed the renderer keys it by the entity's **type name**
  * (a stable, shared default), so a storage can bind to either. [position] anchors the element (entry of the belt
  * / corner of the box); [style] chooses the arrangement. Beyond [maxShown] members the element
@@ -114,7 +114,7 @@ data class StorageLayoutElement(
 /**
  * Where to draw a resource and the colors for its states. Keyed by [resourceName]. Each state may also
  * carry an optional image ([idleImage]/[busyImage]/[failedImage]/[inactiveImage]); when present the
- * renderer draws the image for that state and the matching color is the fallback (10.7).
+ * renderer draws the image for that state and the matching color is the fallback.
  */
 @Serializable
 @Deprecated(LAYOUT_LEAVES_CORE)
@@ -130,12 +130,12 @@ data class ResourceLayoutElement(
     val busyImage: String? = null,
     val failedImage: String? = null,
     val inactiveImage: String? = null,
-    /** When true, draw a live "busy/capacity" read-out next to the glyph (P4), positionable via its value label. */
+    /** When true, draw a live "busy/capacity" read-out next to the glyph, positionable via its value label. */
     val showValue: Boolean = false
 )
 
 /**
- * How a guide path is drawn (V13). Keyed by [spaceName], the owning guide path space's unique name. The
+ * How a guide path is drawn. Keyed by [spaceName], the owning guide path space's unique name. The
  * trace supplies the path's geometry; this places and styles it: [offset] and [scale] map the network's
  * coordinates into the layout, [floorOffsetPerZ] separates floors by shifting each point by that vector
  * times its height (so a multi-floor building does not draw its floors on top of each other), and the rest
@@ -158,7 +158,7 @@ data class GuidedPathLayoutElement(
 )
 
 /**
- * How a guided transporter is drawn (V13). Keyed by [name], the transporter's name. [loadedColor],
+ * How a guided transporter is drawn. Keyed by [name], the transporter's name. [loadedColor],
  * [blockedColor] and [haltedColor] distinguish the stillnesses a viewer most needs to tell apart; each
  * falls back to [color] when null.
  */
@@ -177,11 +177,11 @@ data class GuidedTransporterLayoutElement(
 )
 
 /**
- * A movable/transport resource drawn as a glyph at its **interpolated** position while moving (8K.5). When at
+ * A movable/transport resource drawn as a glyph at its **interpolated** position while moving. When at
  * rest it is drawn at the layout position of its [homeBase] station when known (so the editor preview matches
  * what the replay shows for a coordinate-free spatial model such as a `DistancesModel`), otherwise at its
  * optional [position] (home/parked anchor; null ⇒ only shown while moving). [busyColor]/[busyImage] style it
- * while transporting, [idleImage] when at rest/empty (10.8/C4). Keyed by [name].
+ * while transporting, [idleImage] when at rest/empty. Keyed by [name].
  */
 @Serializable
 @Deprecated(LAYOUT_LEAVES_CORE)
@@ -200,9 +200,9 @@ data class MovableResourceLayoutElement(
 )
 
 /**
- * One conveyor segment's authored route (10.5, §6.7): the belt from [entryLocation] to [exitLocation] runs
+ * One conveyor segment's authored route: the belt from [entryLocation] to [exitLocation] runs
  * straight through any [waypoints] in order. Anchors resolve to placed station/location positions; an empty
- * [waypoints] list ⇒ a straight entry→exit belt (today's behavior).
+ * [waypoints] list gives a straight entry-to-exit belt.
  */
 @Serializable
 @Deprecated(LAYOUT_LEAVES_CORE)
@@ -213,7 +213,7 @@ data class SegmentRoute(
 )
 
 /**
- * Author-controlled drawing of a conveyor (10.5, §6.7). Keyed by [conveyorName]; its [segments] route the belt
+ * Author-controlled drawing of a conveyor. Keyed by [conveyorName]; its [segments] route the belt
  * (chained entry→waypoints→exit). [width]/[color] style the belt and [showDirection] draws travel arrows. When
  * absent the renderer falls back to straight anchor-to-anchor interpolation.
  */
@@ -229,7 +229,7 @@ data class ConveyorLayoutElement(
 )
 
 /**
- * Per-element text overrides for the element identified by [kind] + [name] (10.8/C3, batch 4). An element has
+ * Per-element text overrides for the element identified by [kind] + [name]. An element has
  * two independent text annotations: the **name label** ([text] retitles it; [dx]/[dy] offset it from the glyph
  * in screen px; [visible] hides it) and the live **value/state** (e.g. a queue's count) with its own
  * [valueDx]/[valueDy]/[valueVisible]. Either can be moved, retitled (the name), or hidden independently.
@@ -260,7 +260,7 @@ data class NetworkStationLayoutElement(
     val label: String? = null
 )
 
-/** Renamed to [NetworkStationLayoutElement] (Phase 7); kept one cycle. Wire-compatible: the layout field stays
+/** Renamed to [NetworkStationLayoutElement]; kept one cycle. Wire-compatible: the layout field stays
  *  `stations` and the element's properties are unchanged, so serialized layouts are unaffected. */
 @Deprecated(LAYOUT_LEAVES_CORE)
 typealias StationLayoutElement = NetworkStationLayoutElement
@@ -383,7 +383,7 @@ data class ValueDisplayElement(
 
 /**
  * A within-replication statistics summary (count, mean, min, max) for a response — the engine emits
- * the statistics (D11), this just shows them. Bound by [responseName] (8A.4).
+ * the statistics, this just shows them. Bound by [responseName].
  */
 @Serializable
 @Deprecated(LAYOUT_LEAVES_CORE)
@@ -396,9 +396,9 @@ data class SummaryDisplayElement(
 
 /**
  * A live histogram / frequency chart of a response's observed values, **computed in the viewer**
- * from the raw value stream (decision D12 — not emitted as bin snapshots). When [discrete] is true
+ * from the raw value stream (not emitted as bin snapshots). When [discrete] is true
  * it tallies by integer value (an integer-frequency chart); otherwise it bins the observed range
- * into [bins] equal-width bins. Bound by [responseName] (8D.1).
+ * into [bins] equal-width bins. Bound by [responseName].
  */
 @Serializable
 @Deprecated(LAYOUT_LEAVES_CORE)
@@ -425,8 +425,8 @@ data class NetworkEdge(val from: String, val to: String, val weight: Double = 1.
 
 /**
  * Describes a spatial space (an agent projection or a station network) so the renderer can
- * draw its background. The initial set covers continuous, grid, and network spaces
- * (decision D8); voxel/flow-field spaces can be added without breaking the format.
+ * draw its background. The initial set covers continuous, grid, and network spaces;
+ * voxel/flow-field spaces can be added without breaking the format.
  */
 @Serializable
 @Deprecated(LAYOUT_LEAVES_CORE)
@@ -466,8 +466,8 @@ sealed class SpatialSpaceDescriptor {
 
 /**
  * The static layout that, together with a `.atf` trace, lets a renderer draw an animation.
- * Written once (before `simulate()`) to a `.lay.json` file. The format is self-describing
- * (NF6): a renderer can produce a basic animation from only the layout and the trace.
+ * Written once (before `simulate()`) to a `.lay.json` file. The format is self-describing:
+ * a renderer can produce a basic animation from only the layout and the trace.
  */
 @Serializable
 @Deprecated(LAYOUT_LEAVES_CORE)
@@ -488,35 +488,35 @@ data class AnimationLayout(
     val spaces: List<SpatialSpaceDescriptor> = emptyList(),
     val values: List<ValueDisplayElement> = emptyList(),
     /** Maps an agent statechart state name (matched by substring) to a hex color, for state-based
-     *  agent styling (8F.1); e.g. "Working" -> "#2ca02c". */
+     *  agent styling; e.g. "Working" -> "#2ca02c". */
     val agentStateColors: Map<String, String> = emptyMap(),
     val summaries: List<SummaryDisplayElement> = emptyList(),
     val histograms: List<HistogramDisplayElement> = emptyList(),
     val storages: List<StorageLayoutElement> = emptyList(),
     val movableResources: List<MovableResourceLayoutElement> = emptyList(),
     /** Maps an entity's current process name (matched by substring) to a hex color, for process/activity
-     *  styling (10.1e); e.g. "Triage" -> "#ff7f0e". The entity analogue of [agentStateColors]. Appended at
+     *  styling; e.g. "Triage" -> "#ff7f0e". The entity analogue of [agentStateColors]. Appended at
      *  the end of the constructor so positional `AnimationLayout(...)` callers are unaffected. */
     val processColors: Map<String, String> = emptyMap(),
-    /** Author-controlled conveyor belt routes (10.5): per-segment polylines anchored at stations/locations.
+    /** Author-controlled conveyor belt routes: per-segment polylines anchored at stations/locations.
      *  Appended last so positional `AnimationLayout(...)` callers are unaffected. */
     val conveyors: List<ConveyorLayoutElement> = emptyList(),
-    /** Per-element text-label overrides (10.8/C3): retitle, reposition (dx,dy from the glyph), or hide a label.
+    /** Per-element text-label overrides: retitle, reposition (dx,dy from the glyph), or hide a label.
      *  Appended last so positional `AnimationLayout(...)` callers are unaffected. */
     val labels: List<ElementLabel> = emptyList(),
-    /** Grid obstacle/cost overlays extracted from (or authored for) the model's geometry, keyed by space name
-     *  (P5a/G2). Appended last so positional `AnimationLayout(...)` callers are unaffected. */
+    /** Grid obstacle/cost overlays extracted from (or authored for) the model's geometry, keyed by space name.
+     *  Appended last so positional `AnimationLayout(...)` callers are unaffected. */
     val spaceGeometry: List<ksl.modeling.agent.GridGeometrySpec> = emptyList(),
     /** Named spatial locations (`LocationIfc`): move endpoints, conveyor anchors, agent landmarks — the
      *  animation counterpart of a NetworkStation. Appended last (defaulted) for positional-constructor and
      *  wire safety, so old layouts keep loading and old code keeps constructing. */
     val locations: List<LocationLayoutElement> = emptyList(),
-    /** Guide path drawing (V13), keyed by space name. Appended last (defaulted) so old layouts keep loading. */
+    /** Guide path drawing, keyed by space name. Appended last (defaulted) so old layouts keep loading. */
     val guidedPaths: List<GuidedPathLayoutElement> = emptyList(),
-    /** Guided transporter styling (V13), keyed by transporter name. Appended last (defaulted). */
+    /** Guided transporter styling, keyed by transporter name. Appended last (defaulted). */
     val guidedTransporters: List<GuidedTransporterLayoutElement> = emptyList()
 ) {
-    /** The grid obstacle/cost overlay for the space named [spaceName], or null — the consume-side lookup (P5b/G2). */
+    /** The grid obstacle/cost overlay for the space named [spaceName], or null — the consume-side lookup. */
     fun gridGeometry(spaceName: String): ksl.modeling.agent.GridGeometrySpec? =
         spaceGeometry.firstOrNull { it.spaceName == spaceName }
 
@@ -552,7 +552,7 @@ data class AnimationLayout(
         Files.newBufferedWriter(path).use { it.write(toJson()) }
     }
 
-    /** Serializes this layout to TOML (an alternate, human-friendly layout format, 8E.2). */
+    /** Serializes this layout to TOML (an alternate, human-friendly layout format). */
     fun toToml(): String = tomlFormat.encodeToString(serializer(), this)
 
     /** Writes this layout to [path] (typically a `.lay.toml` file) as TOML. */
@@ -589,7 +589,7 @@ data class AnimationLayout(
          *  keys this version no longer models (e.g. the retired `dashboards`) so older files still load. */
         val tomlFormat: net.peanuuutz.tomlkt.Toml = net.peanuuutz.tomlkt.Toml { ignoreUnknownKeys = true }
 
-        /** Parses a TOML layout string into an [AnimationLayout] (8E.2). */
+        /** Parses a TOML layout string into an [AnimationLayout]. */
         fun fromToml(text: String): AnimationLayout = tomlFormat.decodeFromString(serializer(), text)
 
         /** Reads an [AnimationLayout] from a `.lay.toml` [path]. */

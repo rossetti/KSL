@@ -28,7 +28,7 @@ import ksl.utilities.random.rvariable.TriangularRV
 import ksl.utilities.random.rvariable.UniformRV
 
 /**
- *  STEM Career Fair Mixer expressed with the Phase-1 builder DSL. Compare with
+ *  STEM Career Fair Mixer expressed with the builder DSL. Compare with
  *  [StemFairMixerStation]: the topology reads top-down inside `queueingNetwork`.
  */
 fun main() {

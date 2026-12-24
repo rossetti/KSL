@@ -15,7 +15,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * L1 / disentanglement Phases 2–3: a name-based move resolves against LOCATIONS first (then stations, for
+ * A name-based move resolves against LOCATIONS first (then stations, for
  * legacy layouts), so a location and a same-named station resolve independently; and a placed location renders.
  */
 class LocationResolveTest {

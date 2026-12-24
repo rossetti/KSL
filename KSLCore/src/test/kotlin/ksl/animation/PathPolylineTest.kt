@@ -7,9 +7,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Unit tests for [AnimationLayout.anchorPosition] / [AnimationLayout.pathPolyline] (E1): a functional path's
+ * Unit tests for [AnimationLayout.anchorPosition] / [AnimationLayout.pathPolyline]: a functional path's
  * from/to anchors must bracket its waypoints so an endpoints-only path (the natural Enter→Station1 gesture in
- * Ex09) still yields a drawable two-point segment — the fix for "I couldn't add a path between two locations."
+ * Ex09) still yields a drawable two-point segment.
  */
 class PathPolylineTest {
 

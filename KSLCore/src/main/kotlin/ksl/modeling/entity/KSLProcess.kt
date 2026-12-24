@@ -3336,22 +3336,6 @@ interface KSLProcessBuilder {
     // first.
 
     /**
-     * Asks for a transporter from a pool and waits until one has come to collect the entity.
-     *
-     * The entity waits twice, and for two different things: first for a transporter to become free
-     * at all, then for the one chosen to travel to the pickup. Both are ordinary waiting and both
-     * are reflected in the pool's and the transporter's statistics.
-     *
-     * The returned request is the entity's claim on that transporter. Hold it until the journey is
-     * done, then release it.
-     *
-     * @param pool the transporters to ask
-     * @param pickupLocation the junction or station the transporter should come to
-     * @param requestPriority orders this request against others made at the same instant
-     * @param suspensionName names this suspension point when a process has several
-     * @return the claim on the transporter that came
-     */
-    /**
      *  Requests any transporter of a guided-path pool, waiting for one if the fleet is busy.
      *
      *  The same shape as the seize of a resource pool or a movable resource pool, and for the same
@@ -3373,6 +3357,22 @@ interface KSLProcessBuilder {
         suspensionName: String? = null
     ): Allocation
 
+    /**
+     * Asks for a transporter from a pool and waits until one has come to collect the entity.
+     *
+     * The entity waits twice, and for two different things: first for a transporter to become free
+     * at all, then for the one chosen to travel to the pickup. Both are ordinary waiting and both
+     * are reflected in the pool's and the transporter's statistics.
+     *
+     * The returned request is the entity's claim on that transporter. Hold it until the journey is
+     * done, then release it.
+     *
+     * @param pool the transporters to ask
+     * @param pickupLocation the junction or station the transporter should come to
+     * @param requestPriority orders this request against others made at the same instant
+     * @param suspensionName names this suspension point when a process has several
+     * @return the claim on the transporter that came
+     */
     suspend fun requestGuidedTransporter(
         pool: GuidedTransporterPoolWithQ,
         pickupLocation: String,
@@ -3970,7 +3970,7 @@ interface KSLProcessBuilder {
     // stop and gets on whatever comes past with room and somewhere useful to go. Nothing is posted,
     // nothing is assigned, and the wait is a function of headway and capacity rather than of any
     // decision -- which is why a stop reports its own waiting line rather than sharing the
-    // dispatcher's (`A11`).
+    // dispatcher's.
 
     /**
      * Waits at a stop for a service going to [destination], rides it, and gets off there.

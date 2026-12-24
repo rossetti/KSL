@@ -35,7 +35,7 @@ import kotlin.test.assertTrue
  *
  *  A dispatcher, tasks, tours, stops, lines and multi-load consolidation, running over a
  *  `Euclidean2DPlane` instead of a guide path, with no change to any of them. That is the claim the
- *  seam has been making since Phase 1 and this is where it is either true or it is not.
+ *  seam makes, and this is where it is either true or it is not.
  *
  *  What the free path does *not* have, it reports as not having: no blocking, no zones. Those rows
  *  are registered and stay at zero, which is a free-path model's central assumption showing up in

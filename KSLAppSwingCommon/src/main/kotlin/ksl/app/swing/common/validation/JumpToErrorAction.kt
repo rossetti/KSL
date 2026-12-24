@@ -33,8 +33,7 @@ import javax.swing.AbstractAction
  *
  * The action does not install keybindings on its own.  Callers
  * (typically the editor frame) bind it under whatever keystrokes the
- * app's keymap dictates — for example F8 / Shift+F8 per scenario
- * workflow §4.
+ * app's keymap dictates — for example F8 / Shift+F8.
  *
  * The action is enabled iff there is at least one issue at the
  * moment `actionPerformed` is invoked; the enabled flag is not

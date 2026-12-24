@@ -19,7 +19,7 @@
 package ksl.app.swing.animation.app
 
 /**
- * The state of a workflow stage, for the guided Capture → Run → Layout → Replay flow (9F.5).
+ * The state of a workflow stage, for the guided Capture → Run → Layout → Replay flow.
  *  - [DONE]: the stage has produced a valid result (captured spec valid, a trace exists, a valid layout).
  *  - [AVAILABLE]: the stage can be worked now (the normal "you may proceed" state).
  *  - [BLOCKED]: the stage cannot do its job yet because an upstream output is missing (e.g. Replay with no

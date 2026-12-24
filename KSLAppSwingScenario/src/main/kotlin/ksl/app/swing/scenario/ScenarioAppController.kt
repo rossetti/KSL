@@ -66,9 +66,9 @@ import java.nio.file.Path
  *  File menu's Save / Save As / Open round-trip and the window
  *  title's `*` dirty marker.
  *
- *  **Phase C scope:** document state + mutators + save/load.  Run
+ *  Beyond document state, mutators and save/load, it holds the run
  *  state ([runningFlow], [lastResult], `editedSinceLastSim`) and the
- *  bundle/model provider arrive in Phase H/I respectively.
+ *  bundle/model provider ([bundleProvider]).
  *
  *  ## Not thread-safe
  *
@@ -126,7 +126,7 @@ class ScenarioAppController(
     /**
      *  Index of the currently-selected scenario in [scenarios], or
      *  `-1` when nothing is selected.  Drives which scenario is
-     *  loaded by the Scenarios tab's editor-open action in Phase F.
+     *  loaded by the Scenarios tab's editor-open action.
      *  Auto-shifts on add/delete/reorder.
      */
     val selectedIndex: StateFlow<Int> = mySelectedIndex.asStateFlow()
@@ -150,7 +150,7 @@ class ScenarioAppController(
     // ── File state ─────────────────────────────────────────────────────────
 
     /**
-     *  Substrate-owned file + dirty bookkeeping.  Composed (E.5.3);
+     *  Substrate-owned file + dirty bookkeeping.  Composed;
      *  this controller delegates [currentFile], [isDirty],
      *  [markSaved], and the file/dirty mutations inside
      *  [clearScenarios] / [resetConfiguration] / [loadConfiguration]
@@ -193,8 +193,8 @@ class ScenarioAppController(
     // ── Bundle library ─────────────────────────────────────────────────────
 
     /**
-     *  Substrate-owned bundle-library bookkeeping.  Composed
-     *  (E.5.8); this controller delegates [loadedBundles],
+     *  Substrate-owned bundle-library bookkeeping.  Composed;
+     *  this controller delegates [loadedBundles],
      *  [bundleProvider], [loadBundleJar], and bundle-ID lookups to
      *  this object.  Scenario has no host-side fan-out on bundle
      *  changes (the model picker queries [loadedBundles] lazily),
@@ -268,8 +268,8 @@ class ScenarioAppController(
     val runningFlow: StateFlow<Boolean> = myRunning.asStateFlow()
 
     /**
-     *  Substrate-owned run-lifecycle bookkeeping.  Composed
-     *  (E.5.6); this controller delegates [lastResult] and the
+     *  Substrate-owned run-lifecycle bookkeeping.  Composed;
+     *  this controller delegates [lastResult] and the
      *  [editedSinceLastSim] flag to this object via the substrate's
      *  `editedSinceLastRun`.  Scenario-specific orchestration —
      *  the `withoutScenario` transform in `dropResultFor`, the
@@ -382,14 +382,14 @@ class ScenarioAppController(
         val scenarios = myScenarios.value
         if (scenarios.none { !it.skipOnRun }) return false
 
-        // R1 lifecycle: hitting Simulate is a destructive act on the
+        // Run lifecycle: hitting Simulate is a destructive act on the
         // prior in-memory result.  Clear it *before* the run kicks off
         // so the Reports surfaces flip to their empty state through
         // the normal flow (rather than as a side-effect of a substrate
         // RunStarted event, which the substrate does not emit for
         // ScenarioOrchestrator runs anyway).  If the new run aborts,
-        // the user re-runs to repopulate; this matches the chosen
-        // R1 semantics — see the lifecycle plan for the discussion.
+        // the user re-runs to repopulate; the controller does not
+        // preserve the previous result past a Simulate click.
         runLifecycle.setLastResult(null)
 
         // Seed: skipped scenarios stay skipped, runnable scenarios start
@@ -578,7 +578,7 @@ class ScenarioAppController(
     /** `true` when in-memory state has been edited since the most
      *  recent terminal run.  Cleared by [submit] on terminal result.
      *
-     *  Re-points to `runLifecycle.editedSinceLastRun` (E.5.6);
+     *  Re-points to `runLifecycle.editedSinceLastRun`;
      *  the host-side name `editedSinceLastSim` is preserved for
      *  public-API stability. */
     val editedSinceLastSim: StateFlow<Boolean> = runLifecycle.editedSinceLastRun
@@ -820,10 +820,10 @@ class ScenarioAppController(
         if (list[index] == updated) return
         val oldName = list[index].name
         myScenarios.value = list.toMutableList().also { it[index] = updated }
-        // Rename semantics: identity-breaking change.  Per the
-        // lifecycle plan, rename = delete-old + add-new at the
-        // result level — the old name's snapshot is dropped, and
-        // the new name has no snapshot until the next Simulate.
+        // Rename semantics: identity-breaking change.  Rename =
+        // delete-old + add-new at the result level: the old name's
+        // snapshot is dropped, and the new name has no snapshot
+        // until the next Simulate.
         // Field-only edits (same name) leave the result intact;
         // the stale-results banner handles the user-facing
         // freshness signal.
@@ -868,8 +868,7 @@ class ScenarioAppController(
      *
      *  - [Loaded] — populated successfully, possibly with notes about
      *    unresolved model references that the caller can surface as
-     *    warnings.  In Phase C [warnings] is always empty; Phase I
-     *    will populate it.
+     *    warnings.  [warnings] is currently always empty.
      *  - [Rejected] — the configuration was structurally unloadable;
      *    controller state left unchanged.
      */
@@ -930,11 +929,10 @@ class ScenarioAppController(
      *  (typically the Open flow) should call [markSaved] separately
      *  after a successful load.
      *
-     *  In Phase C this method assumes [config] is well-formed (the
-     *  TOML codec produces structurally-valid `RunConfiguration`s).
-     *  Phase I adds per-scenario model-reference resolution against
-     *  loaded bundles, surfacing unresolved references in the
-     *  returned [LoadResult.Loaded.warnings].
+     *  This method assumes [config] is well-formed (the TOML codec
+     *  produces structurally-valid `RunConfiguration`s).  It does not
+     *  resolve per-scenario model references against loaded bundles,
+     *  so the returned [LoadResult.Loaded.warnings] is empty.
      */
     fun loadConfiguration(config: RunConfiguration): LoadResult {
         myScenarios.value = config.scenarios

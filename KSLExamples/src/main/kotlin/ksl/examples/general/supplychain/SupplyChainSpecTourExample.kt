@@ -17,7 +17,7 @@ import ksl.modeling.supplychain.spec.validate
 import ksl.simulation.Model
 
 /**
- * A guided tour of the data-driven authoring layer (DSL plan D1–D5),
+ * A guided tour of the data-driven authoring layer,
  * written to let a reader *evaluate the API surface* — its
  * expressiveness, ergonomics, and the experience of moving a network
  * between Kotlin, a file, and a running model.

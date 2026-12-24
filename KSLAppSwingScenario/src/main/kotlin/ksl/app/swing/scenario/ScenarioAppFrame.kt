@@ -61,11 +61,11 @@ import javax.swing.filechooser.FileNameExtensionFilter
 /**
  * Default top-level frame for the Scenario app.
  *
- * **Phase D scope.**  File menu (New / Open / Save / Save As /
- * Set Working Directory / Recent / Exit), notifications overlay,
- * window-title sync with [ScenarioAppController.currentFile] /
- * [ScenarioAppController.isDirty], and a placeholder central panel
- * where Phase E's Scenarios tab will land.
+ * Holds the File menu (New / Open / Save / Save As / Set Working
+ * Directory / Recent / Exit), the notifications overlay, window-title
+ * sync with [ScenarioAppController.currentFile] /
+ * [ScenarioAppController.isDirty], and the Scenarios, Scenario
+ * Reports and Comparison Analyzer tabs.
  *
  * Closing the window closes the [ScenarioAppController].
  */
@@ -246,7 +246,7 @@ class ScenarioAppFrame(
             addTab("Scenario Reports", scenarioReportsTab)
             addTab("Comparison Analyzer", comparisonAnalyzerTab)
         }
-        // Q2 in the lifecycle plan — refresh on tab activation.
+        // Refresh on tab activation.
         // ChangeListener fires whenever the active tab changes; each
         // panel exposes a no-arg refreshFromDisk() hook that's safe to
         // call when the tab isn't active too.  Cheaper and cleaner than
@@ -259,7 +259,7 @@ class ScenarioAppFrame(
             }
         }
         // Feed the Comparison Analyzer tab fresh sources whenever the
-        // batch result changes (R1: lastResult is nulled on Simulate
+        // batch result changes (lastResult is nulled on Simulate
         // and re-populated when the batch completes).  An empty list
         // shows the tab's empty-state card.
         controller.edtScope.launch {
@@ -477,8 +477,7 @@ class ScenarioAppFrame(
 
     /** Apply the combined gate for the Simulate button.  Called from
      *  every collector that touches one of the inputs (running flag,
-     *  scenarios list).  Q4 in the lifecycle plan: an empty scenarios
-     *  list disables Simulate. */
+     *  scenarios list).  An empty scenarios list disables Simulate. */
     private fun refreshSimulateEnablement() {
         val running = controller.runningFlow.value
         val hasRunnable = controller.scenarios.value.any { !it.skipOnRun }

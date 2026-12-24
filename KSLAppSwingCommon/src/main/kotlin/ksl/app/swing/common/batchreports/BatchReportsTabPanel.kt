@@ -65,9 +65,8 @@ import javax.swing.table.TableCellRenderer
  *  the Scenario app today (items = scenarios); designed to be hosted
  *  by the Experiment app once it ships (items = design points).
  *
- *  Lifecycle (Design X + R1 — see the Scenario controller's
- *  lifecycle plan for the full rationale): the panel subscribes to
- *  the host-supplied [lastResultFlow] and [runningFlow], swapping
+ *  Lifecycle: the panel subscribes to the host-supplied
+ *  [lastResultFlow] and [runningFlow], swapping
  *  between an *empty-state* card (no batch reportable / simulation in
  *  progress) and the *populated* card.  On every transition into the
  *  populated card the per-item rows are rebuilt from

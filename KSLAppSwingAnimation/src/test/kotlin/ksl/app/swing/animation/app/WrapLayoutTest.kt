@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * G5: WrapLayout must report a taller preferred size when the available width forces its components onto
+ * WrapLayout must report a taller preferred size when the available width forces its components onto
  * multiple rows — that's what lets a NORTH toolbar grow instead of clipping the wrapped buttons.
  */
 class WrapLayoutTest {

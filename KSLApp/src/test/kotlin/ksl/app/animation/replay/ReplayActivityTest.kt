@@ -10,7 +10,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Verifies the entity-activity timeline (8A.2): from seize/allocate/release events, [ReplayModel]
+ * Verifies the entity-activity timeline: from seize/allocate/release events, [ReplayModel]
  * reports which queue an entity waits in and which resource it is in service at, at any time.
  */
 class ReplayActivityTest {

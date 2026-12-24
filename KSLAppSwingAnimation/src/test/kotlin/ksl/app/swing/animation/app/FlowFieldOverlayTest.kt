@@ -6,12 +6,13 @@ import ksl.examples.general.animationbundle.Example05PedestrianCrowd
 import ksl.examples.general.animationbundle.ShippedLayouts
 import ksl.app.animation.io.AnimationSource
 import ksl.app.animation.replay.ReplayModel
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import ksl.app.animation.io.load
 
 /**
- * G11: the flow-field gradient overlay is captured only when explicitly enabled (off by default = zero cost),
+ * The flow-field gradient overlay is captured only when explicitly enabled (off by default = zero cost),
  * and when present it carries a usable gradient (cells + a max distance for the color ramp).
  */
 class FlowFieldOverlayTest {
@@ -23,7 +24,8 @@ class FlowFieldOverlayTest {
     }
 
     @Test
-    fun `flow field is captured only when enabled, and carries a usable gradient (G11)`() {
+    @DisplayName("flow field is captured only when enabled, and carries a usable gradient")
+    fun flowFieldIsCapturedOnlyWhenEnabled() {
         val off = crowdReplay("CrowdFFoff", OverlaySpec.OFF)
         assertTrue(off.flowFieldOverlays.isEmpty(), "no overlay captured by default — zero cost")
 

@@ -176,7 +176,7 @@ class ConfigSchemaGeneratorTest {
             "captureWindow is CaptureWindow?; a nullable object must advertise null via anyOf: $captureWindow",
         )
 
-        // Phase-1 synergy: ControlData's ±∞ bounds/value carry a nullable serializer descriptor and
+        // ControlData's ±∞ bounds/value carry a nullable serializer descriptor and
         // the MCP transport sanitizes ±∞ -> null, so the schema must accept null there too.
         val controlItem = runSchema.prop("scenarios")["items"]!!.jsonObject
             .prop("controlOverrides").prop("numericControls")["items"]!!.jsonObject

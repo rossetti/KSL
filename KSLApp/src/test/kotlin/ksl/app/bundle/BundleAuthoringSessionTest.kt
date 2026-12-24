@@ -14,7 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-/** Phase 4 (4.4): the headless [BundleAuthoringSession] orchestration. */
+/** The headless [BundleAuthoringSession] orchestration. */
 class BundleAuthoringSessionTest {
 
     @TempDir
@@ -22,7 +22,7 @@ class BundleAuthoringSessionTest {
 
     private fun buildersJar(
         name: String,
-        classes: List<Class<*>> = listOf(Phase1TestBuilder::class.java, Phase1ObjectBuilder::class.java),
+        classes: List<Class<*>> = listOf(FixtureTestBuilder::class.java, FixtureObjectBuilder::class.java),
     ): Path {
         val target = tmp.resolve(name)
         JarOutputStream(Files.newOutputStream(target), Manifest()).use { jar ->
@@ -41,20 +41,20 @@ class BundleAuthoringSessionTest {
         val session = BundleAuthoringSession.open(buildersJar("b.jar"))
         assertEquals(2, session.models.size)
         assertTrue(session.discoveryErrors.isEmpty())
-        // "Phase1TestBuilder" -> "Phase1Test" (trailing "Builder" stripped)
-        assertTrue(session.models.any { it.modelId == "Phase1Test" }, "got ${session.models.map { it.modelId }}")
+        // "FixtureTestBuilder" -> "FixtureTest" (trailing "Builder" stripped)
+        assertTrue(session.models.any { it.modelId == "FixtureTest" }, "got ${session.models.map { it.modelId }}")
     }
 
     @Test
     @DisplayName("EXPERIMENT is defaulted only when the model exposes at least two numeric factors")
     fun experimentDefaultsOnlyWithTwoOrMoreNumericFactors() {
         val session = BundleAuthoringSession.open(
-            buildersJar("rv.jar", listOf(Phase1RvFactorBuilder::class.java, Phase1TestBuilder::class.java))
+            buildersJar("rv.jar", listOf(FixtureRvFactorBuilder::class.java, FixtureTestBuilder::class.java))
         )
 
         // RV-only model (M/M/1): its two factors are RV means, no @KSLControl controls — so the
         // count comes entirely from the RV-parameter path. It must still default to EXPERIMENT.
-        val rvModel = session.models.first { it.builderClass == Phase1RvFactorBuilder::class.java.name }
+        val rvModel = session.models.first { it.builderClass == FixtureRvFactorBuilder::class.java.name }
         assertEquals(
             2, rvModel.descriptor.inputNames.size,
             "the RV-only fixture should expose 2 numeric factors via the RV-parameter path"
@@ -65,7 +65,7 @@ class BundleAuthoringSessionTest {
         )
 
         // Response-only model: 0 numeric factors -> EXPERIMENT must NOT be defaulted.
-        val plainModel = session.models.first { it.builderClass == Phase1TestBuilder::class.java.name }
+        val plainModel = session.models.first { it.builderClass == FixtureTestBuilder::class.java.name }
         assertEquals(0, plainModel.descriptor.inputNames.size)
         assertEquals(
             setOf(KSLAppKind.SINGLE, KSLAppKind.SCENARIO), plainModel.supportedApps,
@@ -85,10 +85,10 @@ class BundleAuthoringSessionTest {
         val session = BundleAuthoringSession.open(buildersJar("b.jar"))
         session.bundleId = "edu.test.demo"
         session.displayName = "Demo"
-        session.models.first { it.builderClass == Phase1TestBuilder::class.java.name }.apply {
+        session.models.first { it.builderClass == FixtureTestBuilder::class.java.name }.apply {
             modelId = "mm1"; displayName = "MM1"; supportedApps.add(KSLAppKind.SINGLE)
         }
-        session.models.first { it.builderClass == Phase1ObjectBuilder::class.java.name }.apply {
+        session.models.first { it.builderClass == FixtureObjectBuilder::class.java.name }.apply {
             modelId = "obj"; supportedApps.add(KSLAppKind.SINGLE)
         }
 
@@ -109,7 +109,7 @@ class BundleAuthoringSessionTest {
         val s = BundleAuthoringSession.open(input)
         s.bundleId = "edu.test.resume"
         s.displayName = "Resume"
-        val m = s.models.first { it.builderClass == Phase1TestBuilder::class.java.name }
+        val m = s.models.first { it.builderClass == FixtureTestBuilder::class.java.name }
         m.modelId = "mm1"
         m.supportedApps.clear(); m.supportedApps.add(KSLAppKind.SINGLE)
         m.catalog = ModelCatalog(nominatedOutputs = listOf(NominatedOutput("throughput", displayName = "Throughput")))
@@ -119,7 +119,7 @@ class BundleAuthoringSessionTest {
         val reopened = BundleAuthoringSession.openExisting(out)
         assertEquals("edu.test.resume", reopened.bundleId)
         assertEquals("Resume", reopened.displayName)
-        val rm = reopened.models.first { it.builderClass == Phase1TestBuilder::class.java.name }
+        val rm = reopened.models.first { it.builderClass == FixtureTestBuilder::class.java.name }
         assertEquals("mm1", rm.modelId)
         assertEquals(setOf(KSLAppKind.SINGLE), rm.supportedApps)
         assertNotNull(rm.catalog)

@@ -35,7 +35,7 @@ import java.util.zip.GZIPOutputStream
 
 /**
  * Opens a UTF-8 writer on [path], transparently gzip-compressing when the path ends in `.gz`
- * (a `.atf.gz` trace; the JSON-Lines format compresses ~10×, bounding large traces — 8F.8).
+ * (a `.atf.gz` trace; the JSON-Lines format compresses ~10×, bounding large traces).
  */
 internal fun openTraceWriter(path: Path): BufferedWriter =
     if (path.fileName.toString().endsWith(".gz", ignoreCase = true))

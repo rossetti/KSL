@@ -37,11 +37,11 @@
  * `toSortedMap`, `toSortedSet` and `putIfAbsent`. The CI job that runs this build is what catches such
  * an addition, since the JVM compilation will happily accept it.
  *
- * This arrangement is a bridge, not a destination. At Path A (plan §6) these files move here for real,
- * this block disappears, and KSLCore depends on the published module instead.
+ * This arrangement is a bridge, not a destination. When these files move here for real, this block
+ * disappears, and KSLCore depends on the module instead.
  *
- * NOT PUBLISHED. Applying maven-publish here would create a second Maven artifact and force exactly the
- * KSLCore release that Path B exists to avoid.
+ * NOT PUBLISHED. Applying maven-publish here would create a second Maven artifact and force a KSLCore
+ * release to go with it, which compiling the shared sources by path avoids.
  */
 
 plugins {

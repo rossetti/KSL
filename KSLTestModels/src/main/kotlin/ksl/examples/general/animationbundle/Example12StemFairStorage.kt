@@ -22,8 +22,8 @@ import ksl.examples.book.chapter7.StemFairMixerEnhanced
 import ksl.simulation.Model
 
 /**
- * Example 12 — **storages for bare `delay()`s** (8K.4). The STEM-fair mixer is almost entirely bare
- * delays (students walk, get name tags, converse), so today most of the model renders as *nothing* —
+ * Example 12 — **storages for bare `delay()`s**. The STEM-fair mixer is almost entirely bare
+ * delays (students walk, get name tags, converse), so without storages most of the model renders as *nothing* —
  * only the two recruiter resources have geometry. Storages fix that:
  *
  *  - `storage("Student", …)` binds to the **entity type** (the automatic default for *unnamed* delays),

@@ -31,9 +31,9 @@ sealed class KSLRuntimeError {
 
     /**
      * Failure during model construction or initial setup — before any
-     * replications execute. Primarily used in Phase 3+ when [Runner] builds
-     * the model from a `RunConfiguration`; in Phase 1 the caller provides a
-     * pre-built model, so this is unlikely but kept for completeness.
+     * replications execute. Primarily used when [Runner] builds the model
+     * from a `RunConfiguration`; when the caller provides a pre-built model,
+     * this is unlikely but kept for completeness.
      */
     data class ModelBuildError(
         val message: String,
@@ -43,7 +43,7 @@ sealed class KSLRuntimeError {
     /**
      * Failure while loading or building a model from an external JAR.
      *
-     * Phase 3 distinguishes this from other model-build failures so a GUI can
+     * Distinguished from other model-build failures so a GUI can
      * point users at the JAR path / builder-class fields directly.
      *
      * @param jarPath the JAR path that failed
@@ -74,8 +74,8 @@ sealed class KSLRuntimeError {
 
     /**
      * The run could not proceed due to an invalid or inconsistent configuration.
-     * Used by Phase 3 pre-flight validation and future RunConfiguration-backed
-     * runner entry points.
+     * Used by pre-flight validation and RunConfiguration-backed runner entry
+     * points.
      *
      * @param message human-readable summary
      * @param validationResult optional field-level validation result

@@ -43,7 +43,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * End-to-end for the LLM-driven bundle authoring (G0): `bundle_authoring_candidates` → an authoring
+ * End-to-end for the LLM-driven bundle authoring: `bundle_authoring_candidates` → an authoring
  * payload → `assemble_bundle` produces a loadable bundle carrying the authored identity + catalog;
  * `preview_bundle_authoring` flags a bad payload without writing.
  */

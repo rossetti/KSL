@@ -31,7 +31,7 @@ class DepotWalkthroughTest {
     }
 
     /**
-     *  Under the §4.4.6 declaration the same rule is refused, by name, before any lever is
+     *  Under the state-dependent declaration the same rule is refused, by name, before any lever is
      *  written — and the refusal cites the *state-dependent* total, not the constant truck.
      *  That distinction is the whole point: the truck bound is declarable under both
      *  designs, so a violation of it would prove nothing.

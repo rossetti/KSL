@@ -375,7 +375,7 @@ class SingleAppControllerConfigurationTest {
 
     @Test
     fun `resetConfiguration restores default OutputConfig with analysisName pre-filled from modelName`() {
-        // E.5.x analysisName-pre-fill: reset mirrors the init-time
+        // analysisName pre-fill: reset mirrors the init-time
         // behavior — analysisName takes the probe-captured
         // modelName, other fields restore to the OutputConfig
         // data-class defaults.
@@ -393,7 +393,7 @@ class SingleAppControllerConfigurationTest {
         assertEquals("ConfigTestModel", c.modelName)
     }
 
-    // ── analysisName pre-fill from modelName (E.5.x UX fix) ─────────────
+    // ── analysisName pre-fill from modelName ────────────────────────────
 
     @Test
     fun `fresh builder mode controller pre-fills analysisName with modelName`() {
@@ -504,7 +504,7 @@ class SingleAppControllerConfigurationTest {
         }
     }
 
-    // ── Bundle-mode launch (E.5.x — bundle fallback feature) ────────────
+    // ── Bundle-mode launch (bundle fallback) ────────────────────────────
 
     private val mm1BundleId = "ksl.examples.mm1"
     private val mm1ModelId = "MM1"
@@ -721,7 +721,7 @@ class SingleAppControllerConfigurationTest {
         assertEquals(ModelReference.Embedded("CustomName"), c.sourceRef)
     }
 
-    // ── Warm-Up Analysis (Welch) — Phase 4 controller surface ───────────────
+    // ── Warm-Up Analysis (Welch) — controller surface ───────────────────────
 
     /**
      * Builder whose model exposes one tally ("System Time") and one
@@ -833,7 +833,7 @@ class SingleAppControllerConfigurationTest {
         assertTrue(oc.welchResponses.isEmpty())
     }
 
-    // ── Response Trace — Phase 4 controller surface ─────────────────────────
+    // ── Response Trace — controller surface ─────────────────────────────────
 
     @Test
     @DisplayName("applyTraceConfig updates OutputConfig and flips dirty")

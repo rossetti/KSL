@@ -41,7 +41,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Covers the Tier C preview: the workload/cost figures are derived purely from
+ * Covers the document preview: the workload/cost figures are derived purely from
  * the document, and the canonical echo is present. The numbers are deterministic
  * (a 2^2 factorial is four points), so this pins the cost math.
  */

@@ -14,8 +14,8 @@ import ksl.utilities.io.report.dsl.ReportBuilder
 import ksl.utilities.io.report.dsl.report
 
 /**
- * Structured results reporting for a [MultiEchelonNetwork] (DSL plan
- * follow-up).  A multi-echelon run produces hundreds of flat responses
+ * Structured results reporting for a [MultiEchelonNetwork].  A
+ * multi-echelon run produces hundreds of flat responses
  * — the default half-width summary is exhaustive but hard to read.
  * These helpers organize the same numbers into a small set of focused,
  * digestible tables on top of the KSL report framework

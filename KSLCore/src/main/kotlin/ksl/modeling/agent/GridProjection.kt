@@ -160,7 +160,7 @@ class GridProjection<A : AgentLike> @JvmOverloads constructor(
     /**
      * Re-emits every placed agent's current position as an [AnimationEvent.AgentPositionChanged] to
      * [sink] at [time], mirroring [placeAt]'s emission. Used by the animation opening-frame snapshotter
-     * (9B.2b) so a mid-run capture window shows agents where they already are. Internal: an animation
+     * so a mid-run capture window shows agents where they already are. Internal: an animation
      * concern, not part of the modeling API.
      */
     internal fun snapshotPositions(sink: ksl.animation.AnimationSink, time: Double) {

@@ -690,10 +690,6 @@ class GuidedPathNetwork private constructor(
     }
 
     /**
-     * Completes construction: checks what could not be checked link by link, computes the distance
-     * matrix, and freezes the network.
-     */
-    /**
      * Gives every intersection layout coordinates when none has any, and refuses a network in which
      * some do and some do not.
      *
@@ -735,6 +731,10 @@ class GuidedPathNetwork private constructor(
         positionsProposed = true
     }
 
+    /**
+     * Completes construction: checks what could not be checked link by link, computes the distance
+     * matrix, and freezes the network.
+     */
     private fun finish() {
         check(!myIsBuilt) { "The network has already been built." }
         if (myIntersections.size < 2) {

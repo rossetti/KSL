@@ -27,7 +27,7 @@ import kotlin.time.Duration
  * A [ModelProviderIfc] decorator that stamps the server's job wall-clock deadline
  * onto every model it builds as the per-replication execution cap
  * (`maximumAllowedExecutionTimePerReplication`). It is the single,
- * builder-independent place the cap is applied (Phase 9 A5): because it sets the
+ * builder-independent place the cap is applied: because it sets the
  * value on the *built* model — after the model builder has run — it does not
  * depend on the builder honoring the `experimentRunParameters` argument, and it
  * applies uniformly to the run, experiment, and optimization paths (all of which

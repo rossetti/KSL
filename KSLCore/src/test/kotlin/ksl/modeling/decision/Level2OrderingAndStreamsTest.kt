@@ -14,14 +14,13 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- *  §6.2 Level 2 — the two assertions that section requires and that nothing made until now:
- *  **same-time event ordering** and a **stream-position trace**.
+ *  Level 2 compatibility: **same-time event ordering** and a **stream-position trace**.
  *
  *  `Level1CompatibilityTest` compares the two arms' *reported* and *fine-grained* statistics.
  *  Neither catches a decision element that reordered coinciding events or advanced a stream,
  *  because both are statements about accumulated values rather than about the sequence that
- *  produced them. §6.2 says Level 2 "must include same-time event ordering and a stream-position
- *  trace"; this is that.
+ *  produced them. Level 2 must include same-time event ordering and a stream-position trace; this
+ *  is that.
  *
  *  **Streams are pinned, and there is an identical-models control.** The control currently passes
  *  trivially: each `Model` owns its stream provider (`Model.kt:207`), and a random variable built on
@@ -29,10 +28,6 @@ import kotlin.test.assertTrue
  *  identical models in one JVM draw the same streams whether or not they are pinned. It is kept as a
  *  **canary** rather than a live guard — it would catch KSL returning to a shared provider, or this
  *  element acquiring randomness of its own, either of which would invalidate everything below.
- *
- *  An earlier version of this comment said the opposite, repeating P§6.2's claim that two models in
- *  one JVM never draw the same streams. That was true of the KSL the proposal was written against
- *  and is no longer; see OOD §10.4.
  *
  *  The stream position is read *indirectly and exactly*: after each run, one further draw is taken
  *  from every random variable. Two runs whose streams are at the same position produce the same
@@ -167,7 +162,7 @@ class Level2OrderingAndStreamsTest {
         val control = compare("CONTROL undecorated vs undecorated", runArm(false), runArm(false))
         assertTrue(control.first && control.second,
             "two identical models disagreed, so this test is measuring the stream provider " +
-                "rather than the subsystem (§10.4). Pin the streams before reading anything else")
+                "rather than the subsystem. Pin the streams before reading anything else")
 
         val cases = listOf(
             "1 rep, no warm-up" to (runArm(false) to runArm(true)),
@@ -175,7 +170,7 @@ class Level2OrderingAndStreamsTest {
             "10 reps, no warm-up" to (runArm(false, reps = 10) to runArm(true, reps = 10)),
             "10 reps, warm-up 40" to (runArm(false, warmUp = 40.0, reps = 10) to runArm(true, warmUp = 40.0, reps = 10)),
             // A warm-up landing exactly on an epoch — epochs every 5, so 40 is a multiple — and
-            // one landing between epochs. §4.6.4 treats these differently and both must be silent.
+            // one landing between epochs. The element treats these differently and both must be silent.
             "warm-up ON an epoch (40)" to (runArm(false, warmUp = 40.0) to runArm(true, warmUp = 40.0)),
             "warm-up OFF an epoch (42)" to (runArm(false, warmUp = 42.0) to runArm(true, warmUp = 42.0))
         )
@@ -183,10 +178,10 @@ class Level2OrderingAndStreamsTest {
             val (order, streams) = compare(label, arms.first, arms.second)
             assertTrue(order,
                 "$label: the decision element changed the sequence of events. A NeutralPolicy " +
-                    "must not reorder anything, including events coinciding with an epoch (§6.2)")
+                    "must not reorder anything, including events coinciding with an epoch")
             assertTrue(streams,
                 "$label: the decision element left the streams somewhere else. It consumes no " +
-                    "randomness of its own (§10.4), so any advance is a defect")
+                    "randomness of its own, so any advance is a defect")
         }
     }
 }

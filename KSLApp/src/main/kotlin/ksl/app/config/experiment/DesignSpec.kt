@@ -37,7 +37,7 @@ import net.peanuuutz.tomlkt.TomlComment
  *    `addDesignPoint(values, numReps)` per row.
  *
  *  Sealed so the codec emits a `type` discriminator + variant-
- *  specific keys.  `ExperimentConfigurationBuilder` (Phase E2 engine
+ *  specific keys.  `ExperimentConfigurationBuilder` (the engine
  *  glue) maps each variant to the matching substrate construction
  *  per the bullets above.
  *
@@ -103,8 +103,7 @@ sealed class DesignSpec {
      *
      *  Fractional CCD cores (passing a fractional iterator to the
      *  substrate's `CentralCompositeDesign` primary constructor)
-     *  are a substrate capability not exposed by this spec for v1
-     *  — see Phase E11 polish.
+     *  are a substrate capability not exposed by this spec.
      */
     @Serializable
     @SerialName("centralComposite")

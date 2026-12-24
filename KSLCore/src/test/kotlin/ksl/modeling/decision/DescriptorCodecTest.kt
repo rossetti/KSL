@@ -31,7 +31,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- *  §14.1 — the descriptor's JSON and TOML codecs (§18.2 item 1).
+ *  The descriptor's JSON and TOML codecs.
  *
  *  `MultipleElementsTest` already asserted that the descriptor *types* round-trip through
  *  `kotlinx.serialization`, which is the question that could have invalidated the design. This is
@@ -48,8 +48,9 @@ import kotlin.test.assertTrue
  *  2. **A stored descriptor says what wrote it**, so a future reader can refuse it rather than
  *     misread it.
  *  3. **What the declaration DSL refuses, a decoded file also refuses.** Reading is not authoring
- *     (ADR-4), but text from outside can still assert a surface no model could have declared, and
- *     the decode is the only place that catches it before every consumer has to.
+ *     (a decoded descriptor declares nothing to a model), but text from outside can still assert a
+ *     surface no model could have declared, and the decode is the only place that catches it
+ *     before every consumer has to.
  */
 class DescriptorCodecTest {
 
@@ -277,9 +278,8 @@ class DescriptorCodecTest {
         val bad = rich().copy(
             name = "  ",
             episode = EpisodeDescriptor(maxEpochs = -3),
-            // A third mistake, of a different shape. It used to be a malformed epoch section; with
-            // epochs gone from the descriptor (D5) the test needs another independent fault, or it
-            // would only be checking that two problems are reported together.
+            // A third mistake, of a different shape: the test needs a third independent fault, or
+            // it would only be checking that two problems are reported together.
             rewards = rich().rewards.map { it.copy(rate = Double.NaN) }
         )
         val problems = bad.validationProblems()

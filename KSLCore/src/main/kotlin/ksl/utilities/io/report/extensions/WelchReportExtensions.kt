@@ -142,10 +142,11 @@ fun ReportBuilder.welchAnalysis(
 ) {
     // recommendDeletionPoint() -> computeMSER() is O(n^2) in the number of
     // Welch observations, so resolve the deletion point lazily: it is only
-    // needed by the deletion-point table (§5) and the post-deletion batch-means
-    // section (§7).  The bias test (§6) deliberately does NOT use it (see there).
-    // A user-supplied point (>= 0) is free.  When neither §5 nor §7 is
-    // requested, the MSER computation never runs.
+    // needed by the deletion-point table and the post-deletion batch-means
+    // section.  The bias test deliberately does NOT use it (see there).
+    // A user-supplied point (>= 0) is free.  When neither the MSER
+    // deletion-point recommendation (section 5 below) nor the batch-means
+    // analysis (section 7) is requested, the MSER computation never runs.
     val myEffectiveDeletionPt: Int by lazy(LazyThreadSafetyMode.NONE) {
         if (deletionPoint < 0) analyzer.recommendDeletionPoint() else deletionPoint
     }

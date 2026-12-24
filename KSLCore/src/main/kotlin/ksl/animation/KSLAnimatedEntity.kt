@@ -21,7 +21,7 @@ package ksl.animation
 import java.lang.annotation.Inherited
 
 /**
- * Marks a `ProcessModel.Entity` subclass as animatable, mirroring the `@KSLControl` idiom (Phase 10.1b).
+ * Marks a `ProcessModel.Entity` subclass as animatable, mirroring the `@KSLControl` idiom.
  *
  * The type's animation identity is always the class's `simpleName` (it must equal the `EntityCreated.entityType`
  * the engine emits), so — unlike `@KSLControl` — this annotation carries **no name** field. Its sole knob is

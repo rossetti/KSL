@@ -30,7 +30,7 @@ import kotlin.test.assertTrue
 /**
  *  Route materialization on networks whose answers can be worked out by hand.
  *
- *  The property that matters most is domain rule R12: a route's total length equals the distance
+ *  The property that matters most is that a route's total length equals the distance
  *  the network reports between its endpoints. Distance and path are computed from the same tables,
  *  so if they ever disagreed the movement engine would spend a different amount of time travelling
  *  than the dispatcher assumed when it chose the transporter. Every topology below asserts it.
@@ -46,7 +46,7 @@ class RoutePlannerTest {
     private fun route(net: GuidedPathNetwork, from: String, to: String) =
         net.route(net.requireLocation(from), net.requireLocation(to))
 
-    /** R12 on every ordered pair that is reachable at all. */
+    /** Route length equals network distance on every ordered pair that is reachable at all. */
     private fun assertRouteLengthMatchesDistance(net: GuidedPathNetwork) {
         for (from in net.intersections) {
             for (to in net.intersections) {

@@ -65,7 +65,7 @@ import kotlin.test.assertTrue
  *
  *  A count of zero is the failure this test exists to prevent, and asserting the count alone would
  *  prevent exactly that and nothing else -- five responses fed with plausible rubbish would satisfy
- *  it. So the same shop is built both ways, as `GateAEquivalenceTest` builds it, and the two
+ *  it. So the same shop is built both ways, as `PassiveActiveEquivalenceTest` builds it, and the two
  *  paradigms' answers are held against each other. One cart, so dispatching cannot differ and there
  *  is nothing to contend for: any disagreement is a disagreement about what is being measured.
  *

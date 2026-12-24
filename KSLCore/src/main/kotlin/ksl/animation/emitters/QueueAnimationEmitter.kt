@@ -47,7 +47,7 @@ class QueueAnimationEmitter<T : ModelElement.QObject> : QueueListenerIfc<T> {
     override fun update(status: Queue.Status, queue: Queue<T>, qObject: T?) {
         val sink = queue.model.animationSink
         if (!sink.isActive) return
-        // Per-member events so a renderer can show the identified, typed members (8C.2).
+        // Per-member events so a renderer can show the identified, typed members.
         if (qObject != null) {
             when (status) {
                 Queue.Status.ENQUEUED -> sink.emit(AnimationEvent.QObjectEnqueued(queue.time, qObject.id, queue.name))

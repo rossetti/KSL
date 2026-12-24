@@ -15,11 +15,12 @@ import java.nio.file.Files
 import java.nio.file.Path
 import javax.imageio.ImageIO
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * Verifies 8I.3c: TRIANGLE/DIAMOND object classes draw as their real shapes (in their color), and an
+ * Verifies that TRIANGLE/DIAMOND object classes draw as their real shapes (in their color), and an
  * IMAGE object class draws its resolved image icon rather than the colored-square fallback.
  */
 class ObjectGlyphTest {
@@ -31,7 +32,8 @@ class ObjectGlyphTest {
         AnimationEvent.MoveStarted(0.0, id, fromX = x, fromY = y, toX = x, toY = y, velocity = 1.0, duration = 100.0, arrivalTime = 100.0)
 
     @Test
-    fun `triangle and diamond draw in color, image draws its icon (8I3c)`() {
+    @DisplayName("triangle and diamond draw in color, image draws its icon")
+    fun triangleDiamondAndImageGlyphsDraw() {
         val dir = Files.createTempDirectory(tempRoot, "ksl-glyph")
         // A pure-red icon; the IMAGE object class color is blue, so red pixels prove the icon drew.
         val red = Color(0xff, 0x00, 0x00)

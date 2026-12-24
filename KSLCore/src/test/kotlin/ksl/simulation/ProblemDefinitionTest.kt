@@ -367,10 +367,9 @@ class ProblemDefinitionTest {
 
     @Test
     fun validateProblemDefinitionReturnsFalseWhenObjectiveResponseNotOnModel() {
-        // Regression test for the gap closed in Phase 5.85 Step 5: prior to
-        // the fix, validateProblemDefinition did not include objFnResponseName
-        // in the response-name set passed to model.validateResponseNames, so a
-        // problem whose objective response was missing on the model would
+        // Regression test: validateProblemDefinition must include objFnResponseName
+        // in the response-name set passed to model.validateResponseNames, or a
+        // problem whose objective response is missing on the model would
         // pass validation.
         val pd = probeProblem(objFnResponseName = "TotalCost")
         val model = probeModel(includeTotalCost = false, includeFillRate = true)

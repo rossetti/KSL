@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * P6a (C2): ReplayModel tracks a movable/transport resource's mode and carried entity over time, so the
+ * ReplayModel tracks a movable/transport resource's mode and carried entity over time, so the
  * renderer can style it and draw the carried entity while it is TRANSPORTING.
  */
 class MoverStateTest {

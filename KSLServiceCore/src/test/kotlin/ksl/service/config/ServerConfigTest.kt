@@ -26,7 +26,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Covers the server config document (Phase 8.6/8.7 hardening): TOML round-trip,
+ * Covers the server config document: TOML round-trip,
  * defaults when sections are omitted, env-over-file precedence, and `~`
  * expansion. The on-disk `load()` and env mutation are not exercised here (no
  * process-env mutation in tests); precedence is checked through the resolution

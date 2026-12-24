@@ -35,25 +35,6 @@ import ksl.utilities.statistic.BatchStatistic
  */
 
 /**
- * Appends a self-contained section that reports both the batch configuration and the
- * statistics on batch means for a single [BatchStatistic].
- *
- * **Produces (inside a section titled `caption` or [bs.name][BatchStatistic.name]):**
- * 1. A two-column `DataTable` labelled "Batch Configuration" with the batch parameters.
- * 2. A `StatPropertyTable` labelled "Statistics on Batch Means" — a vertical property sheet.
- *
- * Usage:
- * ```kotlin
- * val doc = report("Steady-State Queue Length") {
- *     batchStatistic(batchStat, confidenceLevel = 0.90)
- * }
- * ```
- *
- * @param bs              the batch statistic to report
- * @param caption         optional section title; defaults to [bs.name][BatchStatistic.name]
- * @param confidenceLevel confidence level for half-width and CI columns; must be in (0, 1)
- */
-/**
  * Builds a [ReportNode.Document] whose default content is the full batch-statistic
  * section (batch configuration table and statistics on batch means).
  *
@@ -82,6 +63,25 @@ fun BatchStatistic.toReport(
     block: ReportBuilder.() -> Unit = { batchStatistic(this@toReport, confidenceLevel = confidenceLevel) }
 ): ReportNode.Document = report(title, block)
 
+/**
+ * Appends a self-contained section that reports both the batch configuration and the
+ * statistics on batch means for a single [BatchStatistic].
+ *
+ * **Produces (inside a section titled `caption` or [bs.name][BatchStatistic.name]):**
+ * 1. A two-column `DataTable` labelled "Batch Configuration" with the batch parameters.
+ * 2. A `StatPropertyTable` labelled "Statistics on Batch Means" — a vertical property sheet.
+ *
+ * Usage:
+ * ```kotlin
+ * val doc = report("Steady-State Queue Length") {
+ *     batchStatistic(batchStat, confidenceLevel = 0.90)
+ * }
+ * ```
+ *
+ * @param bs              the batch statistic to report
+ * @param caption         optional section title; defaults to [bs.name][BatchStatistic.name]
+ * @param confidenceLevel confidence level for half-width and CI columns; must be in (0, 1)
+ */
 fun ReportBuilder.batchStatistic(
     bs: BatchStatistic,
     caption: String? = null,

@@ -509,7 +509,7 @@ class MixtureModelerReportExtensionsTest {
         assertEquals(4, profile.headers.size, profile.headers.toString())
     }
 
-    // -------------------------------------------------------------- gate F
+    // -------------------------------------------------------------- the workflow
 
     @Test
     fun theWorkflowSectionsAppearInTheOrderAnAnalystNeedsThem() {
@@ -642,8 +642,8 @@ class MixtureModelerReportExtensionsTest {
 
     @Test
     fun aWarnedSampleRendersAndCarriesItsWarning() {
-        // Gate F's third case: unimodal data with no claimed mechanism. The gate warns and
-        // proceeds; a report that refused to render would be the refusal the design rules out.
+        // Unimodal data with no claimed mechanism. The entry gate warns and proceeds; a report that
+        // refused to render would be the refusal the design rules out.
         val unimodal = NormalRV(0.0, 1.0, streamNum = 781).sample(300)
         val modeler = MixtureModeler(unimodal)
         val results = modeler.fit(numComponentsRange = 1..3)
@@ -661,7 +661,7 @@ class MixtureModelerReportExtensionsTest {
         )
         assertFalse(
             doc.paragraphs().any { it.contains("refus", ignoreCase = true) },
-            "the gate warns and proceeds; nothing in the report may read as a refusal"
+            "the entry gate warns and proceeds; nothing in the report may read as a refusal"
         )
     }
 

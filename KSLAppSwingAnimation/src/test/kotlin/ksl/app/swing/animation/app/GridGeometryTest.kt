@@ -15,6 +15,7 @@ import ksl.modeling.agent.GridGraph
 import ksl.modeling.agent.MovementRule
 import ksl.modeling.agent.toGridGraph
 import ksl.simulation.Model
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -34,7 +35,7 @@ class GridGeometryTest {
         val grid = m.animationInventory().spaces.firstOrNull { it.name == "grid" }
         assertNotNull(grid, "the grid projection is in the inventory")
         val geom = grid.geometry
-        assertNotNull(geom, "the linked wall graph's geometry was extracted (P5a)")
+        assertNotNull(geom, "the linked wall graph's geometry was extracted")
         // Walls: cols 4 & 5, rows 5..11 except the row-7 doorway = 2 × 6 = 12 blocked cells.
         assertEquals(12, geom.blockedCells.size, "12 wall cells: ${geom.blockedCells}")
         assertTrue(Cell(4, 5) in geom.blockedCells && Cell(5, 11) in geom.blockedCells)
@@ -84,13 +85,14 @@ class GridGeometryTest {
 
     @Test
     fun `a layout without spaceGeometry defaults to empty (back-compat)`() {
-        // A pre-P5 layout JSON (no spaceGeometry field) still deserializes.
+        // A layout JSON without the spaceGeometry field still deserializes.
         val json = """{"title":"old","spaces":[]}"""
         assertTrue(AnimationLayout.fromJson(json).spaceGeometry.isEmpty())
     }
 
     @Test
-    fun `consume rebuilds an equivalent graph from a spec (P5b)`() {
+    @DisplayName("consume rebuilds an equivalent graph from a spec")
+    fun consumeRebuildsEquivalentGraphFromSpec() {
         val graph = GridGraph(12, 9, torus = true, movementRule = MovementRule.VON_NEUMANN, allowCornerCutting = true).also {
             it.block(Cell(2, 3)); it.block(Cell(7, 7))
             it.setCellCost(Cell(1, 1), 4.5); it.setCellCost(Cell(8, 2), 2.0)
@@ -134,7 +136,8 @@ class GridGeometryTest {
     }
 
     @Test
-    fun `obstacle overlays import (replacing same-named) and remove (P5c)`() {
+    @DisplayName("obstacle overlays import (replacing same-named) and remove")
+    fun obstacleOverlaysImportAndRemove() {
         val m = Model("Evac"); BuildingEvacuationExample(m, "evac")
         val specs = m.animationInventory().spaces.mapNotNull { it.geometry }
         assertTrue(specs.isNotEmpty(), "the model exposes importable obstacles")

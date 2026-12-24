@@ -152,8 +152,8 @@ class UserSettingsStore(
     /**
      * Adds [path] to the recent-directories list without changing the
      * current directory.  Used when the user saves a file to a directory
-     * other than the workspace — scenario §2 step 4 specifies the saved
-     * file's parent directory becomes the new workspace, but consumers
+     * other than the workspace.  Saving a file normally makes its parent
+     * directory the new workspace, but consumers
      * may also want to record a directory as recently used without
      * promoting it.
      */

@@ -22,7 +22,7 @@ import ksl.examples.general.models.station.StationNetworkMultiClass
 import ksl.simulation.Model
 
 /**
- * Example 10 — multi-class station network (8G.1). Two customer classes (`TypeA`, `TypeB`) arrive
+ * Example 10 — multi-class station network. Two customer classes (`TypeA`, `TypeB`) arrive
  * and share one server. Station entities are plain `QObject`s, but each carries a `qObjectType` and
  * the network resolves it to a class name, which `EnteredNetwork` now reports — so the renderer can
  * style the two classes differently (`TypeA` blue, `TypeB` orange) instead of with one generic

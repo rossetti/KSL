@@ -36,10 +36,7 @@ import ksl.simulation.ModelElement
  * Lives in `KSLAppSwingSingle` (not `KSLExamples`) to preserve the
  * module dependency direction: `KSLAppSwingSingle` already
  * implementation-depends on `KSLExamples` for reference models;
- * adding the reverse direction would create a cycle.  Future
- * Phase-6D examples that bundle their own models can live under
- * `ksl.examples.general.appsupport` once Phase-6D ships a
- * non-cyclic dependency story.
+ * adding the reverse direction would create a cycle.
  */
 fun main() = kslSingleApp(appName = "M/M/1 Queue") {
     modelBuilder(MM1Builder())
@@ -49,7 +46,7 @@ fun main() = kslSingleApp(appName = "M/M/1 Queue") {
  * Named [ModelBuilderIfc] that constructs the example M/M/1
  * model — a single-server queue using
  * [ksl.examples.book.appendixD.GIGcQueue].  Named (not an inline
- * lambda) per workflow-single.md §2 OQ 2 so the same compiled
+ * lambda) so the same compiled
  * class is consumable from the Scenario app via
  * `ModelReference.ByJar(jarPath, "ksl.app.swing.single.example.MM1Builder")`.
  *

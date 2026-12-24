@@ -63,7 +63,7 @@ class PresentationValidationTest {
     }
 
     @Test
-    @DisplayName("validation reports what the plan names: unknown members, double listing, parent cycles, and the rest")
+    @DisplayName("validation reports unknown members, double listing, parent cycles, and the rest")
     fun issues() {
         val p = LayoutPresentation(
             layers = listOf(

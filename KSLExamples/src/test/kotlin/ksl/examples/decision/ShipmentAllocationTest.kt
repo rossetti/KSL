@@ -9,8 +9,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  The exercise §4.4.6 was written for: a model whose feasible action set genuinely depends
- *  on state. Every arm runs the identical depot; only the declaration and the policy's
+ *  The exercise for state-dependent feasible sets: a model whose feasible action set
+ *  genuinely depends on state. Every arm runs the identical depot; only the declaration and the policy's
  *  access to the feasible set change.
  *
  *  Four questions:
@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
  *   1. Can the model declare its own conservation law, or must every policy re-derive it?
  *   2. What happens when a policy gets the re-derivation wrong?
  *   3. Does `ctx.isFeasible` ever disagree with `prepare`?
- *   4. Does the CFA that §4.4.6 enables actually beat the PFA that worked before it?
+ *   4. Does the CFA that a state-dependent declaration enables beat the PFA that works without it?
  */
 class ShipmentAllocationTest {
 
@@ -38,10 +38,10 @@ class ShipmentAllocationTest {
     // ---------------------------------------------------------------- question 1 & 2
 
     /**
-     *  Without §4.4.6 the element cannot state "ship no more than is on hand", so a policy
-     *  that over-ships is NOT rejected — the model silently absorbs it. That absorption is
-     *  the model defending itself against its own decision element, which §4.3.3 says
-     *  should never be necessary.
+     *  With only the envelope declared, the element cannot state "ship no more than is on hand",
+     *  so a policy that over-ships is NOT rejected: the model silently absorbs it. That
+     *  absorption is the model defending itself against its own decision element, which should
+     *  never be necessary.
      */
     @Test
     fun withoutTheFeasibleSetTheModelMustDefendItself() {
@@ -70,20 +70,20 @@ class ShipmentAllocationTest {
             "expected the old declaration to let an over-shipping rule through"
         )
 
-        // Under §4.4.6 the same rule is rejected before anything is written.
+        // Under the state-dependent declaration the same rule is rejected before anything is written.
         val e = runCatching { run(stateDependent = true) { greedyIgnoringStock } }.exceptionOrNull()
-        println("§4.4.6 declaration, same rule: ${e?.let { it::class.simpleName }}")
+        println("state-dependent declaration, same rule: ${e?.let { it::class.simpleName }}")
         println("  ${(e as? ActionValidationException)?.violations ?: e?.message}")
         assertTrue(
             e != null,
-            "§4.4.6 should reject an action that exceeds the state-dependent total"
+            "the state-dependent declaration should reject an action that exceeds the state-dependent total"
         )
     }
 
     // ---------------------------------------------------------------- question 3
 
     /**
-     *  §4.4.6.2 requires `isFeasible` to delegate to `prepare` rather than re-derive the
+     *  `isFeasible` must delegate to `prepare` rather than re-derive the
      *  test, so a rule cannot be told an action is feasible and then rejected for it. This
      *  probes the two against each other with actions drawn around the feasible boundary.
      */
@@ -124,7 +124,7 @@ class ShipmentAllocationTest {
         run(stateDependent = true) { prober }
         println()
         println("isFeasible vs violations: $checked probes, $disagreements disagreements")
-        assertEquals(0, disagreements, "isFeasible and violations disagreed — they are one predicate (§4.4.6.2)")
+        assertEquals(0, disagreements, "isFeasible and violations disagreed; they are one predicate")
         assertTrue(checked > 1000, "the probe did not run enough epochs to mean anything")
     }
 
@@ -133,7 +133,7 @@ class ShipmentAllocationTest {
     /**
      *  The payoff. A CFA that serves the expensive region first should beat a PFA that
      *  splits proportionally, and both should beat shipping nothing. If the CFA does not
-     *  win, §4.4.6 has enabled a policy class that does not pay here.
+     *  win, the state-dependent declaration has enabled a policy class that does not pay here.
      */
     @Test
     fun theCostFunctionApproximationBeatsTheProportionalRule() {
@@ -158,7 +158,8 @@ class ShipmentAllocationTest {
         assertTrue(proportional < nothing, "the proportional rule did not beat shipping nothing")
         assertTrue(greedy < proportional, "the CFA did not beat the PFA")
         assertEquals(0, d2.overShipmentsAbsorbed,
-            "under §4.4.6 the element should reject infeasible actions, so the model never absorbs one")
+            "under the state-dependent declaration the element should reject infeasible actions, " +
+                "so the model never absorbs one")
     }
 
     /**

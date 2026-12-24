@@ -24,7 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  Phase 6.1 tests for [Point3D]: a 3D continuous-position value
+ *  Tests for [Point3D]: a 3D continuous-position value
  *  type mirroring [Point2D] with the third axis added.
  */
 class Point3DTest {

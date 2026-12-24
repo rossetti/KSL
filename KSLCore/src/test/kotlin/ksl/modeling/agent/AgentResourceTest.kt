@@ -28,7 +28,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertTrue
 
 /**
- *  Regression tests for Phase 2: `AgentResource`.
+ *  Regression tests for `AgentResource`:
  *   - is a usable Resource (entities seize and release normally)
  *   - exposes an AgentMailbox that can receive messages
  *   - supports a statechart that reacts to incoming messages and to

@@ -28,7 +28,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  Phase C7 — the agent layer's animation emission surface.
+ *  The agent layer's animation emission surface.
  *
  *  `reportAnimationState`, `reportPlannedPath`, `reportMarkerPulse` and the position
  *  chokepoints in the projections had **no test reference**. They are exercised by
@@ -114,7 +114,7 @@ class AgentAnimationEmissionTest {
      *  no statechart — `GridEpidemicExample` colours its SIR population this way.
      */
     @Test
-    @DisplayName("C7: reportAnimationState emits a state event naming the agent")
+    @DisplayName("reportAnimationState emits a state event naming the agent")
     fun reportAnimationStateEmits() {
         val sink = CollectingSink()
         runWith(sink)
@@ -134,7 +134,7 @@ class AgentAnimationEmissionTest {
      *  move have to arrive, or the renderer would show an agent stuck at its start.
      */
     @Test
-    @DisplayName("C7: grid placement and movement both emit position events")
+    @DisplayName("Grid placement and movement both emit position events")
     fun placementAndMovementEmitPositions() {
         val sink = CollectingSink()
         runWith(sink)
@@ -156,7 +156,7 @@ class AgentAnimationEmissionTest {
      *  it never requested.
      */
     @Test
-    @DisplayName("C7: planned paths and marker pulses are silent unless enabled")
+    @DisplayName("Planned paths and marker pulses are silent unless enabled")
     fun overlayChromeIsOptIn() {
         val sink = CollectingSink()
         runWith(sink, enableOverlays = false)
@@ -171,7 +171,7 @@ class AgentAnimationEmissionTest {
     }
 
     @Test
-    @DisplayName("C7: reportPlannedPath emits the path once enabled")
+    @DisplayName("reportPlannedPath emits the path once enabled")
     fun plannedPathEmitsWhenEnabled() {
         val sink = CollectingSink()
         runWith(sink, enableOverlays = true)
@@ -181,7 +181,7 @@ class AgentAnimationEmissionTest {
     }
 
     @Test
-    @DisplayName("C7: reportMarkerPulse emits the marker once enabled")
+    @DisplayName("reportMarkerPulse emits the marker once enabled")
     fun markerPulseEmitsWhenEnabled() {
         val sink = CollectingSink()
         runWith(sink, enableOverlays = true)
@@ -202,7 +202,7 @@ class AgentAnimationEmissionTest {
      *  forgot the check would cost every model, animated or not.
      */
     @Test
-    @DisplayName("C7: nothing is emitted when the sink is inactive")
+    @DisplayName("Nothing is emitted when the sink is inactive")
     fun inactiveSinkReceivesNothing() {
         val sink = InactiveSink()
         runWith(sink)
@@ -211,7 +211,7 @@ class AgentAnimationEmissionTest {
 
     /** A model with no sink installed at all must simply run. */
     @Test
-    @DisplayName("C7: a model with no sink runs unaffected")
+    @DisplayName("A model with no sink runs unaffected")
     fun noSinkIsHarmless() {
         val model = Model("noSink")
         val m = EmittingModel(model, enableOverlays = true)

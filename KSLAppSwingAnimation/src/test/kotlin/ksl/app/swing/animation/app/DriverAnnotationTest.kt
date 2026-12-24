@@ -8,7 +8,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 
 /**
- * P6c (C6): a movable resource's internal HomeBaseDriver/MovableResourceHomeDriver is annotated include=false, so the
+ * A movable resource's internal HomeBaseDriver/MovableResourceHomeDriver is annotated include=false, so the
  * animation inventory discovers it but flags it out of capture/styling instead of treating it as a
  * first-class domain entity/process.
  */

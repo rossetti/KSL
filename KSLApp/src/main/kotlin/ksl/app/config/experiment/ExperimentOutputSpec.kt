@@ -30,8 +30,8 @@ import net.peanuuutz.tomlkt.TomlComment
  *  shared OutputConfig with experiment-only concerns.
  *
  *  Currently carries one knob, with room for more per-design-point
- *  options when Phase E11 polish lands (per-point CSV reports,
- *  per-point configuration overrides, …).
+ *  options (per-point CSV reports, per-point configuration
+ *  overrides, …).
  */
 @Serializable
 data class ExperimentOutputSpec(

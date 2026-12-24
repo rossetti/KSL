@@ -12,7 +12,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertSame
 
 /**
- * Phase-1 (cost redesign) — confirms that
+ * Confirms that
  * [Inventory.snapshotCostObservables] reads stabilized within-
  * replication values and that the data-class snapshot is immutable
  * (decoupled from the source).

@@ -35,7 +35,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- *  Phase O7b Execute-step controller tests.
+ *  Execute-step controller tests.
  *
  *  Pins the real run lifecycle ([SimoptAppController.submit] /
  *  [SimoptAppController.cancel]) and the hoisted validation flows.

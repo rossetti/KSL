@@ -425,7 +425,7 @@ class KSLAppSessionTest {
         }
     }
 
-    // ── Synchronous-convenience helpers (Phase 5.85 follow-up) ────────────────
+    // ── Synchronous-convenience helpers ────────────────
 
     @Test
     fun `submitAndAwaitBlocking returns the same Completed result as the suspending path`() {

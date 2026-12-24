@@ -15,6 +15,7 @@ import ksl.app.animation.io.AnimationSource
 import ksl.app.swing.animation.view.SimulationCanvas
 import ksl.app.animation.style.VisualStyle
 import java.awt.image.BufferedImage
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -62,8 +63,8 @@ class AutoLayoutTest {
 
     @Test
     fun `a spatial trace frames the grid space and assigns agent state colors`() {
-        // A grid space + two agents that move and report states (no resources/queues): the classic agent case
-        // that Quick view used to render as a tiny corner blob with no coloring (P5).
+        // A grid space + two agents that move and report states (no resources/queues): the classic agent case,
+        // which Quick view must frame and color rather than draw as a tiny uncolored corner blob.
         val spatial = listOf(
             AnimationEvent.ReplicationStarted(0.0, 1),
             AnimationEvent.SpaceDefined(0.0, "grid", "Grid", cols = 20, rows = 20, cellSize = 1.0),
@@ -307,7 +308,8 @@ class AutoLayoutTest {
     }
 
     @Test
-    fun `conveyor belt renders on the static preview from the inventory (E2)`() {
+    @DisplayName("conveyor belt renders on the static preview from the inventory")
+    fun conveyorBeltRendersOnStaticPreviewFromInventory() {
         val layout = AnimationLayout(locations = listOf(
             LocationLayoutElement("Enter", LayoutPoint(100.0, 350.0)),
             LocationLayoutElement("Station1", LayoutPoint(700.0, 350.0))

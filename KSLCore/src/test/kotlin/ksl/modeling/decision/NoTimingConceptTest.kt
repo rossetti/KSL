@@ -8,9 +8,9 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- *  S§C.0 / plan D4 — the library owns no decision timing, asserted rather than promised.
+ *  The decision element owns no decision timing, asserted rather than promised.
  *
- *  The decoupling's whole claim is that a decision element does not decide *when* it decides. That
+ *  The claim is that a decision element does not decide *when* it decides. That
  *  claim is easy to state and easy to erode: the next person who wants a periodic review and does
  *  not want to write five lines will add `every(interval)` back, and nothing would notice. A driver
  *  shipped outside KSLCore (`ksl.examples.general.decision.PeriodicReview`, and its twin in
@@ -33,11 +33,10 @@ class NoTimingConceptTest {
     /**
      *  The element and its description — the two places the property is actually about.
      *
-     *  It used to be the whole package (D4), which was broader than the property that matters.
-     *  `DecisionElement` must not own its timing; a *sibling* that schedules a review and calls the
-     *  public `decide` door does not violate that — it does exactly what a modeler does, in a
-     *  reusable object, which is what `PeriodicDecisionElement` is (D12). The ratchet D4 was really
-     *  after is kept by the third test below.
+     *  The whole package would be broader than the property that matters. `DecisionElement` must
+     *  not own its timing; a *sibling* that schedules a review and calls the public `decide` door
+     *  does not violate that; it does exactly what a modeler does, in a reusable object, which is
+     *  what `PeriodicDecisionElement` is. The package-wide ratchet is kept by the third test below.
      */
     private fun elementSources(): List<File> = decisionSources().filter {
         it.name == "DecisionElement.kt" || it.parentFile.name == "descriptor"
@@ -46,9 +45,9 @@ class NoTimingConceptTest {
     @Test
     @DisplayName("The element declares no vocabulary for when a decision happens")
     fun noTimingVocabularySurvives() {
-        // Each of these was a way of saying "decide at these times" and each is now the caller's
-        // business. `myEpochPriority` is deliberately absent from the list: it survives, narrowed to
-        // ordering deferred epochs against other events at one instant (plan D1).
+        // Each of these would be a way of saying "decide at these times", which is the caller's
+        // business. `myEpochPriority` is deliberately absent from the list: it stays, narrowed to
+        // ordering deferred epochs against other events at one instant.
         val gone = listOf("EpochKind", "EpochDescriptor", "epochInterval", "myEpochInterval",
             "scheduleNextEpoch", "calendarIndex", "firstAtTimeZero", "timingDeclared")
         val offenders = mutableListOf<String>()
@@ -93,10 +92,10 @@ class NoTimingConceptTest {
     @Test
     @DisplayName("Only the periodic composite schedules anything else in the package")
     fun theCompositeIsTheOnlyOtherScheduler() {
-        // The ratchet D4 wanted, kept in the narrower form D12 argues for. A convenience that
-        // schedules is fine -- that is what a caller does. A THIRD file that schedules means the
-        // package has grown a second answer to "when does a decision happen", which is how the
-        // timing would come back without anyone deciding to bring it back.
+        // The package-wide ratchet, in its narrower form. A convenience that schedules is fine;
+        // that is what a caller does. A THIRD file that schedules means the package has grown a
+        // second answer to "when does a decision happen", which is how the timing would come back
+        // without anyone deciding to bring it back.
         val allowed = setOf("DecisionElement.kt", "PeriodicDecisionElement.kt")
         val offenders = mutableListOf<String>()
         for (f in decisionSources()) {

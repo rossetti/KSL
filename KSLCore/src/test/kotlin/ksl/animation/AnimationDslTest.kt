@@ -13,11 +13,12 @@ import ksl.modeling.variable.Counter
 import ksl.modeling.variable.Response
 import ksl.simulation.ModelElement
 import ksl.simulation.Model
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Verifies the Stage-4 DSL conveniences (8B.1/8B.3/8B.4) build the expected layout elements. */
+/** Verifies the DSL conveniences build the expected layout elements. */
 class AnimationDslTest {
 
     @Test
@@ -86,7 +87,8 @@ class AnimationDslTest {
     }
 
     @Test
-    fun `object-reference overloads derive trace names from the model elements (8K1)`() {
+    @DisplayName("object-reference overloads derive trace names from the model elements")
+    fun objectOverloadsDeriveTraceNamesFromModelElements() {
         val m = Model("dslObj")
         val worker = ResourceWithQ(m, "ShirtMakers_R")
         val resp = Response(m, "System Time")
@@ -112,7 +114,8 @@ class AnimationDslTest {
     }
 
     @Test
-    fun `object overload produces the same layout as the name overload (8K1)`() {
+    @DisplayName("object overload produces the same layout as the name overload")
+    fun objectOverloadMatchesNameOverloadLayout() {
         val m = Model("dslEq")
         val worker = ResourceWithQ(m, "W")
         val resp = Response(m, "R")
@@ -136,8 +139,9 @@ class AnimationDslTest {
     }
 
     @Test
-    fun `process-construct helpers bind to the names these constructs emit (8K3)`() {
-        val m = Model("dsl8k3")
+    @DisplayName("process-construct helpers bind to the names these constructs emit")
+    fun processConstructHelpersBindToEmittedNames() {
+        val m = Model("dslConstructs")
         val bq = BlockingQueue<ModelElement.QObject>(m, name = "CompletedShirtQ")
         val sig = Signal(m, "GoSignal")
         val hq = HoldQueue(m, "WaitQ")
@@ -164,7 +168,8 @@ class AnimationDslTest {
     }
 
     @Test
-    fun `storage element binds to a suspension or type name (8K4)`() {
+    @DisplayName("storage element binds to a suspension or type name")
+    fun storageElementBindsToSuspensionOrTypeName() {
         val layout = Model("dslStorage").animation {
             storage("inspect", 100.0, 100.0) { capacity = 20; spacing = 16.0 }
             holdingArea("Student", 300.0, 100.0) { style = ksl.animation.StorageStyle.PACKED_REGION }
@@ -176,7 +181,8 @@ class AnimationDslTest {
     }
 
     @Test
-    fun `obstaclesFrom authors grid geometry extracted from a graph (P5a)`() {
+    @DisplayName("obstaclesFrom authors grid geometry extracted from a graph")
+    fun obstaclesFromAuthorsGridGeometryFromGraph() {
         val graph = ksl.modeling.agent.GridGraph(10, 10).also {
             it.block(ksl.modeling.agent.Cell(3, 3)); it.block(ksl.modeling.agent.Cell(3, 4))
         }

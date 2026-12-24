@@ -23,10 +23,10 @@ import kotlinx.serialization.Serializable
 /**
  * The version of the wire contract carried by every [RunResultDto].
  *
- * The DTO layer is a public, independently-versioned surface (Phase 7
- * strategic plan §4.5): fields may be added freely, but never renamed or
- * removed without a major [wire] bump. Consumers refuse to deserialize a
- * payload whose major version they do not understand.
+ * The DTO layer is a public, independently-versioned surface: fields may be
+ * added freely, but never renamed or removed without a major [wire] bump.
+ * Consumers refuse to deserialize a payload whose major version they do not
+ * understand.
  */
 @Serializable
 data class DtoVersion(val wire: String = "1.0")

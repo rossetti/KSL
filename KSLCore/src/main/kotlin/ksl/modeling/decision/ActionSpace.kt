@@ -6,13 +6,11 @@ import ksl.utilities.GetValueIfc
 
 /**
  *  The feasible action set 𝒳(s) as an OBJECT rather than as scattered members of the
- *  decision context (§4.4.6.5).
+ *  decision context.
  *
- *  An earlier form of §4.4.6 put `feasibleBounds`, `isFeasible` and `violations` directly
- *  on [DecisionContext] and left `feasibleActions` unbuilt. That correctly identified that
- *  the set was missing and then failed to name it, so every rule that wanted to search
- *  𝒳(s) rebuilt the loop, the filter and the argmin for itself. Naming it makes those
- *  reusable and testable without a simulation.
+ *  Without a named set, every rule that wanted to search the feasible set would rebuild the
+ *  loop, the filter and the argmin itself; naming the set makes those reusable and testable
+ *  without a simulation.
  *
  *  All members are pure and epoch-scoped: an instance is valid only during the `action`
  *  call that received the context carrying it.
@@ -32,7 +30,7 @@ interface ActionSet {
      */
     val size: Long?
 
-    /** Bounds in force for this lever at this epoch: envelope ∩ narrowed ∩ 𝒳(s) (§4.3.3). */
+    /** Bounds in force for this lever at this epoch: envelope ∩ narrowed ∩ 𝒳(s). */
     fun bounds(leverIndex: Int): ClosedFloatingPointRange<Double>
 
     /** Membership. The same predicate the element applies when the action arrives. */
@@ -50,11 +48,11 @@ interface ActionSet {
     /**
      *  Up to [count] feasible actions drawn at random — the only way to search a set that
      *  [asSequence] cannot walk, which on a model with several state-dependent levers is
-     *  the usual case rather than the exception (§8.2.10: 97% of epochs).
+     *  the usual case rather than the exception.
      *
      *  [uniform] must yield U(0, 1) and should come from a `RandomVariable` owned by the
-     *  policy, so that draws reset per replication and honour the model's stream options
-     *  (§4.5.6, D.12). The set does not own randomness and must not.
+     *  policy, so that draws reset per replication and honour the model's stream options.
+     *  The set does not own randomness and must not.
      *
      *  The default strategy is rejection, so **the yielded count may be fewer than
      *  [count]** — with a tight equality constraint it may be zero. [acceptanceRate] is
@@ -145,9 +143,9 @@ class GridSearch(private val pointsPerLever: Int = 11) : ActionSearch {
  *
  *  This is the strategy for an action space that is neither small enough to enumerate nor
  *  low-dimensional enough to grid — which the declaration surface admits directly: several
- *  levers with state-dependent bounds produce sets of a million and more (§8.2.10).
+ *  levers with state-dependent bounds produce sets of a million and more.
  *
- *  [uniform] should be a `RandomVariable` the policy owns, per §4.5.6. Because sampling is
+ *  [uniform] should be a `RandomVariable` the policy owns. Because sampling is
  *  by rejection, a tight constraint can starve it; a caller that must know should read
  *  [ActionSet.acceptanceRate].
  */
@@ -171,18 +169,18 @@ class SampledSearch(
 
 /**
  *  An approximation of downstream value, evaluated at a post-decision state — the V̄ of
- *  approximate dynamic programming (§4.5.5).
+ *  approximate dynamic programming.
  *
  *  This is the piece only the modeler can supply, and separating it is the point: it can be
  *  unit-tested with no simulation, swapped between a computed form and a fitted one without
  *  touching the policy that uses it, and shared between policies.
  *
- *  **Not `ValueFunctionIfc`**, which this was called until a review noticed that
- *  `ksl.utilities.moda.ValueFunctionIfc` already exists — also a `fun interface`, also with a
- *  `value(...)` method, and used by `MODAModel` and `PDFModeler`. The two mean different
- *  things: MODA's maps a criterion's score onto a common value scale, and this one estimates
- *  cost-to-go. A study scoring decision policies on several criteria would import both, and
- *  the collision would surface as an import alias in user code rather than in the library.
+ *  **Not `ValueFunctionIfc`**, because `ksl.utilities.moda.ValueFunctionIfc` already exists —
+ *  also a `fun interface`, also with a `value(...)` method, and used by `MODAModel` and
+ *  `PDFModeler`. The two mean different things: MODA's maps a criterion's score onto a common
+ *  value scale, and this one estimates cost-to-go. A study scoring decision policies on several
+ *  criteria would import both, and the collision would surface as an import alias in user code
+ *  rather than in the library.
  */
 fun interface ValueApproximationIfc {
     /** The estimated cost-to-go from [postDecision]. */
@@ -195,15 +193,14 @@ fun interface ValueApproximationIfc {
  *  The seam exists so that a [LookaheadPolicy] holding one of these becomes a learning rule by
  *  forwarding `ManagedPolicyIfc.onTransition` to [update] — one class rather than a new concept.
  *
- *  The epoch loop delivers the transitions and the rewards it needs: M1 steps 7b and 7c wired
- *  §4.10.2's steps 2 and 4, and §8.2.9 measures the hooks firing. **No shipped class forwards them
- *  to [update]** — that adapter is the one piece still unwritten, and writing it is not the same
- *  problem as choosing a fitting algorithm, which is out of scope (§1.2).
+ *  The epoch loop delivers the transitions and the rewards it needs, but no shipped class
+ *  forwards them to [update]. Writing such an adapter is a separate problem from choosing a
+ *  fitting algorithm, which is out of scope.
  */
 interface LearnableValueApproximationIfc : ValueApproximationIfc {
     /** Fold one observation of realised cost-to-go into the estimate. */
     fun update(postDecision: DoubleArray, observedCostToGo: Double)
-    /** Forget everything. Called once per episode — one episode per replication (§4.6.3). */
+    /** Forget everything. Called once per episode — one episode per replication. */
     fun reset()
 }
 
@@ -223,12 +220,11 @@ interface LearnableValueApproximationIfc : ValueApproximationIfc {
  *  ```
  *
  *  The enumeration, the feasibility filter, the argmin and the empty-set fallback come from
- *  the library. Contrast §8.2.9's first VFA, which inlined all four inside one `action`
- *  method — the reason §8.2.11 argues the design was one abstraction where the problem has
- *  five.
+ *  the library. A rule that inlined all four inside one `action` method would be one
+ *  abstraction where the problem has five.
  *
  *  **Not every policy fits this shape, and that is deliberate.** A rule that *constructs* an
- *  action — the greedy allocator of §8.2.8 sorts regions and fills them — implements plain
+ *  action (a greedy allocator that sorts regions and fills them, say) implements plain
  *  [PolicyIfc] instead. Two shapes, because there are two ways to decide.
  */
 abstract class LookaheadPolicy(
@@ -251,8 +247,8 @@ abstract class LookaheadPolicy(
     protected abstract fun value(postDecision: DoubleArray, ctx: DecisionContext): Double
 
     /**
-     *  What to do when 𝒳(s) is empty (§4.4.6.3). Zeros by default; §8.2.3's declared
-     *  neutral value is what should replace this once it exists.
+     *  What to do when 𝒳(s) is empty. Zeros by default; override it to return another
+     *  fallback, such as each lever's declared neutral.
      */
     protected open fun whenNothingIsFeasible(ctx: DecisionContext): DoubleArray =
         DoubleArray(ctx.leverNames.size)
@@ -269,7 +265,7 @@ abstract class LookaheadPolicy(
  *  The element's [ActionSet]. Enumeration is over the integer and categorical levers only;
  *  a continuous lever makes [size] null, which is what tells a rule to use [GridSearch].
  *
- *  [live] is the owning context's epoch-scope check (§4.5.3, G.9 row 6). 𝒳(s) is a function of
+ *  [live] is the owning context's epoch-scope check. 𝒳(s) is a function of
  *  the state, so a set retained past its epoch answers about a state that has moved on — the
  *  same hazard as a retained context, and it would survive a guard placed only on the
  *  context's `actions` getter.

@@ -13,12 +13,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- *  D.24's query, made executable: for every form the DSL **accepts**, does the library
- *  carry it through to a working run?
+ *  For every form the DSL **accepts**, does the library carry it through to a working run?
  *
  *  The criterion is coverage of the declaration surface, not callers. Each probe below
  *  declares something legal and reports what happens. A probe that throws is not a broken
- *  test — it is a cell of §4.4.6.5's matrix that the declaration surface opens and the
+ *  test; it is a cell of the coverage matrix that the declaration surface opens and the
  *  library does not fill, and the report is the point.
  */
 class DeclarationSurfaceCoverageTest {
@@ -42,13 +41,14 @@ class DeclarationSurfaceCoverageTest {
             outcome == null -> "WORKS"
             outcome is NotDeclarableYetException -> "REFUSED AT DECLARATION (${outcome.milestone})"
             // `build()` validation. Not a gap in the library — a form the DSL can spell and
-            // the design has decided against, refused where §4.2.6 says refusals belong.
+            // the design has decided against, refused at construction, where structural refusals
+            // belong.
             outcome is IllegalArgumentException -> "REFUSED AT CONSTRUCTION"
             // The declaration is legal; this particular action was not. Also a decision,
-            // but one that can only be made once there is an action to look at (§4.4.4).
+            // but one that can only be made once there is an action to look at.
             outcome is ActionValidationException -> "REFUSED AT RUN TIME"
             // A declaration that is fine and a USE of it that is not — reading a context
-            // after its epoch (§4.5.3). Refused where the misuse happens, which is neither
+            // after its epoch. Refused where the misuse happens, which is neither
             // the declaration nor the action.
             outcome is StaleDecisionContextException -> "REFUSED AT USE"
             else -> "FAILS: ${outcome::class.simpleName}"
@@ -59,14 +59,9 @@ class DeclarationSurfaceCoverageTest {
     }
 
     /**
-     *  Write the matrix as markdown, so §4.4.6.5 can carry this table rather than a
-     *  transcription of it.
-     *
-     *  §4.4.6.5's table was maintained by hand and drifted: it reported "8 working, 3 refused at
-     *  declaration" against a tree that worked 10 and refused 1, because two of the three had been
-     *  built and nobody re-counted. Appendix E.2 drifted the same way and for the same reason,
-     *  while Appendix G — copied from the tree and checked against it — did not. The difference is
-     *  mechanical rather than moral, so this emits what the table should say.
+     *  Write the matrix as markdown, so a table of the declaration surface is generated from the
+     *  probes rather than transcribed by hand. A table maintained by hand drifts as forms are
+     *  built and nobody re-counts; this emits what the table should say.
      *
      *  It writes a file rather than only printing because a table assembled by eye from console
      *  output is a transcription again, one step removed.
@@ -117,7 +112,7 @@ class DeclarationSurfaceCoverageTest {
     fun everyDeclarableFormIsProbed() {
         val results = LinkedHashMap<String, String>()
         println()
-        println("=== D.24 coverage probe: what the DSL accepts vs what the library carries ===")
+        println("=== Coverage probe: what the DSL accepts vs what the library carries ===")
 
         results["INTEGER lever"] = probe("`lever(limits = 0..10)`") {
             runWith { w -> observe(w.level); lever(w, 0..10, neutral = Neutral.Current { level.value }) { v -> setLevel(v.toInt()) }
@@ -139,27 +134,27 @@ class DeclarationSurfaceCoverageTest {
                 policy = PolicyIfc { _, _ -> doubleArrayOf(9.0) }   // far outside; must clamp
             }
         }
-        results["batchLever"] = probe("`batchLever(...)` for atomic multi-writes (§4.4.5)") {
+        results["batchLever"] = probe("`batchLever(...)` for atomic multi-writes") {
             runWith { w -> observe(w.level)
                 val a = lever(w, 0..10, alias = "a", neutral = Neutral.Current { level.value }) { v -> setLevel(v.toInt()) }
                 val b = lever(w, 0..10, alias = "b", neutral = Neutral.Current { rate }) { v -> rate = v }
                 batchLever(a, b) { }
                 policy = NeutralPolicy }
         }
-        results["reward + estimand"] = probe("`reward(...)` then read the estimand (§4.2.5)") {
+        results["reward + estimand"] = probe("`reward(...)` then read the estimand") {
             val m = runWith { w -> observe(w.level)
                 lever(w, 0..10, neutral = Neutral.Current { level.value }) { v -> setLevel(v.toInt()) }
                 reward(w.level, rate = 1.0)
                 policy = NeutralPolicy }
             (m.getModelElement("D") as DecisionElement).estimand
         }
-        results["captureTo"] = probe("`captureTo(...)` trajectory sink (§4.8)") {
+        results["captureTo"] = probe("`captureTo(...)` trajectory sink") {
             runWith { w -> observe(w.level)
                 lever(w, 0..10, neutral = Neutral.Current { level.value }) { v -> setLevel(v.toInt()) }
                 captureTo { ksl.modeling.decision.capture.NullSink }
                 policy = NeutralPolicy }
         }
-        results["terminalWhen"] = probe("`terminalWhen { ... }` episode ending (§4.6.3)") {
+        results["terminalWhen"] = probe("`terminalWhen { ... }` episode ending") {
             runWith { w -> observe(w.level); lever(w, 0..10, neutral = Neutral.Current { level.value }) { v -> setLevel(v.toInt()) }
                 terminalWhen { false }; policy = NeutralPolicy }
         }
@@ -171,7 +166,7 @@ class DeclarationSurfaceCoverageTest {
                 budget(a, b, total = 5.0); atMost(b, c, total = 5.0)
                 policy = PolicyIfc { _, _ -> doubleArrayOf(5.0, 0.0, 0.0) } }
         }
-        results["TRANSACTION lever"] = probe("`lever(neutral = Neutral.Value(0.0))` (§8.2.3)") {
+        results["TRANSACTION lever"] = probe("`lever(neutral = Neutral.Value(0.0))`") {
             runWith { w -> observe(w.level)
                 lever(w, 0..10, neutral = Neutral.Value(0.0)) { v -> repeat(v.toInt()) { bump() } }
                 policy = NeutralPolicy }
@@ -190,14 +185,14 @@ class DeclarationSurfaceCoverageTest {
                 budget(a, b, total = 5.0)
                 policy = PolicyIfc { _, _ -> doubleArrayOf(5.0, 0.0) } }
         }
-        results["context read after the epoch"] = probe("retaining the `DecisionContext` (§4.5.3)") {
+        results["context read after the epoch"] = probe("retaining the `DecisionContext`") {
             var stashed: DecisionContext? = null
             runWith { w -> observe(w.level)
                 lever(w, 0..10, neutral = Neutral.Current { level.value }) { v -> setLevel(v.toInt()) }
                 policy = PolicyIfc { _, ctx -> stashed = ctx; ctx.currentAction } }
             stashed!!.simulationTime
         }
-        results["two decision elements"] = probe("two elements in one model (§4.1.9)") {
+        results["two decision elements"] = probe("two elements in one model") {
             val model = Model("TwoElements")
             val w1 = Widget(model, "W1"); val w2 = Widget(model, "W2")
             w1.decisionElement("D1") { observe(w1.level)
@@ -249,7 +244,7 @@ class DeclarationSurfaceCoverageTest {
         assertTrue(fails.isEmpty(),
             "a declarable form neither works nor is refused with a reason: ${fails.keys}")
 
-        // G.9 row 3: the shared lever is refused where the refusal can name both constraints.
+        // The shared lever is refused where the refusal can name both constraints.
         assertTrue(
             results["two constraints over one lever"] == "REFUSED AT CONSTRUCTION",
             "a lever in two joint constraints should be refused at build(); " +
@@ -257,18 +252,17 @@ class DeclarationSurfaceCoverageTest {
         )
 
         // How complete the DSL is, as one number the library states about itself: **every** form
-        // the DSL accepts is now carried. `batchLever` was the last deferral and it landed
-        // (§4.4.5, `BatchLeverTest`), so this set is empty — and an entry appearing in it is
-        // either a regression or a deliberate deferral, both of which should be decided rather
-        // than noticed.
+        // the DSL accepts is carried (`batchLever` included, see `BatchLeverTest`), so this set is
+        // empty, and an entry appearing in it is either a regression or a deliberate deferral,
+        // both of which should be decided rather than noticed.
         assertEquals(emptySet(), deferred.keys,
             "a form the DSL accepts can no longer be carried. Every declarable form is supposed " +
-                "to work: if this is a deliberate deferral, say so here and in §4.4.6.5's matrix; " +
+                "to work: if this is a deliberate deferral, say so here, in the probe's label and this message; " +
                 "if it is not, it is a regression. Deferred: ${deferred.keys}")
 
         assertEquals("WORKS", results["batchLever"],
-            "batchLever is the atomic multi-write of §4.4.5 and ADR-6's stated escape hatch. It " +
-                "refused at the declaration until a pre-port audit closed it")
+            "batchLever is the atomic multi-write, the stated escape hatch for cross-lever " +
+                "atomicity, and it must be carried")
     }
 
     // ---------------------------------------------------------------------------
@@ -307,9 +301,8 @@ class DeclarationSurfaceCoverageTest {
     }
 
     /**
-     *  G.9 row 7. `unit` was a field nothing read, which is the fault D.10 names. It is now
-     *  read in the one place where units actually combine — a joint constraint sums its
-     *  levers — and printed wherever a value is reported.
+     *  `unit` is read in the one place where units actually combine (a joint constraint sums its
+     *  levers), and printed wherever a value is reported.
      *
      *  The scope is the interesting part, and it is deliberately narrow. `unit` is optional,
      *  so every check built on it is conditional on someone having declared one, and a
@@ -368,7 +361,7 @@ class DeclarationSurfaceCoverageTest {
     }
 
     /**
-     *  The other half of row 7: a unit appears wherever a number about a lever is reported,
+     *  The other half of the unit check: a unit appears wherever a number about a lever is reported,
      *  because a violation message is the one place a units mistake reliably surfaces at all.
      */
     @Test
@@ -402,8 +395,8 @@ class DeclarationSurfaceCoverageTest {
     }
 
     /**
-     *  G.9 row 1. A lever declares what doing nothing means, and the two answers are not
-     *  interchangeable (§8.2.3).
+     *  A lever declares what doing nothing means, and the two answers are not
+     *  interchangeable.
      *
      *  The probe above only shows that both spellings run. What matters is that they behave
      *  differently in the one respect the machinery cares about: a setting elides a write that
@@ -442,17 +435,16 @@ class DeclarationSurfaceCoverageTest {
         println("  declared a TRANSACTION : $transaction write(s) reached the model")
 
         assertTrue(setting == 1,
-            "a setting should write once and elide the redundant repeats (§6.2); saw $setting")
+            "a setting should write once and elide the redundant repeats; saw $setting")
         assertTrue(transaction == 10,
-            "a transaction must never be elided — each repeat is a separate act (§8.2.2); " +
+            "a transaction must never be elided, since each repeat is a separate act; " +
                 "saw $transaction")
     }
 
     /**
-     *  G.9 row 6. §4.5.3 said retaining a context is a bug and nothing prevented it. Before the
-     *  repair the element reused one instance, so a retained context answered about whatever epoch
-     *  had happened since — a well-formed number belonging to a different decision, with nothing
-     *  to notice.
+     *  Retaining a context past its epoch is a bug, and it is refused. Were the element to reuse one
+     *  instance, a retained context would answer about whatever epoch had happened since: a
+     *  well-formed number belonging to a different decision, with nothing to notice.
      *
      *  The split is the design decision worth testing, not just the throw: the **declared
      *  shape** is constant for the life of the element, so keeping it is legitimate and stays
@@ -510,13 +502,13 @@ class DeclarationSurfaceCoverageTest {
     }
 
     /**
-     *  The half of G.9 row 6 that a simpler guard would have missed, and the reason the
+     *  The half of the stale-context check that a simpler guard would have missed, and the reason the
      *  counter is stamped on the view rather than kept on the element.
      *
      *  An "is an epoch open?" flag catches a context read after the run. It does **not** catch
      *  a context stashed at epoch 1 and read during epoch 5 — an epoch is open, so the flag is
      *  satisfied, and the read returns epoch 5's numbers to a rule that believes it is looking
-     *  at epoch 1's. That is the silent wrong answer the row is about, in its most plausible
+     *  at epoch 1's. That is the silent wrong answer the check is about, in its most plausible
      *  form: a rule comparing "then" against "now".
      */
     @Test
@@ -558,11 +550,11 @@ class DeclarationSurfaceCoverageTest {
     }
 
     /**
-     *  G.9 row 3. Two joint constraints over one lever used to run: `budgetTotal` returned
-     *  whichever was declared first, so a rule allocating the shared lever was told one of
-     *  its two budgets and was given no way to learn there was another. That is the failure
-     *  §4.2.6 exists to prevent, so it is refused at construction — and the refusal names
-     *  both constraints, because knowing which lever is over-claimed is not enough to fix it.
+     *  Two joint constraints over one lever are refused. Were they accepted, `budgetTotal` could
+     *  return only one of them, so a rule allocating the shared lever would be told one of its two
+     *  budgets and given no way to learn there was another. A structural mistake like that is
+     *  refused at construction, and the refusal names both constraints, because knowing which
+     *  lever is over-claimed is not enough to fix it.
      */
     @Test
     fun aLeverInTwoJointConstraintsIsRefusedAndBothConstraintsAreNamed() {
@@ -604,15 +596,14 @@ class DeclarationSurfaceCoverageTest {
     }
 
     /**
-     *  §4.6.4's whole warm-up analysis rests on the review running BEFORE the warm-up event, which
+     *  The warm-up analysis rests on the review running BEFORE the warm-up event, which
      *  holds because MEDIUM_LOW_PRIORITY (100 000) sorts ahead of DEFAULT_WARMUP_EVENT_PRIORITY
      *  (1 000 000).
      *
-     *  **The knob moved with the timing (S§C.0).** A review taken through `decide` happens inside
-     *  the caller's event, so it is the *caller's* priority that decides which side of the warm-up
-     *  it lands on -- not the element's `myEpochPriority`, which now orders only deferred epochs. The
-     *  guarantee is the same and the thing a modeler sets to invert it is different, so this varies
-     *  what a modeler would actually vary.
+     *  **The caller's priority is the knob.** A review taken through `decide` happens inside the
+     *  caller's event, so it is the *caller's* priority that decides which side of the warm-up it
+     *  lands on -- not the element's `myEpochPriority`, which orders only deferred epochs. This
+     *  varies what a modeler would actually vary.
      */
     @Test
     fun theWarmUpOrderingIsDeclaredAndChecked() {
@@ -645,8 +636,8 @@ class DeclarationSurfaceCoverageTest {
         println("  epochPriority = warm-up + 1              : $after")
         assertTrue(before == 2, "the default should put the t=20 epoch BEFORE warm-up; saw $before")
         assertTrue(after == 1, "a higher priority number should put it AFTER; saw $after")
-        println("  -> both orderings are reachable, and build() now rejects a priority that")
-        println("     contradicts the declared warmUpOrdering (G.9 row 10)")
+        println("  -> both orderings are reachable, and build() rejects a priority that")
+        println("     contradicts the declared warmUpOrdering")
 
         // The contradiction is refused rather than silently obeyed.
         val contradiction = runCatching {

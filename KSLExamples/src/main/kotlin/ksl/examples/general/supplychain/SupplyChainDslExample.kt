@@ -11,7 +11,7 @@ import ksl.simulation.Model
 
 /**
  * Authors the (s, S) warehouse-serves-five-retailers network with the
- * Kotlin DSL (DSL plan Phase D4) and runs it.  The DSL produces a
+ * Kotlin DSL and runs it.  The DSL produces a
  * `NetworkSpec` — the same data the TOML/JSON loaders accept — which
  * one [SupplyChainBuilder.build] call turns into a running model.
  *

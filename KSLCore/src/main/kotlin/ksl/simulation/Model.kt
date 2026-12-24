@@ -929,18 +929,6 @@ class Model @JvmOverloads constructor(
 //    }
 
     /**
-     * Returns the response associated with the name or null if the named
-     * element is not in the model. Note that this will also return any
-     * instances for subclasses of Response (i.e., including TWResponse)
-     *
-     * @param name The name of the Response model element
-     *
-     * @return the associated Response. May be null if the provided name
-     * does not exist in the model
-     * 
-     * Note for Java users: This method may return null. Always check for null before using the result.
-     */
-    /**
      *  Applies to a lookup argument the same rule the constructor applied to the name.
      *
      *  `ModelElement` replaces `.` with `_` when it stores a name, so a caller who builds a name
@@ -966,6 +954,18 @@ class Model @JvmOverloads constructor(
         return canonical
     }
 
+    /**
+     * Returns the response associated with the name or null if the named
+     * element is not in the model. Note that this will also return any
+     * instances for subclasses of Response (i.e., including TWResponse)
+     *
+     * @param name The name of the Response model element
+     *
+     * @return the associated Response. May be null if the provided name
+     * does not exist in the model
+     * 
+     * Note for Java users: This method may return null. Always check for null before using the result.
+     */
     fun response(name: String): Response? {
         val key = canonicalLookupName(name)
         val v = myModelElementMap[key] ?: return null
