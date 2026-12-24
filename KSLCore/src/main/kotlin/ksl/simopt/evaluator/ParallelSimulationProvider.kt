@@ -171,4 +171,5 @@ internal fun silenceModelReporting(model: Model) {
     model.autoCSVReports = false
     model.autoReplicationCSVReports = false
     model.autoExperimentCSVReports = false
+    model.turnOffCSVStatisticalReports()
 }

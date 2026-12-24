@@ -88,7 +88,7 @@ private const val RUN_EVENT_REPLAY = 128
  * This approach lets [Runner]:
  * - emit [RunEvent.ReplicationStarted] / [RunEvent.ReplicationEnded] between steps
  * - check for cooperative cancellation between replications
- * - honour `model.autoCSVReports` (mirrored from `simulate()`)
+ * - honour the model's CSV report flags, which `Model` applies as the run starts in `initializeReplications()`
  *
  * [RunAttachmentIfc] instances attached via [RunRequest.SingleRun.attachments]
  * call `model.attachModelElementObserver(...)` in their [RunAttachmentIfc.onAttach]
@@ -198,26 +198,6 @@ class Runner {
                         "execution-time limit — run will not stop unless the model calls endSimulation() " +
                         "or RunHandle.cancel() is called."
                     }
-                }
-
-                // Mirror simulate()'s CSV setup so the per-kind CSV flags
-                // are honoured: the blanket [autoCSVReports] shortcut still
-                // toggles both, and each per-kind flag
-                // ([autoReplicationCSVReports], [autoExperimentCSVReports])
-                // independently turns its respective report on.  Must stay
-                // in sync with Model.simulate's OR-semantics — Runner
-                // bypasses simulate() entirely (it drives the model via
-                // runNextReplication so it can yield between replications
-                // for progress events).
-                if (model.autoCSVReports || model.autoReplicationCSVReports) {
-                    model.turnOnReplicationCSVStatisticReporting()
-                } else {
-                    model.turnOffReplicationCSVStatisticReporting()
-                }
-                if (model.autoCSVReports || model.autoExperimentCSVReports) {
-                    model.turnOnAcrossReplicationStatisticReporting()
-                } else {
-                    model.turnOffAcrossReplicationStatisticReporting()
                 }
 
                 val startTime = Clock.System.now()
