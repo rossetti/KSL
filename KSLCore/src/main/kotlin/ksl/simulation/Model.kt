@@ -100,20 +100,19 @@ class Model @JvmOverloads constructor(
     }
 
     /**
-     *  When `true`, [simulate] turns on the per-replication CSV report
-     *  before running, regardless of [autoCSVReports].  Independent
-     *  switch for callers that want exactly one kind of CSV output —
-     *  notably GUI hosts surfacing per-kind output toggles to the
-     *  analyst.  Default `false`; the existing [autoCSVReports]
-     *  shortcut still implies both CSV reports when set.
+     *  When `true`, each run turns the per-replication CSV report on as it starts, whether it begins
+     *  with [simulate] or [initializeReplications], regardless of [autoCSVReports]. Clearing the flag
+     *  turns the report off at the next run, unless it was turned on in code. An independent switch
+     *  for callers that want exactly one kind of CSV output, such as apps offering per-kind output
+     *  toggles. Default `false`; [autoCSVReports] still implies both CSV reports when set.
      */
     var autoReplicationCSVReports: Boolean = false
 
     /**
-     *  When `true`, [simulate] turns on the across-replication CSV
-     *  report before running, regardless of [autoCSVReports].
-     *  Independent counterpart of [autoReplicationCSVReports].
-     *  Default `false`.
+     *  When `true`, each run turns the across-replication CSV report on as it starts, whether it begins
+     *  with [simulate] or [initializeReplications], regardless of [autoCSVReports]. Clearing the flag
+     *  turns the report off at the next run, unless it was turned on in code. The independent
+     *  counterpart of [autoReplicationCSVReports]. Default `false`.
      */
     var autoExperimentCSVReports: Boolean = false
 
@@ -148,6 +147,12 @@ class Model @JvmOverloads constructor(
 
     private var myCSVRepReport: CSVReplicationReport? = null
     private var myCSVExpReport: CSVExperimentReport? = null
+
+    /** True when the CSV report flags, not a call in code, turned the per-replication report on. */
+    private var myRepReportFromFlags = false
+
+    /** True when the CSV report flags, not a call in code, turned the across-replication report on. */
+    private var myExpReportFromFlags = false
 
     /**
      *  If this property is true, then the console printed summary report will automatically
@@ -523,6 +528,11 @@ class Model @JvmOverloads constructor(
      *
      */
     fun turnOnReplicationCSVStatisticReporting() {
+        myRepReportFromFlags = false
+        attachReplicationCSVReport()
+    }
+
+    private fun attachReplicationCSVReport() {
         if (myCSVRepReport == null) {
             myCSVRepReport = CSVReplicationReport(model)
         }
@@ -538,6 +548,11 @@ class Model @JvmOverloads constructor(
      *
      */
     fun turnOffReplicationCSVStatisticReporting() {
+        myRepReportFromFlags = false
+        detachReplicationCSVReport()
+    }
+
+    private fun detachReplicationCSVReport() {
         // Use a local variable to avoid non-null assertion
         val report = myCSVRepReport
         if (report == null) {
@@ -552,6 +567,11 @@ class Model @JvmOverloads constructor(
      *
      */
     fun turnOnAcrossReplicationStatisticReporting() {
+        myExpReportFromFlags = false
+        attachAcrossReplicationCSVReport()
+    }
+
+    private fun attachAcrossReplicationCSVReport() {
         if (myCSVExpReport == null) {
             myCSVExpReport = CSVExperimentReport(model)
         }
@@ -567,6 +587,11 @@ class Model @JvmOverloads constructor(
      *
      */
     fun turnOffAcrossReplicationStatisticReporting() {
+        myExpReportFromFlags = false
+        detachAcrossReplicationCSVReport()
+    }
+
+    private fun detachAcrossReplicationCSVReport() {
         // Use a local variable to avoid non-null assertion
         val report = myCSVExpReport
         if (report == null) {
@@ -575,6 +600,42 @@ class Model @JvmOverloads constructor(
         detachModelElementObserver(report)
         myCSVExpReport = null
     }
+
+    /**
+     *  Applies [autoCSVReports], [autoReplicationCSVReports] and [autoExperimentCSVReports] as each run
+     *  starts. A flag that is set turns its report on. A flag that is clear turns its report off only if
+     *  an earlier run's flags turned it on, so a report turned on in code stays on.
+     */
+    private fun applyCSVReportFlags() {
+        if (autoCSVReports || autoReplicationCSVReports) {
+            if (myCSVRepReport == null) myRepReportFromFlags = true
+            attachReplicationCSVReport()
+        } else if (myRepReportFromFlags) {
+            myRepReportFromFlags = false
+            detachReplicationCSVReport()
+        }
+        if (autoCSVReports || autoExperimentCSVReports) {
+            if (myCSVExpReport == null) myExpReportFromFlags = true
+            attachAcrossReplicationCSVReport()
+        } else if (myExpReportFromFlags) {
+            myExpReportFromFlags = false
+            detachAcrossReplicationCSVReport()
+        }
+    }
+
+    /**
+     *  True when the next run will write the per-replication CSV report: [autoCSVReports] or
+     *  [autoReplicationCSVReports] is set, or the report was turned on in code.
+     */
+    val isReplicationCSVReportOn: Boolean
+        get() = autoCSVReports || autoReplicationCSVReports || (myCSVRepReport != null && !myRepReportFromFlags)
+
+    /**
+     *  True when the next run will write the across-replication CSV report: [autoCSVReports] or
+     *  [autoExperimentCSVReports] is set, or the report was turned on in code.
+     */
+    val isAcrossReplicationCSVReportOn: Boolean
+        get() = autoCSVReports || autoExperimentCSVReports || (myCSVExpReport != null && !myExpReportFromFlags)
 
     /**
      * Tells the model to capture statistical output for within replication
@@ -1496,6 +1557,7 @@ class Model @JvmOverloads constructor(
 
         override fun initializeIterations() {
             super.initializeIterations()
+            applyCSVReportFlags()
             logger.debug { "Starting the simulation for $simulationName" }
             logger.debug { "$name simulating all $numberOfReplications replications of length $lengthOfReplication with warm up $lengthOfReplicationWarmUp ..." }
             logger.debug { "$name Initializing the replications ..." }
@@ -1729,22 +1791,6 @@ class Model @JvmOverloads constructor(
      * Runs all remaining replications based on the current settings
      */
     fun simulate() {
-        // Honor the per-kind CSV flags alongside the original blanket
-        // [autoCSVReports] shortcut.  Each kind is independently toggled
-        // so callers can request exactly one of the two CSV outputs.
-        // Existing code that sets only [autoCSVReports] is unaffected:
-        // it still turns on both.  Callers wanting only one kind must
-        // leave [autoCSVReports] off and set just the per-kind flag.
-        if (autoCSVReports || autoReplicationCSVReports) {
-            turnOnReplicationCSVStatisticReporting()
-        } else {
-            turnOffReplicationCSVStatisticReporting()
-        }
-        if (autoCSVReports || autoExperimentCSVReports) {
-            turnOnAcrossReplicationStatisticReporting()
-        } else {
-            turnOffAcrossReplicationStatisticReporting()
-        }
         myReplicationProcess.run()
         if (autoPrintSummaryReport) {
             print()

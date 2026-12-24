@@ -308,8 +308,8 @@ class ScenarioOrchestrator {
 
                 // Per-scenario CSV reporting flags (Scenario app's per-spec
                 // output toggles; see ScenarioSpec.enableReplicationCSV /
-                // enableExperimentCSV).  Set before Runner takes the model
-                // so Model.simulate() picks them up.  Independent of any
+                // enableExperimentCSV).  Set before the runner takes the
+                // model, so they are applied as its run starts.  Independent of any
                 // document-level OutputConfig CSV flags — Scenario's
                 // GUI exposes only per-spec CSV.
                 //

@@ -29400,6 +29400,7 @@ public final class ksl/simulation/Model : ksl/simulation/ModelElement, ksl/simul
 	public final fun inputSettings ()Ljava/util/Map;
 	public final fun inputSettings (C)Ljava/util/Map;
 	public static synthetic fun inputSettings$default (Lksl/simulation/Model;CILjava/lang/Object;)Ljava/util/Map;
+	public final fun isAcrossReplicationCSVReportOn ()Z
 	public final fun isConfigured ()Z
 	public final fun isCreated ()Z
 	public final fun isDone ()Z
@@ -29408,6 +29409,7 @@ public final class ksl/simulation/Model : ksl/simulation/ModelElement, ksl/simul
 	public final fun isInMovementCallback ()Z
 	public final fun isInitialized ()Z
 	public final fun isNotRunning ()Z
+	public final fun isReplicationCSVReportOn ()Z
 	public final fun isReplicationCompleted ()Z
 	public final fun isRunning ()Z
 	public final fun isUnfinished ()Z

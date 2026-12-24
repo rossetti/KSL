@@ -213,7 +213,7 @@ object SingleRunOrchestrator {
         // `model.attachModelElementObserver(...)` — that would throw
         // "already attached".  We also do NOT toggle
         // `model.autoReplicationCSVReports` / `autoExperimentCSVReports`:
-        // the auto path in `Model.simulate()` instantiates a default
+        // the flag path, applied as each run starts, instantiates a default
         // `CSVReplicationReport(model)` whose file name is model-name-
         // derived, which would race against our analysis-named report and
         // emit a second default-named file.  Constructing explicitly with
