@@ -318,7 +318,8 @@ class RandomRestartSolver private constructor(
         // get the solution the solver run recommends
         val bestSolution = restartingSolver.recommendedSolution
         logger.debug { "Best solution found from the solver run: ${bestSolution.asString()}" }
-        currentSolution = bestSolution
+        // a restart that ran out of sub-streams as it started has none to offer
+        if (bestSolution.isValid) currentSolution = bestSolution
         logger.debug { "Current best: ${currentSolution.asString()}" }
         // a restart that ran out of sub-streams leaves none for the next one
         stopIfOutOfSubStreams(restartingSolver)
@@ -334,7 +335,8 @@ class RandomRestartSolver private constructor(
         }
         numOracleCalls = numOracleCalls + result.numOracleCalls
         numReplicationsRequested = numReplicationsRequested + result.numReplicationsRequested
-        currentSolution = result.recommendedSolution
+        // a restart that failed, or never started, has none to offer
+        if (result.recommendedSolution.isValid) currentSolution = result.recommendedSolution
         logger.debug { "Solver: $name : restart ${result.label} reported best: ${result.recommendedSolution.asString()}" }
     }
 

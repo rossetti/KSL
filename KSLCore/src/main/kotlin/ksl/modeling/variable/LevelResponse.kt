@@ -94,29 +94,44 @@ class LevelResponse @JvmOverloads constructor(
         myVariable.attachModelElementObserver(myObserver)
     }
 
+    /** True while the variable is observed: over the replication, or over the observation interval if there is one. */
+    private var myIsObserving = false
+
+    /** A distance from the level, whose statistic starts again when the level response says so. */
+    private inner class Distance(name: String) : Response(this@LevelResponse, name) {
+        fun restart() = super.warmUp()
+        override fun warmUp() {}
+    }
+
+    /** A deviation from the level over time, which passes only while the variable is observed. */
+    private inner class Deviation(name: String, domain: Interval = Interval(0.0, Double.POSITIVE_INFINITY)) :
+        TWResponse(this@LevelResponse, name, allowedDomain = domain) {
+        fun restart() = super.warmUp()
+        override fun warmUp() {}
+        override fun assignValue(newValue: Double) {
+            if (myIsObserving) super.assignValue(newValue)
+        }
+    }
+
     // collected during the replication
-    private val myDistanceAbove = Response(this, "${myVariable.name}:$name:DistAboveLevel:${D2FORMAT.format(theLevel)}")
+    private val myDistanceAbove = Distance("${myVariable.name}:$name:DistAboveLevel:${D2FORMAT.format(theLevel)}")
     val distanceAboveLevel: ResponseCIfc
         get() = myDistanceAbove
-    private val myDistanceBelow = Response(this, "${myVariable.name}:$name:DistBelowLevel:${D2FORMAT.format(theLevel)}")
+    private val myDistanceBelow = Distance("${myVariable.name}:$name:DistBelowLevel:${D2FORMAT.format(theLevel)}")
     val distanceBelowLevel: ResponseCIfc
         get() = myDistanceBelow
 
     private val myDevAboveLevel =
-        TWResponse(this, name = "${myVariable.name}:$name:DevAboveLevel:${D2FORMAT.format(theLevel)}")
+        Deviation("${myVariable.name}:$name:DevAboveLevel:${D2FORMAT.format(theLevel)}")
     val deviationAboveLevel: TWResponseCIfc
         get() = myDevAboveLevel
     private val myDevBelowLevel =
-        TWResponse(this, name = "${myVariable.name}:$name:DevBelowLevel:${D2FORMAT.format(theLevel)}")
+        Deviation("${myVariable.name}:$name:DevBelowLevel:${D2FORMAT.format(theLevel)}")
     val deviationBelowLevel: TWResponseCIfc
         get() = myDevBelowLevel
 
     private val myDeviationFromLevel =
-        TWResponse(
-            this,
-            allowedDomain = Interval(),
-            name = "${myVariable.name}:$name:DevFromLevel:${D2FORMAT.format(theLevel)}"
-        )
+        Deviation("${myVariable.name}:$name:DevFromLevel:${D2FORMAT.format(theLevel)}", Interval())
     val deviationFromLevel: TWResponseCIfc
         get() = myDeviationFromLevel
 
@@ -244,12 +259,11 @@ class LevelResponse @JvmOverloads constructor(
     private var myObservationIntervalStartEvent: KSLEvent<Nothing>? = null
     private var myObservationIntervalEndEvent: KSLEvent<Nothing>? = null
     private var myHasObservationIntervalFlag = false
-    private var myIntervalEndedFlag = false
-    private var myIntervalStartedFlag = false
 
     /**
      * Causes an observation interval to be specified. An observation interval is
-     * an interval of time over which the response statistics will be collected.  This
+     * an interval of time over which the response statistics will be collected. They are
+     * reported at its end, or at the end of the replication if that is sooner. This
      * method will cause events to be scheduled (at the start of the simulation) that
      * represent the interval.
      *
@@ -272,117 +286,90 @@ class LevelResponse @JvmOverloads constructor(
     }
 
     /**
-     * Causes the cancellation of the observation interval events
+     * Cancels what is left of the observation interval in the current replication: the interval does not
+     * start or, if it has started, lasts until the replication ends.
      */
     fun cancelObservationInterval() {
-        if (myObservationIntervalStartEvent != null) {
-            myObservationIntervalStartEvent!!.cancel = true
-        }
-        if (myObservationIntervalEndEvent != null) {
-            myObservationIntervalEndEvent!!.cancel = true
+        for (event in listOf(myObservationIntervalStartEvent, myObservationIntervalEndEvent)) {
+            // an event already executed, or due after the replication, is not on the calendar
+            if (event != null && event.isScheduled) event.cancel = true
         }
     }
 
     private inner class StartObservationIntervalAction : EventAction<Nothing>() {
         override fun action(event: KSLEvent<Nothing>) {
-            // clear any previous statistics prior to start of the interval
-            warmUp()
-            myIntervalStartedFlag = true
+            startObserving()
         }
     }
 
     private inner class EndObservationIntervalAction : EventAction<Nothing>() {
         override fun action(event: KSLEvent<Nothing>) {
-            myIntervalEndedFlag = true
+            stopObserving()
         }
     }
 
     private inner class TheObserver : ModelElementObserver() {
-        override fun initialize(modelElement: ModelElement) {
-            // variableInitialized();
-        }
-
-        override fun warmUp(modelElement: ModelElement) {
-            //variableWarmedUp();
-        }
-
         override fun update(modelElement: ModelElement) {
             variableUpdated()
         }
 
         override fun replicationEnded(modelElement: ModelElement) {
-            variableReplicationEnded()
+            stopObserving()
         }
     }
+
+    /** True if the variable's value holds over time, rather than being one observation after another. */
+    private val myValuePersists: Boolean = variable !is Response || variable is TWResponse
 
     private fun variableUpdated() {
-        if (hasObservationInterval()) {
-            // has observation interval, only capture during the interval
-            if (myIntervalStartedFlag && !myIntervalEndedFlag) {
-                // interval has started but not yet ended
-                stateUpdate()
-            }
-        } else {
-            // no interval, always capture
-            stateUpdate()
-        }
+        if (!myIsObserving) return
+        // a time-weighted variable assigns its value again to bring its statistics up to date, which is no change
+        if (myVariable is TWResponse && myVariable.value == myVariable.previousValue) return
+        // a starting value replaced at the instant the observation started was never observed
+        if (myValuePersists && time == myInitTime) startObserving() else stateUpdate()
     }
 
-    private fun stateUpdate() {
-        myDeviationFromLevel.value = (myVariable.value - level)
-        val nextState: State = if (myVariable.value >= level) {
-            myDevAboveLevel.value = myVariable.value - level
-            myDevBelowLevel.value = 0.0
+    private fun recordDeviations() {
+        val deviation = myVariable.value - level
+        myDeviationFromLevel.value = deviation
+        myDevAboveLevel.value = maxOf(deviation, 0.0)
+        myDevBelowLevel.value = maxOf(-deviation, 0.0)
+    }
+
+    private fun recordObservation() {
+        if (myCurrentState === myAbove) {
             myDistanceAbove.value = myVariable.value - level
-            myAbove
         } else {
-            // below level
-            myDevAboveLevel.value = 0.0
-            myDevBelowLevel.value = level - myVariable.value
             myDistanceBelow.value = level - myVariable.value
-            myBelow
         }
-        nextState.enter(time)
-        // now check if exit is required
-        if (myCurrentState !== nextState) {
-            myCurrentState.exit(time)
-        }
-        myCurrentState = nextState
         myStateFreq.collect(myCurrentState)
     }
 
-    /**
-     * This method should be overridden by subclasses that need actions
-     * performed to initialize prior to a replication. It is called once before
-     * each replication occurs if the model element wants initialization. It is
-     * called after beforeReplication() is called
-     */
-    override fun initialize() {
-        variableInitialized()
-    }
+    private fun stateAtVariable(): State = if (myVariable.value >= level) myAbove else myBelow
 
-    /**
-     * This method should be overridden by subclasses that need actions
-     * performed at the warm-up event during each replication. It is called once
-     * during each replication if the model element reacts to warm up actions.
-     */
-    override fun warmUp() {
-        variableWarmedUp()
-    }
-
-    private fun variableInitialized() {
-        myIntervalEndedFlag = false
-        myIntervalStartedFlag = false
-        myInitTime = time
-        myAbove.initialize()
-        myBelow.initialize()
-        myStateFreq.reset()
-        myCurrentState = if (myVariable.initialValue >= level) {
-            myAbove
-        } else {
-            myBelow
+    private fun stateUpdate() {
+        recordDeviations()
+        val nextState = stateAtVariable()
+        if (myCurrentState !== nextState) {
+            // a side left at the instant the observation started was never visited
+            if (time > myInitTime) myCurrentState.exit(time) else myCurrentState.initialize()
+            nextState.enter(time)
+            myCurrentState = nextState
         }
-        myCurrentState.enter(time)
+        recordObservation()
+    }
+
+    override fun beforeReplication() {
+        super.beforeReplication()
+        myIsObserving = false
+    }
+
+    /**
+     *  The observation, or its interval, starts here: every element has been initialized, so the variable has its
+     *  value at time zero, and the interval has been asked for, whatever the order they were initialized in.
+     */
+    override fun registerConditionalActions() {
+        super.registerConditionalActions()
         if (hasObservationInterval()) {
             myObservationIntervalStartEvent =
                 schedule(StartObservationIntervalAction(), myObservationIntervalStartTime)
@@ -390,23 +377,52 @@ class LevelResponse @JvmOverloads constructor(
                 EndObservationIntervalAction(),
                 myObservationIntervalStartTime + myObservationIntervalDuration
             )
+        } else {
+            startObserving()
         }
     }
 
-    private fun variableWarmedUp() {
-        myInitTime = time
+    /** Clears what has been collected and, if the variable is being observed, starts again from its current value. */
+    override fun warmUp() {
+        super.warmUp()
+        if (myIsObserving) startObserving() else restartCollection()
+    }
+
+    private fun restartCollection() {
+        myDistanceAbove.restart()
+        myDistanceBelow.restart()
+        myDevAboveLevel.restart()
+        myDevBelowLevel.restart()
+        myDeviationFromLevel.restart()
         myAbove.initialize()
         myBelow.initialize()
         myStateFreq.reset()
-        myCurrentState = if (myVariable.value >= level) {
-            myAbove
-        } else {
-            myBelow
-        }
-        myCurrentState.enter(time)
     }
 
-    private fun variableReplicationEnded() {
+    /** Starts the statistics from the variable's current value. */
+    private fun startObserving() {
+        restartCollection()
+        myIsObserving = true
+        myInitTime = time
+        myCurrentState = stateAtVariable()
+        myCurrentState.enter(time)
+        recordDeviations()
+        // the value of a response is its last observation, made before the start
+        if (myValuePersists) recordObservation()
+    }
+
+    /** Ends the statistics at the current time and reports them; does nothing if the variable is not observed. */
+    private fun stopObserving() {
+        if (!myIsObserving) return
+        // an observation that lasted no time has nothing to report
+        if (time > myInitTime) {
+            recordDeviations()
+            reportStatistics()
+        }
+        myIsObserving = false
+    }
+
+    private fun reportStatistics() {
         myCurrentState.exit(time)
         // need to get statistics to the end of the simulation, act like exiting current state
         myMaxDistanceAbove.value = (myDistanceAbove.withinReplicationStatistic.max)
@@ -436,11 +452,12 @@ class LevelResponse @JvmOverloads constructor(
         }
         // collect state statistics
         if (statisticsOption) {
-            if (myAbove.sojournTimeStatistic != null) {
+            // a side of the level that was never visited has no average or maximum time to report
+            if (myAbove.numberOfTimesExited > 0.0) {
                 myAvgTimeAbove!!.value = myAbove.sojournTimeStatistic!!.average
                 myMaxTimeAbove!!.value = myAbove.sojournTimeStatistic!!.max
             }
-            if (myBelow.sojournTimeStatistic != null) {
+            if (myBelow.numberOfTimesExited > 0.0) {
                 myAvgTimeBelow!!.value = myBelow.sojournTimeStatistic!!.average
                 myMaxTimeBelow!!.value = myBelow.sojournTimeStatistic!!.max
             }

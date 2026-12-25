@@ -57,8 +57,8 @@ open class TaskProcessingSystem(
         get() = myTaskProcessors
 
 
-    override fun initialize() {
-        super.initialize()
+    override fun beforeReplication() {
+        super.beforeReplication()
         for ((_, processor) in myTaskProcessors) {
             if (processor is TransientTaskProcessor) {
                 processor.setup()
@@ -210,8 +210,8 @@ open class TaskProcessingSystem(
             }
         }
 
-        override fun initialize() {
-            super.initialize()
+        override fun beforeReplication() {
+            super.beforeReplication()
             for (processor in myProcessors) {
                 if (processor is TransientTaskProcessor) {
                     processor.setup()
@@ -664,7 +664,8 @@ open class TaskProcessingSystem(
         val fractionTimeInRepair: Double
 
         /**
-         *  Cause the task processor to be setup (initialized) for processing
+         *  Cause the task processor to be setup (initialized) for processing. It is called before each
+         *  replication, before any element is initialized, so a task received in an element's `initialize()` is kept.
          */
         fun setup()
 
@@ -847,8 +848,8 @@ open class TaskProcessingSystem(
             }
         }
 
-        override fun initialize() {
-            super.initialize()
+        override fun beforeReplication() {
+            super.beforeReplication()
             processor.setup()
         }
 
@@ -1068,14 +1069,16 @@ open class TaskProcessingSystem(
             }
 
         override fun setup() {
+            // every replication starts idle; resetting the states enters the current one
+            myCurrentState = myIdleState
             resetStates()
-            taskQueue.clear()
+            if (taskQueue.isNotEmpty) taskQueue.clear()
             myProcessingEntity = null
             previousTask = null
             currentTask = null
             shutdown = false
-            myCurrentState = myIdleState
-            myIdleState.enter(time)
+            // a shutdown still pending when the last replication ended is not carried into this one
+            myShutDownEvent = null
         }
 
         override fun resetStates() {

@@ -276,4 +276,53 @@ class DockTest {
         val utilAvg = dock.utilizationResponse.withinReplicationStatistic.weightedAverage
         assertEquals(0.5, utilAvg, 1e-9)
     }
+
+    /**
+     *  Two demands delivered while the elements are initialized are served one after the other, whichever of the
+     *  dock and the element that delivers them is initialized first.
+     */
+    @Test
+    fun demandsDeliveredDuringInitializationAreServedInTurn() {
+        for (driverFirst in listOf(false, true)) {
+            val m = Model("DockOrder$driverFirst", autoCSVReports = false)
+            val sc = SupplyChainModel(m, name = "SC")
+            val filler = NoOpFiller(sc, "F")
+            val item = ItemType(sc, name = "A")
+            lateinit var node: TestNode
+            fun createNode(): Dock {
+                node = TestNode(sc, "Dest", PassThroughStorageEndpoint)
+                return Dock(node, serviceTime = ConstantRV(2.0), name = "Dock").also { node.deliveryEndpoint = it }
+            }
+
+            fun deliverOne() {
+                val d = sc.createDemand(item, 1)
+                d.setDemandSender(node)
+                d.setFiller(filler)
+                d.sent()
+                d.receive(filler)
+                d.process(filler)
+                d.fill(1)
+                d.ship()
+                d.deliver()
+            }
+
+            fun createDriver() = object : ModelElement(sc, "Driver") {
+                override fun initialize() {
+                    repeat(2) { deliverOne() }
+                    // arrives while the first is served
+                    schedule({ _: ksl.simulation.KSLEvent<Nothing> -> deliverOne() }, 1.0)
+                }
+            }
+            if (driverFirst) createDriver()
+            val dock = createNode()
+            if (!driverFirst) createDriver()
+            m.numberOfReplications = 2
+            m.lengthOfReplication = 10.0
+            m.simulate()
+            assertEquals(3.0, dock.numberServedResponse.value, "driver first: $driverFirst")
+            // served over 0 to 6, one at a time: times in dock of 2, 4 and 5
+            assertEquals(0.6, dock.utilizationResponse.acrossReplicationStatistic.average, 1e-9, "driver first: $driverFirst")
+            assertEquals(11.0 / 3.0, dock.timeInDockResponse.acrossReplicationStatistic.average, 1e-9, "driver first: $driverFirst")
+        }
+    }
 }

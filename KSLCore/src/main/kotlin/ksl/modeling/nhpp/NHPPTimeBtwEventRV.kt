@@ -168,12 +168,22 @@ open class NHPPTimeBtwEventRV(
     private var myNumCyclesBeforeDraw = 0
     private var myUseLastRateBeforeDraw = false
 
-    final override fun initialize() {
+    /**
+     *  Starts the process over, before any element is initialized. A subclass that overrides this must call `super`.
+     */
+    override fun beforeReplication() {
+        super.beforeReplication()
         myCycleStartTime = time
         myPPTime = myCycleStartTime
         myNumCycles = 0
         myUseLastRateFlag = false
         myLastDrawTime = Double.NaN
+    }
+
+    override fun beforeExperiment() {
+        super.beforeExperiment()
+        // a run that failed may not have reached the reset after its last replication
+        myRateMultiplier = 1.0
     }
 
     override fun afterReplication() {

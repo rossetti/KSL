@@ -144,7 +144,7 @@ open class MovableResourcePool(
         leave(resource)
         to.join(resource)
         resource.adoptVelocitySource(to.currentVelocitySource)
-        DepotNotices.during {
+        model.depotNotices.during {
             leftDuringRun(resource)
             to.joinedDuringRun(resource)
         }
@@ -162,7 +162,7 @@ open class MovableResourcePool(
             field = value
         }
 
-    /** True while [initialize] restores the default rules, which is not a change made during a replication. */
+    /** True while [beforeReplication] restores the default rules, which is not a change made during a replication. */
     private var myRestoringRules = false
 
     var defaultMovableResourceSelectionRule: MovableResourceSelectionRuleIfc =
@@ -190,7 +190,8 @@ open class MovableResourcePool(
             }
         }
 
-    override fun initialize() {
+    override fun beforeReplication() {
+        super.beforeReplication()
         require(mayBeEmpty || myResources.isNotEmpty()) { "There were no resources in resource pool ${this.name} during initialization" }
         // the replication starts from the initial rules: a restoration, not a change made during it
         myRestoringRules = true

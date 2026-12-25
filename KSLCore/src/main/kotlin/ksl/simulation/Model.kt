@@ -29,6 +29,7 @@ import ksl.controls.ControlType
 import ksl.controls.Controls
 import ksl.controls.experiments.ExperimentRunDefaults
 import ksl.modeling.elements.RandomElementIfc
+import ksl.modeling.entity.DepotNotices
 import ksl.modeling.spatial.Euclidean2DPlane
 import ksl.modeling.spatial.SpatialModel
 import ksl.modeling.variable.*
@@ -770,6 +771,9 @@ class Model @JvmOverloads constructor(
      */
     val isInMovementCallback: Boolean
         get() = myMovementCallbackDepth > 0
+
+    /** What this model's depots hold back from their listeners while a resource moves between pools. */
+    internal val depotNotices: DepotNotices = DepotNotices()
 
     /** Runs [callback] as a movement callback, so that commands to vehicles from inside it are refused. */
     internal fun <T> inMovementCallback(callback: () -> T): T {

@@ -51,17 +51,12 @@ import ksl.utilities.random.rvariable.RVariableIfc
  * to immediately change the source of randomness during the replication. This change is in effect only during
  * the current replication.  After each replication, the source of randomness is set back to
  * the reference to the initial random source.  This ensures that each replication starts off using the same random source.
- * For this reason, the use of initialRandomSource property should be limited to before or after
- * running a simulation experiment.
  * <p>
- * The initial source is used to set up the source used during the replication.  If the
- * client changes the reference to the initial source, this change does not become effective
- * until the beginning of the next replication.  In other words, the random source used
- * during the replication is unaffected. However, the client might change the initial random source
- * during a replication.  If this occurs, the change happens but the replication will continue to use its current
- * random source as defined by the randomSource property. The change in the initial random source does
- * not really take effect until the beginning of the NEXT replication. Again, mutating the initial random source during a replication is
- * generally a bad idea unless you really know what you are doing.
+ * The initialRandomSource property remembers the source that every replication starts with. The reference can be
+ * changed only between simulation runs: changing it while the model is running is an error, because the replications
+ * would then start with different sources. The property cannot prevent a change to the state of the object it
+ * refers to; mutating the initial random source during a replication is generally a bad idea unless you really
+ * know what you are doing.
  * <p>
  * Changing the initial random source between experiments (simulation runs) is very common.  For example, to set up an experiment
  * that has different random characteristics the client can and should change the initial source of randomness
@@ -106,11 +101,10 @@ class RandomVariable @JvmOverloads constructor(
     /**
      * Provides a reference to the underlying source of randomness to initialize each replication.
      * Controls the underlying RandomIfc source for the element. This is the
-     * source to which each replication will be initialized.  This is only used
-     * when the replication is initialized. Changing the reference has no effect
-     * during a replication.
+     * source to which each replication will be initialized.
      *
-     * The initial random source cannot be changed while the model is running.
+     * The initial random source can be changed only between simulation runs, not while the model
+     * is running. To change the source during a replication, use the randomSource property.
      */
     override var initialRandomSource: RVariableIfc = randomSource
         set(value) {

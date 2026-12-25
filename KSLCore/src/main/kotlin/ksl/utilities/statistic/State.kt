@@ -139,9 +139,7 @@ open class State(
         require(!time.isNaN()) { "The supplied time was Double.NaN" }
         require(time.isFinite()) { "The supplied time was Double.Infinity" }
         require(time >= 0.0) { "The supplied time was less than 0.0" }
-        if (isEntered && (numberOfTimesEntered > 1.0)) {
-            return
-        }
+        if (isEntered) return
         numberOfTimesEntered = numberOfTimesEntered + 1.0
         if (numberOfTimesEntered == 1.0) {
             timeFirstEntered = time

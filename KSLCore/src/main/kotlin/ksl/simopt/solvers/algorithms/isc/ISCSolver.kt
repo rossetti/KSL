@@ -180,6 +180,9 @@ class ISCSolver @JvmOverloads constructor(
     /** True once this run's clean-up phase has selected a winner from its local optima. */
     private var myCleanUpRan = false
 
+    /** True once this run has started its clean-up phase, whether or not it selected a winner. */
+    private var myCleanUpStarted = false
+
     /**
      *  The clean-up winner once the clean-up phase has run: the [currentSolution] it selected. Before that (a run
      *  stopped in its global phase, or before any local search finished), the [bestSolution].
@@ -235,6 +238,7 @@ class ISCSolver @JvmOverloads constructor(
         evaluator.resetEvaluationClock()
         phase = if (skipGlobalPhase) Phase.LOCAL else Phase.GLOBAL
         myCleanUpRan = false
+        myCleanUpStarted = false
         seedQueue.clear()
         myLocalOptima.clear()
         confidenceInterval = Interval()
@@ -271,7 +275,9 @@ class ISCSolver @JvmOverloads constructor(
         }
         runInnerSolver(nga)
         accumulateCounts(nga.numOracleCalls, nga.numReplicationsRequested)
-        currentSolution = nga.bestSolution
+        if (nga.bestSolution.isValid) currentSolution = nga.bestSolution
+        // a global phase that ran out of sub-streams leaves none for the local searches
+        stopIfOutOfSubStreams(nga)
         val seeds = nga.niches.map { it.center.inputMap }
         if (seeds.isEmpty()) {
             seedQueue.add(startingPoint ?: startingPoint())
@@ -291,14 +297,20 @@ class ISCSolver @JvmOverloads constructor(
         runInnerSolver(compass)
         accumulateCounts(compass.numOracleCalls, compass.numReplicationsRequested)
         val localOptimum = compass.bestSolution
-        myLocalOptima.add(localOptimum)
-        currentSolution = localOptimum
+        // a search that ran out before its first evaluation found nothing
+        if (localOptimum.isValid) {
+            myLocalOptima.add(localOptimum)
+            currentSolution = localOptimum
+        }
+        // the seeds still waiting are not searched
+        stopIfOutOfSubStreams(compass)
         if (seedQueue.isEmpty()) {
             phase = Phase.CLEANUP
         }
     }
 
     private fun runCleanUp() {
+        myCleanUpStarted = true
         if (myLocalOptima.isNotEmpty()) {
             // Hard-filter to the response-feasible local optima, run ranking & selection on that
             // subset, and fall back to the least-infeasible solution if none are feasible.
@@ -362,9 +374,10 @@ class ISCSolver @JvmOverloads constructor(
     }
 
     override fun mainIterationsEnded() {
-        // Finalize with clean-up if the iteration cap interrupted the orchestration mid-stream.
-        if (phase != Phase.DONE && myLocalOptima.isNotEmpty()) {
-            runCleanUp()
+        // Finalize with clean-up if the orchestration was interrupted mid-stream. A clean-up that ran out of
+        // sub-streams is not tried again.
+        if (phase != Phase.DONE && !myCleanUpStarted && myLocalOptima.isNotEmpty()) {
+            unlessSubStreamsRunOut("clean-up") { runCleanUp() }
         }
         // Guarantee a finite confidence interval even when no clean-up ran (e.g. maxIterations
         // too small to reach the local phase). The default Interval() is (-inf, +inf), which would

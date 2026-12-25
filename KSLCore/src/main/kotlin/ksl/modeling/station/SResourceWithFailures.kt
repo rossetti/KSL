@@ -244,6 +244,7 @@ class SResourceWithFailures(
         if (myOperatingTimeToFailure == null) return
         val shouldAccrue = (myNumBusy.value > 0.0) && !myFailed && !myFailurePending && (myCapacity > 0)
         if (shouldAccrue && !myAccruing) {
+            drawFirstFailure()
             myAccruing = true
             myAccrualStart = time
             myOperatingFailureEvent = schedule(this::operatingFailureAction, myRemainingTTF)
@@ -320,6 +321,7 @@ class SResourceWithFailures(
 
     /** Counts a completion toward a count-based failure, and lets a pending failure take effect. */
     override fun serviceCompleted() {
+        drawFirstFailure()
         if (myCountToFailure != null && !myFailed && !myFailurePending) {
             myCompletionsSinceFailure++
             if (myCompletionsSinceFailure >= myNextFailureCount) {
@@ -343,21 +345,39 @@ class SResourceWithFailures(
         super.updateStateIndicators()
     }
 
-    override fun initialize() {
-        // the failed state is cleared before the state indicators are set for the new replication
+    override fun beforeReplication() {
+        super.beforeReplication()
         myFailed = false
         myFailurePending = false
         myCompletionsSinceFailure = 0
         myAccruing = false
         myAccrualStart = 0.0
         myOperatingFailureEvent = null
-        super.initialize()
+        myAwaitsFirstFailure = true
+    }
+
+    /** True from the reset before a replication until its first count or operating time to failure is drawn. */
+    private var myAwaitsFirstFailure = false
+
+    /**
+     *  Draws the first count or operating time to failure of the replication, once: when the resource is initialized,
+     *  or before that when work starts or completes while another element is initialized, so that the work counts
+     *  toward it.
+     */
+    private fun drawFirstFailure() {
+        if (!myAwaitsFirstFailure) return
+        myAwaitsFirstFailure = false
         if (myCountToFailure != null) {
             myNextFailureCount = myCountToFailure!!.value.toInt().coerceAtLeast(1)
         }
         if (myOperatingTimeToFailure != null) {
             myRemainingTTF = myOperatingTimeToFailure!!.value
         }
+    }
+
+    override fun initialize() {
+        super.initialize()
+        drawFirstFailure()
         if (myTimeToFailure != null) {
             scheduleFailure()
         }

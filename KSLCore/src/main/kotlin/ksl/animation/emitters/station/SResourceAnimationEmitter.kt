@@ -44,7 +44,8 @@ import ksl.simulation.ModelElement
  * SResourceAnimationEmitter.observedResponses(resource).forEach { it.attachModelElementObserver(emitter) }
  * ```
  *
- * The reported state is the one `stateOf` gives; busy units are `capacity - numAvailableUnits`.
+ * The reported state is the one `stateOf` gives; busy units are the units in service, which can
+ * exceed the capacity after it is lowered.
  * The resource is unchanged.
  *
  * @param resource the station resource to animate
@@ -67,7 +68,7 @@ class SResourceAnimationEmitter(private val resource: SResource) : ModelElementO
     private fun emitState() {
         val sink = resource.model.animationSink
         if (sink.isActive) {
-            val busyUnits = (resource.capacity - resource.numAvailableUnits).coerceAtLeast(0)
+            val busyUnits = resource.numBusyUnits.value.toInt()
             val event = AnimationEvent.ResourceStateChanged(resource.time, resource.name, stateOf(resource), busyUnits, resource.capacity)
             if (event != myLastEvent) {
                 myLastEvent = event

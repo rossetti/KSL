@@ -1835,7 +1835,7 @@ class SceneBuilder(
         }
         l.resources.forEach { res ->
             val snap = if (static) null else model.resourceStateAt(res.resourceName, t)
-            val value = if (res.showValue) "${snap?.busyUnits ?: 0}/${(snap?.capacity ?: 1).coerceAtLeast(1)}" else null
+            val value = if (res.showValue) "${snap?.busyUnits ?: 0}/${snap?.capacity ?: 1}" else null
             label(ElementKind.RESOURCE, res.resourceName, res.position, res.resourceName, value)
         }
         l.movableResources.forEach { mr ->

@@ -931,7 +931,8 @@ class Conveyor @JvmOverloads constructor(
         }
     }
 
-    override fun initialize() {
+    override fun beforeReplication() {
+        super.beforeReplication()
         velocity = initialVelocity
         for (cell in conveyorCells) {
             cell.item = null
@@ -942,6 +943,10 @@ class Conveyor @JvmOverloads constructor(
         myGrantedEntries.clear()
         pausedTimeRemaining = Double.NaN
         isStopped = false
+    }
+
+    override fun initialize() {
+        super.initialize()
         emitConveyorDefined()
     }
 

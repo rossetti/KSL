@@ -187,11 +187,11 @@ open class Queue<T : ModelElement.QObject> @JvmOverloads constructor(
         protected set
 
     /**
-     * can be called to initialize the queue The default behavior is to have the
-     * queue cleared after the replication
+     * Puts the queue back to its initial discipline before any element is initialized. The queue is
+     * cleared after the replication.
      */
-    override fun initialize() {
-        super.initialize()
+    override fun beforeReplication() {
+        super.beforeReplication()
         if (currentDiscipline != initialDiscipline) {
             currentDiscipline = initialDiscipline
         }

@@ -9425,7 +9425,9 @@ public class ksl/modeling/elements/EventGenerator : ksl/simulation/ModelElement,
 	public fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/elements/GeneratorActionIfc;Lksl/utilities/random/rvariable/RVariableIfc;Lksl/utilities/random/rvariable/RVariableIfc;JD)V
 	public fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/elements/GeneratorActionIfc;Lksl/utilities/random/rvariable/RVariableIfc;Lksl/utilities/random/rvariable/RVariableIfc;JDLjava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/elements/GeneratorActionIfc;Lksl/utilities/random/rvariable/RVariableIfc;Lksl/utilities/random/rvariable/RVariableIfc;JDLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	protected fun afterReplication ()V
 	protected fun beforeExperiment ()V
+	protected fun beforeReplication ()V
 	public static final fun builder (Lksl/simulation/ModelElement;)Lksl/modeling/elements/EventGenerator$ActionStepIfc;
 	protected fun endGeneration ()V
 	protected fun generate ()V
@@ -11726,6 +11728,7 @@ public class ksl/modeling/entity/Resource : ksl/modeling/entity/ProcessModel, ks
 	protected final fun allocationNotification (Lksl/modeling/entity/Allocation;)V
 	public final fun allocations ()Ljava/util/List;
 	public final fun allocations (Lksl/modeling/entity/ProcessModel$Entity;)Ljava/util/List;
+	protected fun beforeReplication ()V
 	public final fun behavior (Lkotlin/jvm/functions/Function2;)V
 	public final fun canAllocate (I)Z
 	public static synthetic fun canAllocate$default (Lksl/modeling/entity/Resource;IILjava/lang/Object;)Z
@@ -12014,6 +12017,7 @@ public class ksl/modeling/entity/ResourcePool : ksl/modeling/entity/AbstractReso
 	public fun <init> (Lksl/simulation/ModelElement;Ljava/util/List;)V
 	public fun <init> (Lksl/simulation/ModelElement;Ljava/util/List;Ljava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	protected fun beforeReplication ()V
 	public final fun canAllocate (Lksl/modeling/entity/ResourceSelectionRuleIfc;I)Z
 	public final fun canRemoveResource (Lksl/modeling/entity/Resource;)Z
 	public final fun canTransfer (Lksl/modeling/entity/Resource;Lksl/modeling/entity/ResourcePool;)Z
@@ -12021,7 +12025,6 @@ public class ksl/modeling/entity/ResourcePool : ksl/modeling/entity/AbstractReso
 	public final fun getDefaultResourceSelectionRule ()Lksl/modeling/entity/ResourceSelectionRuleIfc;
 	public fun getInitialDefaultResourceAllocationRule ()Lksl/modeling/entity/ResourceAllocationRuleIfc;
 	public fun getInitialDefaultResourceSelectionRule ()Lksl/modeling/entity/ResourceSelectionRuleIfc;
-	protected fun initialize ()V
 	protected fun makeAllocations (Lksl/modeling/entity/ResourceAllocationRuleIfc;ILjava/util/List;)Ljava/util/Map;
 	protected fun memberJoined (Lksl/modeling/entity/Resource;)V
 	protected fun memberLeft (Lksl/modeling/entity/Resource;)V
@@ -12228,11 +12231,11 @@ public final class ksl/modeling/entity/SuspendType : java/lang/Enum {
 public class ksl/modeling/entity/TaskProcessingSystem : ksl/modeling/entity/ProcessModel {
 	public fun <init> (Lksl/simulation/ModelElement;Ljava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	protected fun beforeReplication ()V
 	public final fun createTransientTaskProcessors (ILjava/lang/String;)V
 	public final fun createTransientTaskProcessors (Ljava/util/Set;)V
 	public static synthetic fun createTransientTaskProcessors$default (Lksl/modeling/entity/TaskProcessingSystem;ILjava/lang/String;ILjava/lang/Object;)V
 	public final fun getTaskProcessors ()Ljava/util/Map;
-	protected fun initialize ()V
 	public final fun manageTransientTaskProcessor (Ljava/lang/String;)Lksl/modeling/entity/TaskProcessingSystem$TransientTaskProcessor;
 	public final fun manageTransientTaskProcessor (Lksl/modeling/entity/TaskProcessingSystem$TransientTaskProcessor;)V
 	protected fun warmUp ()V
@@ -12302,6 +12305,7 @@ public abstract class ksl/modeling/entity/TaskProcessingSystem$Task : ksl/modeli
 public class ksl/modeling/entity/TaskProcessingSystem$TaskDispatcher : ksl/simulation/ModelElement {
 	public fun <init> (Lksl/modeling/entity/TaskProcessingSystem;Lksl/simulation/ModelElement;Ljava/lang/String;Lksl/modeling/queue/Queue$Discipline;)V
 	public synthetic fun <init> (Lksl/modeling/entity/TaskProcessingSystem;Lksl/simulation/ModelElement;Ljava/lang/String;Lksl/modeling/queue/Queue$Discipline;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	protected fun beforeReplication ()V
 	public final fun configureTransientTaskProcessorPerformance (Z)V
 	public static synthetic fun configureTransientTaskProcessorPerformance$default (Lksl/modeling/entity/TaskProcessingSystem$TaskDispatcher;ZILjava/lang/Object;)V
 	protected fun dispatch (Lksl/modeling/entity/TaskProcessingSystem$TaskProcessorIfc;)V
@@ -12323,7 +12327,6 @@ public class ksl/modeling/entity/TaskProcessingSystem$TaskDispatcher : ksl/simul
 	public final fun getStartProcessorShutdownPendingAction ()Lksl/modeling/entity/TaskProcessingSystem$TaskDispatcherActionIfc;
 	public final fun getStartProcessorWorkAction ()Lksl/modeling/entity/TaskProcessingSystem$TaskDispatcherActionIfc;
 	public final fun hasTask ()Z
-	protected fun initialize ()V
 	protected fun nextTask ()Lksl/modeling/entity/TaskProcessingSystem$Task;
 	protected fun processorCancelShutdownAction (Lksl/modeling/entity/TaskProcessingSystem$Task;)V
 	protected fun processorShutdownAction (Lksl/modeling/entity/TaskProcessingSystem$Task;)V
@@ -13883,6 +13886,7 @@ public class ksl/modeling/guidedpath/GuidedPathSpace : ksl/simulation/ModelEleme
 	public fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/guidedpath/GuidedPathNetwork;Lksl/modeling/guidedpath/rules/ZoneContentionRuleIfc;ZZLjava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/guidedpath/GuidedPathNetwork;Lksl/modeling/guidedpath/rules/ZoneContentionRuleIfc;ZZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun allocationFor (Lksl/modeling/guidedpath/ZoneHolderIfc;)Lksl/modeling/guidedpath/ZoneAllocation;
+	protected fun beforeReplication ()V
 	protected fun conditionalResponses ()Ljava/util/List;
 	public final fun distanceToTransporterAhead (Lksl/modeling/guidedpath/GuidedTransporter;)D
 	public final fun firstPromisedZone (Ljava/util/List;)Lksl/modeling/guidedpath/Zone;
@@ -15035,6 +15039,9 @@ public class ksl/modeling/nhpp/NHPPEventGenerator : ksl/simulation/ModelElement,
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/elements/GeneratorActionIfc;Lksl/modeling/nhpp/InvertibleCumulativeRateFunctionIfc;IDJDLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/elements/GeneratorActionIfc;Lksl/modeling/nhpp/NHPPTimeBtwEventRV;JDLjava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/elements/GeneratorActionIfc;Lksl/modeling/nhpp/NHPPTimeBtwEventRV;JDLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	protected fun afterReplication ()V
+	protected fun beforeExperiment ()V
+	protected fun beforeReplication ()V
 	public final fun canSetRateScale (D)Z
 	protected fun endGeneration ()V
 	protected fun generate ()V
@@ -15098,6 +15105,8 @@ public class ksl/modeling/nhpp/NHPPTimeBtwEventRV : ksl/simulation/ModelElement,
 	public fun advanceSubStreams (J)V
 	public fun advanceToNextSubStream ()V
 	protected fun afterReplication ()V
+	protected fun beforeExperiment ()V
+	protected fun beforeReplication ()V
 	public fun getAdvanceToNextSubStreamOption ()Z
 	public fun getAntithetic ()Z
 	public fun getPreviousValue ()D
@@ -15106,7 +15115,6 @@ public class ksl/modeling/nhpp/NHPPTimeBtwEventRV : ksl/simulation/ModelElement,
 	public fun getResetStartStreamOption ()Z
 	public fun getStreamNumber ()I
 	public fun getValue ()D
-	protected final fun initialize ()V
 	public fun resetStartStream ()V
 	public fun resetStartSubStream ()V
 	public fun sample ()D
@@ -15214,6 +15222,7 @@ public class ksl/modeling/queue/Queue : ksl/simulation/ModelElement, ksl/modelin
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Ljava/lang/String;Lksl/modeling/queue/Queue$Discipline;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun addQueueListener (Lksl/modeling/queue/QueueListenerIfc;)Z
 	protected fun afterReplication ()V
+	protected fun beforeReplication ()V
 	public fun clear ()V
 	public final fun contains (Ljava/util/Collection;)Z
 	public fun contains (Lksl/simulation/ModelElement$QObject;)Z
@@ -15241,7 +15250,6 @@ public class ksl/modeling/queue/Queue : ksl/simulation/ModelElement, ksl/modelin
 	public fun getTimeInQ ()Lksl/modeling/variable/ResponseCIfc;
 	public fun getWaitTimeStatOption ()Z
 	public final fun indexOf (Lksl/simulation/ModelElement$QObject;)I
-	protected fun initialize ()V
 	public fun isEmpty ()Z
 	public fun isNotEmpty ()Z
 	public fun iterator ()Ljava/util/Iterator;
@@ -15639,6 +15647,7 @@ public class ksl/modeling/spatial/MovableResource : ksl/modeling/entity/Resource
 	public final fun attachMovementListener (Lksl/modeling/spatial/FreePathMovementListenerIfc;)V
 	public fun attachObserver (Lksl/utilities/observers/ObserverIfc;)V
 	protected fun beforeExperiment ()V
+	protected fun beforeReplication ()V
 	public fun beginTravelTo (Lksl/modeling/spatial/LocationIfc;Lksl/modeling/spatial/MovePurpose;Lksl/modeling/entity/ProcessModel$Entity;)Lksl/modeling/entity/HoldQueue;
 	public final fun canResumeHalted ()Z
 	public fun countObservers ()I
@@ -15794,6 +15803,7 @@ public class ksl/modeling/spatial/MovableResourcePool : ksl/modeling/entity/Abst
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Ljava/util/List;Lksl/utilities/random/rvariable/RVariableIfc;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun addResource (Lksl/modeling/entity/Resource;)V
 	public final fun addResource (Lksl/modeling/spatial/MovableResource;)V
+	protected fun beforeReplication ()V
 	public final fun canAllocate (Lksl/modeling/spatial/MovableResourceSelectionRuleIfc;)Z
 	public final fun canTransfer (Lksl/modeling/spatial/MovableResource;Lksl/modeling/spatial/MovableResourcePool;)Z
 	public final fun getDefaultMovableResourceAllocationRule ()Lksl/modeling/spatial/MovableResourceAllocationRuleIfc;
@@ -15805,7 +15815,6 @@ public class ksl/modeling/spatial/MovableResourcePool : ksl/modeling/entity/Abst
 	public fun getResourcesByName ()Ljava/util/Map;
 	public fun getVelocity ()Lksl/utilities/GetValueIfc;
 	public fun getVelocityRV ()Lksl/modeling/variable/RandomVariableCIfc;
-	protected fun initialize ()V
 	public synthetic fun memberJoined (Lksl/modeling/entity/Resource;)V
 	protected fun memberJoined (Lksl/modeling/spatial/MovableResource;)V
 	public synthetic fun memberLeft (Lksl/modeling/entity/Resource;)V
@@ -16767,6 +16776,7 @@ public class ksl/modeling/station/SResource : ksl/simulation/ModelElement, ksl/m
 	public fun <init> (Lksl/simulation/ModelElement;ILjava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;ILjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun attachUnitsAvailableListener (Lksl/modeling/station/UnitsAvailableListenerIfc;)V
+	protected fun beforeReplication ()V
 	public fun getCapacity ()I
 	public fun getHasAvailableUnits ()Z
 	public fun getInitialCapacity ()I
@@ -16778,7 +16788,6 @@ public class ksl/modeling/station/SResource : ksl/simulation/ModelElement, ksl/m
 	public fun getNumTimesSeized ()I
 	public final fun getSeizeCounter ()Lksl/modeling/variable/CounterCIfc;
 	public fun getUtilization ()Lksl/modeling/variable/TWResponseCIfc;
-	protected fun initialize ()V
 	public fun isBusy ()Z
 	public fun isIdle ()Z
 	protected final fun notifyUnitsAvailable ()V
@@ -16940,6 +16949,7 @@ public class ksl/modeling/station/SingleQStation : ksl/modeling/station/Station,
 	public fun <init> (Lksl/simulation/ModelElement;Lksl/utilities/random/rvariable/RVariableIfc;Lksl/modeling/station/SResource;Lksl/modeling/station/QObjectReceiverIfc;Ljava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Lksl/utilities/random/rvariable/RVariableIfc;Lksl/modeling/station/SResource;Lksl/modeling/station/QObjectReceiverIfc;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	protected fun activityTime (Lksl/simulation/ModelElement$QObject;)D
+	protected fun beforeReplication ()V
 	public final fun getActivityTime ()Lksl/modeling/station/StationActivityTimeIfc;
 	public fun getActivityTimeRV ()Lksl/modeling/variable/RandomVariableCIfc;
 	protected final fun getMyActivityTimeRV ()Lksl/modeling/variable/RandomVariable;
@@ -16953,7 +16963,6 @@ public class ksl/modeling/station/SingleQStation : ksl/modeling/station/Station,
 	public final fun getSetupTimeRule ()Lksl/modeling/station/SetupTimeIfc;
 	public final fun getUseQObjectForActivityTime ()Z
 	public fun getWaitingQ ()Lksl/modeling/queue/QueueCIfc;
-	protected fun initialize ()V
 	public fun isQueueEmpty ()Z
 	public fun isQueueNotEmpty ()Z
 	public fun isResourceAvailable ()Z
@@ -18546,10 +18555,10 @@ public abstract class ksl/modeling/supplychain/DemandFillerAbstract : ksl/simula
 	public fun <init> (Lksl/simulation/ModelElement;Z)V
 	public fun <init> (Lksl/simulation/ModelElement;ZLjava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	protected fun beforeReplication ()V
 	public fun getDemandCarrier ()Lksl/modeling/supplychain/DemandCarrierIfc;
 	public fun getDemandPreparer ()Lksl/modeling/supplychain/DemandPreparerIfc;
 	public final fun getInitialAvailability ()Z
-	protected fun initialize ()V
 	public final fun isAvailable ()Z
 	protected final fun setAvailability (Z)V
 	public fun setDemandCarrier (Lksl/modeling/supplychain/DemandCarrierIfc;)V
@@ -18808,11 +18817,11 @@ public abstract class ksl/modeling/supplychain/OrderFillerAbstract : ksl/simulat
 	public synthetic fun <init> (Lksl/simulation/ModelElement;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	protected fun askOrderToBeginProcessingDemands (Lksl/modeling/supplychain/SupplyChainModel$Order;)V
 	protected fun askOrderToBeginReceivingDemands (Lksl/modeling/supplychain/SupplyChainModel$Order;)V
+	protected fun beforeReplication ()V
 	public fun canFillItemTypes (Lksl/modeling/supplychain/SupplyChainModel$Order;)Z
 	protected fun determineOrderStatus (Lksl/modeling/supplychain/SupplyChainModel$Order;)Z
 	protected final fun getDemandFillerFinder ()Lksl/modeling/supplychain/DemandFillerFinderIfc;
 	public final fun getInitialAvailability ()Z
-	protected fun initialize ()V
 	public final fun isAvailable ()Z
 	protected final fun placeOrderInProcessState (Lksl/modeling/supplychain/SupplyChainModel$Order;)V
 	public fun receive (Lksl/modeling/supplychain/SupplyChainModel$Order;)V
@@ -19529,6 +19538,7 @@ public class ksl/modeling/supplychain/flow/Dock : ksl/simulation/ModelElement, k
 	public fun <init> (Lksl/simulation/ModelElement;Lksl/utilities/random/rvariable/RVariableIfc;Lksl/modeling/supplychain/flow/DockTerminalAction;Ljava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Lksl/utilities/random/rvariable/RVariableIfc;Lksl/modeling/supplychain/flow/DockTerminalAction;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	protected fun applyTerminalAction (Lksl/modeling/supplychain/SupplyChainModel$Demand;)V
+	protected fun beforeReplication ()V
 	protected fun beginService (Lksl/modeling/supplychain/SupplyChainModel$Demand;)V
 	public final fun getNumberServedResponse ()Lksl/modeling/variable/CounterCIfc;
 	public final fun getQueueSize ()I
@@ -19735,6 +19745,7 @@ public class ksl/modeling/supplychain/inventory/Inventory : ksl/modeling/supplyc
 	public fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/supplychain/ItemType;Lksl/modeling/supplychain/inventory/InventoryPolicyAbstract;IZLjava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Lksl/modeling/supplychain/ItemType;Lksl/modeling/supplychain/inventory/InventoryPolicyAbstract;IZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun attachAggregateInventoryResponse (Lksl/modeling/supplychain/inventory/AggregateInventoryResponseIfc;)V
+	protected fun beforeReplication ()V
 	public fun canFillItemType (Lksl/modeling/supplychain/ItemType;)Z
 	public fun canFillItemType (Lksl/modeling/supplychain/SupplyChainModel$Demand;)Z
 	public static final fun createReorderPointOrderUpToLevelInventory (Lksl/simulation/ModelElement;Lksl/modeling/supplychain/ItemType;II)Lksl/modeling/supplychain/inventory/Inventory;
@@ -21513,7 +21524,6 @@ public class ksl/modeling/variable/Counter : ksl/simulation/ModelElement, ksl/mo
 	public final fun increment ()V
 	public final fun increment (D)V
 	public static synthetic fun increment$default (Lksl/modeling/variable/Counter;DILjava/lang/Object;)V
-	protected fun initialize ()V
 	public final fun isLimitReached ()Z
 	protected final fun notifyCountLimitActions ()V
 	public fun removeCountLimitAction (Lksl/modeling/variable/CountActionIfc;)V
@@ -21763,6 +21773,7 @@ public class ksl/modeling/variable/Response : ksl/modeling/variable/Variable, ks
 	public fun addCountLimitAction (Lksl/modeling/variable/CountActionIfc;)V
 	public fun addCountLimitStoppingAction (I)Lksl/modeling/variable/CountActionIfc;
 	protected fun afterReplication ()V
+	protected fun assignInitialValue (D)V
 	protected fun assignValue (D)V
 	public final fun attachIndicator (Lkotlin/jvm/functions/Function1;Ljava/lang/String;)Lksl/modeling/variable/IndicatorResponse;
 	public static synthetic fun attachIndicator$default (Lksl/modeling/variable/Response;Lkotlin/jvm/functions/Function1;Ljava/lang/String;ILjava/lang/Object;)Lksl/modeling/variable/IndicatorResponse;
@@ -22257,13 +22268,13 @@ public class ksl/modeling/variable/Variable : ksl/simulation/ModelElement, ksl/m
 	protected fun assignInitialValue (D)V
 	protected fun assignValue (D)V
 	protected fun beforeExperiment ()V
+	protected fun beforeReplication ()V
 	public fun getDomain ()Lksl/utilities/Interval;
 	public fun getInitialValue ()D
 	public fun getPreviousTimeOfChange ()D
 	public fun getPreviousValue ()D
 	public fun getTimeOfChange ()D
 	public fun getValue ()D
-	protected fun initialize ()V
 	public fun setInitialValue (D)V
 	protected fun setPreviousTimeOfChange (D)V
 	protected fun setPreviousValue (D)V

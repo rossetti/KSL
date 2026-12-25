@@ -84,6 +84,8 @@ class MovableResourceDepot @JvmOverloads constructor(
                 val r = allocation.myResource as MovableResource
                 if (!isMember(r) || r.allocations().isNotEmpty()) return
                 if (isHere(r)) {
+                    // one halted here on its way elsewhere goes no further
+                    r.endJourneyHere()
                     arrive(r)
                 } else {
                     // released away from the depot, as a terminated taker's resource is: it leaves for no pool
@@ -118,7 +120,7 @@ class MovableResourceDepot @JvmOverloads constructor(
             for (r in resources) {
                 val others = r.myMovableResourcePools.filter { it !== from && it !== this }
                 if (others.isNotEmpty()) return "${r.name} is also in pool ${others.first().name}, and a depot's member belongs to that depot alone."
-                if (!isHere(r)) return "${r.name} is at ${r.currentLocation.name}, not at depot ${this@MovableResourceDepot.name}'s location ${location.name}."
+                awayProblem(r)?.let { return it }
                 if (r.registeredQueues.any { q -> q.any { it.resource === r } }) {
                     return "a request for the resource itself waits for ${r.name}, and a depot's member is taken only by take."
                 }
@@ -139,10 +141,7 @@ class MovableResourceDepot @JvmOverloads constructor(
     internal val myPool: DepotMovablePool = DepotMovablePool(defaultVelocity)
 
     override fun releaseProblem(resource: Resource): String? {
-        val r = resource as MovableResource
-        return if (!isHere(r)) {
-            "${r.name} is at ${r.currentLocation.name}, not at depot $name's location ${location.name}; move it there first."
-        } else spaceProblem(1)
+        return awayProblem(resource as MovableResource) ?: spaceProblem(1)
     }
 
     override val depotPool: AbstractResourcePool<*>
@@ -167,8 +166,18 @@ class MovableResourceDepot @JvmOverloads constructor(
      */
     var defaultTakeRule: MovableResourceAllocationRuleIfc = myPool.initialDefaultMovableResourceAllocationRule
 
-    /** True when [resource] is at the depot's location. */
-    internal fun isHere(resource: MovableResource): Boolean = resource.currentLocation.isLocationEqualTo(location)
+    /** True when [resource] is at the depot's location and not on its way elsewhere; one halted there is. */
+    internal fun isHere(resource: MovableResource): Boolean = awayProblem(resource) == null
+
+    /** Why [resource] is not at the depot's location to stay, or null when it is. */
+    private fun awayProblem(resource: MovableResource): String? = when {
+        resource.isTravelling && !resource.isHalted ->
+            "${resource.name} is travelling to ${resource.destination?.name}; it must be at depot $name's location " +
+                "${location.name}, and not on its way."
+        !resource.currentLocation.isLocationEqualTo(location) ->
+            "${resource.name} is at ${resource.currentLocation.name}, not at depot $name's location ${location.name}; move it there first."
+        else -> null
+    }
 
     /** The members a take can get now: at the depot, available, none busy. */
     internal fun takeable(): List<MovableResource> =
@@ -236,8 +245,7 @@ class MovableResourceDepot @JvmOverloads constructor(
         if (!allocation.isAllocated) return "it has been released."
         val r = allocation.resource as? MovableResource ?: return "it is not an allocation of a movable resource."
         if ((allocation.originatingPool === myPool)) {
-            return if (isHere(r)) null
-            else "${r.name} is at ${r.currentLocation.name}, not at depot $name's location ${location.name}; move it there first."
+            return awayProblem(r)
         }
         return allocation.releaseIntoProblem(myPool, ignoreSpace = true)
     }

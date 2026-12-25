@@ -120,10 +120,15 @@ open class Variable @JvmOverloads constructor(
         assignInitialValue(initialValue)
     }
 
-    override fun initialize() {
-        super.initialize()
+    /**
+     *  Puts the variable back to its initial value before any element is initialized, so that a value another
+     *  element assigns in its `initialize()` holds whichever of the two is initialized first.
+     */
+    override fun beforeReplication() {
+        super.beforeReplication()
         assignInitialValue(initialValue)
     }
+
     open fun asString(): String {
         val sb = StringBuilder()
         sb.appendLine(toString())

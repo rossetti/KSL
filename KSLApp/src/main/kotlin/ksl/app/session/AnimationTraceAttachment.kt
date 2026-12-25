@@ -65,10 +65,6 @@ class AnimationTraceAttachment(
     private var capture: AnimationCapture? = null
 
     override fun onAttach(model: Model, scope: CoroutineScope) {
-        // Write the authored layout (the static .lay.json half of the two-file format) if supplied.
-        if (layout != null && layoutFile != null) {
-            layout.writeToFile(layoutFile)
-        }
         capture = AnimationCapture.toFile(
             model = model,
             traceFile = traceFile,
@@ -79,6 +75,11 @@ class AnimationTraceAttachment(
             asyncCapacity = asyncCapacity,
             description = description
         )
+        // Write the authored layout (the static .lay.json half of the two-file format) if supplied. It comes after
+        // the capture, so that a refused capture leaves an existing layout file as it was.
+        if (layout != null && layoutFile != null) {
+            layout.writeToFile(layoutFile)
+        }
     }
 
     override fun onDetach() {

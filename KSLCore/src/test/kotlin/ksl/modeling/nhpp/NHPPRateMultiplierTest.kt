@@ -189,6 +189,50 @@ class NHPPRateMultiplierTest {
         assertTrue(early.isEmpty(), "arrivals where the rate is 0: $early")
     }
 
+    /** The arrivals in each of 500 replications at a constant [rate], after [setUp] acts on the generator in `initialize()`. */
+    private fun arrivalCounts(
+        rate: Double, length: Double, endingTime: Double = Double.POSITIVE_INFINITY,
+        setUp: (NHPPPiecewiseRateFunctionEventGenerator) -> Unit
+    ): List<Int> {
+        val m = Model("Counts", autoCSVReports = false)
+        val a = Arrivals(m, PiecewiseConstantRateFunction(doubleArrayOf(8.0), doubleArrayOf(rate)))
+        a.generator.initialEndingTime = endingTime
+        object : ModelElement(m, "SetUp") {
+            override fun initialize() {
+                setUp(a.generator)
+            }
+        }
+        m.numberOfReplications = 500
+        m.lengthOfReplication = length
+        m.simulate()
+        return a.perReplication.map { it.size }
+    }
+
+    @Test
+    fun aRaisedMultiplierBringsBackAFirstArrivalPastTheEndOfTheReplication() {
+        // at rate 0.1 the first gap often runs past 8; raised tenfold, the arrivals are those of rate 1
+        val expected = arrivalCounts(1.0, 8.0) {}
+        assertEquals(expected, arrivalCounts(0.1, 8.0) { it.rateMultiplier = 10.0 })
+    }
+
+    @Test
+    fun aRaisedMultiplierBringsBackAFirstArrivalPastTheEndingTime() {
+        val expected = arrivalCounts(1.0, 20.0, endingTime = 8.0) {}
+        assertEquals(expected, arrivalCounts(0.1, 20.0, endingTime = 8.0) { it.rateMultiplier = 10.0 })
+        // raised and set back, the arrivals are those of the rate function alone
+        assertEquals(
+            arrivalCounts(0.1, 20.0, endingTime = 8.0) {},
+            arrivalCounts(0.1, 20.0, endingTime = 8.0) { it.rateMultiplier = 10.0; it.rateMultiplier = 1.0 }
+        )
+    }
+
+    @Test
+    fun aGeneratorTurnedOffOrSuspendedStaysSoWhenTheMultiplierChanges() {
+        val none = List(500) { 0 }
+        assertEquals(none, arrivalCounts(0.1, 20.0, endingTime = 8.0) { it.turnOffGenerator(); it.rateMultiplier = 10.0 })
+        assertEquals(none, arrivalCounts(0.1, 20.0) { it.suspend(); it.rateMultiplier = 10.0 })
+    }
+
     @Test
     fun aGeneratorTurnedOnLateRunsFromItsFirstEvent() {
         val m = Model("TurnOn", autoCSVReports = false)
@@ -211,5 +255,42 @@ class NHPPRateMultiplierTest {
 
     companion object {
         private const val STREAM = 3
+    }
+
+    /** The arrival times of each replication at a constant [rate], ending at 10, with [changes] at their times. */
+    private fun endingAtTen(
+        rate: Double, vararg changes: Pair<Double, (NHPPPiecewiseRateFunctionEventGenerator) -> Unit>
+    ): List<List<Double>> {
+        val m = Model("Ending", autoCSVReports = false)
+        val a = Arrivals(m, PiecewiseConstantRateFunction(doubleArrayOf(50.0), doubleArrayOf(rate)))
+        a.generator.initialEndingTime = 10.0
+        object : ModelElement(m, "Script") {
+            override fun initialize() {
+                for ((t, change) in changes) schedule({ _: KSLEvent<Nothing> -> change(a.generator) }, t)
+            }
+        }
+        m.numberOfReplications = 4_000
+        m.lengthOfReplication = 30.0
+        m.simulate()
+        return a.perReplication
+    }
+
+    @Test
+    fun resumingRedrawsAGapThatRanPastTheEndingTime() {
+        val runs = endingAtTen(0.1, 1.0 to { it.suspend() }, 2.0 to { it.resume() })
+        // from 2 to 10 at rate 0.1 there is no arrival with probability exp(-0.8); standard error about 0.008
+        val none = runs.count { times -> times.none { it > 2.0 } }.toDouble() / runs.size
+        assertEquals(kotlin.math.exp(-0.8), none, 0.03)
+    }
+
+    @Test
+    fun aChangedEndingTimeAppliesAtOnce() {
+        val whole = endingAtTen(0.3, 0.0 to { it.endingTime = 20.0 })
+        assertEquals(whole, endingAtTen(0.3, 5.0 to { it.endingTime = 20.0 }))
+        assertEquals(6.0, whole.map { it.size }.average(), 0.2)
+        assertEquals(
+            whole.map { times -> times.filter { it <= 7.0 } },
+            endingAtTen(0.3, 5.0 to { it.endingTime = 7.0 })
+        )
     }
 }

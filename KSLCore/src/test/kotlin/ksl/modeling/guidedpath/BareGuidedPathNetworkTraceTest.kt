@@ -18,6 +18,8 @@
 
 package ksl.modeling.guidedpath
 
+import java.nio.file.Files
+import java.nio.file.Path
 import ksl.animation.AnimationCapture
 import ksl.animation.AnimationEvent
 import ksl.animation.AnimationInventory
@@ -38,6 +40,7 @@ import java.io.StringWriter
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.io.TempDir
 
 /**
  *  A guide-path network that no guide-path space uses is a guide path of its own, keyed by the
@@ -158,5 +161,34 @@ class BareGuidedPathNetworkTraceTest {
         val fine = Model("Fine", autoCSVReports = false)
         Walkers(fine, network("Floor"))
         assertTrue(AnimationInventory.guidedPathKeyConflicts(fine).isEmpty())
+    }
+
+    @Test
+    @DisplayName("A capture refused for clashing guide paths leaves an existing trace file as it was and starts no writer")
+    fun aRefusedCaptureTouchesNoFile(@TempDir dir: Path) {
+        val m = Model("ClashToFile", autoCSVReports = false)
+        Walkers(m, network("Floor"))
+        GuidedPathTransportSystem(m, network("Other"), name = "Floor")
+        fun writers() = Thread.getAllStackTraces().keys.filter { it.name == "ksl-animation-writer" }.toSet()
+        val before = writers()
+        val file = dir.resolve("run.atf")
+        Files.writeString(file, "an earlier trace")
+        assertThrows<IllegalArgumentException> { AnimationCapture.toFile(m, file, AnimationCapture.Mode.ASYNC) }
+        assertEquals("an earlier trace", Files.readString(file))
+        assertTrue((writers() - before).isEmpty())
+        val text = StringWriter()
+        assertThrows<IllegalArgumentException> { AnimationCapture(m, JsonLinesAnimationOutput(text)) }
+        assertEquals("", text.toString(), "no header is written")
+    }
+
+    @Test
+    @DisplayName("A capture refused for its queue capacity leaves an existing trace file as it was")
+    fun aCaptureWithNoQueueCapacityTouchesNoFile(@TempDir dir: Path) {
+        val file = dir.resolve("run.atf")
+        Files.writeString(file, "an earlier trace")
+        val m = Model("NoCapacity", autoCSVReports = false)
+        assertThrows<IllegalArgumentException> { AnimationCapture.toFile(m, file, AnimationCapture.Mode.ASYNC, asyncCapacity = 0) }
+        assertEquals("an earlier trace", Files.readString(file))
+        AnimationCapture.toFile(m, file, AnimationCapture.Mode.MEMORY, asyncCapacity = 0).close() // not used by this mode
     }
 }

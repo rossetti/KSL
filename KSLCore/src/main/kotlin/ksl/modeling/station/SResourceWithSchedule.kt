@@ -136,7 +136,8 @@ open class SResourceWithSchedule(
 
     override fun initialize() {
         super.initialize()
-        myCapacityTW.value = initialCapacity.toDouble()
+        // the current capacity: another element may have changed it as the replication was initialized
+        myCapacityTW.value = myCapacity.toDouble()
         updateStateIndicators()
     }
 }

@@ -252,4 +252,142 @@ class FreePathMovementListenerTest {
             yard.log.filterNot { it.startsWith("driver") }.takeLast(3)
         )
     }
+
+    @Test
+    @DisplayName("A halted resource sent to where it stands arrives, by an equal location or on the way elsewhere")
+    fun haltedAndSentToWhereItStandsArrives() {
+        for ((stop, expected) in listOf(
+            100.0 to listOf("resumed at 20.000", "arrived Here at 20.000"),
+            50.0 to listOf("resumed at 20.000", "journeyStarted Here at 20.000", "arrived Here at 20.000")
+        )) {
+            var sent: Any? = "unset"
+            val yard = FreePathHookYard.run { y ->
+                y.cart.attachMovementListener(Logger(y))
+                y.cart.addMovementGate("stop") { _, at -> at.x < stop - 1.0e-9 }
+                y.actions.add(20.0 to {
+                    y.cart.removeMovementGate("stop")
+                    sent = y.cart.beginTravelTo(y.plane.Point(stop, 0.0, "Here"), ksl.modeling.spatial.MovePurpose.SERVICE, y.driver)
+                })
+            }
+            assertNull(sent, "already there")
+            assertFalse(yard.cart.isHalted)
+            assertFalse(yard.cart.isTravelling)
+            assertNull(yard.cart.haltingGateName)
+            assertEquals(expected, yard.log.takeLast(expected.size))
+        }
+    }
+
+    @Test
+    @DisplayName("A redirection never told is told when the resource, halted there, is sent there")
+    fun anUntoldRedirectionToWhereItIsHaltedIsTold() {
+        val yard = FreePathHookYard.run { y ->
+            y.cart.attachMovementListener(Logger(y))
+            val here = y.plane.Point(45.0, 0.0, "Here")
+            fun send() = y.cart.beginTravelTo(here, ksl.modeling.spatial.MovePurpose.SERVICE, y.driver)
+            y.actions.add(4.2 to { send() })
+            y.actions.add(4.5 to { y.cart.halt() })
+            y.actions.add(6.0 to { send() })
+        }
+        assertEquals(listOf("resumed at 6.000", "journeyStarted Here at 6.000", "arrived Here at 6.000"), yard.log.takeLast(3))
+    }
+
+    @Test
+    @DisplayName("A gate or a listener that terminates the driver ends the journey there, with nothing left halted")
+    fun aCallbackThatTerminatesTheDriver() {
+        for (byGate in listOf(true, false)) {
+            val m = ksl.simulation.Model("Terminates$byGate", autoCSVReports = false)
+            val lot = object : ksl.modeling.entity.ProcessModel(m, "Lot") {
+                val plane = ksl.modeling.spatial.Euclidean2DPlane().also { spatialModel = it }
+                val cart = ksl.modeling.spatial.MovableResourceWithQ(this, plane.Point(0.0, 0.0, "A"), ksl.utilities.random.rvariable.ConstantRV(10.0), name = "Cart")
+                inner class Driver : Entity() {
+                    val p = process { seize(cart); driveTo(cart, plane.Point(100.0, 0.0, "B")) }
+                }
+                lateinit var driver: Driver
+                override fun initialize() {
+                    driver = Driver()
+                    activate(driver.p)
+                }
+            }
+            fun stop() { if (lot.driver.currentProcess != null) lot.driver.terminateProcess() }
+            lot.cart.stepSize = 10.0
+            lot.cart.addMovementGate("stop") { _, at -> if (byGate && at.x > 49.0) stop(); at.x < 49.0 }
+            lot.cart.attachMovementListener(object : FreePathMovementListenerIfc<MovableResource> {
+                override fun stepCompleted(vehicle: MovableResource, at: LocationIfc) {
+                    if (!byGate && at.x > 49.0) stop()
+                }
+            })
+            m.numberOfReplications = 1
+            m.lengthOfReplication = 30.0
+            m.simulate()
+            assertEquals(50.0, lot.cart.currentLocation.x, 1.0e-9)
+            assertFalse(lot.cart.isTravelling)
+            assertFalse(lot.cart.isHalted)
+            assertNull(lot.cart.haltingGateName, "by gate $byGate")
+            assertEquals(0, lot.cart.numBusy)
+        }
+    }
+
+    @Test
+    @DisplayName("A driver terminated as its halted resource resumes gains no ground for the time it stood")
+    fun terminatedAsAHaltedResourceResumes() {
+        val m = ksl.simulation.Model("TerminatedOnResume", autoCSVReports = false)
+        val lot = object : ksl.modeling.entity.ProcessModel(m, "Lot") {
+            val plane = ksl.modeling.spatial.Euclidean2DPlane().also { spatialModel = it }
+            val cart = ksl.modeling.spatial.MovableResourceWithQ(this, plane.Point(0.0, 0.0, "A"), ksl.utilities.random.rvariable.ConstantRV(1.0), name = "Cart")
+            inner class Driver : Entity() {
+                val p = process { seize(cart); driveTo(cart, plane.Point(100.0, 0.0, "B")); delay(50.0) }
+            }
+            lateinit var driver: Driver
+            override fun initialize() {
+                driver = Driver()
+                activate(driver.p)
+                // in the instant the third step is planned, after it
+                schedule<Nothing>({ schedule<Nothing>({ cart.halt() }, 0.0, priority = 1000) }, 20.0, priority = 1000)
+                schedule<Nothing>({ cart.resumeHalted() }, 35.0)
+            }
+        }
+        lot.cart.stepSize = 10.0
+        lot.cart.attachMovementListener(object : FreePathMovementListenerIfc<MovableResource> {
+            override fun resumed(vehicle: MovableResource) = lot.driver.terminateProcess()
+        })
+        m.numberOfReplications = 1
+        m.lengthOfReplication = 60.0
+        m.simulate()
+        assertEquals(20.0, lot.cart.currentLocation.x, 1.0e-9)
+        assertEquals(20.0, lot.cart.distanceTravelled, 1.0e-9)
+        assertFalse(lot.cart.isTravelling)
+        assertFalse(lot.cart.isMoving)
+    }
+
+    @Test
+    @DisplayName("A journey a listener ends as it begins leaves the resource standing and keeps no one waiting")
+    fun aJourneyEndedAsItBegins() {
+        val m = ksl.simulation.Model("EndedAsItBegins", autoCSVReports = false)
+        var driverWentOn = false
+        val lot = object : ksl.modeling.entity.ProcessModel(m, "Lot") {
+            val plane = ksl.modeling.spatial.Euclidean2DPlane().also { spatialModel = it }
+            val cart = ksl.modeling.spatial.MovableResourceWithQ(this, plane.Point(0.0, 0.0, "A"), ksl.utilities.random.rvariable.ConstantRV(1.0), name = "Cart")
+            inner class Driver : Entity() {
+                val p = process { driveTo(cart, plane.Point(100.0, 0.0, "B")); driverWentOn = true }
+            }
+            inner class Holder(val driver: Driver) : Entity() {
+                val p = process { seize(cart); waitFor(driver.p) }
+            }
+            lateinit var holder: Holder
+            override fun initialize() {
+                holder = Holder(Driver())
+                activate(holder.p)
+            }
+        }
+        lot.cart.attachMovementListener(object : FreePathMovementListenerIfc<MovableResource> {
+            override fun journeyStarted(vehicle: MovableResource, destination: LocationIfc) = lot.holder.terminateProcess()
+        })
+        m.numberOfReplications = 1
+        m.lengthOfReplication = 60.0
+        m.simulate()
+        assertTrue(driverWentOn)
+        assertFalse(lot.cart.isTravelling)
+        assertFalse(lot.cart.isMoving)
+        assertEquals(0, lot.cart.numBusy)
+    }
 }

@@ -217,10 +217,15 @@ class InterpolatedMovement @JvmOverloads constructor(
         }
         val underway = isTravelling && !myHalted
         if (!underway && path.distanceBetween(path.positionNow, to) <= ARRIVAL_TOLERANCE) {
-            // halted where it was going: the journey ends here, and whoever it kept waiting is woken
-            if (myHalted && destination === to) {
+            // halted, and sent to where it stands, whether or not it was going there: the journey ends here, and
+            // whoever it kept waiting is woken
+            if (myHalted) {
+                // told as a new journey when it is one, or when a redirection there was never told
+                val redirected = myRedirectionUntold || destination?.isLocationEqualTo(to) != true
                 myHalted = false
+                myRedirectionUntold = false
                 callbacks?.resumed()
+                if (redirected) callbacks?.journeyStarted(to)
                 arrive(to)
             }
             return null
@@ -241,7 +246,8 @@ class InterpolatedMovement @JvmOverloads constructor(
         // A journey already stepping re-plans at its next boundary, which is what makes a second
         // call a redirection rather than a restart.
         if (stepEvent == null) planLeg()
-        return travelQ
+        // a listener may have ended the journey as it began, and then there is nothing to wait for
+        return if (isTravelling) travelQ else null
     }
 
     /**
@@ -264,11 +270,39 @@ class InterpolatedMovement @JvmOverloads constructor(
         // because a redirection does not stop the vehicle and something between two places cannot
         // stop and turn; a halt does stop it, here, now.
         creditPartOfAStep()
+        // no step is in flight now, so a journey ended while it stands halted is credited with nothing more
+        stepStartedAt = Double.NaN
         myHalted = true
         emitMoveEnded(path.positionNow)
         onJourneyEnded?.invoke()
         callbacks?.halted(path.positionNow)
         if (!keepWaiter) endTheWait()
+    }
+
+    /**
+     * Ends the journey under way, halted or not, where the vehicle stands, waking no one: for a vehicle whose driver
+     * was terminated. A vehicle on its way is halted first, so it is credited with the ground it covered. Harmless
+     * when no journey is under way.
+     */
+    internal fun abandonJourney() {
+        if (!isTravelling) return
+        halt(keepWaiter = true)
+        myHalted = false
+        myRedirectionUntold = false
+        destination = null
+        plannedTarget = null
+        legFrom = null
+        waiter = null
+    }
+
+    /** True when the journey under way has an entity recorded as waiting for it, terminated since or not. */
+    internal val hasWaiter: Boolean
+        get() = waiter != null
+
+    /** True when an entity other than [entity], itself not terminated, is waiting for the journey under way. */
+    internal fun isAwaitedByOtherThan(entity: ProcessModel.Entity): Boolean {
+        val w = waiter ?: return false
+        return w !== entity && w.isSuspended
     }
 
     /** Starts a halted vehicle again from where it stopped. Harmless on one that is not halted. */
@@ -280,8 +314,8 @@ class InterpolatedMovement @JvmOverloads constructor(
     }
 
     /** Forgets any journey and zeroes the odometers, at the start of every replication. */
-    override fun initialize() {
-        super.initialize()
+    override fun beforeReplication() {
+        super.beforeReplication()
         cancelPendingStep()
         destination = null
         plannedTarget = null
@@ -331,6 +365,8 @@ class InterpolatedMovement @JvmOverloads constructor(
         if (myRedirectionUntold) {
             myRedirectionUntold = false
             callbacks?.journeyStarted(to)
+            // a listener that terminated the driver has ended the journey
+            if (!isTravelling) return
         }
         val from = path.positionNow
         legFrom = from
@@ -496,6 +532,8 @@ class InterpolatedMovement @JvmOverloads constructor(
             path.placeAt(next)
         }
         callbacks?.stepCompleted(path.positionNow)
+        // a listener that terminated the driver has ended the journey
+        if (!isTravelling) return
         // Asked here, at the step boundary, and before the next step is planned: a vehicle told it
         // may not go on stops where this step left it.
         val verdict = boundaryCheck?.invoke()

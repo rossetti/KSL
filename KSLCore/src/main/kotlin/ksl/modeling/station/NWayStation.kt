@@ -190,7 +190,8 @@ class NWayStation(
         myNextReceiver.receive(finished)
     }
 
-    override fun initialize() {
+    override fun beforeReplication() {
+        super.beforeReplication()
         selectionRule.reset()
     }
 }

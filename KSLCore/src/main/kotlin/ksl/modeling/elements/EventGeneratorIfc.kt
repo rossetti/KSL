@@ -97,7 +97,8 @@ interface EventGeneratorIfc : IdentityIfc {
      * nothing. If this method is used after the generator is done it does
      * nothing. If this method is used after the generator has been suspended it
      * does nothing. Use suspend() and resume() to suspend and resume a
-     * generator that has already been started.
+     * generator that has already been started. Outside a replication it does
+     * nothing.
      *
      * @param t The time until the generator should be turned on
      */
@@ -113,7 +114,8 @@ interface EventGeneratorIfc : IdentityIfc {
      * nothing. If this method is used after the generator is done it does
      * nothing. If this method is used after the generator has been suspended it
      * does nothing. Use suspend() and resume() to suspend and resume a
-     * generator that has already been started.
+     * generator that has already been started. Outside a replication it does
+     * nothing.
      *
      * @param r The time until the generator should be turned on
      */
@@ -149,6 +151,7 @@ interface EventGeneratorIfc : IdentityIfc {
 
     /**
      * Resume the generation of events according to the time between event distribution.
+     * It does nothing when the generator is not suspended or outside a replication.
      */
     fun resume()
 

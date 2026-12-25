@@ -8,7 +8,7 @@ import ksl.simulation.ModelElement
  * initialization. Subclasses must implement the demand-handling
  * abstract methods.
  *
- * Subclasses that override [initialize] must call `super.initialize()`.
+ * Subclasses that override [beforeReplication] must call `super.beforeReplication()`.
  *
  * @param parent the [SupplyChainModel] this filler belongs to
  * @param initialAvailability availability at the start of each replication
@@ -48,12 +48,12 @@ abstract class DemandFillerAbstract @JvmOverloads constructor(
     override var demandPreparer: DemandPreparerIfc? = null
 
     /**
-     * Resets availability to [initialAvailability] before each replication.
-     * The Java original had a typo (`intialize`) so it never actually
-     * overrode the framework hook; this port fixes the override.
+     * Resets availability to [initialAvailability] before any element is
+     * initialized, so that a change made in another element's `initialize()`
+     * holds whichever of the two is initialized first.
      */
-    override fun initialize() {
-        super.initialize()
+    override fun beforeReplication() {
+        super.beforeReplication()
         _isAvailable = initialAvailability
     }
 }

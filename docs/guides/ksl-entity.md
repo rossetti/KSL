@@ -500,9 +500,10 @@ starts at its location, and a resource is returned there only once it has
 been moved there, with `move` or `moveWith`. A member moves only while it
 is held, and `sendToHomeBase` refuses a member. A resource that joins a
 movable pool, by a transfer, a release into or a return, takes that pool's
-velocity for the rest of the replication. A resource whose taker is
-terminated away from the depot's location leaves the depot's pool and
-belongs to no pool for the rest of the replication.
+velocity for the rest of the replication. A resource that is travelling
+cannot be returned. A resource whose taker is terminated while driving it
+stops where it stands; away from the depot's location, it leaves the
+depot's pool and belongs to no pool for the rest of the replication.
 
 ### ...renege (give up waiting for a resource)
 

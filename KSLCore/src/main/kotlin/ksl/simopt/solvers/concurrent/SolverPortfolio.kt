@@ -162,7 +162,8 @@ class SolverPortfolio @JvmOverloads constructor(
         myMemberResults.add(result)
         numOracleCalls = numOracleCalls + result.numOracleCalls
         numReplicationsRequested = numReplicationsRequested + result.numReplicationsRequested
-        currentSolution = result.recommendedSolution
+        // a member that failed, or never started, has none to offer
+        if (result.recommendedSolution.isValid) currentSolution = result.recommendedSolution
         logger.debug { "Solver: $name : member ${result.label} reported best: ${result.recommendedSolution.asString()}" }
     }
 

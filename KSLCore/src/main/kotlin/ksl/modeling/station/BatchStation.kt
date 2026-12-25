@@ -95,7 +95,8 @@ class BatchStation(
         }
     }
 
-    override fun initialize() {
+    override fun beforeReplication() {
+        super.beforeReplication()
         myAccumulating.clear()
     }
 }

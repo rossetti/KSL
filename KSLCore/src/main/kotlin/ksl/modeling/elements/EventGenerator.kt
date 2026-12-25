@@ -164,6 +164,7 @@ open class EventGenerator @JvmOverloads constructor(
      */
     override fun beforeExperiment() {
         super.beforeExperiment()
+        forgetEvents()
         if (!myFirstEventFollowsTimeBtwEvents) return
         val first = myTimeUntilFirstEventRV.initialRandomSource
         if (!sameProcess(first, myBuiltFirstEventSource) && !sameProcess(first, myFollowedFirstEventSource)) {
@@ -185,6 +186,7 @@ open class EventGenerator @JvmOverloads constructor(
 
     override fun setTimeBetweenEvents(timeBtwEvents: RVariableIfc, maxNumEvents: Long) {
         validateMaxNumEventsAndTimeBtwEvents(timeBtwEvents, maxNumEvents)
+        startForReplication()
         myTimeBtwEventsRV.randomSource = timeBtwEvents
         myMaxNumEvents = maxNumEvents
         // if number of events is >= desired number of events, turn off the generator
@@ -257,21 +259,46 @@ open class EventGenerator @JvmOverloads constructor(
     var eventPriority = EVENT_PRIORITY
 
     /**
-     * The time to stop generating for the current replication
+     * The time to stop generating in the current replication. A change takes effect at once and lasts only for the
+     * current replication: each replication starts with [initialEndingTime]. A time before the current time turns
+     * the generator off. Otherwise the end moves to the new time: an event pending after it is taken back, and an
+     * event taken back or not placed because it was past the old time happens after all when it is not past the new
+     * one. Once the generator has ended, it stays ended.
      */
     override var endingTime: Double = timeOfTheLastEvent
         set(value) {
             require(value >= 0.0) { "The ending time was < 0.0!" }
+            startForReplication()
             if (value < time) {
                 turnOffGenerator()
             } else {// now set the time to turn off
                 field = value
+                endingTimeChanged()
             }
         }
 
+    /** The event that ends the generator at its ending time, or null when the ending time is not finite. */
+    private var myEndEvent: KSLEvent<Nothing>? = null
+
+    /** True from the generator's start for the replication until it ends: while a new ending time moves the end. */
+    private var myEndIsAhead = false
+
+    /** Moves the end to the new ending time, and takes back or brings back the next event as that asks. */
+    private fun endingTimeChanged() {
+        if (!myEndIsAhead || model.isNotRunning || executive.isEnded) return
+        myEndEvent?.let { if (it.isScheduled) it.cancel = true }
+        myEndEvent = if (endingTime.isFinite()) schedule(this::endGeneratorAction, endingTime - time) else null
+        if (isEventPending && myNextEvent!!.time > endingTime) {
+            turnOffForGapUntil(myNextEvent!!.time)
+        } else if (myTurnedOffByGap && !isSuspended && myTimePastEnd <= endingTime) {
+            turnBackOnAfterGap()
+            myNextEvent = myEventHandler.schedule(myTimePastEnd - time, priority = eventPriority)
+        }
+    }
+
     /**
-     * Used to set the ending time when the generator is initialized
-     * at the start of each replication.
+     * The ending time that every replication starts with. It can be changed only between simulation runs, not
+     * while the model is running. To change the ending time during a replication, use [endingTime].
      */
     @set:KSLControl(
         controlType = ControlType.DOUBLE,
@@ -291,16 +318,20 @@ open class EventGenerator @JvmOverloads constructor(
     private var myNextEvent: KSLEvent<Nothing>? = null
 
     /**
-     * This flag controls whether the generator starts automatically when
-     * initialized at the beginning of a replication. By default, this option is
-     * true. If it is changed then it remains at the set value until changed
-     * again.
+     * Whether the generator starts by itself at the beginning of every replication. By default, this option is
+     * true. It can be changed only between simulation runs, not while the model is running, and it remains at
+     * the set value until changed again. To start or stop the generator during a replication, use
+     * [turnOnGenerator] or [turnOffGenerator].
      */
     @set:KSLControl(
         controlType = ControlType.BOOLEAN,
         name = "startOnInitializeOption",
     )
     override var startOnInitializeOption = true
+        set(value) {
+            require(model.isNotRunning) { "The model should not be running when changing whether the generator starts on initialization." }
+            field = value
+        }
 
     private val myEventHandler: EventHandler = EventHandler()
 
@@ -319,6 +350,10 @@ open class EventGenerator @JvmOverloads constructor(
         protected set
 
     override fun turnOnGenerator(t: Double) {
+        if (!myIsReplicating || executive.isEnded) {
+            return
+        }
+        startForReplication()
         if (isSuspended) {
             return
         }
@@ -339,6 +374,8 @@ open class EventGenerator @JvmOverloads constructor(
     }
 
     override fun turnOffGenerator() {
+        startForReplication()
+        myTurnedOffByGap = false
         isDone = true
         isStarted = false
         if (myNextEvent != null) {
@@ -358,6 +395,7 @@ open class EventGenerator @JvmOverloads constructor(
         }
 
     override fun suspend() {
+        startForReplication()
         isSuspended = true
         if (myNextEvent != null) {
             if (myNextEvent!!.isScheduled) {
@@ -373,18 +411,12 @@ open class EventGenerator @JvmOverloads constructor(
         protected set
 
     override fun resume() {
-        if (isSuspended) {
+        if (isSuspended && myIsReplicating && !executive.isEnded) {
             isSuspended = false
+            // a gap that ran past the ending time is redrawn, as one that did not is
+            if (myTurnedOffByGap) turnBackOnAfterGap()
             // get the time until next event
-            val t: Double = timeBetweenEvents.value
-            // check if it is past the end time
-            if (t + time > endingTime) {
-                turnOffGenerator()
-            }
-            if (!isDone) {
-                // I'm not done generating, schedule the event
-                myNextEvent = myEventHandler.schedule(t, priority = eventPriority)
-            }
+            scheduleAfterGap(timeBetweenEvents.value)
         }
     }
 
@@ -394,27 +426,68 @@ open class EventGenerator @JvmOverloads constructor(
     override var isDone: Boolean = false
         protected set
 
-    override fun initialize() {
-        isDone = false
+    /** True from the reset before a replication until its after-replication actions. Outside it no event is scheduled. */
+    private var myIsReplicating = false
+
+    /** Forgets the events of the replication that has ended; the executive clears its calendar before the next. */
+    private fun forgetEvents() {
+        myIsReplicating = false
+        myAwaitsStart = false
+        myNextEvent = null
+        myEndEvent = null
+        myEndIsAhead = false
+        myTurnedOffByGap = false
+    }
+
+    override fun afterReplication() {
+        super.afterReplication()
+        forgetEvents()
+    }
+
+    /**
+     *  Puts the generator back to its starting state, before any element is initialized. A subclass that overrides
+     *  this must call `super`.
+     */
+    override fun beforeReplication() {
+        super.beforeReplication()
+        forgetEvents()
+        isDone = myInitialMaxNumEvents == 0L
         isStarted = false
         isSuspended = false
         eventCount = 0
-        myNextEvent = null
-        // set ending time based on the initial setting for replications
+        // the initial settings, which hold until something changes them during the replication;
+        // the random variable for the time between events puts its own source back
         endingTime = initialEndingTime
-        setTimeBetweenEvents(initialTimeBtwEvents, initialMaximumNumberOfEvents)
-        if (startOnInitializeOption) {
-            if (myMaxNumEvents > 0) {
-                scheduleFirstEvent(timeUntilFirstEvent)
-            }
+        myMaxNumEvents = myInitialMaxNumEvents
+        myIsReplicating = true
+        myAwaitsStart = model.replicationInitializationOption
+    }
+
+    /** True from the reset before a replication until the generator starts for it. */
+    private var myAwaitsStart = false
+
+    /**
+     *  Starts the generator for the replication, once: when it is initialized, or before that when another element's
+     *  `initialize()` asks something of it. Every request thus finds the generator started, so its effect does not
+     *  depend on which of the two elements is initialized first.
+     */
+    private fun startForReplication() {
+        if (!myAwaitsStart || !initializationOption || model.isNotRunning) return
+        myAwaitsStart = false
+        if (startOnInitializeOption && myMaxNumEvents > 0) {
+            scheduleFirstEvent(timeUntilFirstEvent)
         }
-        if (endingTime.isFinite()) {
-            schedule(this::endGeneratorAction, endingTime)
-        }
+        myEndEvent = if (endingTime.isFinite()) schedule(this::endGeneratorAction, endingTime - time) else null
+        myEndIsAhead = true
+    }
+
+    override fun initialize() {
+        startForReplication()
     }
 
     @Suppress("UNUSED_PARAMETER")
     private fun endGeneratorAction(event: KSLEvent<Nothing>) {
+        myEndIsAhead = false
         turnOffGenerator()
         endGeneratorAction?.endGeneration(this) ?: endGeneration()
     }
@@ -434,13 +507,41 @@ open class EventGenerator @JvmOverloads constructor(
      * @param t the time to the first event
      */
     private fun scheduleFirstEvent(t: Double) {
-        if (t + time > endingTime) {
-            turnOffGenerator()
-        }
-        if (!isDone) {
-            // I'm not done generating, schedule the first event
+        scheduleAfterGap(t)
+    }
+
+    /** Schedules the next event after the gap [t] just drawn, or turns the generator off when it is past the ending time. */
+    private fun scheduleAfterGap(t: Double) {
+        myNextGapDrawn = true
+        if (t + time > endingTime) turnOffForGapUntil(t + time)
+        if (!isDone && !isSuspended) {
             myNextEvent = myEventHandler.schedule(t, priority = eventPriority)
         }
+    }
+
+    /** True while the generator is off only because the last gap drawn ran past the ending time. */
+    private var myTurnedOffByGap = false
+
+    /** What [isStarted] was before the last gap drawn turned the generator off. */
+    private var myStartedBeforeGap = false
+
+    /** When the event that the last gap placed past the ending time would have happened. */
+    private var myTimePastEnd = Double.NaN
+
+    /** Turns the generator off because its next event, at [eventTime], is past the ending time. */
+    private fun turnOffForGapUntil(eventTime: Double) {
+        val alreadyOff = isDone
+        myStartedBeforeGap = isStarted
+        turnOffGenerator()
+        myTurnedOffByGap = !alreadyOff
+        myTimePastEnd = eventTime
+    }
+
+    /** Undoes [turnOffForGapUntil]. */
+    private fun turnBackOnAfterGap() {
+        myTurnedOffByGap = false
+        isDone = false
+        isStarted = myStartedBeforeGap
     }
 
     /**
@@ -455,22 +556,18 @@ open class EventGenerator @JvmOverloads constructor(
         }
     }
 
+    /** True once the action under way has drawn the next gap, by resuming the generator. */
+    private var myNextGapDrawn = false
+
     private inner class EventHandler : EventAction<Nothing>() {
         override fun action(event: KSLEvent<Nothing>) {
             incrementNumberOfEvents()
             if (!isDone) {
+                myNextGapDrawn = false
                 generatorAction?.generate(this@EventGenerator) ?: generate()
+                if (myNextGapDrawn) return
                 // get the time until next event
-                val t: Double = timeBetweenEvents.value
-                // check if it is past the end time
-                if (t + time > endingTime) {
-                    turnOffGenerator()
-                }
-                if (!isSuspended) {
-                    if (!isDone) {// I'm not done generating, schedule the next event
-                        myNextEvent = schedule(t, priority = eventPriority)
-                    }
-                }
+                scheduleAfterGap(timeBetweenEvents.value)
             }
         }
     }

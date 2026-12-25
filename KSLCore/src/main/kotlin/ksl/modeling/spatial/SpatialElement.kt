@@ -85,10 +85,30 @@ class SpatialElement(
             require(spatialModel.isValid(nextLocation)) { "The location ${nextLocation.name} is not valid for spatial model ${spatialModel.name}" }
             previousLocation = field
             field = nextLocation
-            status = SpatialModel.Status.UPDATED_LOCATION
-            spatialModel.updatedElement(this)
-            observableComponent.notifyAttached(this)
+            if (!myIsResetting) announceLocation()
         }
+
+    /** True while the element is put back to a location before a replication, which its observers are told of later. */
+    private var myIsResetting = false
+
+    /**
+     *  Puts the element at [location], not moving, before a replication, without telling the observers: what they
+     *  record is reset then too. [announceLocation] tells them once the replication is being initialized.
+     */
+    internal fun resetTo(location: LocationIfc) {
+        myIsResetting = true
+        currentLocation = location
+        myIsResetting = false
+        previousLocation = location
+        isMoving = false
+    }
+
+    /** Tells the observers where the element is. */
+    internal fun announceLocation() {
+        status = SpatialModel.Status.UPDATED_LOCATION
+        spatialModel.updatedElement(this)
+        observableComponent.notifyAttached(this)
+    }
 
     override var previousLocation: LocationIfc = initialLocation
         private set

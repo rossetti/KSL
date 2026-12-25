@@ -832,7 +832,7 @@ open class GuidedPathSpace @JvmOverloads constructor(
      */
     internal fun emitAnimationSnapshot() {
         myAnimationEmitter.beginReplication()
-        myAnimationEmitter.emitGuidedPathDefined()
+        myAnimationEmitter.ensureGuidedPathDefined()
         for (transporter in myTransporters) {
             transporter.frontZone?.let { myAnimationEmitter.emitTransporterMoved(transporter, it) }
             myAnimationEmitter.emitTransporterState(transporter, transporter.transporterState)
@@ -1419,7 +1419,7 @@ open class GuidedPathSpace @JvmOverloads constructor(
     internal fun handOver(offeredTo: ZoneHolderIfc?) {
         // Nothing can be handed over once the replication has ended: there is nobody left to wake,
         // no time left to wake them in -- the executive refuses the event outright -- and the state
-        // this would hand over is about to be thrown away by initialize().
+        // this would hand over is about to be thrown away by beforeReplication().
         //
         // This is reachable rather than theoretical. The end of a replication terminates every
         // suspended entity, and an entity terminated while holding an aisle gives that aisle back,
@@ -2273,7 +2273,12 @@ open class GuidedPathSpace @JvmOverloads constructor(
         )
     }
 
-    override fun initialize() {
+    /**
+     * Clears the guide path and places the transporters before any element is initialized, so that space
+     * another element asks for in its `initialize()` is kept whichever of the two is initialized first.
+     */
+    override fun beforeReplication() {
+        super.beforeReplication()
         myDeadlockTime = Double.NaN
         // Nothing is owed from the previous replication: its last instant was audited by
         // checkClosing, and the state it left is about to be thrown away.
@@ -2300,10 +2305,14 @@ open class GuidedPathSpace @JvmOverloads constructor(
             auditFinishedInstant()
             engine.acquirePlacementHolds(transporter)
         }
+    }
+
+    override fun initialize() {
+        super.initialize()
         refreshFleetCounts()
         // Emitted every replication rather than once per run, so that a viewer joining at any
         // replication boundary has the structure before anything moves on it.
-        myAnimationEmitter.emitGuidedPathDefined()
+        myAnimationEmitter.ensureGuidedPathDefined()
         for (transporter in myTransporters) {
             transporter.frontZone?.let { myAnimationEmitter.emitTransporterMoved(transporter, it) }
             myAnimationEmitter.emitTransporterState(transporter, transporter.transporterState)

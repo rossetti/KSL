@@ -305,6 +305,17 @@ open class MovableAgentResource @JvmOverloads constructor(
 
     override fun resumeHalted() = myMovement.resumeHalted()
 
+    /**
+     *  Ends the journey under way where the resource stands, before [holder], a terminated entity that holds it,
+     *  releases it. A journey that another live entity waits for, such as a fleet vehicle's, goes on. So does
+     *  one no one waits for while another entity holds units of the resource, since it may be that entity's.
+     */
+    internal fun holderTerminated(holder: ProcessModel.Entity) {
+        if (myMovement.isAwaitedByOtherThan(holder)) return
+        if (!myMovement.hasWaiter && allocations().any { it.myEntity !== holder }) return
+        myMovement.abandonJourney()
+    }
+
     override val distanceTravelled: Double
         get() = myMovement.distanceTravelled
 

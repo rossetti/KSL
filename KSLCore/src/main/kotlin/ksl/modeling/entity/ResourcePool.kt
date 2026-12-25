@@ -140,7 +140,7 @@ open class ResourcePool @JvmOverloads constructor(
         // the whole move first, so that what the depots tell their listeners sees it done
         leave(resource)
         to.join(resource)
-        DepotNotices.during {
+        model.depotNotices.during {
             leftDuringRun(resource)
             to.joinedDuringRun(resource)
         }
@@ -192,7 +192,7 @@ open class ResourcePool @JvmOverloads constructor(
             field = value
         }
 
-    /** True while [initialize] restores the default rules, which is not a change made during a replication. */
+    /** True while [beforeReplication] restores the default rules, which is not a change made during a replication. */
     private var myRestoringRules = false
 
     var defaultResourceSelectionRule: ResourceSelectionRuleIfc = initialDefaultResourceSelectionRule
@@ -217,7 +217,8 @@ open class ResourcePool @JvmOverloads constructor(
             }
         }
 
-    override fun initialize() {
+    override fun beforeReplication() {
+        super.beforeReplication()
         require(mayBeEmpty || myResources.isNotEmpty()) { "There were no resources in resource pool ${this.name} during initialization" }
         // the replication starts from the initial rules: a restoration, not a change made during it
         myRestoringRules = true

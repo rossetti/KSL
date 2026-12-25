@@ -1,6 +1,8 @@
 package ksl.modeling.entity
 
 import ksl.modeling.entity.guiderules.RuleModel
+import ksl.observers.ModelElementObserver
+import ksl.simulation.ModelElement
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
@@ -549,5 +551,41 @@ class ResourceDepotTest {
         }
         s.m.simulate(5.0)
         assertEquals(listOf("free=1 refused=true", "returned@0.0"), s.m.log)
+    }
+
+    /** The log of a model in which R3 waits for a space at the full depot A, which a take frees at time 1. */
+    private fun returnServedByATake(): List<String> {
+        val s = Setup("Inner", aSpaces = 2)
+        s.a.addAtDepotChangeListener { s.m.log.add("told ${s.counts(s.a)}") }
+        s.m.plan {
+            actor("Returner") { val x = take(s.b); returnTo(x, s.a); log.add("returned@$time") }
+            actor("Taker") { delay(1.0); val x = take(s.a); delay(5.0); returnTo(x, s.b) }
+        }
+        return s.m.simulate(10.0).log.toList()
+    }
+
+    @Test
+    @DisplayName("A model with depots is unaffected by another model's transfer in progress, as when they run on two threads")
+    fun modelsWithDepotsShareNothing() {
+        val alone = returnServedByATake()
+        assertTrue("returned@1.0" in alone, "$alone")
+        val s = Setup("Outer", bSpaces = 2)
+        var duringTransfer: List<String>? = null
+        var transferring = false
+        // told as the count changes, part way through the transfer
+        (s.a.numAtDepot as ModelElement).attachModelElementObserver(object : ModelElementObserver() {
+            override fun update(modelElement: ModelElement) {
+                if (transferring && duringTransfer == null) duringTransfer = returnServedByATake()
+            }
+        })
+        s.m.plan {
+            at(1.0) {
+                transferring = true
+                s.a.transfer(s.r1, s.b)
+                transferring = false
+            }
+        }
+        s.m.simulate(5.0)
+        assertEquals(alone, duringTransfer)
     }
 }

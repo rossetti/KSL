@@ -113,6 +113,8 @@ class AnimationCapture(
     private val agentCoordinators = mutableListOf<AgentAnimationCoordinator>()
 
     init {
+        // first, so that a refusal writes nothing and starts no sink
+        requireDistinctGuidePathKeys(model)
         output.writeHeader(
             AnimationTraceHeader(
                 baseTimeUnit = model.baseTimeUnit.name,
@@ -136,10 +138,6 @@ class AnimationCapture(
         // include=false entries (@KSLAnimatedEntity / @KSLAnimatedProcess) merged with any explicit
         // CaptureSpec excludes; processes are keyed by the composite "Type.process" identity. Exclusion-only,
         // so the default (nothing excluded) captures everything and structural SELECTED mode is unaffected.
-        val keyConflicts = AnimationInventory.guidedPathKeyConflicts(model)
-        require(keyConflicts.isEmpty()) {
-            "The guide paths of model '${model.name}' cannot be told apart in a trace: ${keyConflicts.joinToString(" ")}"
-        }
         val inv = model.animationInventory()
         val excludedTypes = (inv.entityTypes.filterNot { it.include }.map { it.typeName } +
             captureSpec.exclude.filter { it.kind == ElementKind.ENTITY_TYPE }.map { it.name }).toSet()
@@ -337,9 +335,21 @@ class AnimationCapture(
          */
         val libraryVersion: String? by lazy { AnimationCapture::class.java.`package`?.implementationVersion }
 
+        /** Throws when two guide paths of [model] share a key; [AnimationInventory.guidedPathKeyConflicts] is the check. */
+        private fun requireDistinctGuidePathKeys(model: Model) {
+            val keyConflicts = AnimationInventory.guidedPathKeyConflicts(model)
+            require(keyConflicts.isEmpty()) {
+                "The guide paths of model '${model.name}' cannot be told apart in a trace: ${keyConflicts.joinToString(" ")}"
+            }
+        }
+
         /**
          * Creates a [JsonLinesAnimationOutput] for [traceFile] and captures [model] into it — the
-         * common case, so a caller needs only a model and a destination path.
+         * common case, so a caller needs only a model and a destination path. A model that cannot be captured is
+         * refused before [traceFile] is opened, so a file already there is left as it was.
+         *
+         * @throws IllegalArgumentException if two guide paths of the model share a key, as
+         *   [AnimationInventory.guidedPathKeyConflicts] reports, or if [asyncCapacity] is below 1 in the async mode
          */
         fun toFile(
             model: Model,
@@ -351,11 +361,14 @@ class AnimationCapture(
             asyncCapacity: Int = AsyncAnimationSink.DEFAULT_CAPACITY,
             description: String? = null,
             kslVersion: String? = libraryVersion
-        ): AnimationCapture =
-            AnimationCapture(
+        ): AnimationCapture {
+            requireDistinctGuidePathKeys(model)
+            require(mode != Mode.ASYNC || asyncCapacity >= 1) { "asyncCapacity ($asyncCapacity) must be >= 1" }
+            return AnimationCapture(
                 model, JsonLinesAnimationOutput.toFile(traceFile), mode, capturedReplications,
                 captureSpec, overlays, asyncCapacity, description, kslVersion
             )
+        }
     }
 }
 
