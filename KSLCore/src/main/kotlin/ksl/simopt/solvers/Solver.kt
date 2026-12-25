@@ -448,10 +448,10 @@ abstract class Solver(
     /**
      *  Stops a composite solver whose inner solver [inner], run on the same evaluator, ran out of sub-streams, by
      *  throwing on what it found: the composite's run then stops as the inner one did. Call it after taking what the
-     *  inner run found. Does nothing when the inner run ended otherwise.
+     *  inner run found. Does nothing when the inner run ended otherwise, or ran on an evaluator of its own.
      */
     protected fun stopIfOutOfSubStreams(inner: Solver) {
-        if (inner.ranOutOfSubStreams) {
+        if (inner.ranOutOfSubStreams && inner.evaluator === evaluator) {
             throw SubStreamsExhaustedException("Solver ${inner.name}, run by solver $name, ran out of sub-streams.")
         }
     }
@@ -1408,10 +1408,11 @@ abstract class Solver(
                 bestSolution = this.bestSolution,
                 totalIterations = this.iterationCounter,
                 evaluatorMetrics = evalMetrics,
-                // once the run has ended, what it found then; asking the criteria again could spend replications
-                // and contradict the recorded reason
+                // during a run, what its last iteration found, and once it has ended, what it found then; asking the
+                // criteria again could spend replications and contradict the recorded reason
                 isStoppingCriteriaMet = when (val state = myRunState) {
                     is RunState.Ended -> state.criteriaMet
+                    is RunState.Running -> state.criteriaMet
                     else -> this.isStoppingCriteriaSatisfied()
                 },
                 executionTimeMillis = this.iterativeProcess.elapsedExecutionTime.inWholeMilliseconds
@@ -1486,7 +1487,10 @@ abstract class Solver(
          *  provide.
          */
         override fun checkStoppingCondition() {
-            if (failsTheRun { isStoppingCriteriaSatisfied() }) {
+            var criteriaMet = false
+            // a test of the criteria may evaluate, as COMPASS's test of local optimality does
+            failsTheRun { stopsWhenSubStreamsRunOut { criteriaMet = isStoppingCriteriaSatisfied() } }
+            if (criteriaMet) {
                 (myRunState as? RunState.Running)?.criteriaMet = true
                 stop()
             }

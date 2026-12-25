@@ -65,10 +65,11 @@ class GuidedPathAnimationEmitter(private val system: GuidedPathSpace) {
     }
 
     /**
-     * Emits the static guide path. Called from the system's `initialize()`, once per replication,
-     * so that a viewer joining at any replication boundary has the structure it needs.
+     * Emits the static guide path, once per replication: from the system's `initialize()`, or before a
+     * closure asked for ahead of it, so that a viewer has the structure before anything on it changes.
      */
-    internal fun emitGuidedPathDefined() {
+    internal fun ensureGuidedPathDefined() {
+        if (myDefined) return
         myDefined = true
         val sink = system.model.animationSink
         if (!sink.isActive || !pathCaptured()) return
@@ -132,6 +133,7 @@ class GuidedPathAnimationEmitter(private val system: GuidedPathSpace) {
     internal fun emitClosureChanged(request: ZoneRequest, state: String) {
         val sink = system.model.animationSink
         if (!sink.isActive || !pathCaptured()) return
+        ensureGuidedPathDefined()
         val holder = request.holder
         val holderKind = when (holder) {
             is ksl.modeling.entity.ProcessModel.Entity -> "ENTITY"

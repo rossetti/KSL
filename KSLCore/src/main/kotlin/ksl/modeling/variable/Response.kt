@@ -267,6 +267,18 @@ open class Response internal constructor(
         }
     }
 
+    /**
+     * Sets the value to [value], the previous value to the same, and the times of change to 0.0, without
+     * notifying any update observers.
+     */
+    override fun assignInitialValue(value: Double) {
+        super.assignInitialValue(value)
+        myValue = value
+        previousValue = value
+        timeOfChange = 0.0
+        previousTimeOfChange = 0.0
+    }
+
     override var previousValue: Double = 0.0
         protected set
 

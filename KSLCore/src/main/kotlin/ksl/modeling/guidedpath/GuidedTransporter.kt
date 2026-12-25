@@ -459,6 +459,8 @@ class GuidedTransporter @JvmOverloads constructor(
                 operatingSince = Double.NaN
             }
             field = value
+            // the statistics are already back at their start, which is idle
+            if (myIsBeingPlaced) return
             myFracTimeMoving.value = isMoving.toDouble()
             myFracTimeBlocked.value = (value == TransporterState.BLOCKED && !myInStagingWait).toDouble()
             myFracTimeInStagingQueue.value = (value == TransporterState.BLOCKED && myInStagingWait).toDouble()
@@ -471,6 +473,9 @@ class GuidedTransporter @JvmOverloads constructor(
                 (value == TransporterState.MOVING_EMPTY || value == TransporterState.RETURNING_HOME).toDouble()
             system.emitTransporterState(this, value)
         }
+
+    /** True while the transporter is put back to its start before a replication, which is no observation. */
+    private var myIsBeingPlaced = false
 
     /**
      * What the transporter was doing when it blocked, so that it resumes the movement it was making
@@ -1414,14 +1419,15 @@ class GuidedTransporter @JvmOverloads constructor(
         for (load in myManifest) load.myAboard.remove(this)
         journeyWait?.waiter?.let { if (it.myJourney === this) it.myJourney = null }
         myManifest.clear()
-        observeCapacity()
         awaitedZone = null
         awaitedLink = null
         reservedSpur = null
         journeyWait = null
         travellingForward = true
         isHalted = false
+        myIsBeingPlaced = true
         transporterState = TransporterState.IDLE
+        myIsBeingPlaced = false
         stateBeforeBlocking = TransporterState.IDLE
         stateBeforeHalt = TransporterState.IDLE
         lengthCreditRemaining = 0.0
@@ -1455,7 +1461,12 @@ class GuidedTransporter @JvmOverloads constructor(
             zone.cover(this)
             myCoveredZones.add(zone)
         }
-        currentLocation = system.locationOf(this)
+        mySpatialElement.resetTo(system.locationOf(this))
+    }
+
+    override fun initialize() {
+        super.initialize()
+        mySpatialElement.announceLocation()
     }
 
     /** Adds a zone at the leading edge. Called only by the movement engine. */

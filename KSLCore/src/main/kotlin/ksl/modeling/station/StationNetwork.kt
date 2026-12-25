@@ -686,8 +686,8 @@ class StationNetwork(
     /** Builds the model-element name for a child node from its network-unique [name]. */
     private fun nodeName(name: String): String = "${this.name}:$name"
 
-    override fun initialize() {
-        validate()
+    override fun beforeReplication() {
+        super.beforeReplication()
         // Reset per-replication routing state for any registered stateful router.
         for (node in myNodes.values) {
             if (node is Router) {
@@ -696,6 +696,10 @@ class StationNetwork(
         }
         // Clear per-entity allocation registry — replications do not share state.
         holdings.clear()
+    }
+
+    override fun initialize() {
+        validate()
     }
 
     override fun replicationEnded() {

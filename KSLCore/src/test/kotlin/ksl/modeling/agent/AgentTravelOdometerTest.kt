@@ -18,7 +18,9 @@
 
 package ksl.modeling.agent
 
+import ksl.modeling.entity.InterruptRule
 import ksl.modeling.entity.KSLProcess
+import ksl.modeling.spatial.MovePurpose
 import ksl.simulation.Model
 import ksl.simulation.ModelElement
 import kotlin.test.Test
@@ -103,5 +105,98 @@ class AgentTravelOdometerTest {
         }
         assertEquals(7.0, distance, 1e-9, "seven steps of 1 were covered")
         assertEquals(3.5, operating, 1e-9)
+    }
+
+    /** A mover driven through the movement seam by an entity terminated at 4.5, lent from 2 to 7 when [preempted]. */
+    private class Driven(parent: ModelElement, private val preempted: Boolean) : AgentModel(parent, "Driven") {
+        val floor = ContinuousProjection(Context<AgentLike>("world"), 0.0..100.0, 0.0..100.0)
+        val mover = MovableAgentResource(this, floor, initPosition = Point2D(0.0, 50.0), name = "mover")
+        var seen = ""
+
+        inner class Driver : Entity() {
+            val script: KSLProcess = process {
+                seize(mover)
+                driveTo(mover, floor.spatialModel.location(80.0, 50.0))
+            }
+        }
+
+        inner class Preemptor : Entity() {
+            init {
+                priority = 1
+            }
+
+            val script: KSLProcess = process {
+                delay(2.0)
+                val a = preempt(mover, rule = InterruptRule.RESUME)
+                delay(5.0)
+                release(a)
+            }
+        }
+
+        override fun initialize() {
+            super.initialize()
+            val driver = Driver()
+            activate(driver.script)
+            if (preempted) activate(Preemptor().script)
+            schedule<Nothing>({ driver.terminateProcess() }, 4.5)
+            schedule<Nothing>({ seen = "busy=${mover.numBusy} x=${mover.position.x} odometer=${mover.distanceTravelled}" }, 20.0)
+        }
+    }
+
+    @Test
+    fun aMoverWhoseDriverIsTerminatedStopsWhereItStands() {
+        for (preempted in listOf(false, true)) {
+            val m = Model("DriverTerminated", autoCSVReports = false)
+            val driven = Driven(m, preempted)
+            m.numberOfReplications = 1
+            m.lengthOfReplication = 100.0
+            m.simulate()
+            assertEquals("busy=0 x=4.5 odometer=4.5", driven.seen, "lent to a preempting entity: $preempted")
+        }
+    }
+
+    /** Two holders of one mover; the second's journey, waited for late or halted when [halts], outlives the first. */
+    private class Shared(parent: ModelElement, private val halts: Boolean) : AgentModel(parent, "Shared") {
+        val floor = ContinuousProjection(Context<AgentLike>("world"), 0.0..100.0, 0.0..100.0)
+        val mover = MovableAgentResource(this, floor, initPosition = Point2D(0.0, 50.0), name = "mover", capacity = 2)
+        var arrived = Double.NaN
+
+        inner class Idler : Entity() {
+            val script: KSLProcess = process { seize(mover); delay(50.0) }
+        }
+
+        inner class Driver : Entity() {
+            val script: KSLProcess = process {
+                val a = seize(mover)
+                val q = mover.beginTravelTo(floor.spatialModel.location(20.0, 50.0), MovePurpose.SERVICE, entity)!!
+                delay(10.0)
+                hold(q)
+                arrived = time
+                release(a)
+            }
+        }
+
+        override fun initialize() {
+            super.initialize()
+            val idler = Idler()
+            activate(idler.script)
+            activate(Driver().script)
+            if (halts) schedule<Nothing>({ mover.halt() }, 3.0)
+            schedule<Nothing>({ idler.terminateProcess() }, 4.5)
+            if (halts) schedule<Nothing>({ mover.resumeHalted() }, 6.0)
+        }
+    }
+
+    @Test
+    fun anotherHoldersJourneyGoesOn() {
+        for (halts in listOf(false, true)) {
+            val m = Model("SharedMover", autoCSVReports = false)
+            val shared = Shared(m, halts)
+            m.numberOfReplications = 1
+            m.lengthOfReplication = 60.0
+            m.simulate()
+            assertEquals(20.0, shared.mover.position.x, 1e-9, "halted on the way: $halts")
+            if (!halts) assertEquals(20.0, shared.arrived, 1e-9)
+        }
     }
 }

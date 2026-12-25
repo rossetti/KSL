@@ -178,7 +178,8 @@ abstract class AbstractResourceDepot internal constructor(
         myNumAtDepot.value = myAtDepot.size.toDouble()
         myNumFreeSpaces.value = numFreeSpacesNow.toDouble()
         if (!tell) return
-        if (DepotNotices.isDeferring) DepotNotices.defer(this) else tellListeners()
+        val notices = model.depotNotices
+        if (notices.isDeferring) notices.defer(this) else tellListeners()
     }
 
     private fun tellListeners() {
@@ -206,7 +207,7 @@ abstract class AbstractResourceDepot internal constructor(
         if (myArrivedOver > 0) myArrivedOver--
         updateCounts()
         // when deferring, the space is served once the move is complete
-        if (!DepotNotices.isDeferring) serveReturns()
+        if (!model.depotNotices.isDeferring) serveReturns()
     }
 
     /** A resource joined the pool during a replication by a transfer or a release into: at the depot when settled. */
@@ -402,9 +403,10 @@ internal fun requireHeldIfAtDepot(entity: ProcessModel.Entity, resource: Resourc
 
 /**
  *  Holds back what depots tell their listeners while a resource moves between pools, so that a listener of either
- *  depot sees the move complete: the resource counted at the depot it went to and not at the one it left.
+ *  depot sees the move complete: the resource counted at the depot it went to and not at the one it left. Each model
+ *  has its own, so that models running at the same time on different threads share nothing.
  */
-internal object DepotNotices {
+internal class DepotNotices {
     private var myPending: MutableList<AbstractResourceDepot>? = null
 
     val isDeferring: Boolean

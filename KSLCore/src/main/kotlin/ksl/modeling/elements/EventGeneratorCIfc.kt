@@ -109,18 +109,15 @@ interface EventGeneratorInitialTimeBtwEventsRVCIfc  {
 
 interface EventGeneratorInitializationCIfc {
     /**
-     * Sets the flag that indicates whether the generator will
-     * automatically start at the beginning of a replication when initialized
-     *
-     * true indicates automatic start
+     * Whether the generator starts by itself at the beginning of every replication;
+     * true indicates automatic start. It can be changed only between simulation runs,
+     * not while the model is running.
      */
     var startOnInitializeOption: Boolean
 
     /**
-     * This value is used to set the ending time for generating actions for each
-     * replication. Changing this variable during a replication cause the next
-     * replication to use this value for its ending time.
-     *
+     * The ending time that every replication starts with. It can be changed only
+     * between simulation runs, not while the model is running.
      */
     var initialEndingTime: Double
 

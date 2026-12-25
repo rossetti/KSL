@@ -51,8 +51,10 @@ class AdditiveMODAModel(
         val problem = weightsProblem(weights.values)
         require(problem == null) { problem!! }
         val normalized = normalized(weights.values.toList())
+        // copied before the clear: the argument may be this model's own weights
+        val weighted = weights.keys.toList()
         myWeights.clear()
-        for ((i, metric) in weights.keys.withIndex()) {
+        for ((i, metric) in weighted.withIndex()) {
             myWeights[metric] = normalized[i]
         }
     }
@@ -73,8 +75,10 @@ class AdditiveMODAModel(
         }
         val problem = weightsProblem(weights.values)
         require(problem == null) { problem!! }
+        // copied first: redefining the metrics resets this model's own weights, which the argument may be
+        val given = weights.toMap()
         defineMetrics(definitions)
-        assignWeights(weights)
+        assignWeights(given)
     }
 
     /** Gives newly defined metrics equal weights, and an empty set of metrics no weights. */

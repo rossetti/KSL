@@ -5,6 +5,8 @@ import ksl.modeling.spatial.Euclidean2DPlane
 import ksl.modeling.spatial.MovableResource
 import ksl.modeling.spatial.MovableResourceDepot
 import ksl.modeling.spatial.MovableResourcePool
+import ksl.modeling.spatial.MovableResourcePoolWithQ
+import ksl.modeling.spatial.MovePurpose
 import ksl.utilities.random.rvariable.ConstantRV
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -232,5 +234,83 @@ class MovableResourceDepotTest {
         }
         m.simulate(20.0, reps = 2)
         assertEquals(listOf("at=1", "at=1"), starts)
+    }
+
+    @Test
+    @DisplayName("A vehicle whose driver is terminated on the way stops there and is not back at the depot")
+    fun terminatedDriver() {
+        val x = Setup("TerminatedDriver")
+        fun state() = "${x.counts(x.n)} member=${x.n.pool.resourcesByName.containsKey("V1")} " +
+            "travelling=${x.v1.isTravelling} moving=${x.v1.isMoving} y=${x.v1.positionNow.y} went=${x.v1.distanceTravelled}"
+        x.m.plan {
+            val t = actor("T") { take(x.n); driveTo(x.v1, x.south) }
+            at(5.0) { t.terminateProcess() }
+            at(5.5) { log.add(state()) }
+            at(12.0) { log.add(state()) }
+        }
+        x.m.simulate(30.0)
+        assertEquals(List(2) { "N at=1 free=1 member=false travelling=false moving=false y=5.0 went=5.0" }, x.m.log)
+    }
+
+    @Test
+    @DisplayName("A pool's vehicle whose driver is terminated on the way stops before the next request gets it")
+    fun terminatedDriverOfAPoolVehicle() {
+        val x = Setup("TerminatedPoolDriver")
+        val pool = MovableResourcePoolWithQ(x.m, listOf(MovableResource(x.m, x.south, ConstantRV(1.0), "Q1")), ConstantRV(1.0), name = "Q")
+        val q1 = pool.resources.first() as MovableResource
+        x.m.plan {
+            val t = actor("T") { seize(pool); driveTo(q1, x.north) }
+            at(4.0) { t.terminateProcess() }
+            actor("Next") {
+                delay(1.0)
+                val a = seize(pool)
+                log.add("got it@$time y=${q1.currentLocation.y} travelling=${q1.isTravelling}")
+                delay(10.0)
+                log.add("y=${q1.currentLocation.y}")
+                release(a)
+            }
+        }
+        x.m.simulate(30.0)
+        assertEquals(listOf("got it@4.0 y=4.0 travelling=false", "y=4.0"), x.m.log)
+    }
+
+    @Test
+    @DisplayName("A vehicle that is travelling is not returned; halted at the depot, or brought back there, it is")
+    fun aVehicleOnItsWayIsNotReturned() {
+        val x = Setup("OnItsWay")
+        x.m.plan {
+            actor("T") {
+                val a = take(x.n)
+                x.v1.beginTravelTo(x.south, MovePurpose.SERVICE, it)
+                log.add("travelling ${x.n.canReturnTo(a)} ${x.n.canReleaseHere(a)}")
+                delay(4.0)
+                x.v1.halt()
+                log.add("halted away ${x.n.canReturnTo(a)} ${x.n.canReleaseHere(a)}")
+                move(x.v1, x.north)
+                log.add("back ${x.n.canReturnTo(a)} ${x.n.canReleaseHere(a)}")
+                returnTo(a, x.n)
+                log.add("${x.counts(x.n)} travelling=${x.v1.isTravelling} halted=${x.v1.isHalted} y=${x.v1.positionNow.y}")
+            }
+        }
+        x.m.simulate(30.0)
+        assertEquals(listOf("travelling false false", "halted away false false", "back true true", "N at=2 free=0 travelling=false halted=false y=10.0"), x.m.log)
+    }
+
+    @Test
+    @DisplayName("A vehicle driven by a process its holder called stops when either of the two is terminated")
+    fun terminatedWithACalledDriver() {
+        for (terminateCaller in listOf(true, false)) {
+            val x = Setup("CalledDriver$terminateCaller")
+            val q1 = MovableResource(x.m, x.south, ConstantRV(1.0), "Q1")
+            val pool = MovableResourcePoolWithQ(x.m, listOf(q1), ConstantRV(1.0), name = "Q")
+            x.m.plan {
+                val driver = Actor("Driver", 5) { driveTo(q1, x.north) }
+                val holder = actor("Holder") { seize(pool); waitFor(driver.script) }
+                at(4.0) { (if (terminateCaller) holder else driver).terminateProcess() }
+                at(6.0) { log.add("busy=${q1.numBusy} travelling=${q1.isTravelling} y=${q1.currentLocation.y}") }
+            }
+            x.m.simulate(30.0)
+            assertEquals(listOf("busy=0 travelling=false y=4.0"), x.m.log, "caller terminated: $terminateCaller")
+        }
     }
 }

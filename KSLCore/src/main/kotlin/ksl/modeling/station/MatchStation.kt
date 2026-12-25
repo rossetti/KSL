@@ -121,7 +121,8 @@ class MatchStation(
         }
     }
 
-    override fun initialize() {
+    override fun beforeReplication() {
+        super.beforeReplication()
         myWaiting.forEach { it.clear() }
     }
 }

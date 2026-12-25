@@ -314,8 +314,8 @@ open class SingleQStation @JvmOverloads constructor(
         sendToNextReceiver(leaving)
     }
 
-    override fun initialize() {
-        super.initialize()
+    override fun beforeReplication() {
+        super.beforeReplication()
         // clear per-replication service/preemption bookkeeping (events are cleared by the executive)
         myInService.clear()
         myPreempted.clear()

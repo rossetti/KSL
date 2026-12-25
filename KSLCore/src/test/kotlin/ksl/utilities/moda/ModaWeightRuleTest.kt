@@ -153,4 +153,17 @@ class ModaWeightRuleTest {
             MODAAnalyzer(setOf("A", "B"), setOf(MODAAnalyzerData("Cost", weight = 0.0)), data)
         }
     }
+
+    @Test
+    @DisplayName("A model given its own weights keeps them, alone or with its metrics redefined")
+    fun aModelKeepsItsOwnWeights() {
+        val (cost, delay) = twoMetrics()
+        val definitions: Map<MetricIfc, ValueFunctionIfc> = mapOf(cost to LinearValueFunction(), delay to LinearValueFunction())
+        val model = AdditiveMODAModel(definitions, mapOf(cost to 3.0, delay to 1.0))
+        val expected = mapOf(cost to 0.75, delay to 0.25)
+        model.assignWeights(model.weights)
+        assertEquals(expected, model.weights)
+        model.defineMetrics(definitions, model.weights)
+        assertEquals(expected, model.weights)
+    }
 }

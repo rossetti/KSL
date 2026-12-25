@@ -290,8 +290,8 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
         var count = 0
             private set
 
-        override fun initialize() {
-            super.initialize()
+        override fun beforeReplication() {
+            super.beforeReplication()
             count = 0
             activationCountLimit = initialActivationCountLimit
             turnActivatorOn = onAtInitializationOption
@@ -4848,6 +4848,21 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
             }
 
             /**
+             *  Ends, where they stand, the journeys of the movable resources the terminated entity holds, whether it
+             *  or a process it called was driving, so that its release frees none still on its way. Once the run
+             *  has ended nothing moves.
+             */
+            private fun leaveDrivenResources() {
+                if (executive.isEnded) return
+                for (allocation in entity.resourceAllocations.values.flatten()) {
+                    when (val r = allocation.myResource) {
+                        is ksl.modeling.spatial.MovableResource -> r.holderTerminated(entity)
+                        is ksl.modeling.agent.MovableAgentResource -> r.holderTerminated(entity)
+                    }
+                }
+            }
+
+            /**
              *  Ends every blockage this terminated process started, waking the entities it blocks. Once the
              *  replication's events have ended it wakes no one: the blocked entities are being terminated too, each
              *  leaving the blockage as it ends.
@@ -4888,6 +4903,7 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
                 endMoves()
                 val guided = leaveGuidedJourneys()
                 leaveFleet()
+                leaveDrivenResources()
                 if (hasAllocations) {
                     logger.trace { "r = ${model.currentReplicationNumber} : $time > Process $this was terminated for Entity $entity releasing all resources." }
                     myTerminationRelease = true

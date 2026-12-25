@@ -181,7 +181,7 @@ class AnimationStateSnapshotter @JvmOverloads constructor(
                 }
                 is SResource -> {
                     if (!captureSpec.captures(ElementKind.RESOURCE, element.name)) continue
-                    val busyUnits = (element.capacity - element.numAvailableUnits).coerceAtLeast(0)
+                    val busyUnits = element.numBusyUnits.value.toInt()
                     val state = SResourceAnimationEmitter.stateOf(element)
                     sink.emit(AnimationEvent.ResourceStateChanged(now, element.name, state, busyUnits, element.capacity))
                 }

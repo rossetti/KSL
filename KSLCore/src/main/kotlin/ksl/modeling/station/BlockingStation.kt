@@ -194,7 +194,8 @@ class BlockingStation(
         }
     }
 
-    override fun initialize() {
+    override fun beforeReplication() {
+        super.beforeReplication()
         myBlockedItem = null
     }
 }

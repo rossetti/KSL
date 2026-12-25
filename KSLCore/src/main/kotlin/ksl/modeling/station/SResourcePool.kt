@@ -128,7 +128,8 @@ class SResourcePool(
         notifyUnitsAvailable()
     }
 
-    override fun initialize() {
+    override fun beforeReplication() {
+        super.beforeReplication()
         myCapacity = initialCapacity
         myNumTimesSeized = 0
     }

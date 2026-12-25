@@ -215,7 +215,8 @@ open class SResource(
     override val isBusy: Boolean
         get() = myNumBusy.value > 0.0
 
-    override fun initialize() {
+    override fun beforeReplication() {
+        super.beforeReplication()
         myCapacity = initialCapacity
         myNumTimesReleased = 0
         myNumTimesSeized = 0

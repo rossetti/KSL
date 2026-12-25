@@ -321,18 +321,14 @@ open class Counter @JvmOverloads constructor(
         myAcrossReplicationStatistic.reset()
     }
 
+    /**
+     *  Puts the counter back to its initial value before any element is initialized, so that what another element
+     *  counts in its `initialize()` holds whichever of the two is initialized first.
+     */
     override fun beforeReplication() {
         super.beforeReplication()
         lastTimedUpdate = 0.0
         timeOfWarmUp = 0.0
-        assignInitialValue(initialValue)
-    }
-
-    override fun initialize() {
-        super.initialize()
-        lastTimedUpdate = 0.0
-        timeOfWarmUp = 0.0
-//        resetCounter(initialValue, false)
         assignInitialValue(initialValue)
     }
 

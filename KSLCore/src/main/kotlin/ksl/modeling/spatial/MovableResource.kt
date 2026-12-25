@@ -170,14 +170,19 @@ open class MovableResource @JvmOverloads constructor(
 
     protected val homeBaseDriver = HomeBaseDriver()
 
-    override fun initialize() {
-        super.initialize()
+    override fun beforeReplication() {
+        super.beforeReplication()
         homeBase = initialHomeBase
-        initializeSpatialElement()
+        mySpatialElement.resetTo(initialLocation)
         myLivePosition = mySpatialElement.currentLocation
         towVelocity = null
         myHaltingGateName = null
         myHaltedByModelerGate = false
+    }
+
+    override fun initialize() {
+        super.initialize()
+        mySpatialElement.announceLocation()
         // a journey or a transport the previous replication's end cut short is not carried into this one
         // (each setter records a time-weighted value, so only one that was left set is written)
         if (isMovingEmpty) isMovingEmpty = false
@@ -259,8 +264,8 @@ open class MovableResource @JvmOverloads constructor(
         var returningHome : Boolean = false
             private set
 
-        override fun initialize() {
-            super.initialize()
+        override fun beforeReplication() {
+            super.beforeReplication()
             // a return home that the previous replication's end cut short is not carried into this one
             returningHome = false
         }
@@ -533,6 +538,8 @@ open class MovableResource @JvmOverloads constructor(
         if (towVelocity != null) return BoundaryVerdict.GO
         for ((gateName, gate) in myGates) {
             if (!model.inMovementCallback { gate.mayContinue(this, at) }) {
+                // a gate that terminated the driver has ended the journey: there is nothing to halt
+                if (!myMovement.isTravelling) return BoundaryVerdict.GO
                 myHaltingGateName = gateName
                 myHaltedByModelerGate = true
                 // a fleet's agent is left waiting, so that it does not issue its leg again; the fleet resumes it
@@ -664,6 +671,22 @@ open class MovableResource @JvmOverloads constructor(
         // the journey was ordered.
         isMovingEmpty = !isTransporting
         return q
+    }
+
+    /**
+     *  Ends the journey under way where the resource stands, before [holder], a terminated entity that holds it,
+     *  releases it. A journey that another live entity waits for goes on, and so does a fleet vehicle's.
+     */
+    internal fun holderTerminated(holder: ProcessModel.Entity) {
+        if (fleetOwner == null && !myMovement.isAwaitedByOtherThan(holder)) endJourneyHere()
+    }
+
+    /** Ends the journey under way, halted or not, where the resource stands; harmless when there is none. */
+    internal fun endJourneyHere() {
+        if (!myMovement.isTravelling) return
+        myMovement.abandonJourney()
+        clearHaltingGate()
+        myJourneyVelocity = Double.NaN
     }
 
     /** True while the resource is stopped short of where it was going, with nothing scheduled. */

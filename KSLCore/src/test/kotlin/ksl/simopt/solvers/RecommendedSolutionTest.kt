@@ -166,7 +166,8 @@ class RecommendedSolutionTest {
             }
         }
         solver = isc(pd, failingInCleanUp)
-        runCatching { solver.runAllIterations() }
+        solver.runAllIterations()
+        assertEquals(SolverResult.NO_SUB_STREAMS_LEFT, (solver.solverResult as SolverResult.Completed).terminationReason)
         assertNull(solver.recommendedSolutionInterval) { "no clean-up winner, so no interval" }
         assertEquals(solver.bestSolution, solver.recommendedSolution)
     }
@@ -262,5 +263,31 @@ class RecommendedSolutionTest {
         val result = solver.solverResult as SolverResult.Completed
         assertEquals(solver.bestSolution, result.recommendedSolution)
         assertNull(result.recommendedSolutionInterval)
+    }
+
+    @Test
+    @DisplayName("A member or restart that fails leaves the current solution as it was")
+    fun aFailedMemberLeavesTheCurrentSolution() {
+        val pd = problem()
+        val lastFails = SolverFactoryIfc { evaluator, index, name ->
+            check(index != 1) { "this one fails" }
+            StochasticHillClimber(pd, evaluator, maximumIterations = 3, replicationsPerEvaluation = 2, name = name)
+        }
+        val evaluators = object : MemberEvaluatorFactoryIfc {
+            override fun createEvaluator(memberIndex: Int): EvaluatorIfc = LuckyAtFewReplications(pd)
+            override fun release(memberIndex: Int, evaluator: EvaluatorIfc, reusable: Boolean) {}
+        }
+        val restart = RandomRestartSolver(
+            problemDefinition = pd, evaluator = LuckyAtFewReplications(pd), solverFactory = lastFails,
+            memberEvaluatorFactory = evaluators, maxNumRestarts = 2, concurrentRestarts = 2, streamNum = 1
+        )
+        val portfolio = SolverPortfolio(
+            pd, LuckyAtFewReplications(pd), members = listOf(SolverMemberTask(lastFails, "a"), SolverMemberTask(lastFails, "b")),
+            memberEvaluatorFactory = evaluators, streamNum = 1
+        )
+        for (solver in listOf(restart, portfolio)) {
+            solver.runAllIterations()
+            assertEquals(true, solver.currentSolution.isValid, solver.name)
+        }
     }
 }

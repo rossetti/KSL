@@ -4,6 +4,7 @@ import ksl.modeling.supplychain.inventory.DemandGenerator
 import ksl.modeling.supplychain.inventory.Inventory
 import ksl.modeling.supplychain.network.MultiEchelonNetwork
 import ksl.simulation.Model
+import ksl.simulation.ModelElement
 import ksl.utilities.random.rvariable.ConstantRV
 import ksl.utilities.random.rvariable.ExponentialRV
 import ksl.utilities.random.rng.RNStreamProvider
@@ -63,5 +64,45 @@ class UnitFillRateTest {
         val first = setup.inventory.firstFillRateResponse.acrossReplicationStatistic.average
         val unit = setup.inventory.unitFillRateResponse.acrossReplicationStatistic.average
         assertEquals(first, unit, 1e-9)
+    }
+
+    private class Customers(sc: SupplyChainModel, item: ItemType) :
+        DemandGenerator(sc, item, ConstantRV(5.0), ConstantRV(5.0), maxNumberOfEvents = 1, name = "Cust") {
+        fun demandNow() = generate()
+    }
+
+    /**
+     *  A lot of 10 demanded while the elements are initialized takes the 10 on hand, and the lot of 10 at time 5 finds
+     *  none, whichever of the inventory and the element that asks is initialized first.
+     */
+    @Test
+    fun aLotDemandedDuringInitializationCounts() {
+        for (askerFirst in listOf(false, true)) {
+            val model = Model("FillOrder$askerFirst", autoCSVReports = false)
+            lateinit var customers: Customers
+            fun createAsker() = object : ModelElement(model, "Asker") {
+                override fun initialize() {
+                    customers.demandNow()
+                }
+            }
+            if (askerFirst) createAsker()
+            val sc = SupplyChainModel(model, name = "SC")
+            val net = MultiEchelonNetwork(sc, "Net")
+            val item = net.addItemType("Item", ConstantRV(3.0))
+            val ihp = net.addInventoryHoldingPoint("Loc")
+            val inventory = ihp.addReorderPointReorderQuantityInventory(
+                item, reorderPoint = 2, reorderQty = 5, initialOnHand = 10, name = "Inv"
+            )
+            net.attachIHPToExternalSupplier(ihp)
+            customers = Customers(sc, item)
+            customers.setAmountDistribution(ConstantRV(10.0))
+            net.attachDemandGenerator(ihp, customers)
+            if (!askerFirst) createAsker()
+            model.numberOfReplications = 2
+            model.lengthOfReplication = 6.0
+            model.simulate()
+            // the 5 ordered at time 0 arrive at 3 and cover 5 of the 10 demanded at 5
+            assertEquals(0.75, inventory.unitFillRateResponse.acrossReplicationStatistic.average, 1e-12, "asker first: $askerFirst")
+        }
     }
 }

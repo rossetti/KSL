@@ -664,14 +664,18 @@ open class Inventory @JvmOverloads constructor(
         override fun action(event: KSLEvent<Nothing>) { checkInventory() }
     }
 
-    override fun initialize() {
-        super.initialize()
+    override fun beforeReplication() {
+        super.beforeReplication()
         myAmountPending = 0
         myTimeLastOrder = 0.0
         myTimeLastDemandArrived = 0.0
         myDemandArrivalCounter = 0L
         myUnitsDemanded = 0.0
         myUnitsFilledOnArrival = 0.0
+    }
+
+    override fun initialize() {
+        super.initialize()
         checkInventoryAction.schedule(0.0)
     }
 

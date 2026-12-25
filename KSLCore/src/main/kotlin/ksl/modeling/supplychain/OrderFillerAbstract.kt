@@ -34,8 +34,9 @@ abstract class OrderFillerAbstract @JvmOverloads constructor(
         _isAvailable = flag
     }
 
-    override fun initialize() {
-        super.initialize()
+    /** Resets availability to [initialAvailability] before any element is initialized. */
+    override fun beforeReplication() {
+        super.beforeReplication()
         _isAvailable = initialAvailability
     }
 

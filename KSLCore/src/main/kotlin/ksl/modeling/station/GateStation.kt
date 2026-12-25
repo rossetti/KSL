@@ -111,9 +111,14 @@ class GateStation(
         myNextReceiver.receive(qObject)
     }
 
-    override fun initialize() {
+    override fun beforeReplication() {
+        super.beforeReplication()
         myHeld.clear()
-        myNumHeld.value = 0.0
         myOpen = initiallyOpen
+    }
+
+    override fun initialize() {
+        super.initialize()
+        myNumHeld.value = myHeld.size.toDouble()
     }
 }

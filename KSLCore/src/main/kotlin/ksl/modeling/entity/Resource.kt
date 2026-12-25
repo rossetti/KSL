@@ -355,6 +355,9 @@ open class Resource @JvmOverloads constructor(
             require(value >= 0) { "The initial capacity of the resource must be >= 0" }
             if (model.isRunning) {
                 Model.logger.warn { "Changed the initial capacity of $name during replication ${model.currentReplicationNumber}." }
+            } else {
+                // the capacity a replication starts with is where its statistic starts
+                myCapacity.initialValue = value.toDouble()
             }
             field = value
         }
@@ -380,9 +383,16 @@ open class Resource @JvmOverloads constructor(
             field = value
             if (value > highestCapacity) highestCapacity = value
             updateState()
-            myCapacity.value = field.toDouble()
-            instantUtilTW.value = instantaneousUtil
+            if (!myIsResetting) recordCapacity()
         }
+
+    /** True while the resource goes back to its state at the start of a replication, which is no observation. */
+    private var myIsResetting = false
+
+    private fun recordCapacity() {
+        myCapacity.value = capacity.toDouble()
+        instantUtilTW.value = instantaneousUtil
+    }
 
     /**
      *  The highest capacity this resource has had in the current replication, counting every change, even one
@@ -681,10 +691,14 @@ open class Resource @JvmOverloads constructor(
         }
     }
 
-    override fun initialize() {
-        super.initialize()
-        // every replication starts repaired, with its failures, if declared, starting afresh
-        resetFailures()
+    /**
+     *  Puts the resource back to its state at the start of a replication before any element is initialized, so that
+     *  what another element does to it in its `initialize()` holds whichever of the two is initialized first.
+     */
+    override fun beforeReplication() {
+        super.beforeReplication()
+        // every replication starts repaired
+        clearFailureState()
         entityAllocations.clear()
         myLoans.clear()
         myReservations.clear()
@@ -694,6 +708,8 @@ open class Resource @JvmOverloads constructor(
         startStateTime = 0.0
         numTimesSeized = 0
         numTimesReleased = 0
+        // going back to the start is no change of availability to tell of
+        myQuietAvailabilityHooks = true
         // note that initialize() causes state to not be entered, and clears it accumulators
         myIdleState.initialize()
         myBusyState.initialize()
@@ -707,20 +723,31 @@ open class Resource @JvmOverloads constructor(
         // make previous state inactive and current state idle, for start of the replication
         myState = myIdleState
         highestCapacity = 0
+        myIsResetting = true
         capacity = initialCapacity
+        myIsResetting = false
+        myQuietAvailabilityHooks = false
         requestQNotificationRule = initialRequestQueueNotificationRule
         // every replication starts on shift; the next goOffShift makes a control for this replication
         myShift = null
-        // every replication starts its behavior afresh, if it has one and is to start with it
         clearBehaviorState()
-        if (myBehaviorBlock != null && behaviorActiveAtStart) {
+    }
+
+    override fun initialize() {
+        super.initialize()
+        // the statistics start from the capacity in force
+        recordCapacity()
+        if (!isInactive && !isFailed) resourceBecameActive()
+        // every replication starts its declared failures afresh, and its behavior, if it is to start with it
+        launchFailures()
+        if (myBehaviorBlock != null && behaviorActiveAtStart && !isBehaviorActive) {
             launchBehavior()
         }
     }
 
     /**
      *  Takes this resource off shift and back on. Made by the first [goOffShift] of a replication, so
-     *  that it restores the initial capacity of that replication, and dropped in [initialize].
+     *  that it restores the initial capacity of that replication, and dropped in [beforeReplication].
      */
     private var myShift: ShiftControl? = null
 
@@ -1293,11 +1320,14 @@ open class Resource @JvmOverloads constructor(
     /** The releases left before the next failure on `USES`; 0 when not counting. */
     private var myUsesLeft: Int = 0
 
-    private fun resetFailures() {
+    private fun clearFailureState() {
         myFailure = null
         myFailureClock?.disarm()
         myUsesLeft = 0
         myFailuresEntity = null
+    }
+
+    private fun launchFailures() {
         if (myFailureSpec != null) {
             val entity = ResourceFailures()
             myFailuresEntity = entity

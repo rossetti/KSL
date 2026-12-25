@@ -158,9 +158,14 @@ class JoinStation internal constructor(
 
     private fun countWaiting(): Int = states.count { it.value.parent != null }
 
-    override fun initialize() {
+    override fun beforeReplication() {
+        super.beforeReplication()
         states.clear()
         childToParentId.clear()
-        myNumWaitingParents.value = 0.0
+    }
+
+    override fun initialize() {
+        super.initialize()
+        myNumWaitingParents.value = countWaiting().toDouble()
     }
 }

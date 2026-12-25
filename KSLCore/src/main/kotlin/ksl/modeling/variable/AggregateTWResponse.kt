@@ -49,7 +49,8 @@ class AggregateTWResponse @JvmOverloads constructor(
      * negative, violating [TWResponse]'s `[0, ∞)` domain.
      *
      * This override re-syncs the aggregate's value to the sum of its
-     * sources' current values during `initialize()`.  Assigning
+     * sources' current values during `initialize()`, or before that when
+     * a source falls while another element initializes.  Assigning
      * `value = sum` fires this aggregate's own observers, so the same
      * re-sync propagates upward through any chain of
      * `AggregateTWResponse`s observing one another — order-independent
@@ -57,6 +58,19 @@ class AggregateTWResponse @JvmOverloads constructor(
      */
     override fun initialize() {
         super.initialize()
+        synchronize()
+    }
+
+    /** True from the reset before a replication until the value is first set to the sum of the sources. */
+    private var myAwaitsSum = false
+
+    override fun beforeReplication() {
+        super.beforeReplication()
+        myAwaitsSum = true
+    }
+
+    private fun synchronize() {
+        myAwaitsSum = false
         if (responses.isEmpty()) return
         var sum = 0.0
         for (source in responses) sum += source.value
@@ -76,6 +90,9 @@ class AggregateTWResponse @JvmOverloads constructor(
             val change = response.value - response.previousValue
             if (change >= 0.0){
                 increment(change)
+            } else if (myAwaitsSum && value + change < 0.0) {
+                // a source fell before its starting value joined the sum: the sum of the sources includes both
+                synchronize()
             } else {
                 decrement(abs(change))
             }

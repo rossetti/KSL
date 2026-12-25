@@ -1,14 +1,20 @@
 package ksl.app.session
 
+import ksl.animation.AnimationCapture
 import ksl.animation.AnimationEvent
 import ksl.animation.TraceFileReader
+import ksl.app.animation.layout.AnimationLayout
 import ksl.examples.book.chapter6.DriveThroughPharmacy
 import ksl.simulation.Model
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
@@ -57,5 +63,19 @@ class AnimationTraceAttachmentTest {
         } finally {
             Files.deleteIfExists(trace)
         }
+    }
+
+    @Test
+    @DisplayName("A run whose capture is refused leaves the existing layout and trace files as they were")
+    fun aRefusedCaptureTouchesNeitherFile(@TempDir dir: Path) {
+        val trace = Files.writeString(dir.resolve("run.atf"), "an earlier trace")
+        val layout = Files.writeString(dir.resolve("run.lay.json"), "an earlier layout")
+        val attachment = AnimationTraceAttachment(
+            trace, AnimationCapture.Mode.ASYNC, asyncCapacity = 0, layout = AnimationLayout(), layoutFile = layout
+        )
+        assertFailsWith<IllegalArgumentException> { attachment.onAttach(Model("Refused"), CoroutineScope(Dispatchers.Default)) }
+        attachment.onDetach()
+        assertEquals("an earlier layout", Files.readString(layout))
+        assertEquals("an earlier trace", Files.readString(trace))
     }
 }

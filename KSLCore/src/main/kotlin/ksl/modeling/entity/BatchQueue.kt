@@ -93,7 +93,7 @@ class BatchQueue<T : ProcessModel.BatchingEntity<T>> @JvmOverloads constructor(
 
     /**
      *  The batch size used during a replication. Set to the initial default batch size
-     *  when model initialization occurs to ensure that replications start with the same conditions.
+     *  before each replication to ensure that replications start with the same conditions.
      */
     var batchSize = defaultBatchSize
         set(value) {
@@ -101,8 +101,8 @@ class BatchQueue<T : ProcessModel.BatchingEntity<T>> @JvmOverloads constructor(
             field = value
         }
 
-    override fun initialize() {
-        super.initialize()
+    override fun beforeReplication() {
+        super.beforeReplication()
         batchSize = initialDefaultBatchSize
         batchingPredicate = initialDefaultPredicate
     }

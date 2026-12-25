@@ -222,9 +222,13 @@ open class Dock @JvmOverloads constructor(
         }
     }
 
+    override fun beforeReplication() {
+        super.beforeReplication()
+        inService = null
+    }
+
     override fun initialize() {
         super.initialize()
-        inService = null
-        myUtilization.value = 0.0
+        myUtilization.value = if (isBusy) 1.0 else 0.0
     }
 }
