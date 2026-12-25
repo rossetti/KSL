@@ -92,13 +92,22 @@ class SpatialElement(
     private var myIsResetting = false
 
     /**
-     *  Puts the element at [location], not moving, before a replication, without telling the observers: what they
+     *  Runs [reset], which puts the element back before a replication, without telling the observers: what they
      *  record is reset then too. [announceLocation] tells them once the replication is being initialized.
      */
-    internal fun resetTo(location: LocationIfc) {
+    internal fun resetQuietly(reset: () -> Unit) {
         myIsResetting = true
-        currentLocation = location
-        myIsResetting = false
+        try {
+            reset()
+        } finally {
+            myIsResetting = false
+        }
+        spatialModel.elementPutBack(this)
+    }
+
+    /** Puts the element at [location], not moving, before a replication, without telling the observers. */
+    internal fun resetTo(location: LocationIfc) {
+        resetQuietly { currentLocation = location }
         previousLocation = location
         isMoving = false
     }
@@ -114,8 +123,8 @@ class SpatialElement(
         private set
 
     override fun initializeSpatialElement() {
-        previousLocation = initialLocation
         currentLocation = initialLocation
+        previousLocation = initialLocation
         isMoving = false
     }
 }

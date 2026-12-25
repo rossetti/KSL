@@ -295,6 +295,7 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
             count = 0
             activationCountLimit = initialActivationCountLimit
             turnActivatorOn = onAtInitializationOption
+            lastActivatedEntity = null
         }
 
         /**

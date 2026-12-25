@@ -550,9 +550,9 @@ class DecisionElement internal constructor(
     }
 
     private fun requireRunning(what: String) {
-        check(model.isRunning) {
-            "Attempted to call '$what' on ${this.name} while the simulation was not running. " +
-                "A decision is taken during a replication, from a caller that is inside an event " +
+        check(model.hasReplicationStarted) {
+            "Attempted to call '$what' on ${this.name} before the replication's first event or outside a run " +
+                "(Model.hasReplicationStarted is the check). A decision is taken during a replication, from a caller that is inside an event " +
                 "action; there is no state to decide against outside one."
         }
     }
@@ -736,7 +736,8 @@ class DecisionElement internal constructor(
      *  be the mistake step 5 of the epoch algorithm exists to prevent — and is counted by
      *  [ignoredAfterEpisodeEndCount].
      *
-     *  @throws IllegalStateException if the model is not running.
+     *  @throws IllegalStateException before the replication's first event and outside a run; `Model.hasReplicationStarted`
+     *  is the check.
      *  @throws ReentrantDecisionException if a decision is already in progress on this element.
      */
     fun decide(reason: String) {
@@ -757,7 +758,8 @@ class DecisionElement internal constructor(
      *  current time *later in the event order*, not at the end of the instant, so events already
      *  queued at this time with lower ids still run first.
      *
-     *  @throws IllegalStateException if the model is not running.
+     *  @throws IllegalStateException before the replication's first event and outside a run; `Model.hasReplicationStarted`
+     *  is the check.
      */
     fun requestDecision(reason: String) {
         requireRunning("requestDecision")

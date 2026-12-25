@@ -288,6 +288,7 @@ open class MovableAgentResource @JvmOverloads constructor(
         purpose: MovePurpose,
         waiter: ProcessModel.Entity
     ): HoldQueue? {
+        model.requireReplicationStarted("beginTravelTo of movable agent resource $name")
         myMovement.stepSize = stepSize
         return myMovement.beginTravelTo(destination, waiter)
     }
@@ -300,10 +301,18 @@ open class MovableAgentResource @JvmOverloads constructor(
      *
      *  The substrate's way of stopping a vehicle part way -- the counterpart of a guide path's
      *  movement gate refusing at a boundary. Whoever called this owns starting it again.
+     *
+     *  @throws IllegalStateException unless the replication has started (`Model.hasReplicationStarted` is the check)
      */
-    fun halt() = myMovement.halt()
+    fun halt() {
+        model.requireReplicationStarted("halt of movable agent resource $name")
+        myMovement.halt()
+    }
 
-    override fun resumeHalted() = myMovement.resumeHalted()
+    override fun resumeHalted() {
+        model.requireReplicationStarted("resumeHalted of movable agent resource $name")
+        myMovement.resumeHalted()
+    }
 
     /**
      *  Ends the journey under way where the resource stands, before [holder], a terminated entity that holds it,

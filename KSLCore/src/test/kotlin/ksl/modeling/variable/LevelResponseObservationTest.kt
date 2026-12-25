@@ -157,6 +157,42 @@ class LevelResponseObservationTest {
     }
 
     @Test
+    fun anIntervalCancelledDuringInitializationDoesNotStartInEitherOrder() {
+        // cancelled in replication 1 only
+        for (first in listOf(false, true)) {
+            val m = Model("LevelCancelEarly", autoCSVReports = false)
+            lateinit var level: LevelResponse
+            fun canceller() = object : ModelElement(m, "Canceller") {
+                override fun initialize() {
+                    if (model.currentReplicationNumber == 1) level.cancelObservationInterval()
+                }
+            }
+            if (first) canceller()
+            level = LevelResponse(Variable(m, 6.0, name = "Watched"), 4.0, theName = "Level")
+            level.scheduleObservationInterval(2.0, 3.0)
+            if (!first) canceller()
+            m.numberOfReplications = 2
+            m.lengthOfReplication = 10.0
+            m.simulate()
+            assertEquals(1.0, level.totalTimeAboveLevel.count(), "$first")
+            assertEquals(3.0, level.totalTimeAboveLevel.average(), 1e-9, "$first")
+        }
+    }
+
+    @Test
+    fun anObservationMadeAsTheIntervalStartsCounts() {
+        // 5 above at the start, 3 below, then 1 above
+        for (start in listOf(0.0, 2.0)) {
+            val changes = listOf(start to 9.0, start + 1.0 to 1.0, start + 2.0 to 5.0)
+            for ((kind, create) in kinds) {
+                val l = level(changes, interval = start to 5.0, create = create)
+                assertEquals(5.0, l.maxDistanceAboveLevel.average(), 1e-9, "$kind $start")
+                assertEquals(1.0, l.totalTimeBelowLevel.average(), 1e-9, "$kind $start")
+            }
+        }
+    }
+
+    @Test
     fun theFirstCrossingIsATransition() {
         for (warmUp in listOf(0.0, 5.0)) {
             val changes = listOf(warmUp + 2.0 to 6.0, warmUp + 4.0 to 1.0)

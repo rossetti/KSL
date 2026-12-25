@@ -260,6 +260,9 @@ class LevelResponse @JvmOverloads constructor(
     private var myObservationIntervalEndEvent: KSLEvent<Nothing>? = null
     private var myHasObservationIntervalFlag = false
 
+    /** True once the interval is cancelled in the current replication, perhaps before its events are scheduled. */
+    private var myIsIntervalCancelled = false
+
     /**
      * Causes an observation interval to be specified. An observation interval is
      * an interval of time over which the response statistics will be collected. They are
@@ -276,6 +279,7 @@ class LevelResponse @JvmOverloads constructor(
         myObservationIntervalStartTime = startTime
         myObservationIntervalDuration = duration
         myHasObservationIntervalFlag = true
+        myIsIntervalCancelled = false
     }
 
     /**
@@ -287,9 +291,12 @@ class LevelResponse @JvmOverloads constructor(
 
     /**
      * Cancels what is left of the observation interval in the current replication: the interval does not
-     * start or, if it has started, lasts until the replication ends.
+     * start or, if it has started, lasts until the replication ends. It may be called in another element's
+     * `initialize()`. A later call of [scheduleObservationInterval] before the replication starts asks for
+     * the interval again.
      */
     fun cancelObservationInterval() {
+        myIsIntervalCancelled = true
         for (event in listOf(myObservationIntervalStartEvent, myObservationIntervalEndEvent)) {
             // an event already executed, or due after the replication, is not on the calendar
             if (event != null && event.isScheduled) event.cancel = true
@@ -362,6 +369,7 @@ class LevelResponse @JvmOverloads constructor(
     override fun beforeReplication() {
         super.beforeReplication()
         myIsObserving = false
+        myIsIntervalCancelled = false
     }
 
     /**
@@ -371,8 +379,11 @@ class LevelResponse @JvmOverloads constructor(
     override fun registerConditionalActions() {
         super.registerConditionalActions()
         if (hasObservationInterval()) {
-            myObservationIntervalStartEvent =
-                schedule(StartObservationIntervalAction(), myObservationIntervalStartTime)
+            if (myIsIntervalCancelled) return
+            // before the ordinary events of its instant, so that what they observe counts
+            myObservationIntervalStartEvent = schedule(
+                StartObservationIntervalAction(), myObservationIntervalStartTime, priority = KSLEvent.VERY_HIGH_PRIORITY
+            )
             myObservationIntervalEndEvent = schedule(
                 EndObservationIntervalAction(),
                 myObservationIntervalStartTime + myObservationIntervalDuration

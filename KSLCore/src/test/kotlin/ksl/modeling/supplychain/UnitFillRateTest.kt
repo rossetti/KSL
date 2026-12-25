@@ -72,17 +72,17 @@ class UnitFillRateTest {
     }
 
     /**
-     *  A lot of 10 demanded while the elements are initialized takes the 10 on hand, and the lot of 10 at time 5 finds
-     *  none, whichever of the inventory and the element that asks is initialized first.
+     *  A lot of 10 demanded in an event at time zero takes the 10 on hand, and the lot of 10 at time 5 finds none,
+     *  whichever of the inventory and the element that asks is initialized first.
      */
     @Test
-    fun aLotDemandedDuringInitializationCounts() {
+    fun aLotDemandedAtTimeZeroCounts() {
         for (askerFirst in listOf(false, true)) {
             val model = Model("FillOrder$askerFirst", autoCSVReports = false)
             lateinit var customers: Customers
             fun createAsker() = object : ModelElement(model, "Asker") {
                 override fun initialize() {
-                    customers.demandNow()
+                    schedule<Nothing>({ customers.demandNow() }, 0.0)
                 }
             }
             if (askerFirst) createAsker()

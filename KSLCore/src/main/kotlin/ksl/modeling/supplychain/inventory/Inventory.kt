@@ -276,7 +276,13 @@ open class Inventory @JvmOverloads constructor(
 
     override val itemTypes: Collection<ItemType> = listOf(itemType)
 
+    /**
+     * Receives [demand], or rejects it when this inventory is unavailable or holds another item type.
+     *
+     * @throws IllegalStateException unless the replication has started (`Model.hasReplicationStarted` is the check)
+     */
     override fun receive(demand: SupplyChainModel.Demand) {
+        model.requireReplicationStarted("receive of inventory $name")
         if (!isAvailable) {
             demand.setStatus(DemandStatusCode.FillerUnavailable)
             demand.reject()
@@ -321,7 +327,13 @@ open class Inventory @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Fills a [demand] this inventory has received, or backlogs what it cannot fill.
+     *
+     * @throws IllegalStateException unless the replication has started (`Model.hasReplicationStarted` is the check)
+     */
     override fun fillDemand(demand: SupplyChainModel.Demand) {
+        model.requireReplicationStarted("fillDemand of inventory $name")
         val size = demand.originalAmountDemanded
         myDemandArrivalCounter += size
         myTBD.value = time - myTimeLastDemandArrived
@@ -697,9 +709,14 @@ open class Inventory @JvmOverloads constructor(
     val inventoryPolicyParameters: DoubleArray
         get() = myInventoryPolicy.getPolicyParameters()
 
+    /**
+     * Changes the policy's [parameters] for the rest of the replication, and orders if they now call for it. When the
+     * replication has not started (`Model.hasReplicationStarted`), the order waits for the check of every inventory
+     * at time zero.
+     */
     fun setInventoryPolicyParameters(parameters: DoubleArray) {
         myInventoryPolicy.setPolicyParametersInternal(parameters)
-        myInventoryPolicy.checkInventoryInternal()
+        if (model.hasReplicationStarted) myInventoryPolicy.checkInventoryInternal()
     }
 
     fun setInitialPolicyParameters(parameters: DoubleArray) {
