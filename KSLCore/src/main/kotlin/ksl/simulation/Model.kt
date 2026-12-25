@@ -760,6 +760,28 @@ class Model @JvmOverloads constructor(
     val isNotRunning: Boolean
         get() = !isRunning
 
+    /**
+     * True from the first event of a replication until its after-replication actions have finished. It is false
+     * between replications and while a replication is set up, which includes every `initialize()`, although
+     * [isRunning] is true then.
+     *
+     * An `initialize()` establishes the state at time zero and schedules what happens next. What happens in the
+     * simulation itself, such as sending a vehicle or handing over a demand, a task or a signal, must wait for the
+     * first event, and throws until this is true. To have it happen at time zero, schedule an event with no delay
+     * and do it from there.
+     */
+    var hasReplicationStarted: Boolean = false
+        private set
+
+    /** Throws unless the replication has started: [operation] is something that happens during its events. */
+    internal fun requireReplicationStarted(operation: String) {
+        check(hasReplicationStarted) {
+            "$operation is allowed only once the replication has started, not from initialize() or outside a " +
+                "replication; to do it at time zero, schedule an event with no delay in initialize() and call it " +
+                "from there. Model.hasReplicationStarted is the check."
+        }
+    }
+
     // How many movement callbacks (a speed policy, a movement listener or a movement gate of a guided transporter or
     // a movable resource) are running now. One count for the whole model, because a callback that commands any vehicle
     // re-enters a movement engine part way through another vehicle's step.
@@ -1505,6 +1527,14 @@ class Model @JvmOverloads constructor(
     }
 
     internal fun runReplication() {
+        try {
+            runReplicationActions()
+        } finally {
+            hasReplicationStarted = false
+        }
+    }
+
+    private fun runReplicationActions() {
         if (maximumAllowedExecutionTimePerReplication > Duration.ZERO) {
             executive.maximumAllowedExecutionTime = maximumAllowedExecutionTimePerReplication
         }
@@ -1517,6 +1547,7 @@ class Model @JvmOverloads constructor(
         setUpReplication()
         logger.trace { "Executing the events" }
         ModelElement.logger.trace { "Executing the events" }
+        hasReplicationStarted = true
         executive.executeAllEvents()
         logger.trace { "The executive finished executing events. Current time = $time" }
         logger.trace { "Performing end of replication actions for model elements" }

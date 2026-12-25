@@ -1399,7 +1399,13 @@ class GuidedTransporter @JvmOverloads constructor(
         // Nobody waiting in any of its pools, an idle transporter then has the idle rule applied, as at a release:
         // one given back while it could not be dispatched (failed, off shift, halted) was passed over by the rule
         // then. The rule of the first pool it joined decides, as for a transporter shared by several pools.
-        if (applyIdleRule && transporterState == TransporterState.IDLE && myPools.none { it.hasWaitingRequests }) {
+        if (!applyIdleRule || myPools.isEmpty()) return
+        // the rule may send the transporter, which waits for the replication's first event
+        if (model.hasReplicationStarted) applyIdleRule() else schedule<Nothing>({ applyIdleRule() }, 0.0)
+    }
+
+    private fun applyIdleRule() {
+        if (isDispatchable && transporterState == TransporterState.IDLE && myPools.none { it.hasWaitingRequests }) {
             myPools.firstOrNull()?.disposeIfUnwanted(this)
         }
     }
@@ -1517,7 +1523,8 @@ class GuidedTransporter @JvmOverloads constructor(
      *
      * @param destinationName an intersection name or station alias
      * @return true when a movement was started, false when the transporter was already there
-     * @throws IllegalStateException when the transporter is allocated to an entity
+     * @throws IllegalStateException when the transporter is allocated to an entity, and unless the replication
+     *   has started (`Model.hasReplicationStarted` is the check)
      */
     fun sendTo(destinationName: String): Boolean {
         check(numBusy == 0) {

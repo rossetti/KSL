@@ -1080,10 +1080,12 @@ open class GuidedPathSpace @JvmOverloads constructor(
      * gates are asked again at the next boundary. Harmless on a transporter that is not halted.
      *
      * @throws IllegalStateException while a speed policy, movement listener or movement gate runs
-     *   (`Model.isInMovementCallback` is the check)
+     *   (`Model.isInMovementCallback` is the check), and unless the replication has started
+     *   (`Model.hasReplicationStarted` is the check)
      */
     fun resumeHaltedTransporter(transporter: GuidedTransporter) {
         model.requireNotInMovementCallback("resumeHaltedTransporter of guide path $name")
+        model.requireReplicationStarted("resumeHaltedTransporter of guide path $name")
         require(transporter.system === this) {
             "Transporter (${transporter.name}) is not on guide path (${this.name})."
         }
@@ -1211,6 +1213,7 @@ open class GuidedPathSpace @JvmOverloads constructor(
         purpose: MovePurpose
     ): Boolean {
         model.requireNotInMovementCallback("A move of transporter ${transporter.name} on guide path $name")
+        model.requireReplicationStarted("A move of transporter ${transporter.name} on guide path $name")
         val destination = network.requireLocation(destinationName)
         // A transporter given somewhere new to go is no longer halted, whatever stopped it before.
         // Clearing it here rather than at each call site is what keeps the flag meaning one thing:

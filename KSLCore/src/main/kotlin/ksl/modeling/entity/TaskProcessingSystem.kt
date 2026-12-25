@@ -56,6 +56,9 @@ open class TaskProcessingSystem(
     val taskProcessors: Map<String, TaskProcessorIfc>
         get() = myTaskProcessors
 
+    /** The dispatchers of this system, any of which may have a task waiting for a processor. */
+    private val myDispatchers = mutableListOf<TaskDispatcher>()
+
 
     override fun beforeReplication() {
         super.beforeReplication()
@@ -125,6 +128,10 @@ open class TaskProcessingSystem(
         discipline: Discipline = Discipline.FIFO
     ) : ModelElement(parent, name) {
 
+        init {
+            myDispatchers.add(this)
+        }
+
         protected val myProcessors: MutableList<TaskProcessorIfc> = mutableListOf<TaskProcessorIfc>()
         val processors: List<TaskProcessorIfc>
             get() = myProcessors
@@ -139,8 +146,10 @@ open class TaskProcessingSystem(
          *  to the processor with the dispatch() function.
          *
          * @param task The task that needs dispatching
+         * @throws IllegalStateException unless the replication has started (`Model.hasReplicationStarted` is the check)
          */
         fun receive(task: Task) {
+            model.requireReplicationStarted("receive of task dispatcher $name")
             myTaskQueue.enqueue(task)
             val processor = selectProcessor()
             if (processor != null) {
@@ -239,13 +248,14 @@ open class TaskProcessingSystem(
 
         /**
          *  Selects a processor to receive the next task to be dispatched.
-         *  The default is to select the first processor that is idle and is not shutdown.
-         *  Idle implies that the processor is not failed (in-repair), busy, or inactive.
+         *  The default is to select the first processor that is idle, has no task waiting and is not shutdown.
+         *  Idle implies that the processor is not failed (in-repair), busy, or inactive. An idle processor with
+         *  a task waiting has just received it and is about to start it.
          *
          * @return the processor that should next receive tasks
          */
         protected open fun selectProcessor(): TaskProcessorIfc? {
-            return myProcessors.firstOrNull { it.isIdle() && !it.isShutDown() }
+            return myProcessors.firstOrNull { it.isIdle() && !it.hasNextTask() && !it.isShutDown() }
         }
 
         /**
@@ -261,8 +271,17 @@ open class TaskProcessingSystem(
          */
         internal fun dispatchCompleted(processor: TaskProcessorIfc, task: Task) {
             require(myProcessors.contains(processor)) { "The processor $processor is not associated with dispatcher, ${this.name}" }
-            dispatch(processor)
+            offerTaskTo(processor)
             taskCompleted(task)
+        }
+
+        /**
+         *  Dispatches a waiting task to a processor that has just completed one, if it is registered here. A
+         *  processor whose shutdown has come due takes no more: the task waits for another processor.
+         */
+        internal fun offerTaskTo(processor: TaskProcessorIfc) {
+            if (!myProcessors.contains(processor)) return
+            if (!processor.isShutDown() && processor.timeOfShutDown > time) dispatch(processor)
         }
 
         var startProcessorFailureAction: TaskDispatcherActionIfc? = null
@@ -711,6 +730,7 @@ open class TaskProcessingSystem(
          *  processor is idle, activates the processor to process tasks.
          *
          *  @param task The task that needs executing.
+         *  @throws IllegalStateException unless the replication has started (`Model.hasReplicationStarted` is the check)
          */
         fun receive(task: Task)
 
@@ -1188,10 +1208,12 @@ open class TaskProcessingSystem(
          *  @param task The task that needs executing.
          */
         override fun receive(task: Task) {
+            model.requireReplicationStarted("receive of task processor $name")
             require(!shutdown) { "${this.name} Task Processor: cannot receive task = $task because it is shutdown!" }
             taskQueue.enqueue(task)
             task.taskProcessor = this
-            if (isIdle()) {
+            // a processor already activated stays idle until its process starts, and takes the task in its turn
+            if (isIdle() && myProcessingEntity == null) {
                 myProcessingEntity = ProcessingEntity("ProcessingEntity_${this.name}")
                 activate(myProcessingEntity!!.taskProcessing)
             }
@@ -1360,6 +1382,11 @@ open class TaskProcessingSystem(
 //                        nextTask.taskProcessor!!, processorEndActionType(nextTask.taskType))
                     afterTaskExecution()
                     nextTask.taskDispatcher?.dispatchCompleted(nextTask.taskProcessor!!, nextTask)
+                    // with nothing left to do, take a task that waits at any dispatcher, whoever sent the last one
+                    for (dispatcher in myDispatchers) {
+                        if (hasNextTask()) break
+                        dispatcher.offerTaskTo(nextTask.taskProcessor!!)
+                    }
                     previousTask = nextTask
                     currentTask = null
                     // need to catch shutdown that might have occurred during task execution

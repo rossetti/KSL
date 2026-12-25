@@ -428,18 +428,34 @@ class RectangularGridSpatialModel2D(
         return row * myNumCols + col + 1
     }
 
+    /** The cell that holds each tracked element. */
+    private val myHoldingCells = mutableMapOf<SpatialElementIfc, RectangularCell2D>()
+
+    /** The tracked elements put back in another cell before a replication, which the observers are not yet told of. */
+    private val myPutBackElements = mutableSetOf<SpatialElementIfc>()
+
+    /** Moves a tracked element to the cell of its location, and returns true if another cell held it. */
+    private fun moveToItsCell(element: SpatialElementIfc): Boolean {
+        val held = myHoldingCells[element]
+        val cell = cell(element.currentLocation)!!
+        if (held === cell) return false
+        held?.removeSpatialElement(element)
+        cell.addSpatialElement(element)
+        myHoldingCells[element] = cell
+        return true
+    }
+
+    override fun elementPutBack(element: SpatialElementIfc) {
+        if (element.isTracked && moveToItsCell(element)) myPutBackElements.add(element)
+    }
+
     override fun updatedElementLocation(element: SpatialElementIfc) {
         super.updatedElementLocation(element)
         // only a tracked element is held by a cell
         if (!element.isTracked) return
-        val p = element.previousLocation as AbstractLocation
-        val c = element.currentLocation as AbstractLocation
-        val prevCell = cell(p)!!
-        val nextCell = cell(c)!!
-        if (prevCell != nextCell) {
+        val wasPutBack = myPutBackElements.remove(element)
+        if (moveToItsCell(element) || wasPutBack) {
             // change in cell
-            prevCell.removeSpatialElement(element)
-            nextCell.addSpatialElement(element)
             status = Status.CELL_CHANGED
             notifyObservers(element)
         }
@@ -475,15 +491,14 @@ class RectangularGridSpatialModel2D(
         // the location must be related to a cell, since the location was made by this model
         val cell: RectangularCell2D = cell(c.x, c.y)!!
         cell.addSpatialElement(element)
+        myHoldingCells[element] = cell
     }
 
     override fun stopTracking(element: SpatialElement) {
         super.stopTracking(element)
-        // first remove it from the cell
-        val c = element.currentLocation as GridPoint
-        // the location must be related to a cell, since the location was made by this model
-        val cell: RectangularCell2D = cell(c.x, c.y)!!
-        cell.removeSpatialElement(element)
+        // remove it from the cell that holds it
+        myHoldingCells.remove(element)?.removeSpatialElement(element)
+        myPutBackElements.remove(element)
     }
 
 //    override fun transferSpatialElement(

@@ -35,7 +35,9 @@ import ksl.modeling.guidedpath.ZoneHolderIfc
 import ksl.modeling.queue.Queue
 import ksl.modeling.queue.Queue.Discipline
 import ksl.modeling.spatial.DistancesModel
+import ksl.modeling.spatial.LocationIfc
 import ksl.modeling.spatial.MovableResource
+import ksl.modeling.spatial.RectangularGridSpatialModel2D
 import ksl.modeling.spatial.SpatialElementIfc
 import ksl.modeling.station.GateStation
 import ksl.modeling.station.SResource
@@ -300,6 +302,245 @@ class InitializationOrderTest {
         }
     }
 
+    /**
+     *  Runs 2 replications of 10 with an element that calls [early] in its `initialize()`, created before or after
+     *  the one [create] makes, and returns what [read] gives at the end of each replication, for each order.
+     */
+    private fun <T : Any, R> inBothOrders(
+        create: (Model) -> T, early: Early.(T, Int) -> Unit, read: (T) -> R
+    ): List<List<R>> = listOf(false, true).map { earlyFirst ->
+        val m = Model("BothOrders$earlyFirst", autoCSVReports = false)
+        lateinit var made: T
+        val seen = mutableListOf<R>()
+        fun early() = object : Early(m) {
+            override fun initialize() = early(made, model.currentReplicationNumber)
+            override fun replicationEnded() {
+                seen.add(read(made))
+            }
+        }
+        if (earlyFirst) early()
+        made = create(m)
+        if (!earlyFirst) early()
+        m.numberOfReplications = 2
+        m.lengthOfReplication = 10.0
+        m.simulate()
+        seen
+    }
+
+    private fun <R> bothOrders(vararg replications: R): List<List<R>> = List(2) { replications.toList() }
+
+    private abstract class Early(parent: ModelElement) : ModelElement(parent, "Early") {
+        fun at(time: Double, action: () -> Unit) {
+            schedule({ _: KSLEvent<Nothing> -> action() }, time)
+        }
+    }
+
+    private class Told(parent: ModelElement) : Resource(parent, "Told", 1) {
+        var timesActive = 0
+        val capacities = mutableListOf<Int>()
+        override fun resourceBecameActive() {
+            timesActive++
+            capacities.add(capacity)
+        }
+    }
+
+    @Test
+    fun aResourceFailedDuringInitializationIsToldThatItStartsActive() {
+        for ((initial, expected) in listOf(1 to 1, 0 to 0)) {
+            assertEquals(
+                bothOrders(expected, 2 * expected),
+                inBothOrders(
+                    { m -> Told(m).also { it.initialCapacity = initial } },
+                    { it, _ -> it.fail(); at(2.0) { it.repair() } }
+                ) { it.timesActive },
+                "initial capacity $initial"
+            )
+        }
+    }
+
+    @Test
+    fun theStatesOfAResourceStartAfreshWhateverTheLastReplicationEndedIn() {
+        // failed at the end of replication 1; idle throughout replication 2
+        assertEquals(
+            bothOrders(listOf(0.0, Double.NaN, 5.0), listOf(0.0, Double.NaN, Double.NaN)),
+            inBothOrders({ Resource(it, "R") }, { it, rep -> if (rep == 1) at(5.0) { it.fail() } }) {
+                listOf(it.idleState.timeFirstEntered, it.inactiveState.timeFirstEntered, it.failedState.timeFirstEntered)
+            }
+        )
+    }
+
+    @Test
+    fun theLocationResetOfASubclassIsCalledBeforeEachReplication() {
+        val m = Model("LocationReset", autoCSVReports = false)
+        val space = DistancesModel()
+        val a = space.Location("A")
+        val b = space.Location("B")
+        space.addDistance(a, b, 20.0, symmetric = true)
+        m.spatialModel = space
+        val told = mutableListOf<LocationIfc>()
+
+        class StartsAtB : MovableResource(m, a, ConstantRV(1.0), "Mover") {
+            var calls = 0
+            override fun initializeSpatialElement() {
+                super.initializeSpatialElement()
+                calls++
+                currentLocation = b
+            }
+        }
+
+        val mover = StartsAtB()
+        mover.attachObserver(object : ObserverIfc<SpatialElementIfc> {
+            override fun onChange(newValue: SpatialElementIfc) {
+                told.add(newValue.currentLocation)
+            }
+        })
+        m.numberOfReplications = 2
+        m.lengthOfReplication = 10.0
+        m.simulate()
+        assertEquals(2, mover.calls)
+        assertEquals(listOf<LocationIfc>(b, b), told, "told once in each replication")
+    }
+
+    @Test
+    fun tasksReceivedAtTheSameInstantAreWorkedOnOneAtATime() =
+        // two tasks of 3
+        assertEquals(
+            bothOrders(6.0, 6.0),
+            inBothOrders({ Tasks(it) }, { it, _ -> at(1.0) { repeat(2) { _ -> it.send() } } }) { it.processor.totalBusyTime }
+        )
+
+    private class Activations(parent: ModelElement) : ProcessModel(parent, "Activations") {
+        inner class Job : Entity() {
+            val work = process(isDefaultProcess = true) { delay(1.0) }
+        }
+
+        private val activator = ProcessActivator({ Job() }, name = "Activator")
+        val lastActivated: Entity? get() = activator.lastActivatedEntity
+        fun arrive() = activator.increment()
+    }
+
+    @Test
+    fun theLastActivatedEntityIsNotCarriedIntoTheNextReplication() {
+        val starts = mutableListOf<Boolean>()
+        inBothOrders({ Activations(it) }, { it, _ ->
+            starts.add(it.lastActivated == null)
+            at(1.0) { it.arrive() }
+        }) { }
+        assertEquals(List(4) { true }, starts)
+    }
+
+    private class Crew(parent: ModelElement) : TaskProcessingSystem(parent, "Crew") {
+        val workers = List(2) { TaskProcessor(this, name = "Worker$it") }
+        val dispatcher = TaskDispatcher(this, "Dispatcher").also { d -> workers.forEach { d.register(it) } }
+        fun send() = dispatcher.receive(WorkTask(3.0))
+        fun sendTo(worker: Int, workTime: Double) = workers[worker].receive(WorkTask(workTime))
+        val busyTimes: List<Double> get() = workers.map { it.totalBusyTime }
+    }
+
+    @Test
+    fun aDispatchedTaskDoesNotGoToAProcessorDueToShutDown() =
+        // worker 0 works over [1,4] and is due to shut down at 2; worker 1 works over [1,6], then takes the third task
+        assertEquals(
+            bothOrders(listOf(3.0, 8.0), listOf(3.0, 8.0)),
+            inBothOrders({ Crew(it) }, { it, _ ->
+                at(1.0) {
+                    it.send()
+                    it.workers[0].scheduleShutDown(1.0)
+                    it.sendTo(1, 5.0)
+                }
+                at(1.5) { it.send() }
+            }) { it.busyTimes }
+        )
+
+    @Test
+    fun aDispatchedTaskIsTakenAfterATaskReceivedDirectly() =
+        // both workers get a task of 2 directly at 1; the dispatched one waits for worker 0
+        assertEquals(
+            bothOrders(listOf(5.0, 2.0), listOf(5.0, 2.0)),
+            inBothOrders({ Crew(it) }, { it, _ ->
+                at(1.0) {
+                    it.sendTo(0, 2.0)
+                    it.sendTo(1, 2.0)
+                    it.send()
+                }
+            }) { it.busyTimes }
+        )
+
+    @Test
+    fun tasksDispatchedAtTheSameInstantGoToEachIdleProcessor() =
+        // three tasks of 3 for two workers: the third waits for the first of them
+        assertEquals(
+            bothOrders(listOf(6.0, 3.0), listOf(6.0, 3.0)),
+            inBothOrders({ Crew(it) }, { it, _ -> at(1.0) { repeat(3) { _ -> it.send() } } }) { crew ->
+                crew.workers.map { it.totalBusyTime }
+            }
+        )
+
+    @Test
+    fun aResourceTakenOffShiftDuringInitializationIsToldOfItsStartFirst() =
+        assertEquals(
+            bothOrders(listOf(1), listOf(1, 1)),
+            inBothOrders({ Told(it) }, { it, _ -> it.goOffShift() }) { it.capacities.toList() }
+        )
+
+    @Test
+    fun aResourceIsToldOnceThatItIsActiveWhenGivenCapacityDuringInitialization() =
+        assertEquals(
+            bothOrders(1, 2),
+            inBothOrders({ m -> Told(m).also { it.initialCapacity = 0 } }, { it, _ -> it.changeCapacity(it.CapacityChangeNotice(capacity = 1)) }) { it.timesActive }
+        )
+
+    @Test
+    fun thePreviousStateOfAResourceThatDoesNotChange() {
+        for ((initial, previous) in listOf(0 to "Told_Idle", 1 to "Told_Inactive")) {
+            assertEquals(
+                bothOrders(previous, previous),
+                inBothOrders({ m -> Told(m).also { it.initialCapacity = initial } }, { _, _ -> }) { it.previousState.name }
+            )
+        }
+    }
+
+    @Test
+    fun theStatesOfAResourceCanBeReadBeforeTheFirstRun() {
+        assertEquals(0.0, Resource(Model("Unrun", autoCSVReports = false), "R").idleState.totalTimeInState)
+    }
+
+    private class Tracked(parent: ModelElement, at: LocationIfc) : MovableResource(parent, at, ConstantRV(1.0), "Tracked") {
+        init {
+            spatialModel.track(mySpatialElement)
+        }
+    }
+
+    @Test
+    fun aTrackedMoverIsHeldByTheCellItIsIn() {
+        // a grid of three cells; the mover starts in the first and ends each replication in the third
+        lateinit var points: List<LocationIfc>
+        lateinit var grid: RectangularGridSpatialModel2D
+        val held = mutableListOf<List<Int>>()
+        fun record() {
+            held.add(points.map { grid.numElementsInCell(it) })
+        }
+        val asInitialized = mutableListOf<List<Int>>()
+        for (movedEarly in listOf(false, true)) {
+            held.clear()
+            inBothOrders({ m ->
+                grid = RectangularGridSpatialModel2D(30.0, 10.0, numRows = 1, numCols = 3)
+                m.spatialModel = grid
+                points = listOf(5.0, 15.0, 25.0).map { grid.GridPoint(it, 5.0) }
+                Tracked(m, points[0])
+            }, { it, _ ->
+                asInitialized.add(points.map { grid.numElementsInCell(it) })
+                if (movedEarly) it.currentLocation = points[1]
+                at(1.0) { record() }
+                at(5.0) { it.currentLocation = points[2] }
+                at(6.0) { record() }
+            }) { }
+            val start = if (movedEarly) listOf(0, 1, 0) else listOf(1, 0, 0)
+            assertEquals(List(4) { listOf(start, listOf(0, 0, 1)) }.flatten(), held, "moved early: $movedEarly")
+        }
+        assertEquals(List(8) { listOf(1, 0, 0) }, asInitialized)
+    }
+
     private class Aisle(parent: ModelElement) : ModelElement(parent, "Aisle") {
         val network: GuidedPathNetwork = GuidedPathNetwork.builder("Net")
             .link("L1", "A", "B", length = 48.0, zoneLength = 12.0)
@@ -335,20 +576,10 @@ class InitializationOrderTest {
             }
         )
 
-    @Test
-    fun aTransporterSentDuringInitializationArrives() {
-        fun at(a: Aisle, name: String) = if (a.cart.currentLocation.name == name) 1.0 else 0.0
-        check(listOf(1.0), listOf(0.0), { Aisle(it) }, { it.cart.sendTo("C") }, { listOf(at(it, "C")) })
-    }
-
     private class Tasks(parent: ModelElement) : TaskProcessingSystem(parent, "Tasks") {
         val processor = TaskProcessor(this, name = "Processor")
         fun send() = processor.receive(WorkTask(3.0))
     }
-
-    @Test
-    fun aTaskReceivedDuringInitializationIsProcessed() =
-        check(listOf(3.0, 1.0), listOf(0.0, 0.0), { Tasks(it) }, { it.send() }, { listOf(it.processor.totalBusyTime, it.processor.numTimesBusy) })
 
     @Test
     fun aPendingShutdownIsNotCarriedIntoTheNextReplication() =

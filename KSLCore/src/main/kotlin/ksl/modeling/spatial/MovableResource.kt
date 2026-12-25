@@ -173,7 +173,7 @@ open class MovableResource @JvmOverloads constructor(
     override fun beforeReplication() {
         super.beforeReplication()
         homeBase = initialHomeBase
-        mySpatialElement.resetTo(initialLocation)
+        mySpatialElement.resetQuietly { initializeSpatialElement() }
         myLivePosition = mySpatialElement.currentLocation
         towVelocity = null
         myHaltingGateName = null
@@ -189,6 +189,10 @@ open class MovableResource @JvmOverloads constructor(
         if (isTransporting) isTransporting = false
     }
 
+    /**
+     *  Puts the resource at its initial location, not moving. It is called before each replication, and the
+     *  observers of the location are told of it once, as the resource is initialized.
+     */
     override fun initializeSpatialElement() {
         mySpatialElement.initializeSpatialElement()
     }
@@ -644,6 +648,8 @@ open class MovableResource @JvmOverloads constructor(
      *  which is the honest consequence of a geometry with nothing between two places.
      *
      *  @return the queue to suspend [waiter] in, or null when the resource was already there
+     *  @throws IllegalStateException unless the replication has started (`Model.hasReplicationStarted` is the
+     *  check), and while a movement callback runs
      */
     override fun beginTravelTo(
         destination: LocationIfc,
@@ -651,6 +657,7 @@ open class MovableResource @JvmOverloads constructor(
         waiter: ProcessModel.Entity
     ): HoldQueue? {
         model.requireNotInMovementCallback("beginTravelTo of movable resource $name")
+        model.requireReplicationStarted("beginTravelTo of movable resource $name")
         fleetOwner?.let { owner ->
             check(!isHaltedByModelerGate) {
                 "Movable resource $name is the body of fleet vehicle ${owner.ownerName}, halted by its movement gate " +
@@ -701,10 +708,12 @@ open class MovableResource @JvmOverloads constructor(
      *  again, through [resumeHalted] or a fresh [beginTravelTo].
      *
      *  @throws IllegalStateException for the resource of a fleet vehicle, which a modeler stops with a movement gate
-     *  (`canHalt` is the check), and while a movement callback runs
+     *  (`canHalt` is the check), unless the replication has started (`Model.hasReplicationStarted` is the check),
+     *  and while a movement callback runs
      */
     fun halt() {
         model.requireNotInMovementCallback("halt of movable resource $name")
+        model.requireReplicationStarted("halt of movable resource $name")
         check(canHalt) {
             "Movable resource $name is the body of fleet vehicle ${fleetOwner?.ownerName}, whose agent would send it " +
                 "on at once; stop the vehicle with addMovementGate."
@@ -722,10 +731,12 @@ open class MovableResource @JvmOverloads constructor(
      * Starts a halted resource again from where it stopped. Harmless on one that is not halted. For the resource of
      * a fleet vehicle halted by a modeler's gate it ends that halt as `FleetVehicle.resumeHalted` does.
      *
-     * @throws IllegalStateException unless [canResumeHalted], and while a movement callback runs
+     * @throws IllegalStateException unless [canResumeHalted], unless the replication has started
+     * (`Model.hasReplicationStarted` is the check), and while a movement callback runs
      */
     override fun resumeHalted() {
         model.requireNotInMovementCallback("resumeHalted of movable resource $name")
+        model.requireReplicationStarted("resumeHalted of movable resource $name")
         check(canResumeHalted()) {
             "Movable resource $name is the body of fleet vehicle ${fleetOwner?.ownerName}, halted by the fleet for a " +
                 "flat battery or a failure, which its interruption policy handles. MovableResource.canResumeHalted is the check."

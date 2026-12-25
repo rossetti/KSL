@@ -31,6 +31,9 @@ import org.jetbrains.kotlinx.dataframe.Predicate
  * For a broadcast to agent statecharts, which has no suspended entities and cannot be waited on
  * with `waitFor`, see `ksl.modeling.agent.AgentSignal`.
  *
+ * A signal is sent only once the replication's events have begun, since nothing waits before then: each form throws
+ * from an `initialize()`, and `Model.hasReplicationStarted` is the check.
+ *
  * @param parent the parent (containing) model element
  * @param name the name of this signal
  * @param discipline the queue discipline for the internal queue that holds the waiting entities
@@ -131,6 +134,7 @@ class Signal @JvmOverloads constructor(
      *  @param resumePriority the priority associated with their resumption.
      */
     fun signal(predicate: Predicate<ProcessModel.Entity>, resumePriority: Int = ProcessModel.RESUME_PRIORITY) {
+        model.requireReplicationStarted("A signal of $name")
         signal(holdQueue.filter(predicate), resumePriority)
     }
 
@@ -140,6 +144,7 @@ class Signal @JvmOverloads constructor(
      *  @param resumePriority the priority associated with their resumption.
      */
     fun signal(entities: List<ProcessModel.Entity>, resumePriority: Int = ProcessModel.RESUME_PRIORITY) {
+        model.requireReplicationStarted("A signal of $name")
         for (entity in entities) {
             if (holdQueue.contains(entity)) {
                 signal(entity, resumePriority)
@@ -154,6 +159,7 @@ class Signal @JvmOverloads constructor(
      *  @param resumePriority to use to order resumptions that occur at the same time
      */
     fun signal(entity: ProcessModel.Entity, resumePriority: Int = ProcessModel.RESUME_PRIORITY) {
+        model.requireReplicationStarted("A signal of $name")
         // once the replication's events have ended (a signal from replicationEnded()) nothing can be resumed: the
         // entities stay waiting until they are terminated
         if (!holdQueue.contains(entity) || executive.isEnded) {
@@ -184,6 +190,7 @@ class Signal @JvmOverloads constructor(
      *  `signal(0 until n)` or the form that takes a predicate.
      */
     fun signalFirst(resumePriority: Int = ProcessModel.RESUME_PRIORITY) {
+        model.requireReplicationStarted("A signal of $name")
         if (holdQueue.isEmpty) {
             return
         }
@@ -199,6 +206,7 @@ class Signal @JvmOverloads constructor(
      *  `signal(0 until n)` or the form that takes a predicate.
      */
     fun signalLast(resumePriority: Int = ProcessModel.RESUME_PRIORITY) {
+        model.requireReplicationStarted("A signal of $name")
         if (holdQueue.isEmpty) {
             return
         }
@@ -214,6 +222,7 @@ class Signal @JvmOverloads constructor(
      *  @param resumePriority to use to order resumptions that occur at the same time
      */
     fun signal(rank: Int = 0, resumePriority: Int = ProcessModel.RESUME_PRIORITY) {
+        model.requireReplicationStarted("A signal of $name")
         require(rank >= 0) { "The rank of the desired entity must be >= 0" }
         val waiting = waiting()
         if (rank > waiting.size - 1) {
@@ -227,6 +236,7 @@ class Signal @JvmOverloads constructor(
      *  @param resumePriority to use to order resumptions that occur at the same time
      */
     fun signal(range: IntRange, resumePriority: Int = ProcessModel.RESUME_PRIORITY) {
+        model.requireReplicationStarted("A signal of $name")
         // The entities at the ranks are found first: a signal can end a wait whose other
         // registrations leave this queue, which would shift the ranks while signalling.
         val waiting = waiting()
@@ -254,6 +264,7 @@ class Signal @JvmOverloads constructor(
      *  @param resumePriority to use to order resumptions that occur at the same time
      */
     fun signalAll(resumePriority: Int = ProcessModel.RESUME_PRIORITY) {
+        model.requireReplicationStarted("A signal of $name")
         // Over a copy: a signal can end a wait whose other registrations leave this queue.
         signal(holdQueue.toList(), resumePriority)
     }

@@ -380,6 +380,7 @@ open class Resource @JvmOverloads constructor(
     override var capacity : Int = capacity
         protected set(value) {
             require(value >= 0) { "The capacity must be >= 0" }
+            if (value == 0 && !myIsResetting) tellOfActiveStart()
             field = value
             if (value > highestCapacity) highestCapacity = value
             updateState()
@@ -546,7 +547,8 @@ open class Resource @JvmOverloads constructor(
 
     protected var myState: ResourceState = myIdleState
         set(nextState) {
-            field.exit(time)  // exit the current state
+            // going back to the start, every state has just been cleared: there is none to exit
+            if (!myIsResetting) field.exit(time)
             myPreviousState = field // remember what the current state was
             field = nextState // transition to next state
             field.enter(time) // enter the current state
@@ -670,6 +672,8 @@ open class Resource @JvmOverloads constructor(
      *  resetting them at the warm-up, tells no one that the resource became inactive or active.
      */
     private fun refreshCurrentState() {
+        // no state is entered until the first replication
+        if (!myState.isEntered) return
         myQuietAvailabilityHooks = true
         myState.exit(time)
         myState.enter(time)
@@ -710,23 +714,20 @@ open class Resource @JvmOverloads constructor(
         numTimesReleased = 0
         // going back to the start is no change of availability to tell of
         myQuietAvailabilityHooks = true
-        // note that initialize() causes state to not be entered, and clears it accumulators
+        // initialize() causes a state to not be entered, and clears its accumulators
         myIdleState.initialize()
         myBusyState.initialize()
         myInactiveState.initialize()
         myFailedState.initialize()
-        // myState is one of the states (idle, busy, inactive, failed)
-        // but now the state thinks we are not in it, make it think we are in it
-        myState.enter(time)
-        // now exit it for the inactive state
-        myState = myInactiveState // will cause previous state to be some arbitrary state from end of last replication
-        // make previous state inactive and current state idle, for start of the replication
-        myState = myIdleState
         highestCapacity = 0
         myIsResetting = true
+        // only the state the initial capacity gives is entered, whatever state the last replication ended in
+        myState = if (initialCapacity == 0) myInactiveState else myIdleState
         capacity = initialCapacity
+        myPreviousState = if (initialCapacity == 0) myIdleState else myInactiveState
         myIsResetting = false
         myQuietAvailabilityHooks = false
+        myActiveStartIsUntold = initialCapacity > 0
         requestQNotificationRule = initialRequestQueueNotificationRule
         // every replication starts on shift; the next goOffShift makes a control for this replication
         myShift = null
@@ -737,7 +738,7 @@ open class Resource @JvmOverloads constructor(
         super.initialize()
         // the statistics start from the capacity in force
         recordCapacity()
-        if (!isInactive && !isFailed) resourceBecameActive()
+        tellOfActiveStart()
         // every replication starts its declared failures afresh, and its behavior, if it is to start with it
         launchFailures()
         if (myBehaviorBlock != null && behaviorActiveAtStart && !isBehaviorActive) {
@@ -1224,6 +1225,19 @@ open class Resource @JvmOverloads constructor(
     /** True while a change into or out of the failed state is being made, when the availability hooks keep quiet. */
     private var myQuietAvailabilityHooks: Boolean = false
 
+    /** True from the reset before a replication that starts active until [resourceBecameActive] tells of it. */
+    private var myActiveStartIsUntold: Boolean = false
+
+    /**
+     *  Tells, once, that the replication starts with the resource active: as it is initialized, or before its
+     *  capacity goes to zero if another element takes it earlier.
+     */
+    private fun tellOfActiveStart() {
+        if (!myActiveStartIsUntold) return
+        myActiveStartIsUntold = false
+        resourceBecameActive()
+    }
+
     private fun failureNotification() {
         tellListeners { for (listener in allocationListeners.toList()) listener.failureStateChanged(this) }
     }
@@ -1634,12 +1648,13 @@ open class Resource @JvmOverloads constructor(
 
     /**
      *  Starts the behavior again at the current time, after the calling event, as a fresh process with
-     *  fresh local state. It must have been declared, the model must be running, and it must not be
-     *  running already; [isBehaviorActive] is the check.
+     *  fresh local state. It must have been declared, and it must not be running already;
+     *  [isBehaviorActive] is the check. The replication's events must have begun: a behavior that is to run
+     *  from the start is started by the resource itself, and `Model.hasReplicationStarted` is the check.
      */
     fun startBehavior() {
         check(hasBehavior) { "$name has no behavior to start." }
-        check(model.isRunning) { "The behavior of $name can be started only while the model runs." }
+        model.requireReplicationStarted("startBehavior of $name")
         check(!isBehaviorActive) { "The behavior of $name is already running; check isBehaviorActive first." }
         launchBehavior()
     }
@@ -1657,8 +1672,11 @@ open class Resource @JvmOverloads constructor(
      *  or asks to stop after the current cycle.
      *
      *  @param at how the stop takes effect
+     *  @throws IllegalStateException when the behavior is not running, and unless the replication has started
+     *  (`Model.hasReplicationStarted` is the check)
      */
     fun stopBehavior(at: BehaviorStop = BehaviorStop.AFTER_CYCLE) {
+        model.requireReplicationStarted("stopBehavior of $name")
         check(isBehaviorActive) { "The behavior of $name is not running; check isBehaviorActive first." }
         if (at == BehaviorStop.AFTER_CYCLE && myBehaviorIsCyclic) {
             check(!myStopRequested) { "A stop of the behavior of $name after its current cycle is already pending; check isBehaviorStopRequested first." }

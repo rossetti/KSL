@@ -134,6 +134,10 @@ abstract class SpatialModel() : Observable<SpatialElementIfc>() {
     protected open fun updatedElementLocation(element: SpatialElementIfc) {
     }
 
+    /** Called when [element] is put back to a location before a replication; its observers are told of it later. */
+    internal open fun elementPutBack(element: SpatialElementIfc) {
+    }
+
     internal fun updatedElement(element: SpatialElementIfc) {
         updatedElementLocation(element)
         status = Status.UPDATED_LOCATION

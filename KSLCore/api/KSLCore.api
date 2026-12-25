@@ -29363,6 +29363,7 @@ public final class ksl/simulation/Model : ksl/simulation/ModelElement, ksl/simul
 	public fun getExperimentalStringControls ()Ljava/util/Map;
 	public final fun getFrequencies ()Ljava/util/List;
 	public fun getGarbageCollectAfterReplicationFlag ()Z
+	public final fun getHasReplicationStarted ()Z
 	public final fun getHistograms ()Ljava/util/List;
 	public fun getLengthOfReplication ()D
 	public fun getLengthOfReplicationWarmUp ()D
