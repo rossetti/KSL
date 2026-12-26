@@ -491,6 +491,7 @@ class Histogram @JvmOverloads constructor(
         }
 
         /**
+         * Recommends break points whose bins hold every one of the observations.
          * http://www.fmrib.ox.ac.uk/analysis/techrep/tr00mj2/tr00mj2/node24.html
          *
          * @param observations observations for a histogram
@@ -511,6 +512,9 @@ class Histogram @JvmOverloads constructor(
         }
 
         /**
+         * Recommends break points whose bins hold every value from the minimum to the maximum of the statistic. A bin
+         * does not hold its upper limit, so the last break point is above the maximum. If the values do not differ,
+         * there is one break point, which makes two bins without limits.
          * http://www.fmrib.ox.ac.uk/analysis/techrep/tr00mj2/tr00mj2/node24.html
          * @param statistic the statistics associated with the data are used to form the breakpoints
          * @return the set of break points
@@ -540,7 +544,11 @@ class Histogram @JvmOverloads constructor(
             val binWidth = recommendBinWidth(n, s)
             val nb = (ceil(UL) - floor(LL)) / binWidth
             val numBins = ceil(nb).toInt()
-            return createBreakPoints(floor(LL), numBins, binWidth)
+            val points = createBreakPoints(floor(LL), numBins, binWidth)
+            if (points.last() > UL) return points
+            // a bin does not hold its upper limit, so a maximum that falls on the last break point needs one more bin
+            // (for values so large that adding the width changes nothing, the next number up ends that bin)
+            return points + maxOf(points.last() + binWidth, Math.nextUp(UL))
         }
 
         /**
@@ -579,7 +587,8 @@ class Histogram @JvmOverloads constructor(
         }
 
         /**
-         *  Recommends a suitable number of bins for a histogram.
+         *  Recommends a suitable number of bins for a histogram. Bins of the recommended width that start at
+         *  [min], or at the whole number below it, hold every value up to and including [max].
          *  @param numObs the number of observations to bin, must be greater than 1
          *  @param min the minimum of the data's observations
          *  @param max the maximum of the data's observations
@@ -596,7 +605,8 @@ class Histogram @JvmOverloads constructor(
             // now compute a number of bins for this width
             val nb = (ceil(max) - floor(min)) / bw
             val numBins = ceil(nb).toInt()
-            return numBins
+            // a bin does not hold its upper limit, so a maximum that ends the last bin needs one more bin
+            return if (floor(min) + numBins * bw > max) numBins else numBins + 1
         }
 
         /** Creates a list of ordered bins for use in a histogram

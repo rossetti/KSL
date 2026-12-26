@@ -69,7 +69,10 @@ class AgentSignal(val name: String = "AgentSignal") {
      *  [fire] are invoked for this call. Once the replication's
      *  events have ended (a signal fired from `replicationEnded()`),
      *  nothing reacts: no statechart transitions and no waiting
-     *  process resumes.
+     *  process resumes. A signal is not kept, so one fired while the
+     *  replication is being initialized reaches only the statecharts
+     *  already started: to reach them all, schedule the firing with
+     *  no delay.
      */
     fun fire() {
         if (subscribers.isEmpty()) return

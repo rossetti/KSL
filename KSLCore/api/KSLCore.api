@@ -6978,6 +6978,7 @@ public class ksl/modeling/agent/AgentModel : ksl/modeling/entity/ProcessModel {
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	protected fun afterReplication ()V
 	public final fun attachRegistryObserver (Lksl/modeling/agent/AgentModel$AgentRegistryObserver;)V
+	protected fun beforeReplication ()V
 	public final fun detachRegistryObserver (Lksl/modeling/agent/AgentModel$AgentRegistryObserver;)V
 	protected fun dispose (Lksl/modeling/entity/ProcessModel$Entity;)V
 	public final fun getAgentCount ()I
@@ -7068,6 +7069,7 @@ public class ksl/modeling/agent/AgentModel$Context : ksl/simulation/ModelElement
 	public final fun attachFlowField (Ljava/lang/String;Lksl/modeling/agent/FlowField;)V
 	public final fun attachGeometry (Lksl/modeling/agent/Projection;Lksl/modeling/agent/GridGraph;)V
 	public final fun attachGeometry (Lksl/modeling/agent/Projection;Lksl/modeling/agent/VoxelGraph;)V
+	protected fun beforeReplication ()V
 	public final fun clear ()V
 	public final fun contains (Lksl/modeling/agent/AgentLike;)Z
 	public final fun forEach (Lkotlin/jvm/functions/Function1;)V
@@ -7106,6 +7108,7 @@ public class ksl/modeling/agent/AgentModel$PermanentAgent : ksl/simulation/Model
 	public fun <init> (Lksl/modeling/agent/AgentModel;Ljava/lang/String;)V
 	public synthetic fun <init> (Lksl/modeling/agent/AgentModel;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	protected fun afterReplication ()V
+	protected fun beforeReplication ()V
 	public final fun buildStatechart (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lksl/modeling/agent/AgentModel$Statechart;
 	public final fun collectPerformance (Z)Lksl/modeling/agent/AgentModel$AgentPerformance;
 	public static synthetic fun collectPerformance$default (Lksl/modeling/agent/AgentModel$PermanentAgent;ZILjava/lang/Object;)Lksl/modeling/agent/AgentModel$AgentPerformance;
@@ -7156,6 +7159,7 @@ public class ksl/modeling/agent/AgentResource : ksl/modeling/entity/ResourceWith
 	public fun <init> (Lksl/modeling/agent/AgentModel;Ljava/lang/String;ILksl/modeling/entity/RequestQ;)V
 	public synthetic fun <init> (Lksl/modeling/agent/AgentModel;Ljava/lang/String;ILksl/modeling/entity/RequestQ;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	protected fun afterReplication ()V
+	protected fun beforeReplication ()V
 	public final fun buildStatechart (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lksl/modeling/agent/AgentModel$Statechart;
 	protected fun checkBehaviorAllowed ()V
 	public final fun collectPerformance (Z)Lksl/modeling/agent/AgentModel$AgentPerformance;
@@ -7764,6 +7768,7 @@ public class ksl/modeling/agent/MovableAgentResource : ksl/modeling/agent/AgentR
 	public fun <init> (Lksl/modeling/agent/AgentModel;Lksl/modeling/agent/ContinuousProjection;Lksl/modeling/agent/Point2D;Ljava/lang/String;ILksl/modeling/entity/RequestQ;D)V
 	public fun <init> (Lksl/modeling/agent/AgentModel;Lksl/modeling/agent/ContinuousProjection;Lksl/modeling/agent/Point2D;Ljava/lang/String;ILksl/modeling/entity/RequestQ;DD)V
 	public synthetic fun <init> (Lksl/modeling/agent/AgentModel;Lksl/modeling/agent/ContinuousProjection;Lksl/modeling/agent/Point2D;Ljava/lang/String;ILksl/modeling/entity/RequestQ;DDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	protected fun beforeReplication ()V
 	public fun beginTravelTo (Lksl/modeling/spatial/LocationIfc;Lksl/modeling/spatial/MovePurpose;Lksl/modeling/entity/ProcessModel$Entity;)Lksl/modeling/entity/HoldQueue;
 	public fun getDistanceTravelled ()D
 	public final fun getInitialPosition ()Lksl/modeling/agent/Point2D;
