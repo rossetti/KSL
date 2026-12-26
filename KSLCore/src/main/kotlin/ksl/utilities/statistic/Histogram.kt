@@ -27,6 +27,7 @@ import ksl.utilities.math.KSLMath
 import ksl.utilities.random.rvariable.ExponentialRV
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.log10
 import kotlin.math.pow
 
 /**
@@ -513,8 +514,9 @@ class Histogram @JvmOverloads constructor(
 
         /**
          * Recommends break points whose bins hold every value from the minimum to the maximum of the statistic. A bin
-         * does not hold its upper limit, so the last break point is above the maximum. If the values do not differ,
-         * there is one break point, which makes two bins without limits.
+         * does not hold its upper limit, so the last break point is above the maximum. The first break point is a whole
+         * number or, if the values span no more than 0.1, a multiple of the power of ten just above what they span. If
+         * the values do not differ, there is one break point, which makes two bins without limits.
          * http://www.fmrib.ox.ac.uk/analysis/techrep/tr00mj2/tr00mj2/node24.html
          * @param statistic the statistics associated with the data are used to form the breakpoints
          * @return the set of break points
@@ -542,9 +544,10 @@ class Histogram @JvmOverloads constructor(
             val n = statistic.count
             // round the width to a reasonable scale
             val binWidth = recommendBinWidth(n, s)
-            val nb = (ceil(UL) - floor(LL)) / binWidth
+            val (lower, upper) = roundedLimits(LL, UL)
+            val nb = (upper - lower) / binWidth
             val numBins = ceil(nb).toInt()
-            val points = createBreakPoints(floor(LL), numBins, binWidth)
+            val points = createBreakPoints(lower, numBins, binWidth)
             if (points.last() > UL) return points
             // a bin does not hold its upper limit, so a maximum that falls on the last break point needs one more bin
             // (for values so large that adding the width changes nothing, the next number up ends that bin)
@@ -588,7 +591,7 @@ class Histogram @JvmOverloads constructor(
 
         /**
          *  Recommends a suitable number of bins for a histogram. Bins of the recommended width that start at
-         *  [min], or at the whole number below it, hold every value up to and including [max].
+         *  [min], or at the first break point of [recommendBreakPoints], hold every value up to and including [max].
          *  @param numObs the number of observations to bin, must be greater than 1
          *  @param min the minimum of the data's observations
          *  @param max the maximum of the data's observations
@@ -603,10 +606,29 @@ class Histogram @JvmOverloads constructor(
             require(!KSLMath.equal(min, max)) { "The minimum must be less than the maximum" }
             val bw = recommendBinWidth(numObs, stdDev)
             // now compute a number of bins for this width
-            val nb = (ceil(max) - floor(min)) / bw
+            val (lower, upper) = roundedLimits(min, max)
+            val nb = (upper - lower) / bw
             val numBins = ceil(nb).toInt()
             // a bin does not hold its upper limit, so a maximum that ends the last bin needs one more bin
-            return if (floor(min) + numBins * bw > max) numBins else numBins + 1
+            return if (lower + numBins * bw > max) numBins else numBins + 1
+        }
+
+        /**
+         *  Rounds the limits of some data outward: to whole numbers or, if the data span no more than 0.1, to multiples
+         *  of the power of ten just above what they span. Whole numbers there would make nearly every bin an empty one.
+         */
+        private fun roundedLimits(min: Double, max: Double): Pair<Double, Double> {
+            // the difference of 0.3 and 0.4, say, is just above 0.1
+            val digits = floor(-log10(max - min) + 1.0e-9).coerceAtLeast(0.0)
+            if (digits == 0.0) return Pair(floor(min), ceil(max))
+            // multiplying and dividing by a power of ten, which is exact, keeps limits such as 0.3 exact
+            val scale = 10.0.pow(digits)
+            val low = floor(min * scale)
+            val high = ceil(max * scale)
+            // the product may round past a whole number
+            val lower = if (low / scale <= min) low / scale else (low - 1.0) / scale
+            val upper = if ((high - 1.0) / scale >= max) (high - 1.0) / scale else high / scale
+            return Pair(lower, upper)
         }
 
         /** Creates a list of ordered bins for use in a histogram

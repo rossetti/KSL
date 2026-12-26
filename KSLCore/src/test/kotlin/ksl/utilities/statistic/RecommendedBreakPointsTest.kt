@@ -82,6 +82,41 @@ class RecommendedBreakPointsTest {
     }
 
     @Test
+    @DisplayName("data that span very little get a reasonable number of bins")
+    fun smallValuesGetAReasonableNumberOfBins() {
+        val r = Random(12345)
+        val base = DoubleArray(60) { r.nextDouble() }
+        for (shift in listOf(0.0, -0.5, 3.0, -250.0)) for (power in 1..5) {
+            val scale = Math.pow(10.0, -power.toDouble())
+            val data = DoubleArray(base.size) { shift + base[it] * scale }
+            val h = Histogram.create(data)
+            assertEquals(60.0, h.count, "shift $shift, scale $scale")
+            assertTrue(h.bins.size in 3..30, "shift $shift, scale $scale: ${h.bins.size} bins")
+            val s = Statistic(data)
+            val bins = Histogram.recommendNumBins(s.count, s.min, s.max, s.standardDeviation)
+            assertTrue(bins in 3..30, "shift $shift, scale $scale: $bins bins recommended")
+            val manual = Histogram.create(s.min, bins, Histogram.recommendBinWidth(s.count, s.standardDeviation))
+            manual.collect(data)
+            assertEquals(60.0, manual.count, "number of bins, shift $shift, scale $scale")
+        }
+    }
+
+    @Test
+    @DisplayName("break points of data that span more than 0.1 start and end on whole numbers")
+    fun otherDataKeepWholeNumbers() {
+        val points = Histogram.recommendBreakPoints(doubleArrayOf(2.25, 2.3, 2.35, 2.4, 2.45))
+        assertEquals(2.0, points.first())
+        assertTrue(points.last() >= 3.0)
+        val narrow = Histogram.recommendBreakPoints(doubleArrayOf(2.31, 2.32, 2.33, 2.34, 2.35))
+        assertEquals(2.3, narrow.first())
+        assertTrue(narrow.last() in 2.39..2.45)
+        for (low in listOf(0.2, 0.3, 2.3, -0.4)) {
+            val limit = Histogram.recommendBreakPoints(DoubleArray(11) { low + it / 100.0 })
+            assertEquals(low, limit.first(), 1.0e-12)
+        }
+    }
+
+    @Test
     @DisplayName("every observation is binned for whole, scaled and very large values")
     fun everyObservationIsBinned() {
         val r = Random(12345)
