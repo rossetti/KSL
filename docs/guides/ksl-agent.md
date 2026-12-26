@@ -296,12 +296,12 @@ source's `marking` hook, from another agent's process body, from an
 > replication. A generator held as a field is fine, and is the standard
 > shape, because it manufactures a new agent every firing.
 
-A transient agent is disposed (its model's `dispose(entity)` runs) when its
-last process ends, unless its statechart is still running. Then the
-disposal waits: the statechart keeps governing the agent until the agent
-calls `dispose()` or the statechart reaches a final state. So a statechart
-can start one process per state, each process moving the chart on as its
-last step:
+A transient agent is disposed (its model's `dispose(entity)` runs) when
+its last process ends, unless its statechart is still running or is
+scheduled to start. Then the disposal waits: the statechart keeps
+governing the agent until the agent calls `dispose()` or the statechart
+reaches a final state. So a statechart can start one process per state,
+each process moving the chart on as its last step:
 
 ```kotlin
 inner class Robot : Agent("Robot") {
@@ -420,6 +420,60 @@ class ControllerModel(parent: ModelElement) : AgentModel(parent) {
 }
 ```
 
+Starting a statechart enters its initial state: the entry actions run
+and the state's triggers are switched on. The selected statechart of an
+agent starts by itself in each replication, by an event at time zero that
+is ahead of the other events of that time. Every element is initialized by
+then, so an entry action can act on other elements, and `useStatechart`
+called from any element's `initialize()` decides which statechart starts.
+While elements are being initialized no statechart has started:
+`currentStateName` is null, and an `AgentSignal` fired from an
+`initialize()` reaches no statechart, so schedule the firing with no delay
+instead. A message sent then waits in the mailbox.
+
+The automatic starts happen one after another at time zero, so an entry
+action of an initial state can run before another agent's statechart has
+started. If it fires an `AgentSignal`, or selects another agent's
+statechart, schedule that with no delay, so that every statechart has
+started by then.
+
+A model can also start and stop a statechart itself:
+
+| Function | Effect |
+|---|---|
+| `scheduleStart(timeUntilStart, priority)` | Schedules an event that starts the statechart, and returns the event. |
+| `cancelScheduledStart()` | Cancels that event. |
+| `start()` | Enters the initial state in the call. |
+| `stop()` | Stops the statechart in the call. |
+
+`start()` and `stop()` throw before a replication's first event. To choose
+the time or the priority of the first start, turn the automatic start off
+and schedule it:
+
+```kotlin
+class Shop(parent: ModelElement) : AgentModel(parent, "Shop") {
+    private val inspector = PermanentAgent("Inspector")
+
+    init {
+        inspector.statechart {
+            initial("inspecting")
+            state("inspecting") { onTimeout(5.0) { transitionTo("resting") } }
+            state("resting") { }
+        }
+        inspector.autoStartStatechart = false
+    }
+
+    override fun initialize() {
+        super.initialize()
+        inspector.statechart?.scheduleStart(timeUntilStart = 30.0)
+    }
+}
+```
+
+`isStartScheduled` tells whether a start is pending; a second
+`scheduleStart` before then throws. The event does nothing if the statechart
+is already started, or if another one is selected.
+
 Six trigger kinds ship: `onEntry`, `onExit`, `onTimeout(duration)`,
 `onCondition({ … })`, `onSignal(signal)`, `onMessage<T>({ … })`.
 `transitionTo(stateName)` fires a transition from inside any handler.
@@ -536,10 +590,13 @@ class PopulationModel(parent: ModelElement) : AgentModel(parent) {
 }
 ```
 
-`Context` captures its setup-time membership and restores it at the
-start of every replication, so permanent scaffolding doesn't have to
-be re-added each run. Transient agents added during a replication
-disappear at replication end.
+Agents added to a `Context` during model construction, or between
+runs, are its permanent members. They are restored, in order, before
+every replication, so permanent scaffolding doesn't have to be
+re-added. A permanent member that left during a replication comes back
+without a position or network edges, so place it again in
+`initialize()`. Agents added during a replication are gone when the
+next one starts.
 
 ### ...place agents in a spatial projection
 
@@ -809,7 +866,8 @@ the animation layer to stop drawing the agent. It deliberately does
 **not** stop the agent's behaviour, because an agent may legitimately
 leave one context and join another.
 
-`dispose` stops the statechart and clears the mailbox. Without it a
+`dispose` stops the statechart, cancels a start scheduled for it, and
+clears the mailbox. Without it a
 departed agent keeps running: a statechart holds scheduled timeout and
 condition events, so a trigger armed before departure still fires
 afterwards — transitioning state and executing entry and exit actions —
@@ -817,7 +875,8 @@ and messages delivered later pile up unread. Neither is corrected until
 end of replication.
 
 Disposal is idempotent, and is not a one-way door: a disposed
-statechart can be restarted with `statechart?.start()`.
+statechart can be started again with `statechart?.start()`, or by an event
+with `statechart?.scheduleStart()`.
 
 A transient agent whose statechart never reaches a final state outlives
 its process (see "...add a transient `Agent`") and stays until it is

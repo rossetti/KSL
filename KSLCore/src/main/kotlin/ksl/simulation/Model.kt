@@ -773,6 +773,13 @@ class Model @JvmOverloads constructor(
     var hasReplicationStarted: Boolean = false
         private set
 
+    /**
+     * Tells one replication from every other of this model, over all its runs. It changes before any element is made
+     * ready, so an object can see whether it was already made ready for this replication.
+     */
+    internal var replicationSetupCount: Long = 0
+        private set
+
     /** Throws unless the replication has started: [operation] is something that happens during its events. */
     internal fun requireReplicationStarted(operation: String) {
         check(hasReplicationStarted) {
@@ -1535,6 +1542,7 @@ class Model @JvmOverloads constructor(
     }
 
     private fun runReplicationActions() {
+        replicationSetupCount++
         if (maximumAllowedExecutionTimePerReplication > Duration.ZERO) {
             executive.maximumAllowedExecutionTime = maximumAllowedExecutionTimePerReplication
         }

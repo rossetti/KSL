@@ -52,7 +52,10 @@ interface Projection<A : AgentLike> {
     /**
      *  Called by the [AgentModel.Context] when [agent] joins. Default
      *  no-op — projections that need to do something (e.g., place the
-     *  agent at a default position) override.
+     *  agent at a default position) override. A permanent member that
+     *  left during a replication joins again before the next one, when
+     *  no animation trace is being written: to have it drawn, place it
+     *  in an `initialize()`.
      */
     fun onAgentJoined(agent: A) {}
 

@@ -720,7 +720,7 @@ open class ProcessModel(parent: ModelElement, name: String? = null) : ModelEleme
         /**
          *  Controls whether the entity goes through the function dispose() of its containing ProcessModel.
          *  The default is true. An agent (`ksl.modeling.agent.AgentModel.Agent`) whose statechart is
-         *  running when its last process ends is not disposed then: its disposal waits until the agent
+         *  running, or scheduled to start, when its last process ends is not disposed then: its disposal waits until the agent
          *  calls `dispose()` or its statechart reaches a final state, so the statechart keeps governing
          *  the agent after the process.
          */
