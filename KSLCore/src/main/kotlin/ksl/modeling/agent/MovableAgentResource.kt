@@ -165,7 +165,7 @@ open class MovableAgentResource @JvmOverloads constructor(
      */
     override fun beforeReplication() {
         super.beforeReplication()
-        if (this !in space.context) space.context.add(this)
+        if (this !in space.context) space.context.addPermanently(this)
         space.putAt(this, initialPosition)
     }
 

@@ -103,11 +103,20 @@ open class AgentResource @JvmOverloads constructor(
     /**
      *  Optional statechart governing this resource's reactive
      *  behavior. Configured via [statechart] and started automatically
-     *  at replication initialization by this resource's own
-     *  `initialize()` hook.
+     *  by an event at time zero of each replication.
      */
     override var statechart: AgentModel.Statechart? = null
         internal set
+
+    private val starter = agentModel.StatechartStarter(this)
+
+    /**
+     *  Whether the selected statechart starts by itself: by an event at time zero of each replication, or, once the
+     *  replication's events are under way, in the call that selects it. True by default. When it is false, start the
+     *  statechart with [AgentModel.Statechart.scheduleStart] or [AgentModel.Statechart.start]. It can be changed only
+     *  while the model is not running.
+     */
+    var autoStartStatechart: Boolean by starter::isAutomatic
 
     /**
      *  Declare and install this resource's statechart in one step. May
@@ -138,24 +147,19 @@ open class AgentResource @JvmOverloads constructor(
 
     /**
      *  Select the active statechart. Allowed only when the current
-     *  chart (if any) is not started — between replications for a
-     *  setup-time resource. The selected chart is started by this
-     *  resource's [initialize] at the next replication. See
-     *  [AgentModel.Agent.useStatechart]. Installing a chart throws when the
+     *  chart (if any) is not started. The selected chart is started as
+     *  [AgentModel.Agent.useStatechart] describes. Installing a chart throws when the
      *  resource has a behavior; `useStatechart(null)` is always allowed.
      */
     fun useStatechart(chart: AgentModel.Statechart?) {
         check(chart == null || !hasBehavior) { oneSourceOfTruth() }
         val current = statechart
+        current?.forgetFailedRun()
         check(current == null || !current.isStarted) {
             "cannot replace ${this.name}'s statechart while it is running."
         }
-        // Defensive, unconditional teardown of the outgoing chart (the
-        // guard already ensures it is not running, so this is a no-op
-        // today; it future-proofs the swap).
-        current?.stop()
         statechart = chart
-        if (chart != null && agentModel.model.isRunning) chart.start()
+        starter.selected(chart)
     }
 
     /**
@@ -170,7 +174,7 @@ open class AgentResource @JvmOverloads constructor(
         "AgentResource ${this.name} cannot have both a statechart and a behavior: a resource has one source of truth " +
                 "for its reactions. Use a statechart for reactions that do not wait, and a behavior for ones that do."
 
-    /** Gracefully stop this resource's statechart, if any. Idempotent. */
+    /** Gracefully stop this resource's statechart now, if any (see [AgentModel.Statechart.stop]). Idempotent. */
     fun stopStatechart() {
         statechart?.stop()
     }
@@ -213,11 +217,12 @@ open class AgentResource @JvmOverloads constructor(
         super.beforeReplication()
         // before any element is initialized, so a message sent from another element's initialize() is kept
         mailbox.reset()
+        statechart?.prepareForReplication()
     }
 
     override fun initialize() {
         super.initialize()
-        statechart?.start()
+        starter.scheduleAutomaticStart()
     }
 
     override fun afterReplication() {

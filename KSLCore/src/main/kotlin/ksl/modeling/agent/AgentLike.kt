@@ -61,7 +61,7 @@ interface AgentLike {
         get() = null
 
     /**
-     *  Tear down this agent's *behaviour*: stop its statechart and clear its
+     *  Tear down this agent's *behaviour*: stop its statechart, cancel a start scheduled for it, and clear its
      *  mailbox. Call it when an agent is finished — a pedestrian that has
      *  evacuated, a customer that has departed, a vehicle taken out of service.
      *
@@ -85,10 +85,12 @@ interface AgentLike {
      *
      *  Disposal is idempotent and does not remove the agent from any context, end a
      *  running `process { }` body, or prevent the agent being used again — a
-     *  statechart can be restarted with `statechart?.start()`.
+     *  statechart can be started again with `statechart?.start()`, or by an event with
+     *  `statechart?.scheduleStart()`. Before a replication's first event, disposal keeps
+     *  the agent's statechart from starting automatically in that replication.
      */
     fun dispose() {
-        statechart?.stop()
+        statechart?.retire()
         mailbox.reset()
     }
 }

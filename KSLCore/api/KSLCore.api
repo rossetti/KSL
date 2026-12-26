@@ -6974,6 +6974,7 @@ public final class ksl/modeling/agent/AgentMessagingKt {
 
 public class ksl/modeling/agent/AgentModel : ksl/modeling/entity/ProcessModel {
 	public static final field Companion Lksl/modeling/agent/AgentModel$Companion;
+	public static final field STATECHART_START_PRIORITY I
 	public fun <init> (Lksl/simulation/ModelElement;Ljava/lang/String;)V
 	public synthetic fun <init> (Lksl/simulation/ModelElement;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	protected fun afterReplication ()V
@@ -6998,9 +6999,11 @@ public class ksl/modeling/agent/AgentModel$Agent : ksl/modeling/entity/ProcessMo
 	public synthetic fun <init> (Lksl/modeling/agent/AgentModel;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun buildStatechart (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lksl/modeling/agent/AgentModel$Statechart;
 	public fun dispose ()V
+	public final fun getAutoStartStatechart ()Z
 	public fun getMailbox ()Lksl/modeling/agent/AgentModel$AgentMailbox;
 	public fun getStatechart ()Lksl/modeling/agent/AgentModel$Statechart;
 	public final fun reportAnimationState (Ljava/lang/String;)V
+	public final fun setAutoStartStatechart (Z)V
 	public final fun statechart (Lkotlin/jvm/functions/Function1;)Lksl/modeling/agent/AgentModel$Statechart;
 	public final fun stopStatechart ()V
 	public final fun useStatechart (Lksl/modeling/agent/AgentModel$Statechart;)V
@@ -7113,12 +7116,14 @@ public class ksl/modeling/agent/AgentModel$PermanentAgent : ksl/simulation/Model
 	public final fun collectPerformance (Z)Lksl/modeling/agent/AgentModel$AgentPerformance;
 	public static synthetic fun collectPerformance$default (Lksl/modeling/agent/AgentModel$PermanentAgent;ZILjava/lang/Object;)Lksl/modeling/agent/AgentModel$AgentPerformance;
 	public fun dispose ()V
+	public final fun getAutoStartStatechart ()Z
 	public fun getCurrentTime ()D
 	public fun getMailbox ()Lksl/modeling/agent/AgentModel$AgentMailbox;
 	public final fun getPerformance ()Lksl/modeling/agent/AgentModel$AgentPerformance;
 	public fun getStatechart ()Lksl/modeling/agent/AgentModel$Statechart;
 	protected fun initialize ()V
 	public final fun reportAnimationState (Ljava/lang/String;)V
+	public final fun setAutoStartStatechart (Z)V
 	public final fun statechart (Lkotlin/jvm/functions/Function1;)Lksl/modeling/agent/AgentModel$Statechart;
 	public final fun stopStatechart ()V
 	public final fun useStatechart (Lksl/modeling/agent/AgentModel$Statechart;)V
@@ -7126,6 +7131,7 @@ public class ksl/modeling/agent/AgentModel$PermanentAgent : ksl/simulation/Model
 
 public final class ksl/modeling/agent/AgentModel$Statechart {
 	public final fun attachObserver (Lksl/modeling/agent/AgentModel$StatechartObserver;)V
+	public final fun cancelScheduledStart ()V
 	public final fun detachObserver (Lksl/modeling/agent/AgentModel$StatechartObserver;)V
 	public final fun getActiveStateNames ()Ljava/util/List;
 	public final fun getCurrentStateName ()Ljava/lang/String;
@@ -7134,7 +7140,10 @@ public final class ksl/modeling/agent/AgentModel$Statechart {
 	public final fun getStateNames ()Ljava/util/Set;
 	public final fun getStatechartName ()Ljava/lang/String;
 	public final fun isRunning ()Z
+	public final fun isStartScheduled ()Z
 	public final fun isStarted ()Z
+	public final fun scheduleStart (DI)Lksl/simulation/KSLEvent;
+	public static synthetic fun scheduleStart$default (Lksl/modeling/agent/AgentModel$Statechart;DIILjava/lang/Object;)Lksl/simulation/KSLEvent;
 	public final fun start ()V
 	public final fun stop ()V
 }
@@ -7166,12 +7175,14 @@ public class ksl/modeling/agent/AgentResource : ksl/modeling/entity/ResourceWith
 	public static synthetic fun collectPerformance$default (Lksl/modeling/agent/AgentResource;ZILjava/lang/Object;)Lksl/modeling/agent/AgentModel$AgentPerformance;
 	public fun dispose ()V
 	public final fun getAgentModel ()Lksl/modeling/agent/AgentModel;
+	public final fun getAutoStartStatechart ()Z
 	public fun getCurrentTime ()D
 	public fun getMailbox ()Lksl/modeling/agent/AgentModel$AgentMailbox;
 	public final fun getOnShiftCapacity ()I
 	public final fun getPerformance ()Lksl/modeling/agent/AgentModel$AgentPerformance;
 	public fun getStatechart ()Lksl/modeling/agent/AgentModel$Statechart;
 	protected fun initialize ()V
+	public final fun setAutoStartStatechart (Z)V
 	public final fun statechart (Lkotlin/jvm/functions/Function1;)Lksl/modeling/agent/AgentModel$Statechart;
 	public final fun stopStatechart ()V
 	public final fun useStatechart (Lksl/modeling/agent/AgentModel$Statechart;)V

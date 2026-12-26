@@ -103,6 +103,12 @@ open class AgentModel(
          *  or lower to see it; it is silent otherwise.
          */
         val logger: KLogger = KotlinLogging.logger {}
+
+        /**
+         *  The default priority of the event that starts a statechart. It is ahead of every other priority, so a
+         *  statechart is in its first state before the other events of its instant occur.
+         */
+        const val STATECHART_START_PRIORITY: Int = Int.MIN_VALUE
     }
 
     // ── Registry of setup-time agents ────────────────────────────────────────
@@ -609,8 +615,8 @@ open class AgentModel(
          *  mailbox does not carry replication *n*'s traffic (or a waiter
          *  whose entity was terminated at end of replication) into
          *  replication *n+1*. Setup-time [observers] (stats collectors)
-         *  are preserved; arrival listeners are re-registered by the
-         *  statechart's `start()` when the replication is initialized.
+         *  are preserved; arrival listeners are registered again when the
+         *  statechart starts, at time zero.
          */
         internal fun reset() {
             pending.clear()
@@ -674,16 +680,19 @@ open class AgentModel(
      *  part of a transient [Agent]'s construction.
      *
      *  Lifecycle:
-     *   - [start] enters the initial state and installs triggers.
+     *   - [start] enters the initial state and installs triggers, in the
+     *     call. [scheduleStart] schedules an event that does so.
      *   - [stop] tears down pending timeout/condition/transition
-     *     events and the arrival listener.
-     *   - For setup-time agents, [AgentModel.initialize] /
-     *     [AgentModel.afterReplication] (for transient `Agent`) or the
-     *     owner's own lifecycle (for `PermanentAgent` / `AgentResource`)
-     *     drives start/stop on each replication.
-     *   - For runtime-created transient `Agent`s, `statechart { }`
-     *     auto-starts the chart immediately since the simulation is
-     *     already running.
+     *     events and the arrival listener, in the call.
+     *     [cancelScheduledStart] cancels a scheduled start.
+     *   - The selected statechart of a setup-time agent is started in each
+     *     replication by an event at time zero, ahead of the other events,
+     *     once every element is initialized, so entry actions may act on
+     *     other elements. It is stopped when the replication ends. The
+     *     owner's `autoStartStatechart` turns the automatic start off.
+     *   - For transient `Agent`s created during a replication,
+     *     `statechart { }` starts the chart in the call; for ones created
+     *     in an `initialize()`, an event at time zero does, like the others.
      *
      *  Hierarchical states, history, and `onSignal` are not
      *  supported.
@@ -723,6 +732,17 @@ open class AgentModel(
         private var pendingTransitionEvent: KSLEvent<Nothing>? = null
         private var arrivalDeregister: (() -> Unit)? = null
         private var started: Boolean = false
+
+        /** Tells one start from the next, so that an action can see that its statechart was stopped, or started again. */
+        private var startCount: Long = 0
+
+        /** The event of the last [scheduleStart], and the replication it was scheduled in. */
+        private var startEvent: KSLEvent<Nothing>? = null
+        private var startEventReplication: Long = 0
+
+        /** The replication in which it was last stopped or its owner disposed, so its automatic start is not to follow. */
+        private var stoppedInReplication: Long = 0
+
         private val observers: MutableList<StatechartObserver> = mutableListOf()
 
         /**
@@ -755,7 +775,8 @@ open class AgentModel(
         /**
          *  Name of the currently active leaf state, or the last leaf
          *  held before the statechart was stopped at end-of-replication.
-         *  `null` only before the first [start].
+         *  `null` until the statechart starts in a replication, for one
+         *  that its owner has selected.
          */
         val currentStateName: String?
             get() = currentLeaf?.name
@@ -780,18 +801,126 @@ open class AgentModel(
         val isStarted: Boolean
             get() = started
 
+        /** True while an event of [scheduleStart] is pending. Check it before calling [scheduleStart]. */
+        val isStartScheduled: Boolean
+            get() {
+                val event = startEvent ?: return false
+                // the events left at the end of a replication are dropped without being told so
+                return event.isScheduled && !event.cancel && !executive.isEnded &&
+                    startEventReplication == model.replicationSetupCount
+            }
+
         /**
-         *  Enter the initial state and install triggers. Idempotent —
+         *  Schedule an event that starts the statechart: nothing is entered until the event occurs. If the
+         *  statechart is started by then, or is not the one its owner has selected, the event does nothing.
+         *
+         *  An owner schedules the start of its selected statechart at time zero of each replication itself. To choose
+         *  another time or priority, set the owner's `autoStartStatechart` to false and call this from an
+         *  `initialize()`. During the replication it starts again a statechart that was stopped.
+         *
+         *  @param timeUntilStart the time from now until the statechart starts. The default is 0.0, an event at the
+         *  current time.
+         *  @param priority the priority of the event. The default is ahead of the other events of that time.
+         *  @return the scheduled event. As with any event, it is not scheduled if its time is after the end of the
+         *  replication.
+         *  @throws IllegalStateException if a start is already scheduled ([isStartScheduled] is the check)
+         */
+        fun scheduleStart(
+            timeUntilStart: Double = 0.0, priority: Int = STATECHART_START_PRIORITY
+        ): KSLEvent<Nothing> {
+            check(!isStartScheduled) {
+                "A start of statechart '$statechartName' is already scheduled for time ${startEvent?.time}. Call " +
+                    "cancelScheduledStart() before scheduling another. Statechart.isStartScheduled is the check."
+            }
+            val event = this@AgentModel.schedule(
+                ModelElement.EventActionIfc<Nothing> { _ ->
+                    if (!started && owner.statechart === this) enterInitialState()
+                },
+                timeUntilStart, null, priority, "$statechartName:start",
+            )
+            startEvent = event
+            startEventReplication = model.replicationSetupCount
+            return event
+        }
+
+        /**
+         *  Cancel the start scheduled by [scheduleStart], if one is pending. It does not affect the automatic start at
+         *  time zero, which the owner's `autoStartStatechart` turns off.
+         */
+        fun cancelScheduledStart() {
+            if (isStartScheduled) startEvent?.cancel = true
+            startEvent = null
+        }
+
+        /**
+         *  Enter the initial state and install triggers now, before this function returns. Idempotent:
          *  a second call before [stop] is a no-op. If the declared
          *  initial state is composite, descends through `initial`
          *  substates to reach the leaf. Registers with the enclosing
          *  [AgentModel] so it is cleaned up deterministically at
          *  end-of-replication even if the owning agent is never
          *  explicitly stopped.
+         *
+         *  Use [scheduleStart] to start it by an event, as from an `initialize()`.
+         *
+         *  @throws IllegalStateException unless the replication has started (`Model.hasReplicationStarted` is the check),
+         *  and once its events have ended
          */
         fun start() {
-            if (started) return
+            model.requireReplicationStarted("start of statechart '$statechartName'")
+            check(!executive.isEnded) {
+                "Statechart '$statechartName' cannot be started: the replication's events have ended."
+            }
+            if (!started) enterInitialState()
+        }
+
+        /**
+         *  Puts the statechart in no state before a replication, so each one begins alike however the previous one
+         *  ended.
+         */
+        internal fun prepareForReplication() {
+            // the executive has dropped the conditions of a statechart that a failed run left started
+            pendingConditionByState.clear()
+            tearDown()
+            currentLeaf = null
+            cachedActiveChain = emptyList()
+        }
+
+        /** Makes a statechart that a failed run left started like one that the end of a replication stopped. */
+        internal fun forgetFailedRun() {
+            if (started && !model.hasReplicationStarted) prepareForReplication()
+        }
+
+        /** Readies a statechart selected before the replication's first event, also one that was disposed before. */
+        internal fun selectedBeforeFirstEvent() {
+            prepareForReplication()
+            stoppedInReplication = 0
+        }
+
+        /** Whether it was stopped, or its owner disposed, in this replication, so its automatic start is not to follow. */
+        internal val isKeptFromStarting: Boolean
+            get() = stoppedInReplication == model.replicationSetupCount
+
+        /** The owner's automatic start, unless it was disposed, or stopped by an earlier automatic start's actions. */
+        internal fun startAutomatically() {
+            if (!started && !isKeptFromStarting) enterInitialState()
+        }
+
+        /** What the disposal of the owner does: neither running nor to be started, until it is asked for again. */
+        internal fun retire() {
+            forgetFailedRun()
+            tearDown()
+            cancelScheduledStart()
+            stoppedInReplication = model.replicationSetupCount
+        }
+
+        /** True while the elements are being made ready for a replication, before its first event. */
+        private val isBeforeFirstEvent: Boolean
+            get() = model.isRunning && !model.hasReplicationStarted && !executive.isEnded
+
+        private fun enterInitialState() {
             started = true
+            startCount++
             pendingTimeoutByState.clear()
             pendingConditionByState.clear()
             signalDeregistersByState.clear()
@@ -806,13 +935,32 @@ open class AgentModel(
         }
 
         /**
-         *  Tear down all pending triggers across every active level
+         *  Stop the statechart now: tear down all pending triggers across every active level
          *  and deregister from the [AgentModel] active-statechart
          *  registry. Leaves [currentStateName] reporting the last leaf
          *  for post-simulation inspection. Idempotent. Safe to call
          *  while the model is running (graceful stop) or between runs.
+         *  A start scheduled by [scheduleStart] remains scheduled; [cancelScheduledStart] cancels it.
+         *
+         *  Before a replication's first event no statechart has started, so there is nothing to stop. To keep an owner's
+         *  statechart from starting, select none with `useStatechart(null)`, or set `autoStartStatechart` to false
+         *  between runs.
+         *
+         *  @throws IllegalStateException while a replication is being set up, before its first event
+         *  (`Model.hasReplicationStarted` is the check)
          */
         fun stop() {
+            forgetFailedRun()
+            check(started || !isBeforeFirstEvent) {
+                "Statechart '$statechartName' cannot be stopped before the replication's first event: it has not " +
+                    "started. To keep it from starting, select no statechart with useStatechart(null), or set " +
+                    "autoStartStatechart to false between runs. Model.hasReplicationStarted is the check."
+            }
+            tearDown()
+            stoppedInReplication = model.replicationSetupCount
+        }
+
+        private fun tearDown() {
             if (!started) return
             cancelPendingTransition()
             for (state in cachedActiveChain.reversed()) {
@@ -873,12 +1021,15 @@ open class AgentModel(
          *  case any buffered messages now match.
          */
         private fun enterChain(fromIndex: Int, newChain: List<StatechartState>) {
+            val start = startCount
             for (i in fromIndex until newChain.size) {
                 val state = newChain[i]
                 currentLeaf = state
                 cachedActiveChain = newChain.subList(0, i + 1)
                 runEntryActions(state)
                 notifyStateEntered(state.name)
+                // an entry action may have stopped the statechart, and even started it again
+                if (!started || startCount != start) return
                 if (pendingTransitionTarget != null) return
                 installStateTriggers(state)
             }
@@ -1030,6 +1181,7 @@ open class AgentModel(
         /** Re-scan buffered mailbox messages against the current chain. */
         private fun rescanMailboxForChain() {
             if (cachedActiveChain.none { it.messageHandlers.isNotEmpty() }) return
+            val start = startCount
             for (msg in owner.mailbox.snapshot()) {
                 var consumed = false
                 for (state in cachedActiveChain.asReversed()) {
@@ -1041,7 +1193,7 @@ open class AgentModel(
                     consumed = true
                     break
                 }
-                if (consumed && pendingTransitionTarget != null) return
+                if (consumed && (pendingTransitionTarget != null || !started || startCount != start)) return
             }
         }
 
@@ -1052,7 +1204,8 @@ open class AgentModel(
                 override val agent: AgentLike = owner
                 override val currentStateName: String = state.name
                 override fun transitionTo(stateName: String) {
-                    if (pendingTransitionTarget != null) return
+                    // a statechart that the action stopped makes no more transitions
+                    if (!started || pendingTransitionTarget != null) return
                     require(states.containsKey(stateName)) {
                         "Unknown state '$stateName' in statechart for ${owner.name}."
                     }
@@ -1097,12 +1250,15 @@ open class AgentModel(
             // for the duration so that a transitionTo issued from an exit action can be
             // detected and reported; try/finally so a throwing exit action cannot leave
             // the flag set and mis-report the next transition.
+            val start = startCount
             exitingTowardTarget = target
             try {
                 for (state in oldChain.asReversed()) {
                     if (state === lca) break
                     cancelStateTriggers(state)
                     runExitActions(state)
+                    // an exit action may have stopped the statechart, and even started it again: then the transition ends
+                    if (!started || startCount != start) return
                 }
             } finally {
                 exitingTowardTarget = null
@@ -1116,6 +1272,8 @@ open class AgentModel(
             // Enter from below LCA down to new leaf, top-down.
             val startIdx = if (lca == null) 0 else newChain.indexOf(lca) + 1
             enterChain(fromIndex = startIdx, newChain = newChain)
+            // an entry action may have started the statechart again, or stopped it before it reached the target
+            if (startCount != start || (!started && currentLeaf !== targetLeaf)) return
 
             // Fire the transition event.
             if (fromLeafName != null) notifyTransition(fromLeafName, target)
@@ -1137,9 +1295,61 @@ open class AgentModel(
                 stop()
                 completionHandler?.invoke(finalName)
                 // an agent whose disposal waited for its chart is disposed now, unless the
-                // completion handler started another chart
+                // completion handler started another chart, or scheduled a start
                 val agent = owner as? Agent
-                if (agent != null && agent.statechart?.isRunning != true) agent.completeDeferredDisposal()
+                if (agent != null && !agent.defersAutoDispose) agent.completeDeferredDisposal()
+            }
+        }
+    }
+
+    /**
+     *  Starts the selected statechart of an [agent] in each replication. The start is one event at time zero, which
+     *  starts whichever statechart is selected when it occurs, so it does not matter whether another element selects
+     *  one before or after the agent is initialized.
+     */
+    internal inner class StatechartStarter(private val agent: AgentLike) {
+
+        /** An agent made in a replication has no initialize() to schedule its start. */
+        private val isTransient = model.isRunning
+
+        private var event: KSLEvent<Nothing>? = null
+        private var eventReplication: Long = 0
+
+        var isAutomatic: Boolean = true
+            set(value) {
+                check(isTransient || model.isNotRunning) {
+                    "autoStartStatechart of ${agent.name} cannot be changed while the model is running: it holds for " +
+                        "every replication of a run. Model.isRunning is the check."
+                }
+                field = value
+            }
+
+        /** Schedules the start at time zero, once in a replication. */
+        fun scheduleAutomaticStart() {
+            if (!isAutomatic) return
+            if (event != null && eventReplication == model.replicationSetupCount) return
+            eventReplication = model.replicationSetupCount
+            event = this@AgentModel.schedule(
+                ModelElement.EventActionIfc<Nothing> { _ -> if (isAutomatic) agent.statechart?.startAutomatically() },
+                0.0, null, STATECHART_START_PRIORITY, "${agent.name}:startStatechart",
+            )
+        }
+
+        /** True until the start at time zero, when it will start the selected statechart. */
+        val isStartPending: Boolean
+            get() {
+                val pending = event?.isScheduled == true && eventReplication == model.replicationSetupCount
+                return pending && isAutomatic && !executive.isEnded && agent.statechart?.isKeptFromStarting == false
+            }
+
+        /** Called when a statechart is selected: during a replication's events, it starts now. */
+        fun selected(chart: Statechart?) {
+            if (chart == null || executive.isEnded) return
+            if (model.hasReplicationStarted) {
+                if (isAutomatic) chart.start()
+            } else if (model.isRunning) {
+                chart.selectedBeforeFirstEvent()
+                if (isTransient) scheduleAutomaticStart()
             }
         }
     }
@@ -1191,21 +1401,21 @@ open class AgentModel(
         super.beforeReplication()
         // before any element is initialized, so what another element does to an agent in its initialize() is kept
         conversationCounter = 0
+        // none is left started, unless the previous run failed before its last replication was over
+        for (sc in activeStatecharts.toList()) sc.prepareForReplication()
         for (a in _agents) {
             if (a is Agent) {
                 a.mailbox.reset()
                 a.forgetDeferredDisposal()
+                a.statechart?.prepareForReplication()
             }
         }
     }
 
     override fun initialize() {
         super.initialize()
-        // Start the charts of setup-time agents that have one installed.
-        // (Runtime agents start their charts via useStatechart while the
-        // model is running.)
         for (a in _agents) {
-            if (a is Agent) a.statechart?.start()
+            if (a is Agent) a.starter.scheduleAutomaticStart()
         }
     }
 
@@ -1228,7 +1438,7 @@ open class AgentModel(
      */
     override fun dispose(entity: Entity) {
         super.dispose(entity)
-        if (entity is Agent) entity.statechart?.stop()
+        if (entity is Agent) entity.statechart?.retire()
     }
 
     // ── Transient agent ──────────────────────────────────────────────────────
@@ -1308,13 +1518,14 @@ open class AgentModel(
      *
      *  **Setup-time** (before `simulate()`): the agent is added to
      *  the [agents] registry. Its statechart, if any, is started by
-     *  [AgentModel.initialize] at each replication start and stopped
+     *  an event at time zero of each replication and stopped
      *  by [AgentModel.afterReplication]. Use for the structural cast.
      *
      *  **Runtime** (during a replication): the agent is *not* added
      *  to the registry — it's an ephemeral actor that owns its own
      *  lifetime. Its statechart, if any, is auto-started by
-     *  `statechart { }` since the simulation is already running. The
+     *  `statechart { }`, or at time zero if the agent is created in an
+     *  `initialize()`. The
      *  caller is responsible for any cleanup; in typical arrival-driven
      *  patterns the agent's process completes and the agent is GC'd.
      *
@@ -1340,9 +1551,20 @@ open class AgentModel(
         override var statechart: Statechart? = null
             internal set
 
-        /** An agent whose statechart is running outlives its process; see `Entity.autoDispose`. */
+        internal val starter = StatechartStarter(this)
+
+        /**
+         *  Whether the selected statechart starts by itself: by an event at time zero of each replication, or, once
+         *  the replication's events are under way, in the call that selects it.
+         *  True by default. When it is false, start the statechart with [Statechart.scheduleStart] or
+         *  [Statechart.start]. For an agent made before the simulation it can be changed only while the model is not
+         *  running; one made during a replication can change it before its statechart starts.
+         */
+        var autoStartStatechart: Boolean by starter::isAutomatic
+
+        /** An agent whose statechart is running, or is to start, outlives its process; see `Entity.autoDispose`. */
         override val defersAutoDispose: Boolean
-            get() = statechart?.isRunning == true
+            get() = starter.isStartPending || statechart?.let { it.isRunning || it.isStartScheduled } == true
 
         /**
          *  Stops the statechart and clears the mailbox (see `AgentLike.dispose`), and completes the
@@ -1357,9 +1579,9 @@ open class AgentModel(
          *  Declare and install this agent's statechart in one step. May
          *  be called at most once per agent (use [buildStatechart] +
          *  [useStatechart] for the multi-variant case). If the
-         *  simulation is already running (runtime creation), the chart
-         *  starts immediately; otherwise [AgentModel.initialize] starts
-         *  it at the beginning of each replication.
+         *  replication's events are under way (runtime creation), the
+         *  chart starts immediately; otherwise an event at time zero
+         *  starts it in each replication (see [autoStartStatechart]).
          */
         fun statechart(block: StatechartBuilder.() -> Unit): Statechart {
             check(statechart == null) {
@@ -1386,26 +1608,29 @@ open class AgentModel(
          *  Select the agent's active statechart. Allowed only when the
          *  current chart (if any) is not started — between runs, before
          *  activation, or after the current chart has stopped / reached
-         *  a final state. Throws otherwise. If the model is running when
-         *  this is called, the new chart starts immediately; otherwise
-         *  [AgentModel.initialize] starts it at the next replication.
+         *  a final state. Throws otherwise. If the replication's events
+         *  are under way when this is called, the new chart starts
+         *  in the call. Called from an `initialize()`, the new chart is
+         *  the one that the event at time zero starts, and the one it
+         *  replaces never starts. Between runs, the new chart starts
+         *  with the next replication. A start scheduled for the chart
+         *  it replaces has no effect while another is selected. With
+         *  [autoStartStatechart] false, selecting never starts a chart.
          */
         fun useStatechart(chart: Statechart?) {
             val current = statechart
+            current?.forgetFailedRun()
             check(current == null || !current.isStarted) {
                 "cannot replace ${this.name}'s statechart while it is running; " +
                     "stop it (or let it reach a final state) first."
             }
-            // Defensive, unconditional teardown of the outgoing chart. The
-            // guard above already guarantees it is not running, so this is a
-            // no-op today; it makes the swap robust if that ever changes.
-            current?.stop()
             statechart = chart
-            if (chart != null && this@AgentModel.model.isRunning) chart.start()
+            starter.selected(chart)
         }
 
         /**
-         *  Gracefully stop the agent's active statechart, if any.
+         *  Gracefully stop the agent's active statechart now, if any
+         *  (see [Statechart.stop]).
          *  Tears down its triggers and subscriptions and deregisters it.
          *  The agent persists; a different chart may be selected via
          *  [useStatechart] and started. Idempotent.
@@ -1639,6 +1864,16 @@ open class AgentModel(
         override var statechart: Statechart? = null
             internal set
 
+        internal val starter = StatechartStarter(this)
+
+        /**
+         *  Whether the selected statechart starts by itself: by an event at time zero of each replication, or, once
+         *  the replication's events are under way, in the call that selects it.
+         *  True by default. When it is false, start the statechart with [Statechart.scheduleStart] or
+         *  [Statechart.start]. It can be changed only while the model is not running.
+         */
+        var autoStartStatechart: Boolean by starter::isAutomatic
+
         /**
          *  Optional performance observer attached to this agent's
          *  mailbox. Created by [collectPerformance]; null otherwise.
@@ -1668,23 +1903,17 @@ open class AgentModel(
 
         /**
          *  Select the active statechart. Allowed only when the current
-         *  chart (if any) is not started — for a `PermanentAgent` that
-         *  means between replications / `simulate()` calls (the chart
-         *  is stopped at `afterReplication`). The selected chart is
-         *  started by [initialize] at the next replication. See
-         *  [Agent.useStatechart].
+         *  chart (if any) is not started. The selected chart is started
+         *  as [Agent.useStatechart] describes.
          */
         fun useStatechart(chart: Statechart?) {
             val current = statechart
+            current?.forgetFailedRun()
             check(current == null || !current.isStarted) {
                 "cannot replace ${this.name}'s statechart while it is running."
             }
-            // Defensive, unconditional teardown of the outgoing chart (the
-            // guard already ensures it is not running, so this is a no-op
-            // today; it future-proofs the swap).
-            current?.stop()
             statechart = chart
-            if (chart != null && this@AgentModel.model.isRunning) chart.start()
+            starter.selected(chart)
         }
 
         /** Gracefully stop this agent's statechart, if any. Idempotent. */
@@ -1724,11 +1953,12 @@ open class AgentModel(
             super.beforeReplication()
             // before any element is initialized, so a message sent from another element's initialize() is kept
             mailbox.reset()
+            statechart?.prepareForReplication()
         }
 
         override fun initialize() {
             super.initialize()
-            statechart?.start()
+            starter.scheduleAutomaticStart()
         }
 
         override fun afterReplication() {
@@ -1778,14 +2008,17 @@ open class AgentModel(
         private val _projections: MutableList<Projection<A>> = mutableListOf()
 
         /**
-         *  Membership established before the first replication — i.e.
-         *  agents added during model construction (the permanent
-         *  scaffolding, such as intersections in a road network).
-         *  Captured before the first replication and restored before
-         *  every subsequent one. See [beforeReplication].
+         *  The permanent members: the agents added during model
+         *  construction or between runs (the permanent scaffolding,
+         *  such as intersections in a road network), and not removed
+         *  then. Restored before every replication. See
+         *  [beforeReplication].
          */
         private val _setupMembers: LinkedHashSet<A> = LinkedHashSet()
-        private var setupCaptured = false
+
+        /** Whether a change in membership made now lasts beyond a replication. */
+        private val isSettingUp: Boolean
+            get() = model.isNotRunning
 
         /** Number of agents currently in this context. */
         val size: Int
@@ -1951,8 +2184,13 @@ open class AgentModel(
         /**
          *  Add [agent] to this context. Notifies every attached
          *  projection via `onAgentJoined`. No-op if already a member.
+         *  An agent added during model construction, between runs or in
+         *  a `beforeExperiment()` is a permanent member; one added
+         *  during a replication, or in an `initialize()`, is removed
+         *  before the next replication.
          */
         fun add(agent: A) {
+            if (isSettingUp) _setupMembers.add(agent)
             if (_members.add(agent)) {
                 // Snapshot: a projection callback may mutate the context.
                 for (p in _projections.toList()) p.onAgentJoined(agent)
@@ -1961,9 +2199,14 @@ open class AgentModel(
 
         /**
          *  Remove [agent] from this context. Notifies every attached
-         *  projection via `onAgentLeft`. No-op if not a member.
+         *  projection via `onAgentLeft`. No-op if not a member. A
+         *  permanent member removed during a replication is a member
+         *  again in the next one; one removed between runs is not,
+         *  except a [MovableAgentResource], which always starts a
+         *  replication in the context of its space.
          */
         fun remove(agent: A) {
+            if (isSettingUp) _setupMembers.remove(agent)
             if (_members.remove(agent)) {
                 // Animation: the agent has left the population — emit a removal so a renderer can
                 // stop drawing it (otherwise it would ghost at its last position). Guarded, so it
@@ -1972,6 +2215,12 @@ open class AgentModel(
                 if (sink.isActive) sink.emit(AnimationEvent.AgentRemoved(time, agent.name))
                 tellProjectionsLeft(agent)
             }
+        }
+
+        /** Makes [agent] a permanent member whenever it is called, for an element that belongs in this context. */
+        internal fun addPermanently(agent: A) {
+            _setupMembers.add(agent)
+            add(agent)
         }
 
         private fun tellProjectionsLeft(agent: A) {
@@ -2012,31 +2261,41 @@ open class AgentModel(
          *  whichever of the two is initialized first.
          *
          *  Semantics:
-         *   - **First replication:** whatever was added during model
-         *     construction is the permanent scaffolding; it is captured
-         *     as the setup membership and left in place.
-         *   - **Subsequent replications:** every agent added *during* the
-         *     previous replication is removed, firing each projection's
-         *     `onAgentLeft` so per-agent spatial state is cleaned. The
-         *     animation is told by [initialize]. Setup members — and
-         *     the structural projection state tied to them, such as
-         *     network edges laid at construction — are never touched.
+         *   - Every agent added *during* the previous replication is
+         *     removed, firing each projection's `onAgentLeft` so
+         *     per-agent spatial state is cleaned. The animation is told
+         *     by [initialize].
+         *   - Every permanent member (added during model construction or
+         *     between runs) that the previous replication removed is a
+         *     member again, in its original place in the order, and each
+         *     projection's `onAgentJoined` is fired. The projections
+         *     dropped its position and edges when it left, so a model
+         *     whose permanent members leave places and connects them
+         *     again in its `initialize()`.
+         *   - The other permanent members are not touched, nor is the
+         *     projection state tied to them, such as network edges laid
+         *     at construction.
          *
          *  This makes multi-replication runs independent without
          *  requiring users to manually `clear()` in `afterReplication`.
          */
         override fun beforeReplication() {
             super.beforeReplication()
-            if (!setupCaptured) {
-                _setupMembers.addAll(_members)
-                setupCaptured = true
-                return
-            }
             val runtimeMembers = _members.filter { it !in _setupMembers }
             for (a in runtimeMembers) {
                 if (_members.remove(a)) {
                     tellProjectionsLeft(a)
                     myUnannouncedRemovals.add(a.name)
+                }
+            }
+            // the members are visited in order, so every replication begins with the same one, also when a member left
+            // and came back
+            if (_members.toList() != _setupMembers.toList()) {
+                val returning = _setupMembers.filter { it !in _members }
+                _members.clear()
+                _members.addAll(_setupMembers)
+                for (a in returning) {
+                    for (p in _projections.toList()) p.onAgentJoined(a)
                 }
             }
         }
@@ -2061,9 +2320,11 @@ open class AgentModel(
          *  Clear all members and notify projections. Rarely needed now
          *  that [beforeReplication] resets runtime membership automatically;
          *  still available for models that want to empty the context
-         *  mid-replication.
+         *  mid-replication. The permanent members are back in the next
+         *  replication, unless this is called between runs.
          */
         fun clear() {
+            if (isSettingUp) _setupMembers.clear()
             val snapshot = _members.toList()
             _members.clear()
             val sink = model.animationSink
