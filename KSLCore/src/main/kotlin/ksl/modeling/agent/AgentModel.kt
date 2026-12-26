@@ -605,12 +605,12 @@ open class AgentModel(
         /**
          *  Clear all per-replication state: undelivered messages,
          *  suspended waiters, and statechart arrival listeners. Called
-         *  at the start of each replication for permanent agents so a
+         *  before each replication for permanent agents so a
          *  mailbox does not carry replication *n*'s traffic (or a waiter
          *  whose entity was terminated at end of replication) into
          *  replication *n+1*. Setup-time [observers] (stats collectors)
          *  are preserved; arrival listeners are re-registered by the
-         *  statechart's `start()` immediately after this runs.
+         *  statechart's `start()` when the replication is initialized.
          */
         internal fun reset() {
             pending.clear()
@@ -1187,18 +1187,25 @@ open class AgentModel(
 
     // ── Lifecycle: drive statechart start/stop ──────────────────────────────
 
-    override fun initialize() {
-        super.initialize()
+    override fun beforeReplication() {
+        super.beforeReplication()
+        // before any element is initialized, so what another element does to an agent in its initialize() is kept
         conversationCounter = 0
-        // Start the charts of setup-time agents that have one installed.
-        // (Runtime agents start their charts via useStatechart while the
-        // model is running.)
         for (a in _agents) {
             if (a is Agent) {
                 a.mailbox.reset()
                 a.forgetDeferredDisposal()
-                a.statechart?.start()
             }
+        }
+    }
+
+    override fun initialize() {
+        super.initialize()
+        // Start the charts of setup-time agents that have one installed.
+        // (Runtime agents start their charts via useStatechart while the
+        // model is running.)
+        for (a in _agents) {
+            if (a is Agent) a.statechart?.start()
         }
     }
 
@@ -1511,7 +1518,7 @@ open class AgentModel(
         val numTransitionsResponse: ResponseCIfc?
             get() = myNumTransitions
 
-        // --- Accumulators reset at warmUp and replicationEnded ---------------
+        // --- Accumulators reset before each replication and at warmUp ---------
 
         private var deliveredCount: Long = 0
         private var consumedCount: Long = 0
@@ -1567,8 +1574,17 @@ open class AgentModel(
             })
         }
 
+        override fun beforeReplication() {
+            super.beforeReplication()
+            resetCounts()
+        }
+
         override fun warmUp() {
             super.warmUp()
+            resetCounts()
+        }
+
+        private fun resetCounts() {
             deliveredCount = 0
             consumedCount = 0
             perStateEntryCounts.clear()
@@ -1588,10 +1604,6 @@ open class AgentModel(
                 }
                 myNumTransitions!!.value = transitionCount.toDouble()
             }
-            deliveredCount = 0
-            consumedCount = 0
-            perStateEntryCounts.clear()
-            transitionCount = 0
         }
     }
 
@@ -1708,12 +1720,14 @@ open class AgentModel(
             this@AgentModel.notifyAgentRegistered(this)
         }
 
+        override fun beforeReplication() {
+            super.beforeReplication()
+            // before any element is initialized, so a message sent from another element's initialize() is kept
+            mailbox.reset()
+        }
+
         override fun initialize() {
             super.initialize()
-            // Reset before start(): clears stale traffic/waiters from the
-            // previous replication, then start() re-registers the chart's
-            // arrival listener on the now-clean mailbox.
-            mailbox.reset()
             statechart?.start()
         }
 
@@ -1767,8 +1781,8 @@ open class AgentModel(
          *  Membership established before the first replication — i.e.
          *  agents added during model construction (the permanent
          *  scaffolding, such as intersections in a road network).
-         *  Captured at the first [initialize] and restored at the start
-         *  of every subsequent replication. See [initialize].
+         *  Captured before the first replication and restored before
+         *  every subsequent one. See [beforeReplication].
          */
         private val _setupMembers: LinkedHashSet<A> = LinkedHashSet()
         private var setupCaptured = false
@@ -1956,9 +1970,13 @@ open class AgentModel(
                 // costs nothing when no sink is installed.
                 val sink = model.animationSink
                 if (sink.isActive) sink.emit(AnimationEvent.AgentRemoved(time, agent.name))
-                // Snapshot: a projection callback may mutate the context.
-                for (p in _projections.toList()) p.onAgentLeft(agent)
+                tellProjectionsLeft(agent)
             }
+        }
+
+        private fun tellProjectionsLeft(agent: A) {
+            // Snapshot: a projection callback may mutate the context.
+            for (p in _projections.toList()) p.onAgentLeft(agent)
         }
 
         /**
@@ -1988,49 +2006,68 @@ open class AgentModel(
         fun where(predicate: (A) -> Boolean): List<A> = members.filter(predicate)
 
         /**
-         *  Reset context membership at the start of every replication.
-         *
-         *  KSL initializes a model element's children before the element
-         *  itself, so this `Context` (a child of the [AgentModel]) is
-         *  reset *before* the user's `AgentModel.initialize()` runs and
-         *  repopulates per-replication agents — there is no ordering
-         *  race.
+         *  Reset context membership before every replication, and so
+         *  before any element is initialized: an agent added in any
+         *  element's `initialize()` is a member for that replication,
+         *  whichever of the two is initialized first.
          *
          *  Semantics:
          *   - **First replication:** whatever was added during model
          *     construction is the permanent scaffolding; it is captured
          *     as the setup membership and left in place.
          *   - **Subsequent replications:** every agent added *during* the
-         *     previous replication is removed (via [remove], firing each
-         *     projection's `onAgentLeft` so per-agent spatial state is
-         *     cleaned), restoring the context to exactly its setup
-         *     membership. Setup members — and the structural projection
-         *     state tied to them, such as network edges laid at
-         *     construction — are never touched.
+         *     previous replication is removed, firing each projection's
+         *     `onAgentLeft` so per-agent spatial state is cleaned. The
+         *     animation is told by [initialize]. Setup members — and
+         *     the structural projection state tied to them, such as
+         *     network edges laid at construction — are never touched.
          *
          *  This makes multi-replication runs independent without
          *  requiring users to manually `clear()` in `afterReplication`.
          */
-        override fun initialize() {
-            super.initialize()
+        override fun beforeReplication() {
+            super.beforeReplication()
             if (!setupCaptured) {
                 _setupMembers.addAll(_members)
                 setupCaptured = true
                 return
             }
             val runtimeMembers = _members.filter { it !in _setupMembers }
-            for (a in runtimeMembers) remove(a)
+            for (a in runtimeMembers) {
+                if (_members.remove(a)) {
+                    tellProjectionsLeft(a)
+                    myUnannouncedRemovals.add(a.name)
+                }
+            }
+        }
+
+        /** The agents removed before the replication, which the animation is told of once a trace is being written. */
+        private val myUnannouncedRemovals: LinkedHashSet<String> = LinkedHashSet()
+
+        override fun initialize() {
+            super.initialize()
+            val sink = model.animationSink
+            if (sink.isActive) {
+                // an agent added again under the same name, before this context was initialized, is not gone
+                val present = _members.mapTo(HashSet()) { it.name }
+                for (name in myUnannouncedRemovals) {
+                    if (name !in present) sink.emit(AnimationEvent.AgentRemoved(time, name))
+                }
+            }
+            myUnannouncedRemovals.clear()
         }
 
         /**
          *  Clear all members and notify projections. Rarely needed now
-         *  that [initialize] resets runtime membership automatically;
+         *  that [beforeReplication] resets runtime membership automatically;
          *  still available for models that want to empty the context
          *  mid-replication.
          */
         fun clear() {
             val snapshot = _members.toList()
             _members.clear()
+            val sink = model.animationSink
+            if (sink.isActive) for (m in snapshot) sink.emit(AnimationEvent.AgentRemoved(time, m.name))
             for (p in _projections) {
                 for (m in snapshot) p.onAgentLeft(m)
             }

@@ -29,7 +29,7 @@ import kotlin.test.assertTrue
  *  **A movable agent resource starts every replication where it was declared.**
  *
  *  It did not. The position was set once, in an `init` block that runs at construction, and nothing
- *  put it back: `Context.initialize` restores *membership* between replications but never restored a
+ *  put it back: `Context.beforeReplication` restores *membership* between replications but never restored a
  *  *position*. So replication 1 started at the declared point and every replication after it started
  *  wherever replication 1 happened to end.
  *

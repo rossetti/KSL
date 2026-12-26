@@ -56,4 +56,32 @@ class ReplayActivityTest {
         assertFalse(m.agentPresentAt("ped", 6.0), "removed at t=6")
         assertFalse(m.agentPresentAt("ped", 7.0), "stays removed (no ghost)")
     }
+
+    @Test
+    fun anAgentThatComesBackIsPresentAgain() {
+        val events = listOf(
+            AnimationEvent.AgentPositionChanged(2.0, "ped", "crowd", 0.0, 0.0),
+            AnimationEvent.AgentRemoved(5.0, "ped"),
+            AnimationEvent.AgentPositionChanged(8.0, "ped", "crowd", 9.0, 9.0),
+            AnimationEvent.AgentPositionChanged(10.0, "ped", "crowd", 11.0, 9.0),
+        )
+        val m = ReplayModel.build(AnimationSource(layout = null, header = AnimationTraceHeader(), events = events))
+        assertEquals(listOf(true, false, true, true), listOf(4.9, 5.0, 8.0, 12.0).map { m.agentPresentAt("ped", it) })
+    }
+
+    @Test
+    fun aNameUsedInTwoReplicationsIsDrawnInTheSecond() {
+        val events = listOf(
+            AnimationEvent.ReplicationStarted(0.0, 1),
+            AnimationEvent.AgentPositionChanged(0.0, "ped", "crowd", 0.0, 0.0),
+            AnimationEvent.AgentPositionChanged(0.0, "ped-1", "crowd", 0.0, 0.0),
+            AnimationEvent.ReplicationStarted(0.0, 2),
+            AnimationEvent.AgentRemoved(0.0, "ped"),
+            AnimationEvent.AgentRemoved(0.0, "ped-1"),
+            AnimationEvent.AgentPositionChanged(0.0, "ped", "crowd", 3.0, 3.0),
+        )
+        val m = ReplayModel.build(AnimationSource(layout = null, header = AnimationTraceHeader(), events = events))
+        assertTrue(m.agentPresentAt("ped", 4.0))
+        assertFalse(m.agentPresentAt("ped-1", 4.0), "an agent of the first replication only")
+    }
 }

@@ -177,6 +177,15 @@ class ContinuousProjection<A : AgentLike> @JvmOverloads constructor(
     }
 
     fun placeAt(agent: A, point: Point2D) {
+        putAt(agent, point)
+        announcePosition(agent)
+    }
+
+    /**
+     *  Puts [agent] at [point] without telling the animation: for a reset before a replication, when no trace is being
+     *  written yet. [announcePosition] tells it once the replication is being initialized.
+     */
+    internal fun putAt(agent: A, point: Point2D) {
         val raw = bucketOf(point.x, point.y)
         val newBucket = wrap(raw.first, raw.second)
         val oldBucket = agentBucket[agent]
@@ -187,8 +196,11 @@ class ContinuousProjection<A : AgentLike> @JvmOverloads constructor(
         positions[agent] = point
         agentBucket[agent] = newBucket
         buckets.getOrPut(newBucket) { mutableSetOf() }.add(agent)
-        // Universal position chokepoint: travel, steering dynamics, and manual moves all
-        // route through here, so one emission animates every kind of agent movement.
+    }
+
+    /** Tells the animation where [agent] is. Travel, steering dynamics and manual moves all come here, through [placeAt]. */
+    internal fun announcePosition(agent: A) {
+        val point = positions[agent] ?: return
         val sink = context.model.animationSink
         if (sink.isActive) {
             sink.emit(AnimationEvent.AgentPositionChanged(context.time, agent.name, name, point.x, point.y))

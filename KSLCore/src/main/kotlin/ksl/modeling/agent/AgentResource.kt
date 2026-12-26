@@ -209,12 +209,14 @@ open class AgentResource @JvmOverloads constructor(
         return perf
     }
 
+    override fun beforeReplication() {
+        super.beforeReplication()
+        // before any element is initialized, so a message sent from another element's initialize() is kept
+        mailbox.reset()
+    }
+
     override fun initialize() {
         super.initialize()
-        // Reset before start(): clears stale traffic/waiters from the
-        // previous replication, then start() re-registers the chart's
-        // arrival listener on the now-clean mailbox.
-        mailbox.reset()
         statechart?.start()
     }
 

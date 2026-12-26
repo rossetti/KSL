@@ -157,6 +157,9 @@ class ConveyorGeometry private constructor(private val segments: List<Seg>) {
     }
 }
 
+/** One stay of an agent in the animation: drawn from [from] until [until], when it is removed. */
+class AgentStay(val from: Double, var until: Double = Double.POSITIVE_INFINITY)
+
 /**
  * A time-queryable model of a run, built once from an [AnimationSource] by indexing the trace into
  * timelines. Every query ([queueLengthAt], [resourceStateAt], [responseValueAt], [entitiesAt]) is
@@ -187,8 +190,7 @@ class ReplayModel(
     private val entityProcess: Map<Long, StepTimeline<String>>,
     private val networkEntities: Map<Long, NetworkEntityTrack>,
     private val networkTransit: Map<Long, List<TransitSegment>>,
-    private val agentFirstSeen: Map<String, Double>,
-    private val agentRemovedAt: Map<String, Double>,
+    private val agentPresence: Map<String, List<AgentStay>>,
     private val agentState: Map<String, StepTimeline<String>>,
     private val derivedSpaces: List<SpatialSpaceDescriptor>,
     private val storageMembers: Map<String, StepTimeline<List<StorageMember>>>,
@@ -430,14 +432,12 @@ class ReplayModel(
 
     /**
      * Whether an agent should be drawn at [t]: present from its first recorded position until it is
-     * removed ([AnimationEvent.AgentRemoved]). Stops departed agents from ghosting at their last
-     * position, and keeps a not-yet-spawned agent hidden.
+     * removed ([AnimationEvent.AgentRemoved]), and again from its next position if it comes back. Stops departed
+     * agents from ghosting at their last position, and keeps a not-yet-spawned agent hidden.
      */
     fun agentPresentAt(name: String, t: Double): Boolean {
-        val seen = agentFirstSeen[name] ?: return false
-        if (t < seen) return false
-        val removed = agentRemovedAt[name]
-        return removed == null || t < removed
+        val stays = agentPresence[name] ?: return false
+        return stays.any { t >= it.from && t < it.until }
     }
 
     /** The resource an entity is in service at [t] (allocated, not yet released), or null. */
@@ -605,8 +605,7 @@ class ReplayModel(
             // the connector. lastStationExit remembers where/when the entity left, to close a segment.
             val networkTransit = LinkedHashMap<Long, MutableList<TransitSegment>>()
             val lastStationExit = HashMap<Long, Pair<String, Double>>() // entity -> (station, exitTime)
-            val agentFirstSeen = LinkedHashMap<String, Double>()
-            val agentRemovedAt = LinkedHashMap<String, Double>()
+            val agentPresence = LinkedHashMap<String, MutableList<AgentStay>>()
             val agentState = LinkedHashMap<String, StepTimeline<String>>()
             // Spaces derived from the trace, used as a backdrop when the layout declares none.
             val derivedSpaces = LinkedHashMap<String, SpatialSpaceDescriptor>()
@@ -754,7 +753,8 @@ class ReplayModel(
                             .add(event.simTime, MoverState(ksl.animation.MoverMode.EMPTY, null, null)) // at rest, not carrying
                     }
                     is AnimationEvent.AgentPositionChanged -> {
-                        if (event.agentName !in agentFirstSeen) agentFirstSeen[event.agentName] = event.simTime
+                        val stays = agentPresence.getOrPut(event.agentName) { ArrayList() }
+                        if (stays.isEmpty() || stays.last().until.isFinite()) stays.add(AgentStay(event.simTime))
                         val prev = lastAgentSample[event.agentName]
                         if (prev != null) {
                             // On a torus, take the shortest path across the seam.
@@ -776,8 +776,11 @@ class ReplayModel(
                     }
                     is AnimationEvent.AgentRegistered ->
                         agentTypes[event.agentName] = event.agentType
-                    is AnimationEvent.AgentRemoved ->
-                        agentRemovedAt[event.agentName] = event.simTime
+                    is AnimationEvent.AgentRemoved -> {
+                        agentPresence[event.agentName]?.lastOrNull()?.let { if (!it.until.isFinite()) it.until = event.simTime }
+                        // if it comes back, it starts where it is placed then, not where it left
+                        lastAgentSample.remove(event.agentName)
+                    }
                     is AnimationEvent.AgentStateEntered ->
                         agentState.getOrPut(event.agentName) { StepTimeline() }.add(event.simTime, event.stateName)
                     is AnimationEvent.SpaceDefined -> {
@@ -1010,7 +1013,7 @@ class ReplayModel(
             return ReplayModel(
                 source.layout, source.header, tMin..tMax,
                 entities, queues, queueMembers, resourceQueueMembers, resources, resourceUnits, responses, responseStats, entityMotion,
-                spatialMotion, agentMotion, agentTypes, entityActivity, entityProcess, networkEntities, networkTransit, agentFirstSeen, agentRemovedAt, agentState,
+                spatialMotion, agentMotion, agentTypes, entityActivity, entityProcess, networkEntities, networkTransit, agentPresence, agentState,
                 derivedSpaces.values.toList(),
                 storageMembers, entityStorage,
                 conveyorBlocked, conveyorGeom, conveyorMaxCell, conveyorOccupied, moverStates, torus, source.assetBase,
