@@ -27,8 +27,13 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -111,5 +116,51 @@ class JobManagerCapacityReleaseTest {
         }
         assertEquals(JobStatus.TERMINAL, manager.status("a"), "the finished job never reached TERMINAL")
         assertEquals(JobStatus.RUNNING, manager.status("b"), "the newly accepted job should be running")
+    }
+
+    /**
+     *  A registration that has passed the capacity check holds its slot while its
+     *  submission is still starting, before the job is tracked. A second
+     *  registration in that window must be refused, or two requests arriving
+     *  together run more jobs than the limit allows.
+     */
+    @Test
+    @DisplayName("a registration still starting its job holds its slot against a concurrent one")
+    fun startingRegistrationHoldsItsSlot() {
+        val manager = JobManager<String, String>(scope, maxConcurrent = 1, retention = 30.minutes)
+        val inSubmit = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val first = thread {
+            manager.register {
+                inSubmit.countDown()
+                release.await()
+                FakeJob<String, String>("a")
+            }
+        }
+        try {
+            assertTrue(inSubmit.await(30, TimeUnit.SECONDS), "the first submission never started")
+            assertThrows(JobAtCapacityException::class.java) {
+                manager.register { FakeJob<String, String>("b") }
+            }
+        } finally {
+            release.countDown()
+            first.join(30_000)
+        }
+        assertEquals(listOf("a"), manager.list().map { it.jobId }, "only the first job should be tracked")
+    }
+
+    /**
+     *  A submission that throws must give its slot back, so a failed start does
+     *  not shrink the limit for every later registration.
+     */
+    @Test
+    @DisplayName("a submission that throws gives its slot back")
+    fun failedSubmissionReleasesItsSlot() {
+        val manager = JobManager<String, String>(scope, maxConcurrent = 1, retention = 30.minutes)
+        assertThrows(IllegalStateException::class.java) {
+            manager.register { error("could not start") }
+        }
+        manager.register { FakeJob<String, String>("b") }
+        assertEquals(JobStatus.RUNNING, manager.status("b"), "the slot of the failed start was not released")
     }
 }
