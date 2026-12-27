@@ -100,6 +100,11 @@ class JobManager<E, R>(
 
     private val entries = ConcurrentHashMap<String, Entry<E, R>>()
 
+    // Guards the capacity check together with the slots of registrations whose
+    // submission is still starting (not yet in [entries]).
+    private val capacityLock = Any()
+    private var myStartingCount = 0
+
     /**
      * Submits and begins tracking a job. [submit] is invoked only after the
      * capacity check passes, so a rejected submission never starts work.
@@ -114,16 +119,38 @@ class JobManager<E, R>(
      * makes the slot's release independent of when that coroutine is scheduled,
      * while leaving `terminatedAt` — and so [status] and [list] — untouched.
      *
+     * Registrations may arrive on several threads at once. A registration that
+     * passes the check holds its slot while [submit] runs, before its job is
+     * tracked, so a concurrent registration counts it and the limit holds. The
+     * lock covers only the check and the hand-over, not [submit] itself, so a slow
+     * submission does not hold up the others; a submission that throws gives its
+     * slot back.
+     *
      * @throws JobAtCapacityException if [maxConcurrent] jobs are already running
+     *   or starting
      */
     fun register(submit: () -> JobHandleView<E, R>): JobRecord {
-        val running = entries.values.count { it.terminatedAt == null && !it.handle.result.isCompleted }
-        if (running >= maxConcurrent) throw JobAtCapacityException(maxConcurrent)
+        synchronized(capacityLock) {
+            val running = entries.values.count { it.terminatedAt == null && !it.handle.result.isCompleted }
+            if (running + myStartingCount >= maxConcurrent) throw JobAtCapacityException(maxConcurrent)
+            myStartingCount++
+        }
 
-        val handle = submit()
-        val journal = EventJournal<E>()
-        val entry = Entry(handle, journal, Clock.System.now())
-        entries[handle.jobId] = entry
+        val handle: JobHandleView<E, R>
+        val journal: EventJournal<E>
+        val entry: Entry<E, R>
+        try {
+            handle = submit()
+            journal = EventJournal()
+            entry = Entry(handle, journal, Clock.System.now())
+        } catch (e: Throwable) {
+            synchronized(capacityLock) { myStartingCount-- }
+            throw e
+        }
+        synchronized(capacityLock) {
+            entries[handle.jobId] = entry
+            myStartingCount--
+        }
 
         // Collect the job's events into the journal, live and unbounded.
         val collector = scope.launch { handle.events.collect { journal.append(it) } }
