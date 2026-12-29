@@ -25,6 +25,7 @@ include(":KSLMcpSuite")
 include(":KSLServerManager")
 include(":KSLServerTray")
 include(":KSLBridge")
+include(":KSLLayeringChecks")
 
 // KSLProjectTemplate is intentionally NOT part of this build. It is a standalone
 // starter project (its own settings.gradle.kts) that depends on the PUBLISHED
