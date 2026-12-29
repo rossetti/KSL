@@ -1,0 +1,35 @@
+# The layering departures the code still has: names a module uses although a layering rule forbids them.
+#
+# Each entry is a departure the design does not accept, kept here so the checks pass today and fail on any new
+# reach. When the work that resolves a departure lands, its entries no longer match anything and the check fails
+# until they are removed, so the list can only shrink. A new entry needs a decision that accepts the departure.
+#
+# One entry per line: rule | where | name | title | reason. "where" is a module, or a module and a file as
+# Module/File.kt. The name allows itself and everything declared inside it. The title names the departure in words.
+
+# Rule 2: server transports name application data only.
+2 | KSLServerMcp | ksl.app.animation.diagnostics.LayoutDiagnostics | Animation work is done in the MCP server and the animation app | The layout tools diagnose layouts themselves.
+2 | KSLServerMcp | ksl.app.animation.io.AnimationSource | Animation work is done in the MCP server and the animation app | The animation tools read traces themselves.
+2 | KSLServerMcp | ksl.app.animation.io.load | Animation work is done in the MCP server and the animation app | The animation tools read traces themselves.
+2 | KSLServerMcp | ksl.app.animation.layout.proposedAreas | Animation work is done in the MCP server and the animation app | The layout tools propose areas themselves.
+2 | KSLServerMcp | ksl.app.animation.layout.validate | Animation work is done in the MCP server and the animation app | The layout tools validate layouts themselves.
+2 | KSLServerMcp | ksl.app.animation.layout.validateAgainst | Animation work is done in the MCP server and the animation app | The layout tools check layouts against a trace themselves.
+2 | KSLServerMcp | ksl.app.animation.replay.ReplayModel | Animation work is done in the MCP server and the animation app | The animation tools replay traces themselves.
+2 | KSLServerMcp | ksl.app.animation.replay.autoLayout | Animation work is done in the MCP server and the animation app | The layout tools build automatic layouts themselves.
+2 | KSLServerMcp | ksl.app.animation.replay.buildAutoLayout | Animation work is done in the MCP server and the animation app | The layout tools build automatic layouts themselves.
+2 | KSLServerMcp | ksl.app.animation.replay.conveyorDefinedEvents | Animation work is done in the MCP server and the animation app | The animation tools build preview events themselves.
+2 | KSLServerMcp | ksl.app.animation.replay.guidedPathPreviewEvents | Animation work is done in the MCP server and the animation app | The animation tools build preview events themselves.
+2 | KSLServerMcp | ksl.app.animation.scene.SceneBuilder | Animation work is done in the MCP server and the animation app | The animation tools build scenes themselves.
+2 | KSLServerMcp | ksl.app.animation.web.SelfContainedHtmlExporter | Animation work is done in the MCP server and the animation app | The HTML export tool runs the exporter itself.
+2 | KSLServerMcp | ksl.app.dist.runner.FittingRunner | Fitting and data analysis are computed outside a capability service | The bootstrap tool runs the fitting runner directly.
+2 | KSLServerMcp | ksl.app.dist.reporting.toDocument | Fitting and data analysis are computed outside a capability service | The fit report tool renders and writes the report itself.
+2 | KSLServerMcp | ksl.app.config.sanitizeAnalysisName | Workspace and settings are reached from the transports | Makes names safe for the file system.
+2 | KSLServerMcp | ksl.app.session.AppWorkspacePaths | Workspace and settings are reached from the transports | Resolves the server's workspace folder.
+2 | KSLServerMcp | ksl.app.settings.UserSettingsStore | Workspace and settings are reached from the transports | Reads the active workspace.
+2 | KSLMcpSuite | ksl.app.settings.UserSettingsStore | Workspace and settings are reached from the transports | Reads the active workspace.
+2 | KSLServerMcp | ksl.app.moda.toDTO | MODA results are encoded in both transports | Maps a MODA result to its transfer form.
+2 | KSLServerRest | ksl.app.moda.toDTO | MODA results are encoded in both transports | Maps a MODA result to its transfer form.
+2 | KSLServerMcp | ksl.app.comparison.ComparisonDataSourceIfc | Stored results are read in the transports | The in-memory comparison fallback builds its own source.
+
+# Rule 3: desktop apps drive sessions, not orchestrators.
+3 | KSLAppSwingSimopt/SimoptAppController.kt | ksl.app.orchestrator | The simopt app submits below its session | Submits an interactively built solver, with its trackers attached, to the orchestrator.
