@@ -28,6 +28,8 @@ import ksl.app.config.optimization.OptimizationRunConfiguration
 import ksl.app.config.optimization.OptimizationRunConfigurationJson
 import ksl.app.config.optimization.OptimizationRunConfigurationToml
 import ksl.app.dist.config.FitConfiguration
+import ksl.app.moda.ModaDocument
+import ksl.app.moda.ModaDocumentFormats
 import ksl.service.capability.fit.FitDocuments
 import ksl.service.capability.run.ExperimentDocuments
 
@@ -39,7 +41,7 @@ import ksl.service.capability.run.ExperimentDocuments
  * `kotlinx-serialization`, so the two are interchangeable to a reader — only the
  * surface syntax differs. The MCP and REST servers route every document-accepting
  * endpoint (run / optimization / experiment / fit, in their `*_config`,
- * `validate_*`, and `preview_*` forms) through here, so a user can hand a `.toml`
+ * `validate_*`, and `preview_*` forms, and the MODA study's check and run) through here, so a user can hand a `.toml`
  * file authored by a KSL desktop app straight to the server (or via an AI
  * assistant) without converting it to JSON first.
  *
@@ -74,6 +76,10 @@ object ConfigDocuments {
     /** Decodes a [FitConfiguration] from JSON or TOML text. */
     fun decodeFit(text: String): FitConfiguration =
         decode(text, FitDocuments::decode) { fitToml.decodeFromString(FitConfiguration.serializer(), it) }
+
+    /** Decodes a MODA study [ModaDocument] from JSON or TOML text. */
+    fun decodeModa(text: String): ModaDocument =
+        decode(text, ModaDocumentFormats::fromJson, ModaDocumentFormats::fromToml)
 
     /** True when [text] looks like JSON (its first meaningful line starts with `{` or `[`). */
     private fun looksJson(text: String): Boolean {

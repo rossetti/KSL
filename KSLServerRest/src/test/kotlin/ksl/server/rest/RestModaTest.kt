@@ -41,6 +41,7 @@ import ksl.app.moda.ModaDocumentFormats
 import ksl.app.moda.ModaSourceReference
 import ksl.service.capability.run.BundleRegistry
 import ksl.service.store.ResultStore
+import org.junit.jupiter.api.DisplayName
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -129,6 +130,25 @@ class RestModaTest {
             val report = json.parseToJsonElement(response.bodyAsText()).jsonObject
             assertTrue(report["runnable"]!!.jsonPrimitive.content.toBoolean(), "report was $report")
             assertEquals("Siting", report["name"]!!.jsonPrimitive.content)
+        } finally {
+            service.close()
+        }
+    }
+
+    @Test
+    @DisplayName("a study sent as TOML checks out as runnable")
+    fun tomlStudyChecksOut() = testApplication {
+        val service = freshService(TestBundles.registry())
+        application { kslRestModule(service) }
+        val client = createClient { install(ClientContentNegotiation) { json() } }
+        try {
+            val response = client.post("/moda/validate") {
+                contentType(ContentType.Text.Plain)
+                setBody(ModaDocumentFormats.toToml(document()))
+            }
+            assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+            val report = json.parseToJsonElement(response.bodyAsText()).jsonObject
+            assertTrue(report["runnable"]!!.jsonPrimitive.content.toBoolean(), "report was $report")
         } finally {
             service.close()
         }

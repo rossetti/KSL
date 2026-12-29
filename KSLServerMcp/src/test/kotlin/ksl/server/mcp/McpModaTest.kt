@@ -34,6 +34,7 @@ import ksl.app.moda.ModaSourceReference
 import ksl.service.capability.run.BundleRegistry
 import ksl.service.store.ArtifactStore
 import ksl.service.store.ResultStore
+import org.junit.jupiter.api.DisplayName
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -147,6 +148,21 @@ class McpModaTest {
         val reply = tools.validateModaStudy(buildJsonObject { put("config", "{ not json") })
         assertEquals(true, reply.isError, "a malformed document should be an error")
         assertTrue(firstText(reply).contains("MODA"), "the error does not say what was wrong")
+    }
+
+    @Test
+    @DisplayName("a study given as a TOML string checks out as runnable")
+    fun tomlStudyChecksOut() {
+        val reply = tools.validateModaStudy(buildJsonObject { put("config", ModaDocumentFormats.toToml(document())) })
+        val payload = structured(reply)
+        assertTrue(payload["runnable"]!!.jsonPrimitive.content.toBoolean(), "payload was $payload")
+    }
+
+    @Test
+    @DisplayName("a study given as a TOML string runs")
+    fun tomlStudyRuns() = runBlocking {
+        val reply = tools.runModaStudy(buildJsonObject { put("config", ModaDocumentFormats.toToml(document())) })
+        assertEquals("COMPLETED", structured(reply)["outcome"]!!.jsonPrimitive.content, firstText(reply))
     }
 
     // ------------------------------------------------------------------------------------------

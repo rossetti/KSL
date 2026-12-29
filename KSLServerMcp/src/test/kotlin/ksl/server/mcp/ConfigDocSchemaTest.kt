@@ -97,6 +97,20 @@ class ConfigDocSchemaTest {
     }
 
     @Test
+    @DisplayName("the MODA study document describes its own fields and names no run template")
+    fun modaDocumentIsDescribedOnItsOwnTerms() {
+        val node = configNode("ModaDocument")
+        val description = node["description"]!!.jsonPrimitive.content
+        assertTrue("run_template" !in description, "a MODA study is not scaffolded from a run template: $description")
+        assertTrue("TOML" in description, "the description should still advertise the string form")
+        val objectBranch = (node["anyOf"] as JsonArray)
+            .map { it.jsonObject }
+            .first { it["type"]?.jsonPrimitive?.content == "object" }
+        val properties = assertNotNull(objectBranch["properties"]?.jsonObject, "the MODA object branch has no fields")
+        assertTrue("metrics" in properties && "alternatives" in properties, "MODA fields missing: ${properties.keys}")
+    }
+
+    @Test
     @DisplayName("control-bearing families warn that an override carries the full control descriptor")
     fun controlFamiliesCarryTheOverrideWarning() {
         for (documentType in listOf("RunConfiguration", "OptimizationRunConfiguration")) {

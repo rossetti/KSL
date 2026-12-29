@@ -92,6 +92,61 @@ class McpTraceLayoutTest {
     }
 
     @Test
+    @DisplayName("auto_layout mines a gzipped trace as it does a plain one")
+    fun minesLayoutFromGzippedTrace() {
+        val document = ksl.app.config.RunConfiguration(
+            scenarios = listOf(
+                ksl.app.config.ScenarioSpec(
+                    name = "gz",
+                    modelReference = ksl.app.config.ModelReference.ByProviderId("MM1"),
+                    runOverrides = ksl.app.config.ExperimentRunOverrides(numberOfReplications = 1, lengthOfReplication = 200.0),
+                ),
+            ),
+            outputConfig = ksl.app.config.OutputConfig(reports = emptySet()),
+            tracingConfig = ksl.app.config.TracingConfig(animationTraceFile = "trace.atf.gz"),
+        )
+        val run = runBlocking {
+            tools.runConfig(buildJsonObject { put("config", ksl.app.config.RunConfigurationJson.encode(document)) })
+        }
+        assertFalse(run.isError ?: false, "the traced run should succeed: ${firstText(run)}")
+        val resultId = structured(run)["resultId"]!!.jsonPrimitive.content
+
+        val result = tools.autoLayout(buildJsonObject {
+            put("bundleId", "ksl.examples.mm1"); put("modelId", "MM1"); put("resultId", resultId)
+        })
+        assertFalse(result.isError ?: false, "a gzipped trace should be found: ${firstText(result)}")
+        assertTrue(structured(result)["source"]?.jsonPrimitive?.content == "trace", "should have mined the trace")
+    }
+
+    @Test
+    @DisplayName("every trace tool finds a trace whose file name is in capitals")
+    fun findsTraceNamedInCapitals() {
+        val document = ksl.app.config.RunConfiguration(
+            scenarios = listOf(
+                ksl.app.config.ScenarioSpec(
+                    name = "caps",
+                    modelReference = ksl.app.config.ModelReference.ByProviderId("MM1"),
+                    runOverrides = ksl.app.config.ExperimentRunOverrides(numberOfReplications = 1, lengthOfReplication = 200.0),
+                ),
+            ),
+            outputConfig = ksl.app.config.OutputConfig(reports = emptySet()),
+            tracingConfig = ksl.app.config.TracingConfig(animationTraceFile = "TRACE.ATF.GZ"),
+        )
+        val run = runBlocking {
+            tools.runConfig(buildJsonObject { put("config", ksl.app.config.RunConfigurationJson.encode(document)) })
+        }
+        assertFalse(run.isError ?: false, "the traced run should succeed: ${firstText(run)}")
+        val resultId = structured(run)["resultId"]!!.jsonPrimitive.content
+
+        val layout = tools.autoLayout(buildJsonObject {
+            put("bundleId", "ksl.examples.mm1"); put("modelId", "MM1"); put("resultId", resultId)
+        })
+        assertTrue(structured(layout)["source"]?.jsonPrimitive?.content == "trace", "auto_layout: ${firstText(layout)}")
+        val facts = tools.getTraceFacts(buildJsonObject { put("resultId", resultId) })
+        assertFalse(facts.isError ?: false, "get_trace_facts: ${firstText(facts)}")
+    }
+
+    @Test
     @DisplayName("auto_layout without a resultId returns the model scaffold")
     fun withoutResultIdReturnsScaffold() {
         val result = tools.autoLayout(buildJsonObject { put("bundleId", "ksl.examples.mm1"); put("modelId", "MM1") })

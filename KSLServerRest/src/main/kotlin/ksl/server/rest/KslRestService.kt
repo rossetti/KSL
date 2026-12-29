@@ -66,6 +66,7 @@ import ksl.service.capability.run.IncrementalCombine
 import ksl.service.capability.run.IncrementalRunCache
 import ksl.service.capability.run.ResultKeys
 import ksl.service.capability.run.RunService
+import ksl.service.capability.run.holdsServableResult
 import ksl.app.config.OutputConfig
 import ksl.app.config.ReportFormat
 import ksl.service.capability.dbanalysis.DEFAULT_VIEW_ROW_LIMIT
@@ -260,7 +261,8 @@ class KslRestService(
     private fun acceptRunIncremental(config: ksl.app.config.RunConfiguration): RunSubmission {
         val salt = CacheVersion.forRun(registry, config)
         val resultId = ResultKeys.forRunConfig(config, salt)
-        if (resultStore.get(resultId) != null) {
+        // Serve only a successful stored result; a stored failure is kept for diagnosis and the request reruns.
+        if (resultStore.get(resultId)?.holdsServableResult() == true) {
             return RunSubmission(resultId = resultId, cached = true, jobId = resultId, status = JobStatus.TERMINAL)
         }
         val m = IncrementalRunCache.replications(config)
@@ -344,7 +346,7 @@ class KslRestService(
         request: JsonElement,
         submit: () -> JobHandleView<RunEvent, RunResult>,
     ): RunSubmission {
-        if (resultStore.get(resultId) != null) {
+        if (resultStore.get(resultId)?.holdsServableResult() == true) {
             return RunSubmission(resultId = resultId, cached = true, jobId = resultId, status = JobStatus.TERMINAL)
         }
         val jobId = runJobs.register { submit() }.jobId
@@ -528,7 +530,8 @@ class KslRestService(
         runJobs.result(jobId)?.let { result ->
             val dto = result.toDto()
             val meta = pending.remove(jobId)
-            if (meta != null && resultStore.get(meta.resultId) == null) {
+            // Store unless a successful result is already stored; a rerun's result replaces a stored failure.
+            if (meta != null && resultStore.get(meta.resultId)?.holdsServableResult() != true) {
                 // Render reports from the capture output BEFORE persistRun, so the
                 // freshly-written artifacts are listed onto the stored result.
                 materializeReports(meta)
@@ -891,7 +894,7 @@ class KslRestService(
     }
 
     private fun decodeModa(documentText: String): ksl.app.moda.ModaDocument = try {
-        ksl.app.moda.ModaDocumentFormats.fromJson(documentText)
+        ConfigDocuments.decodeModa(documentText)
     } catch (e: Exception) {
         throw IllegalArgumentException("invalid MODA study document: ${e.message}")
     }
