@@ -382,7 +382,7 @@ class KslMcpTools(
         return if (java.nio.file.Files.isRegularFile(p)) p else null
     }
 
-    /** Decodes the `authoring` argument (a JSON object, or a JSON/TOML string) into a request. */
+    /** Decodes the `authoring` argument (a JSON object, or a JSON string) into a request. */
     private fun parseAuthoring(arguments: JsonObject?): ksl.service.capability.authoring.BundleAuthoringRequest? {
         val element = when (val e = arguments?.get("authoring")) {
             is JsonObject -> e
@@ -444,11 +444,11 @@ class KslMcpTools(
         // AUTO + a resultId ⇒ mine that run's captured trace; MODEL ignores it.
         val resultId = arguments.string("resultId")
         val trace = if (source == AutoLayoutSource.AUTO && resultId != null) {
-            val atf = artifactStore.list(resultId).firstOrNull { it.name.endsWith(".atf") }
-                ?: return error("no animation trace (.atf) for result '$resultId' — re-run with tracing on " +
+            val atf = traceFileOf(resultId)
+                ?: return error("no animation trace (.atf or .atf.gz) for result '$resultId'; re-run with tracing on " +
                     "(run_model tracing=true), or omit resultId to get the model scaffold.")
             try {
-                AnimationSource.load(null, java.nio.file.Path.of(atf.path))
+                AnimationSource.load(null, atf)
             } catch (e: Exception) {
                 return error("could not read the animation trace: ${e.message}")
             }
@@ -627,9 +627,7 @@ class KslMcpTools(
         val exporter = SelfContainedHtmlExporter.bundled()
             ?: return error(SelfContainedHtmlExporter.MISSING_PLAYER_MESSAGE)
 
-        val traceFile = artifactStore.list(resultId)
-            .firstOrNull { it.name.endsWith(".atf") || it.name.endsWith(".atf.gz") }
-            ?.let { java.nio.file.Path.of(it.path) }
+        val traceFile = traceFileOf(resultId)
             ?: return error(
                 "run '$resultId' has no animation trace. Re-run it with tracing enabled so it produces a .atf."
             )
@@ -694,9 +692,7 @@ class KslMcpTools(
     fun renderAnimationFrames(arguments: JsonObject?): CallToolResult {
         val resultId = arguments.string("resultId")
             ?: return error("missing required argument 'resultId' (a run captured with tracing enabled)")
-        val traceFile = artifactStore.list(resultId)
-            .firstOrNull { it.name.endsWith(".atf") || it.name.endsWith(".atf.gz") }
-            ?.let { java.nio.file.Path.of(it.path) }
+        val traceFile = traceFileOf(resultId)
             ?: return error("run '$resultId' has no animation trace. Re-run it with tracing enabled so it produces a .atf.")
         val traced = try {
             AnimationSource.load(null, traceFile)
@@ -806,13 +802,11 @@ class KslMcpTools(
     fun getTraceFacts(arguments: JsonObject?): CallToolResult {
         val resultId = arguments.string("resultId")
             ?: return error("missing required argument 'resultId' (a run captured with tracing enabled)")
-        val traceFile = artifactStore.list(resultId)
-            .firstOrNull { it.name.endsWith(".atf") || it.name.endsWith(".atf.gz") }
-            ?.let { java.nio.file.Path.of(it.path) }
+        val traceFile = traceFileOf(resultId)
             ?: return error("run '$resultId' has no animation trace. Re-run it with tracing enabled so it produces a .atf.")
         val facts = try {
             val input = java.nio.file.Files.newInputStream(traceFile).let {
-                if (traceFile.fileName.toString().endsWith(".gz")) java.util.zip.GZIPInputStream(it) else it
+                if (traceFile.fileName.toString().endsWith(".gz", ignoreCase = true)) java.util.zip.GZIPInputStream(it) else it
             }
             ksl.animation.TraceFileReader(input.bufferedReader()).use { reader ->
                 reader.readHeader()
@@ -1005,6 +999,15 @@ class KslMcpTools(
     }
 
     /**
+     * The animation trace a run captured, plain (`.atf`) or gzipped (`.atf.gz`), in any letter case as the
+     * trace writer accepts, or null when it has none.
+     */
+    private fun traceFileOf(resultId: String): java.nio.file.Path? =
+        artifactStore.list(resultId)
+            .firstOrNull { it.name.endsWith(".atf", ignoreCase = true) || it.name.endsWith(".atf.gz", ignoreCase = true) }
+            ?.let { java.nio.file.Path.of(it.path) }
+
+    /**
      * The layout and run a check or a tidy reads: the working layout named by `model` and `name`, or layout text,
      * and the trace of the run `resultId` names, when one is given. Without a run only what shows at rest can be
      * judged.
@@ -1013,9 +1016,7 @@ class KslMcpTools(
         val layout = document.layout
         val resultId = arguments.string("resultId")
             ?: return AnimationSource(layout, AnimationTraceHeader(), emptyList(), presentation = document.presentation) to null
-        val traceFile = artifactStore.list(resultId)
-            .firstOrNull { it.name.endsWith(".atf") || it.name.endsWith(".atf.gz") }
-            ?.let { java.nio.file.Path.of(it.path) }
+        val traceFile = traceFileOf(resultId)
             ?: return null to "run '$resultId' has no animation trace. Re-run it with tracing enabled so it produces a .atf."
         return try {
             val traced = AnimationSource.load(null, traceFile)
@@ -1888,7 +1889,8 @@ class KslMcpTools(
         produce: suspend () -> RunResult,
     ): CallToolResult {
         val cached = try {
-            resultStore.cachedRun(key, kind, request, useCache) {
+            // A stored failure is kept for diagnosis but never served: the identical request runs again.
+            resultStore.cachedRun(key, kind, request, useCache, serves = { it.holdsServableResult() }) {
                 // Only a run that executes is begun: a cached answer keeps its folders where they were written.
                 artifactStore.beginRun(key)
                 try {
@@ -3762,7 +3764,7 @@ class KslMcpTools(
         val (text, argErr) = configDocText(arguments, "ModaDocument")
         if (argErr != null) return argErr
         val document = try {
-            ksl.app.moda.ModaDocumentFormats.fromJson(text!!)
+            ConfigDocuments.decodeModa(text!!)
         } catch (e: Exception) {
             return error("invalid MODA study document: ${e.message}")
         }
@@ -3797,7 +3799,7 @@ class KslMcpTools(
         val (text, argErr) = configDocText(arguments, "ModaDocument")
         if (argErr != null) return argErr
         val document = try {
-            ksl.app.moda.ModaDocumentFormats.fromJson(text!!)
+            ConfigDocuments.decodeModa(text!!)
         } catch (e: Exception) {
             return error("invalid MODA study document: ${e.message}")
         }

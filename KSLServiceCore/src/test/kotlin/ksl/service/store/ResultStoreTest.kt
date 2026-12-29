@@ -23,6 +23,7 @@ import kotlin.time.Clock
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import org.junit.jupiter.api.DisplayName
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -59,12 +60,29 @@ class ResultStoreTest {
             buildJsonObject { put("type", "completed") }
         }
 
-        val first = store.cachedRun("key-1", ResultKind.RUN, buildJsonObject { }, useCache = true, produce)
-        val second = store.cachedRun("key-1", ResultKind.RUN, buildJsonObject { }, useCache = true, produce)
+        val first = store.cachedRun("key-1", ResultKind.RUN, buildJsonObject { }, useCache = true, produce = produce)
+        val second = store.cachedRun("key-1", ResultKind.RUN, buildJsonObject { }, useCache = true, produce = produce)
 
         assertEquals(false, first.fromCache, "first call is a miss")
         assertEquals(true, second.fromCache, "second call (same key) is a hit")
         assertEquals(1, productions, "the work ran only once")
+    }
+
+    @Test
+    @DisplayName("a stored result the caller's check rejects is not a hit: the work runs again and replaces it")
+    fun rejectedStoredResultRunsAgain() = runBlocking {
+        val store = ResultStore(Files.createTempDirectory("rs-serves"))
+        var productions = 0
+        val produce: suspend () -> kotlinx.serialization.json.JsonElement = {
+            productions++; buildJsonObject { put("n", productions) }
+        }
+        val onlySecond: (StoredResult) -> Boolean = { it.payload.toString().contains("\"n\":2") }
+        store.cachedRun("k", ResultKind.RUN, buildJsonObject { }, useCache = true, serves = onlySecond, produce = produce)
+        val rerun = store.cachedRun("k", ResultKind.RUN, buildJsonObject { }, useCache = true, serves = onlySecond, produce = produce)
+        assertEquals(false, rerun.fromCache, "a rejected stored result is a miss")
+        val hit = store.cachedRun("k", ResultKind.RUN, buildJsonObject { }, useCache = true, serves = onlySecond, produce = produce)
+        assertEquals(true, hit.fromCache, "the replacement is accepted and served")
+        assertEquals(2, productions, "the work ran twice, then was served")
     }
 
     @Test
@@ -74,8 +92,8 @@ class ResultStoreTest {
         val produce: suspend () -> kotlinx.serialization.json.JsonElement = {
             productions++; buildJsonObject { put("n", productions) }
         }
-        store.cachedRun("k", ResultKind.RUN, buildJsonObject { }, useCache = true, produce)
-        store.cachedRun("k", ResultKind.RUN, buildJsonObject { }, useCache = false, produce)
+        store.cachedRun("k", ResultKind.RUN, buildJsonObject { }, useCache = true, produce = produce)
+        store.cachedRun("k", ResultKind.RUN, buildJsonObject { }, useCache = false, produce = produce)
         assertEquals(2, productions, "useCache=false should re-run")
     }
 

@@ -209,15 +209,21 @@ class ResultStore(
      * running — the "don't re-run an identical document" guarantee. Soundness
      * rests on [key] capturing everything that affects output (the normalized
      * document).
+     *
+     * A stored result counts as a hit only when [serves] accepts it. A caller whose
+     * [produce] can return a failure that is stored for diagnosis passes a check that
+     * rejects it, so the identical request runs again and its result replaces the
+     * stored one.
      */
     suspend fun cachedRun(
         key: String,
         kind: ResultKind,
         request: JsonElement,
         useCache: Boolean,
+        serves: (StoredResult) -> Boolean = { true },
         produce: suspend () -> JsonElement,
     ): CachedResult {
-        if (useCache) lookup(key)?.let { return CachedResult(it, fromCache = true) }
+        if (useCache) lookup(key)?.takeIf(serves)?.let { return CachedResult(it, fromCache = true) }
         beginRun(key)
         val payload = try {
             produce()

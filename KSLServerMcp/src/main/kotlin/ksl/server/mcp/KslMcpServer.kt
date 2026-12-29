@@ -36,6 +36,7 @@ import ksl.app.config.RunConfiguration
 import ksl.app.config.experiment.ExperimentConfiguration
 import ksl.app.config.optimization.OptimizationRunConfiguration
 import ksl.app.dist.config.FitConfiguration
+import ksl.app.moda.ModaDocument
 import ksl.service.capability.run.schema.ConfigSchemaGenerator
 import ksl.service.config.BuildInfo
 
@@ -104,6 +105,7 @@ object KslMcpServer {
             "OptimizationRunConfiguration" -> OptimizationRunConfiguration.serializer().descriptor
             "ExperimentConfiguration" -> ExperimentConfiguration.serializer().descriptor
             "FitConfiguration" -> FitConfiguration.serializer().descriptor
+            "ModaDocument" -> ModaDocument.serializer().descriptor
             else -> null
         }
         val generated = descriptor?.let { ConfigSchemaGenerator.schemaFor(it) }
@@ -147,9 +149,10 @@ object KslMcpServer {
 
     /**
      * The `config` description for a document family: what the argument accepts, and the scaffold
-     * tool that produces a correct one.
+     * tool that produces a correct one. A MODA study has no scaffold tool, so its description points
+     * at the value-function list and the study check instead.
      *
-     * The scaffold advice is load-bearing, not politeness. A control override is a full
+     * For run and optimization documents the scaffold advice is load-bearing, not politeness. A control override is a full
      * `ksl.controls.ControlData` — nine required fields — of which the engine reads only `keyName`
      * and `value`; the rest is descriptive metadata a hand-author cannot invent. Rather than relax
      * that published KSLCore DTO for the sake of this one use case, point authors at the template
@@ -160,7 +163,14 @@ object KslMcpServer {
             "OptimizationRunConfiguration" -> "optimization_template"
             "ExperimentConfiguration" -> "experiment_template"
             "FitConfiguration" -> "fit_template"
+            "ModaDocument" -> null
             else -> "run_template"
+        }
+        // A MODA study has no scaffold tool: it names value functions, which list_value_functions gives.
+        val start = if (template != null) {
+            "Scaffold it with $template and edit that, rather than hand-authoring from scratch. "
+        } else {
+            "Take value-function names from list_value_functions and check the study with validate_moda_study. "
         }
         val controls = if (documentType == "RunConfiguration" || documentType == "OptimizationRunConfiguration") {
             "A control override carries the model's FULL control descriptor, so copy the scaffold's " +
@@ -171,8 +181,7 @@ object KslMcpServer {
         }
         return "A complete $documentType document — an object with the fields below, or the same " +
             "document as a JSON or TOML string (e.g. paste the contents of a .toml file saved by a " +
-            "KSL desktop app; the server accepts TOML directly). Scaffold it with $template and edit " +
-            "that, rather than hand-authoring from scratch. $controls" +
+            "KSL desktop app; the server accepts TOML directly). $start$controls" +
             "Sealed choices appear as a oneOf keyed by a type discriminator; shape guidance only — " +
             "validate_* remains the gate."
     }
