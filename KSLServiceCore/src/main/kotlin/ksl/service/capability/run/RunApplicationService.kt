@@ -18,17 +18,36 @@
 
 package ksl.service.capability.run
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.time.Clock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
-import ksl.app.config.RunConfiguration
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import ksl.app.config.OutputConfig
+import ksl.app.config.RunConfigurationJson
+import ksl.app.config.optimization.OptimizationRunConfigurationJson
 import ksl.app.session.RunEvent
 import ksl.app.session.RunResult
+import ksl.service.capability.dbanalysis.ResultDatabaseService
+import ksl.service.capability.report.ReportArtifactService
+import ksl.service.capability.report.ReportRequest
+import ksl.service.capability.report.TraceReport
+import ksl.service.capability.report.WelchReport
 import ksl.service.capability.run.dto.RunResultDto
 import ksl.service.capability.run.dto.mapping.toDto
 import ksl.service.capability.run.dto.mapping.withArtifacts
 import ksl.service.job.JobAtCapacityException
+import ksl.service.job.JobHandleView
 import ksl.service.job.JobManager
 import ksl.service.job.JobStatus
 import ksl.service.store.ArtifactStore
@@ -36,39 +55,50 @@ import ksl.service.store.CachedResult
 import ksl.service.store.ResultKind
 import ksl.service.store.ResultStore
 import ksl.service.store.StoredResult
+import java.nio.file.Path
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-/** The outcome of an async run submission. */
+private val logger = KotlinLogging.logger {}
+
+/** The outcome of an asynchronous submission. */
 sealed interface RunSubmitOutcome {
-    /** An identical run was already retained; its content key is the resultId. */
+    /** An identical request's result is stored and servable; its content key is the resultId. */
     data class AlreadyCached(val resultId: String) : RunSubmitOutcome
 
-    /** A run was started; poll [RunApplicationService.getRunResult] with [jobId]. */
-    data class Started(val jobId: String, val resultId: String, val reusedReplications: Int?) : RunSubmitOutcome
+    /**
+     * A job is producing the result; poll [RunApplicationService.getRunResult] with [jobId].
+     *
+     * @param reusedReplications the replications reused from a stored shorter run, when the job runs only the rest
+     * @param joined true when an identical request was already running and this one shares its job
+     */
+    data class Started(
+        val jobId: String,
+        val resultId: String,
+        val reusedReplications: Int?,
+        val joined: Boolean = false,
+    ) : RunSubmitOutcome
 
-    /** The job manager is at its concurrency [limit]. */
+    /** The job manager is at its concurrency [limit]; nothing was begun. */
     data class AtCapacity(val limit: Int) : RunSubmitOutcome
 
-    /** The run could not be started (with a diagnostic [message]). */
-    data class Failed(val message: String) : RunSubmitOutcome
+    /** The work could not be started, with a diagnostic [message] and the [cause] when one was thrown. */
+    data class Failed(val message: String, val cause: Throwable? = null) : RunSubmitOutcome
 }
 
-/** The outcome of fetching an async run's result. */
+/** The outcome of fetching a job's result. */
 sealed interface RunResultOutcome {
     /** Still in flight; [status] is the live job status name. */
     data class Running(val status: String) : RunResultOutcome
 
-    /** Finished; the stored/combined result (its [CachedResult.fromCache] distinguishes live vs store). */
+    /** Finished; the stored result (its [CachedResult.fromCache] distinguishes a job's result from a stored id). */
     data class Ready(val cached: CachedResult) : RunResultOutcome
 
     /** No such job and nothing stored under that id. */
     data object Unknown : RunResultOutcome
 
-    /** The job finished but its result is unavailable. */
+    /** The job finished but its result could not be stored. */
     data object Unavailable : RunResultOutcome
-
-    /** An incremental base run was evicted before the top-up completed, so the full result cannot be assembled. */
-    data object EvictedBase : RunResultOutcome
 }
 
 /** The outcome of a cancel request. */
@@ -87,16 +117,32 @@ data class EventsSnapshot(
 )
 
 /**
- * The async run-lifecycle orchestrator: submit a run, poll its journaled events and terminal result,
- * and cancel it — with cache short-circuiting, incremental top-up (reuse a cached shorter run and run
- * only the missing replications), and store-on-completion (the first terminal fetch persists the
- * result under its content key and records it in the run-identity family). This is the machine that
- * was duplicated in each transport (the MCP `KslMcpTools` and the REST `KslRestService`); it now lives
- * once in the service layer and returns plain outcomes/DTOs — no transport (MCP/HTTP) types.
+ * The one run lifecycle both servers use, for runs, optimizations and designed experiments alike: a transport
+ * describes the work ([RunWork]) and this service keys it, serves it from the store, or runs it as one job and
+ * stores its result.
  *
- * It shares the [runService] and [runJobs] the transport already holds (they also back the blocking
- * run/experiment/optimization paths); this service owns only the async bookkeeping (the pending-run
- * map + store-on-completion + top-up planning).
+ * **Serving.** A stored result is served only when it is a success and holds the captures its request asked for:
+ * the database when the request enables one, and the animation trace when it names one. Otherwise the request runs
+ * and its result replaces the stored one.
+ *
+ * **One request at a time per result.** A request identical to one running joins it ([RunSubmitOutcome.Started]
+ * with `joined`), so one job produces one result. A request that refuses the cache (`useCache = false`) never
+ * joins: its job waits for the running one to end, then runs.
+ *
+ * **The job.** Each job begins its result in both stores and clears the result's folders, so the result lists only
+ * its own files. It sends the run's output (reports' data, the database) to the result's output folder and its
+ * animation trace to the result's artifacts, runs, combines a top-up with the stored shorter run it extends (read
+ * when the work was submitted), renders the requested reports, and stores the result under its own kind. The
+ * result is stored when the job ends, whether or not anyone fetches it; a job the job manager reads as terminal has
+ * been through its finishing step (unless the service was closed while it ran), and when storing failed its result
+ * reads as unavailable. A failed or cancelled result is stored for diagnosis, replacing what was stored, and never
+ * served. A job cancelled while it waited for an identical one began nothing: its own cancelled result is served
+ * to its caller from memory, and the result stays with the job it waited for.
+ *
+ * **Top-ups.** A single run with an explicit replication count, shaped as [IncrementalRunCache.eligible] requires,
+ * runs only the replications a stored shorter run of the same identity lacks, and the two are combined exactly. A
+ * run that captures output (reports' data, a database or a trace) always runs whole, since its captures would
+ * otherwise hold only the added replications.
  */
 class RunApplicationService(
     private val registry: BundleRegistry,
@@ -104,66 +150,128 @@ class RunApplicationService(
     private val runJobs: JobManager<RunEvent, RunResult>,
     private val resultStore: ResultStore,
     private val artifactStore: ArtifactStore,
+    private val reportArtifacts: ReportArtifactService,
     private val json: Json,
-) {
+) : AutoCloseable {
 
-    // jobId -> the content key / kind / request an async run will be stored under when it terminates
-    // (store-on-completion). Bounded by the JobManager's own retention; cleared when the result is stored.
-    private val pendingRuns = ConcurrentHashMap<String, PendingRun>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val resultDatabases = ResultDatabaseService()
 
-    private class PendingRun(
+    // Guards the decision to join, serve or start, and the in-flight entries it reads.
+    private val submitLock = Any()
+
+    // resultId -> the job producing that result now.
+    private val inFlight = ConcurrentHashMap<String, InFlight>()
+
+    // jobId -> where the job's result is stored, kept while the job manager still knows the job.
+    private val finished = ConcurrentHashMap<String, Finished>()
+
+    /**
+     * A job producing a result. [predecessor] is the running job this one waits for, if any; [began] turns true
+     * when this job begins the result, after which its result is the result's latest attempt.
+     */
+    private class InFlight(val jobId: String, val reusedReplications: Int?, val predecessor: InFlight?) {
+        val done = CompletableDeferred<Unit>()
+
+        @Volatile
+        var began = false
+    }
+
+    /**
+     * A finished job's result: the id it is stored under and the replications it reused from a stored shorter run,
+     * or, for a job that ended before it began (cancelled while it waited), its own result, which is not stored.
+     */
+    private class Finished(val resultId: String, val reusedReplications: Int, val unstored: StoredResult? = null)
+
+    /** What a submission runs and how its result is keyed, captured and stored. */
+    private class Plan(
         val resultId: String,
         val kind: ResultKind,
         val request: JsonElement,
-        // Set for an eligible single-scenario run so the result is recorded in the run-identity family
-        // on completion (a producer the incremental path reuses).
-        val identity: String? = null,
-        val replications: Int? = null,
-        // Non-null when the registered job runs only the top-up: its result must be combined with the
-        // cached shorter run before being served as the full result.
-        val topUp: TopUp? = null,
+        val reportRequest: ReportRequest?,
+        val traceName: String?,
+        val wantsDatabase: Boolean,
+        val capturesOutput: Boolean,
+        val identity: String?,
+        val replications: Int?,
+        val start: (Launch) -> JobHandleView<RunEvent, RunResult>,
     )
 
-    private class TopUp(val cachedResultId: String, val reuseN: Int)
+    /** Where a starting job sends its output and trace, and the stored run it tops up, if any. */
+    private class Launch(val captureDir: Path?, val traceFile: Path?, val topUp: TopUp?)
+
+    /** A stored shorter run to extend: its result, read at submission, and its replication count. */
+    private class TopUp(val base: RunResultDto.Completed, val reuseN: Int)
 
     /**
-     * Start an async run for [config] (whose content [key] and canonical [request] the caller already
-     * built). Returns [RunSubmitOutcome.AlreadyCached] on a cache hit, else registers the run (or the
-     * incremental top-up) and returns [RunSubmitOutcome.Started].
+     * Submits [work] and returns at once: [RunSubmitOutcome.AlreadyCached] when its result is stored and servable
+     * (and [useCache] allows it), [RunSubmitOutcome.Started] when a job produces it (a new job, or a running
+     * identical one, `joined`), [RunSubmitOutcome.AtCapacity] when the job manager refuses it, and
+     * [RunSubmitOutcome.Failed] when the work cannot be started, which includes a closed service ([isClosed]).
      */
-    fun submitRun(config: RunConfiguration, key: String, request: JsonElement, useCache: Boolean): RunSubmitOutcome {
-        // Serve only a successful cached result. A retained Failed/Cancelled run (kept for diagnostics)
-        // is treated as a miss so the identical request re-runs.
-        if (useCache && resultStore.get(key)?.holdsServableResult() == true) {
-            return RunSubmitOutcome.AlreadyCached(key)
-        }
-
-        // Incremental planning: if the rep count grew over a cached shorter run of the same identity,
-        // run only the missing replications; the combine happens on result fetch.
-        val m = IncrementalRunCache.replications(config)
-        val identity = if (useCache && m != null && IncrementalRunCache.eligible(config)) {
-            IncrementalRunCache.runIdentity(config, CacheVersion.forRun(registry, config))
-        } else {
-            null
-        }
-        val topUp = identity?.let { planTopUp(it, m!!) }
-        val runConfig = if (topUp != null) IncrementalRunCache.topUpConfig(config, topUp.reuseN) else config
-
-        // This run executes: its result and folders go to the current workspace, even if it changes meanwhile.
-        resultStore.beginRun(key)
-        artifactStore.beginRun(key)
-        val jobId = try {
-            runJobs.register { runService.submitRunConfig(runConfig) }.jobId
-        } catch (e: JobAtCapacityException) {
-            resultStore.abandonRun(key); artifactStore.abandonRun(key)
-            return RunSubmitOutcome.AtCapacity(e.limit)
+    fun submit(work: RunWork, useCache: Boolean): RunSubmitOutcome {
+        if (closed) return RunSubmitOutcome.Failed("the run service is closed", null)
+        val plan = try {
+            plan(work, useCache)
         } catch (e: Exception) {
-            resultStore.abandonRun(key); artifactStore.abandonRun(key)
-            return RunSubmitOutcome.Failed(e.message ?: "unknown error")
+            return RunSubmitOutcome.Failed(e.message ?: "the work could not be planned", e)
         }
-        pendingRuns[jobId] = PendingRun(key, ResultKind.RUN, request, identity, m, topUp)
-        return RunSubmitOutcome.Started(jobId, key, topUp?.reuseN)
+        synchronized(submitLock) {
+            if (closed) return RunSubmitOutcome.Failed("the run service is closed", null)
+            pruneFinished()
+            val running = inFlight[plan.resultId]
+            if (useCache) {
+                if (running != null) {
+                    return RunSubmitOutcome.Started(running.jobId, plan.resultId, running.reusedReplications, joined = true)
+                }
+                if (servable(plan)) return RunSubmitOutcome.AlreadyCached(plan.resultId)
+            }
+            // Read now and held with the job, so the base cannot be evicted before the combine.
+            val topUp = plan.identity?.let { identity -> planTopUp(identity, plan.replications!!) }
+            val entry = InFlight(UUID.randomUUID().toString(), topUp?.reuseN, predecessor = running)
+            val job = RunLifecycleJob(
+                jobId = entry.jobId,
+                scope = scope,
+                // Started at once, a failure to start reaches the submitter and no job ends, so begin stores it;
+                // started after a predecessor, the job ends failed and its finishing step stores it.
+                start = { begin(plan, topUp, entry, storesStartFailure = running == null) },
+                finish = { outcome -> finish(plan, entry, topUp, outcome) },
+            )
+            inFlight[plan.resultId] = entry
+            try {
+                runJobs.register {
+                    if (running == null) job.startNow() else job.startAfter(running.done)
+                    job
+                }
+            } catch (e: Throwable) {
+                // Nothing was begun: the capacity check refuses before the job starts, and a job that fails to
+                // start abandons what it began.
+                if (running != null && !running.done.isCompleted) inFlight[plan.resultId] = running
+                else inFlight.remove(plan.resultId, entry)
+                return if (e is JobAtCapacityException) RunSubmitOutcome.AtCapacity(e.limit)
+                else RunSubmitOutcome.Failed(e.message ?: "the run could not be started", e)
+            }
+            return RunSubmitOutcome.Started(entry.jobId, plan.resultId, topUp?.reuseN, joined = false)
+        }
     }
+
+    /**
+     * Submits [work] and waits for its result: the stored result when it is servable, else the result of the job
+     * that produces it. [RunCompletion.AtCapacity] and [RunCompletion.Failed] report a submission that did not run.
+     */
+    suspend fun run(work: RunWork, useCache: Boolean): RunCompletion =
+        when (val submitted = submit(work, useCache)) {
+            is RunSubmitOutcome.AlreadyCached -> resultStore.get(submitted.resultId)
+                ?.let { RunCompletion.Ready(CachedResult(it, fromCache = true)) }
+                ?: RunCompletion.Failed("the stored result ${submitted.resultId} could not be read")
+            is RunSubmitOutcome.Started -> {
+                runJobs.result(submitted.jobId)
+                finishedResult(submitted.jobId)?.let { RunCompletion.Ready(it) }
+                    ?: RunCompletion.Failed("the result of job ${submitted.jobId} could not be stored")
+            }
+            is RunSubmitOutcome.AtCapacity -> RunCompletion.AtCapacity(submitted.limit)
+            is RunSubmitOutcome.Failed -> RunCompletion.Failed(submitted.message, submitted.cause)
+        }
 
     /** The live job status, or null if there is no live job with that id. */
     fun runStatus(jobId: String): JobStatus? = runJobs.status(jobId)
@@ -185,17 +293,14 @@ class RunApplicationService(
     }
 
     /**
-     * Once the run has finished, its stored/combined result (store-on-completion on the first terminal
-     * fetch); a [RunResultOutcome.Running] marker while still in flight. A cached/content-key [jobId]
+     * A finished job's stored result, or [RunResultOutcome.Running] while it is in flight. A content-key id
      * resolves straight from the store.
      */
-    suspend fun getRunResult(jobId: String): RunResultOutcome {
+    fun getRunResult(jobId: String): RunResultOutcome {
         val liveStatus = runJobs.status(jobId)
         if (liveStatus != null) {
             if (liveStatus != JobStatus.TERMINAL) return RunResultOutcome.Running(liveStatus.name)
-            val result = runJobs.result(jobId) ?: return RunResultOutcome.Unavailable
-            val cached = storeRun(jobId, result) ?: return RunResultOutcome.EvictedBase
-            return RunResultOutcome.Ready(cached)
+            return finishedResult(jobId)?.let { RunResultOutcome.Ready(it) } ?: RunResultOutcome.Unavailable
         }
         val stored = resultStore.get(jobId) ?: return RunResultOutcome.Unknown
         return RunResultOutcome.Ready(CachedResult(stored, fromCache = true))
@@ -212,61 +317,282 @@ class RunApplicationService(
         return RunCancelOutcome.Cancelled
     }
 
-    /** The largest cached shorter run (with sufficient stats) to extend, or null. */
+    companion object {
+        /**
+         * The job manager for this service's jobs: it reads each job's events up to the event that ends the run, so
+         * a journal keeps every event the buffers hold.
+         */
+        fun jobManager(scope: CoroutineScope, maxConcurrent: Int): JobManager<RunEvent, RunResult> =
+            JobManager(scope, maxConcurrent, isTerminal = ::endsRun)
+    }
+
+    /** Stops the jobs' relays and finishing steps; the run service and job manager belong to the caller. */
+    override fun close() {
+        synchronized(submitLock) { closed = true }
+        scope.cancel()
+    }
+
+    @Volatile
+    private var closed = false
+
+    /** True once [close] has been called; a closed service starts no work. */
+    val isClosed: Boolean get() = closed
+
+    // ----- planning -----
+
+    private fun plan(work: RunWork, useCache: Boolean): Plan = when (work) {
+        is RunWork.Run -> {
+            val config = work.config
+            val salt = CacheVersion.forRun(registry, config)
+            val reportRequest = reportRequestFor(config.outputConfig)
+            // The file name the request chose; the job writes the trace under that name in the result's artifacts.
+            val traceName = config.tracingConfig.animationTraceFile?.let { Path.of(it).fileName.toString() }
+            val wantsDatabase = config.outputConfig.enableKSLDatabase
+            val captures = reportRequest != null || wantsDatabase || traceName != null
+            val replications = IncrementalRunCache.replications(config)
+            val identity = if (useCache && replications != null && !captures && IncrementalRunCache.eligible(config)) {
+                IncrementalRunCache.runIdentity(config, salt)
+            } else {
+                null
+            }
+            Plan(
+                resultId = ResultKeys.forRunConfig(config, salt),
+                kind = ResultKind.RUN,
+                request = json.parseToJsonElement(RunConfigurationJson.encode(config)),
+                reportRequest = reportRequest,
+                traceName = traceName,
+                wantsDatabase = wantsDatabase,
+                capturesOutput = captures,
+                identity = identity,
+                replications = replications,
+            ) { launch ->
+                var runConfig = launch.topUp?.let { IncrementalRunCache.topUpConfig(config, it.reuseN) } ?: config
+                launch.captureDir?.let { dir ->
+                    runConfig = runConfig.copy(outputConfig = runConfig.outputConfig.copy(outputDirectory = dir.toString()))
+                }
+                launch.traceFile?.let { file ->
+                    runConfig = runConfig.copy(tracingConfig = runConfig.tracingConfig.copy(animationTraceFile = file.toString()))
+                }
+                runService.submitRunConfig(runConfig)
+            }
+        }
+        is RunWork.Optimization -> Plan(
+            resultId = ResultKeys.forOptimizationConfig(work.config, CacheVersion.forOptimization(registry, work.config)),
+            kind = ResultKind.OPTIMIZATION,
+            request = json.parseToJsonElement(OptimizationRunConfigurationJson.encode(work.config)),
+            reportRequest = null,
+            traceName = null,
+            wantsDatabase = false,
+            capturesOutput = false,
+            identity = null,
+            replications = null,
+        ) { runService.submitOptimizationConfig(work.config) }
+        is RunWork.ExperimentDocument -> {
+            val wantsDatabase = work.config.outputConfig.enableKSLDatabase
+            Plan(
+                resultId = ExperimentDocuments.key(work.config, CacheVersion.forExperiment(registry, work.config)),
+                kind = ResultKind.BATCH,
+                request = json.parseToJsonElement(ExperimentDocuments.encode(work.config)),
+                reportRequest = null,
+                traceName = null,
+                wantsDatabase = wantsDatabase,
+                capturesOutput = wantsDatabase,
+                identity = null,
+                replications = null,
+            ) { launch -> runService.submitExperimentConfig(work.config, launch.captureDir) }
+        }
+        is RunWork.Experiment -> {
+            // No document backs the flattened experiment, so it keys on a canonical request: the model, the
+            // replications, the database flag when set, and the factors in name order.
+            val request = buildJsonObject {
+                put("modelId", work.modelId)
+                work.numRepsPerDesignPoint?.let { put("numRepsPerDesignPoint", it) }
+                if (work.enableKSLDatabase) put("enableKSLDatabase", true)
+                putJsonArray("factors") {
+                    work.factors.sortedBy { it.name }
+                        .forEach { add(json.encodeToJsonElement(ExperimentFactorSpec.serializer(), it)) }
+                }
+            }
+            Plan(
+                resultId = ResultStore.sha256("${registry.versionSaltFor(listOf(work.modelId))}|experiment:$request"),
+                kind = ResultKind.BATCH,
+                request = request,
+                reportRequest = null,
+                traceName = null,
+                wantsDatabase = work.enableKSLDatabase,
+                capturesOutput = work.enableKSLDatabase,
+                identity = null,
+                replications = null,
+            ) { launch ->
+                runService.submitExperiment(work.modelId, work.factors, work.numRepsPerDesignPoint, launch.captureDir)
+            }
+        }
+    }
+
+    /** Whether the stored result for [plan] is a success that holds every capture the request asked for. */
+    private fun servable(plan: Plan): Boolean {
+        val stored = resultStore.get(plan.resultId) ?: return false
+        if (!stored.holdsServableResult()) return false
+        if (plan.wantsDatabase && resultDatabases.locate(artifactStore.outputDirFor(plan.resultId)) == null) return false
+        if (plan.traceName != null && artifactStore.resolve(plan.resultId, plan.traceName) == null) return false
+        return true
+    }
+
+    /** The largest stored shorter run (with sufficient statistics) to extend, or null. */
     private fun planTopUp(identity: String, target: Int): TopUp? {
         val best = resultStore.familyMembers(identity).filterKeys { it < target }.maxByOrNull { it.key } ?: return null
         val dto = resultStore.get(best.value)?.payload
             ?.let { runCatching { json.decodeFromJsonElement(RunResultDto.serializer(), it) }.getOrNull() }
         val usable = dto is RunResultDto.Completed && dto.responses.all { it.sum != null && it.deviationSumOfSquares != null }
-        return if (usable) TopUp(best.value, best.key) else null
+        return if (usable) TopUp(dto as RunResultDto.Completed, best.key) else null
+    }
+
+    // ----- the job -----
+
+    /**
+     * The job's start: begins the result in both stores under the current workspace, clears what an earlier
+     * attempt left in its folders, and starts the run with its output and trace sent to those folders. When the run
+     * cannot start and [storesStartFailure] is set, the failure is stored if a result was stored (its folders were
+     * just cleared), else the result is abandoned in both stores.
+     */
+    private fun begin(plan: Plan, topUp: TopUp?, entry: InFlight, storesStartFailure: Boolean): JobHandleView<RunEvent, RunResult> {
+        val id = plan.resultId
+        resultStore.beginRun(id)
+        artifactStore.beginRun(id)
+        entry.began = true
+        try {
+            artifactStore.clearRun(id)
+            val launch = Launch(
+                captureDir = if (plan.capturesOutput) artifactStore.outputDirFor(id) else null,
+                traceFile = plan.traceName?.let { artifactStore.dirFor(id).resolve(it) },
+                topUp = topUp,
+            )
+            return plan.start(launch)
+        } catch (e: Throwable) {
+            if (!storesStartFailure) throw e
+            if (resultStore.get(id) != null) {
+                // This attempt cleared the stored result's folders, so the stored result no longer matches them:
+                // store why the attempt could not start in its place.
+                val failed = RunResultDto.Failed(e::class.simpleName ?: "Error", e.message ?: "the run could not be started")
+                runCatching { resultStore.put(storedResult(plan, failed)) }
+            } else {
+                resultStore.abandonRun(id)
+                artifactStore.abandonRun(id)
+            }
+            throw e
+        }
     }
 
     /**
-     * Store-on-completion for an async run (idempotent). For a plain run, stores the DTO and (when
-     * eligible) records it in the run-identity family. For an incremental top-up, combines the job's
-     * (M−N)-rep result with the cached N-rep run into the full M-rep result before storing. Returns
-     * null only when the incremental base was evicted before the top-up finished.
+     * The job's end: combines a top-up, renders the requested reports, stores the result under its kind (a failure
+     * too, replacing what was stored: the attempt cleared its folders), indexes a single run's family, describes the folder, and releases the result
+     * for the next request.
      */
-    private fun storeRun(jobId: String, result: RunResult): CachedResult? {
-        val meta = pendingRuns.remove(jobId)
-        val resultId = meta?.resultId ?: jobId
-        // Idempotency guard, but only for an already-stored SUCCESS — a retained failure under this key
-        // must be overwritten by this run's result (self-healing), not returned in its place.
-        resultStore.get(resultId)?.takeIf { it.holdsServableResult() }
-            ?.let { return CachedResult(it, fromCache = false) }
-
-        val dto = result.toDto()
-        val topUp = meta?.topUp
-        if (topUp != null) {
-            val cachedDto = resultStore.get(topUp.cachedResultId)?.payload
-                ?.let { runCatching { json.decodeFromJsonElement(RunResultDto.serializer(), it) }.getOrNull() }
-            if (cachedDto !is RunResultDto.Completed || dto !is RunResultDto.Completed) return null
-            val stored = persistRun(resultId, meta.request, IncrementalCombine.completed(cachedDto, dto))
-            indexFamily(meta, resultId)
-            return CachedResult(stored, fromCache = false, reusedReplications = topUp.reuseN)
+    private fun finish(plan: Plan, entry: InFlight, topUp: TopUp?, outcome: RunResult) {
+        val id = plan.resultId
+        try {
+            val dto = outcome.toDto()
+            if (!entry.began) {
+                // Cancelled while it waited: it cleared nothing and ran nothing, so the result is not its to store.
+                val own = StoredResult(id, plan.kind, Clock.System.now(), plan.request, json.encodeToJsonElement(RunResultDto.serializer(), dto))
+                finished[entry.jobId] = Finished(id, 0, unstored = own)
+                return
+            }
+            val combined = topUp != null && dto is RunResultDto.Completed
+            val full = if (combined) IncrementalCombine.completed(topUp!!.base, dto as RunResultDto.Completed) else dto
+            val reportRequest = plan.reportRequest
+            if (reportRequest != null && plan.capturesOutput) {
+                runCatching { reportArtifacts.materialize(artifactStore.dirFor(id), artifactStore.outputDirFor(id), reportRequest) }
+            }
+            // Identical requests never run at once (they join or wait), so this attempt's result is the latest
+            // and the folders hold only its files: store it, a failure included.
+            val kept = resultStore.put(storedResult(plan, full))
+            if (full is RunResultDto.Completed && plan.identity != null) {
+                resultStore.indexFamily(plan.identity, plan.replications!!, id)
+            }
+            if (plan.capturesOutput) writeMeta(kept)
+            val reused = if (combined) topUp!!.reuseN else 0
+            finished[entry.jobId] = Finished(kept.resultId, reused)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // The job still ends; its caller is told the result could not be stored.
+            logger.error(e) { "run lifecycle: the result of job ${entry.jobId} for $id could not be stored" }
+        } finally {
+            release(id, entry)
         }
-        val stored = persistRun(resultId, meta?.request ?: JsonNull, dto)
-        if (dto is RunResultDto.Completed) indexFamily(meta, resultId)
-        return CachedResult(stored, fromCache = false)
     }
 
-    private fun indexFamily(meta: PendingRun?, resultId: String) {
-        val identity = meta?.identity ?: return
-        val replications = meta.replications ?: return
-        resultStore.indexFamily(identity, replications, resultId)
+    /**
+     * Releases [entry]'s hold on result [id]. A job that never began hands the result back to the job it waited
+     * for, while that one runs: it becomes the in-flight job again, and requests waiting on this job wait for it.
+     */
+    private fun release(id: String, entry: InFlight) {
+        synchronized(submitLock) {
+            val predecessor = entry.predecessor
+            if (!entry.began && predecessor != null && !predecessor.done.isCompleted) {
+                inFlight.replace(id, entry, predecessor)
+                predecessor.done.invokeOnCompletion { entry.done.complete(Unit) }
+            } else {
+                inFlight.remove(id, entry)
+                entry.done.complete(Unit)
+            }
+        }
     }
 
-    private fun persistRun(resultId: String, request: JsonElement, dto: RunResultDto): StoredResult {
-        val enriched = dto.withArtifacts(artifactStore.list(resultId))
-        val stored = StoredResult(
-            resultId = resultId,
-            kind = ResultKind.RUN,
-            createdAt = Clock.System.now(),
-            request = request,
-            payload = json.encodeToJsonElement(RunResultDto.serializer(), enriched),
+    private fun storedResult(plan: Plan, dto: RunResultDto): StoredResult = StoredResult(
+        resultId = plan.resultId,
+        kind = plan.kind,
+        createdAt = Clock.System.now(),
+        request = plan.request,
+        payload = json.encodeToJsonElement(RunResultDto.serializer(), dto.withArtifacts(artifactStore.list(plan.resultId))),
+    )
+
+    /**
+     * Writes `meta.json` into the result's folder so the content-hash folder describes itself to someone browsing
+     * the file system: the result id, kind, model, experiment, completion time and ending status. Best-effort.
+     */
+    private fun writeMeta(stored: StoredResult) {
+        runCatching {
+            val summary = stored.payload.jsonObject["summary"] as? JsonObject
+            val meta = buildJsonObject {
+                put("resultId", stored.resultId)
+                put("kind", stored.kind.name.lowercase())
+                summary?.get("modelIdentifier")?.let { put("model", it) }
+                summary?.get("experimentName")?.let { put("experiment", it) }
+                summary?.get("endTime")?.let { put("completedAt", it) }
+                summary?.get("endingStatus")?.let { put("status", it) }
+            }
+            artifactStore.writeMeta(stored.resultId, json.encodeToString(JsonObject.serializer(), meta))
+        }
+    }
+
+    /** The stored result a finished job produced, or null when it stored none. */
+    private fun finishedResult(jobId: String): CachedResult? {
+        val done = finished[jobId] ?: return null
+        val stored = done.unstored ?: resultStore.get(done.resultId) ?: return null
+        return CachedResult(stored, fromCache = false, reusedReplications = done.reusedReplications)
+    }
+
+    /** Forgets what finished jobs stored once the job manager has forgotten the jobs. */
+    private fun pruneFinished() {
+        finished.keys.removeIf { runJobs.status(it) == null }
+    }
+
+    /**
+     * The reports to render for a run, from its capture toggles: a Welch report when Welch analysis is captured
+     * and a trace report when response tracing is, in the formats `outputConfig.reports` names (HTML when it names
+     * none); null when neither is captured.
+     *
+     * `reports` is a set of formats, not of report kinds: naming a format does not make a report exist. A run that
+     * captures neither Welch analysis nor a response trace has nothing to render in any format.
+     */
+    private fun reportRequestFor(outputConfig: OutputConfig): ReportRequest? {
+        val formats = outputConfig.reports.map { it.name }.ifEmpty { listOf("HTML") }
+        val request = ReportRequest(
+            welch = if (outputConfig.enableWelchAnalysis) WelchReport(formats = formats) else null,
+            trace = if (outputConfig.enableResponseTrace) TraceReport(formats = formats) else null,
         )
-        // Retain every outcome (successes and failures) for diagnostics; the read side
-        // (holdsServableResult) refuses to serve a stored failure, so a retry re-runs.
-        return resultStore.put(stored)
+        return if (request.isEmpty) null else request
     }
 }

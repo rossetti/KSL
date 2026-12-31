@@ -18,26 +18,16 @@
 
 package ksl.service.capability.run
 
-import kotlin.time.Clock
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.encodeToJsonElement
 import ksl.app.config.RunConfiguration
 import ksl.app.config.RunConfigurationJson
-import ksl.service.capability.run.dto.RunResultDto
-import ksl.service.store.CachedResult
-import ksl.service.store.ResultKind
 import ksl.service.store.ResultStore
-import ksl.service.store.StoredResult
 
 /**
- * Cache-aware execution of a single-scenario [RunConfiguration] that reuses a
- * cached *shorter* run when only the replication count grew — incremental-
- * replication caching (Option B). When the exact document is cached it is served
- * directly; otherwise, if a run with the same *identity* (the document minus its
- * replication count) but fewer replications is retained, it runs only the missing
- * `M − N` replications (resetting the streams and advancing `N` substreams so they
- * reproduce reps `N+1..M`) and combines via [IncrementalCombine]. The result is
- * exact — equal to a monolithic M-rep run (proven by `IncrementalEquivalenceTest`).
+ * The rules for incremental replications: a single-scenario [RunConfiguration] whose replication count grew over a
+ * stored shorter run of the same *identity* (the document minus its replication count) runs only the missing
+ * `M − N` replications, resetting the streams and advancing `N` substreams so they reproduce replications `N+1`
+ * to `M`, and [IncrementalCombine] combines the two exactly: the result equals a monolithic M-replication run
+ * (shown by `IncrementalEquivalenceTest`). [RunApplicationService] plans and runs the top-up.
  *
  * Gated to the cases where that equivalence holds: a single scenario with an
  * explicit replication count, default sub-stream advancement, no antithetic
@@ -81,70 +71,5 @@ object IncrementalRunCache {
             numberOfStreamAdvancesPriorToRunning = cachedReps.toLong(),
         )
         return config.copy(scenarios = listOf(scenario.copy(runOverrides = topUp)))
-    }
-
-    /**
-     * Runs [config] cache-aware: exact hit, incremental top-up over a cached
-     * shorter run, or a full run — storing the result and recording it in the
-     * run-identity family index. [produce] runs a (possibly modified) document
-     * and returns its DTO.
-     */
-    suspend fun run(
-        store: ResultStore,
-        json: Json,
-        config: RunConfiguration,
-        useCache: Boolean,
-        versionSalt: String = "",
-        produce: suspend (RunConfiguration) -> RunResultDto,
-    ): CachedResult {
-        val exactKey = ResultKeys.forRunConfig(config, versionSalt)
-        // A stored non-success (Failed/Cancelled) is retained for diagnostics but never served —
-        // treat it as a miss so the identical request re-runs instead of returning a stale failure.
-        if (useCache) store.get(exactKey)?.takeIf { it.holdsServableResult() }
-            ?.let { return CachedResult(it, fromCache = true) }
-
-        val target = replications(config)
-        val identity = if (useCache && target != null && eligible(config)) runIdentity(config, versionSalt) else null
-
-        if (identity != null && target != null) {
-            val best = store.familyMembers(identity).filterKeys { it < target }.maxByOrNull { it.key }
-            val cached = best?.let { store.get(it.value)?.payload }
-                ?.let { runCatching { json.decodeFromJsonElement(RunResultDto.serializer(), it) }.getOrNull() }
-            if (best != null && cached is RunResultDto.Completed && cached.responses.all { it.sum != null && it.deviationSumOfSquares != null }) {
-                val topUp = produce(topUpConfig(config, best.key))
-                if (topUp is RunResultDto.Completed) {
-                    val stored = persist(store, json, exactKey, config, IncrementalCombine.completed(cached, topUp))
-                    store.indexFamily(identity, target, exactKey)
-                    return CachedResult(stored, fromCache = false, reusedReplications = best.key)
-                }
-            }
-        }
-
-        // Full run.
-        val dto = produce(config)
-        val stored = persist(store, json, exactKey, config, dto)
-        if (identity != null && target != null && dto is RunResultDto.Completed) {
-            store.indexFamily(identity, target, exactKey)
-        }
-        return CachedResult(stored, fromCache = false)
-    }
-
-    private fun persist(
-        store: ResultStore,
-        json: Json,
-        key: String,
-        config: RunConfiguration,
-        dto: RunResultDto,
-    ): StoredResult {
-        val stored = StoredResult(
-            resultId = key,
-            kind = ResultKind.RUN,
-            createdAt = Clock.System.now(),
-            request = json.parseToJsonElement(RunConfigurationJson.encode(config)),
-            payload = json.encodeToJsonElement(RunResultDto.serializer(), dto),
-        )
-        // Retain every outcome (successes and failures) for diagnostics; the read side
-        // (holdsServableResult) refuses to serve a stored failure, so a retry re-runs.
-        return store.put(stored)
     }
 }

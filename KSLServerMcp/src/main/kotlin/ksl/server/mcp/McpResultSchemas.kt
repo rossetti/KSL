@@ -165,6 +165,10 @@ internal object McpResultSchemas {
             putJsonObject("resultId") { put("type", "string"); put("description", "The id the result is (or will be) retained under.") }
             putJsonObject("cached") { put("type", "boolean") }
             putJsonObject("reusedReplications") { put("type", "integer") }
+            putJsonObject("joined") {
+                put("type", "boolean")
+                put("description", "True when an identical request was already running: this call shares its job and result.")
+            }
         },
         required = listOf("jobId", "status", "resultId"),
     )
