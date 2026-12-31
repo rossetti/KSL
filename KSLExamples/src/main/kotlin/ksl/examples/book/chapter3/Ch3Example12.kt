@@ -47,7 +47,7 @@ fun main() {
         listOf("A", "B", "D", "F", "H", "I"),
         listOf("A", "E", "F", "H", "I"),
         listOf("A", "C", "D", "F", "H", "I"),
-        listOf("A", "B", "C", "G", "H", "I"),
+        listOf("A", "C", "G", "H", "I"),
     )
 
     val timeToCompleteStat = Statistic("Time to Completion")
