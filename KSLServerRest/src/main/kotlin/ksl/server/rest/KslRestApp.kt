@@ -382,10 +382,7 @@ fun Application.kslRestModule(
                 null -> call.respond(HttpStatusCode.NotFound, StatusResponse("unknown jobId"))
                 JobStatus.RUNNING -> call.respond(HttpStatusCode.Accepted, StatusResponse("RUNNING"))
                 JobStatus.TERMINAL -> service.runResult(jobId)?.let { call.respond(it) }
-                    ?: call.respond(
-                        HttpStatusCode.Conflict,
-                        StatusResponse("the incremental base run was evicted before completion; please re-submit"),
-                    )
+                    ?: call.respond(HttpStatusCode.InternalServerError, StatusResponse("the job's result could not be stored"))
             }
         }
 

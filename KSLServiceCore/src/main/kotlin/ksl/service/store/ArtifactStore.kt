@@ -74,6 +74,18 @@ class ArtifactStore(
         myRoots.abandon(resultId)
     }
 
+    /**
+     * Deletes what an earlier attempt at [resultId] left in its folder: the artifacts, the output and the
+     * description. Call it when an attempt starts, after [beginRun], so the attempt's result lists only its own
+     * files. Files the attempt cannot delete are left, and the attempt goes ahead.
+     */
+    fun clearRun(resultId: String) {
+        val dir = rootFor(resultId).resolve(resultId)
+        listOf(dir.resolve(ARTIFACTS), dir.resolve(OUTPUT), dir.resolve(META)).forEach { path ->
+            runCatching { path.toFile().deleteRecursively() }
+        }
+    }
+
     private fun rootFor(resultId: String): Path = myRoots.rootFor(resultId)
 
     /** The artifacts directory for [resultId], created on demand. */

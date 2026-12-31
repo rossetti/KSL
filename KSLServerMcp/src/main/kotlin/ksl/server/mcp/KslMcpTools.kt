@@ -69,13 +69,9 @@ import ksl.app.config.RunConfigurationJson
 import ksl.app.config.optimization.OptimizationInputSpec
 import ksl.app.config.optimization.OptimizationRunConfigurationJson
 import ksl.app.moda.toDTO
-import ksl.service.capability.run.CacheVersion
 import ksl.service.capability.run.ExperimentDocuments
-import ksl.service.capability.run.IncrementalCombine
-import ksl.service.capability.run.IncrementalRunCache
 import ksl.service.preview.DocumentPreview
 import ksl.service.capability.run.ExperimentFactorSpec
-import ksl.service.capability.run.ResultKeys
 import ksl.service.capability.run.RunInputs
 import ksl.service.capability.run.RunTemplates
 import ksl.service.store.ArtifactStore
@@ -102,17 +98,16 @@ import ksl.service.capability.run.BundleRegistry
 import ksl.service.capability.run.EventsSnapshot
 import ksl.service.capability.run.RunApplicationService
 import ksl.service.capability.run.RunCancelOutcome
+import ksl.service.capability.run.RunCompletion
+import ksl.service.capability.run.RunWork
 import ksl.service.capability.run.RunResultOutcome
 import ksl.service.capability.run.RunService
 import ksl.service.capability.run.RunSubmitOutcome
 import ksl.service.capability.run.holdsServableResult
 import ksl.service.capability.run.dto.RunResultDto
-import ksl.service.capability.run.dto.mapping.toDto
-import ksl.service.capability.run.dto.mapping.withArtifacts
 import ksl.service.capability.run.schema.SchemaTranslator
 import ksl.service.config.ConfigDocuments
 import ksl.service.config.ServerConfig
-import ksl.service.job.JobAtCapacityException
 import ksl.service.job.JobManager
 import ksl.service.job.JobStatus
 import java.util.concurrent.ConcurrentHashMap
@@ -182,12 +177,11 @@ class KslMcpTools(
     // dispatcher), kept separate so runs execute off this scope.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val runService = RunService.fromRegistry(registry, runDeadline = runDeadline)
-    private val runJobs = JobManager<RunEvent, RunResult>(scope, maxConcurrentJobs)
-    // The async run-lifecycle orchestrator (submit / poll / cancel + store-on-completion + top-up),
-    // extracted to the service layer. It shares runService/runJobs with the blocking paths below.
-    private val runApp = RunApplicationService(registry, runService, runJobs, resultStore, artifactStore, json)
-    private val modaService = ksl.service.capability.moda.ModaService()
+    private val runJobs = RunApplicationService.jobManager(scope, maxConcurrentJobs)
     private val reportArtifacts = ksl.service.capability.report.ReportArtifactService()
+    // The one run lifecycle: every run, optimization and experiment tool, blocking or not, goes through it.
+    private val runApp = RunApplicationService(registry, runService, runJobs, resultStore, artifactStore, reportArtifacts, json)
+    private val modaService = ksl.service.capability.moda.ModaService()
     private val resultDb = ksl.service.capability.dbanalysis.ResultDatabaseService()
     private val bundleAuthoring = ksl.service.capability.authoring.BundleAuthoringService()
 
@@ -1336,6 +1330,7 @@ class KslMcpTools(
         append("; resultId: ${payload.str("resultId")}.")
         payload["reusedReplications"]?.jsonPrimitive?.intOrNull
             ?.let { append(" Reused $it replication(s) from a cached shorter run.") }
+        if (payload["joined"]?.jsonPrimitive?.booleanOrNull == true) append(" An identical request was already running; this shares its job.")
         if (status == JobStatus.RUNNING.name) append(" Poll get_run_events for progress and get_run_result for the result.")
     }
 
@@ -1415,113 +1410,27 @@ class KslMcpTools(
     }
 
     /**
-     * The cache-aware single-run path shared by `run_model` and `run_config`.
-     * Routes through [IncrementalRunCache], so an escalated replication count
-     * reuses a cached shorter run (running only the missing replications and
-     * combining) instead of recomputing from scratch — exact, and bounded in
-     * storage (sufficient statistics, no per-replication arrays).
+     * The single-run path shared by `run_model` and `run_config`: the run lifecycle serves it from the store, joins
+     * an identical running request, or runs it (a top-up of a stored shorter run when only the replication count
+     * grew), and the stored result comes back as a card with the configuration's warnings.
      */
     private suspend fun incrementalRunConfig(config: ksl.app.config.RunConfiguration, useCache: Boolean): CallToolResult {
         // Validated here rather than only in `run_config`, because this is the one path both document
-        // and flattened runs funnel through. `run_model` and `submit_run` never validated at all, so an
-        // out-of-bounds control on those paths produced no warning anywhere -- a wider hole than
-        // `run_config` throwing its warnings away. Errors are left to the callers that already reject
-        // on them; taking warnings here changes no run's outcome, only what the result admits to.
+        // and flattened runs funnel through. Errors are left to the callers that already reject on them;
+        // taking warnings here changes no run's outcome, only what the result admits to.
         val warnings = runCatching { runService.validateRunConfig(config).warnings }.getOrDefault(emptyList())
-        val salt = CacheVersion.forRun(registry, config)
-        // resultId is keyed off the original config (matches IncrementalRunCache's
-        // own exactKey), so redirecting the run's output below is an execution
-        // detail that does not affect caching.
-        val resultId = ResultKeys.forRunConfig(config, salt)
-        val reportRequest = reportRequestFor(config.outputConfig)
-        // An animation trace is requested when the config names a trace file; redirect it into the
-        // result's artifact dir (preserving the chosen filename) so get_artifact returns the .atf.
-        // The attachment writes animationTraceFile verbatim, so the server owns the location.
-        val traceName = config.tracingConfig.animationTraceFile?.let { java.nio.file.Path.of(it).fileName.toString() }
-        // Redirect output into the server-owned per-result dir when the run produces any managed
-        // output: Welch/trace reports OR a KSL database (for analysis) OR an animation trace.
-        val capturesOutput = reportRequest != null || config.outputConfig.enableKSLDatabase || traceName != null
-        val cached = try {
-            IncrementalRunCache.run(resultStore, json, config, useCache, salt) { cfg ->
-                // Only a run that executes is begun, and its folders are resolved after that: a cached answer keeps
-                // its folders where they were written, and a run after a change of workspace writes into the new one.
-                artifactStore.beginRun(resultId)
-                resultStore.beginRun(resultId)
-                val traceArtifact = traceName?.let { artifactStore.dirFor(resultId).resolve(it) }
-                val captureDir = if (capturesOutput) artifactStore.outputDirFor(resultId) else null
-                var runCfg = if (captureDir != null) {
-                    cfg.copy(outputConfig = cfg.outputConfig.copy(outputDirectory = captureDir.toString()))
-                } else cfg
-                if (traceArtifact != null) {
-                    runCfg = runCfg.copy(tracingConfig = runCfg.tracingConfig.copy(animationTraceFile = traceArtifact.toString()))
-                }
-                val result = runJobs.result(runJobs.register { runService.submitRunConfig(runCfg) }.jobId)
-                    ?: kotlin.error("run vanished")
-                if (reportRequest != null && captureDir != null) {
-                    runCatching { reportArtifacts.materialize(artifactStore.dirFor(resultId), captureDir, reportRequest) }
-                }
-                result.toDto().withArtifacts(artifactStore.list(resultId))
-            }
-        } catch (e: JobAtCapacityException) {
-            abandonRun(resultId)
-            return error("server is at capacity (${e.limit} concurrent jobs); try again shortly")
-        } catch (e: Exception) {
-            abandonRun(resultId)
-            return error("run failed: ${e.message}")
-        }
-        if (capturesOutput) writeRunMeta(cached) // annotate the content-hash run folder (discoverability)
-        return runResult(cached, warnings)
+        return completionResult(runApp.run(RunWork.Run(config), useCache), "run failed", warnings)
     }
 
-    /** A run that did not start or failed: an earlier copy of its result is found again. */
-    private fun abandonRun(resultId: String) {
-        artifactStore.abandonRun(resultId)
-        resultStore.abandonRun(resultId)
-    }
-
-    /** Writes a human-readable `meta.json` into a run's result folder so the content-hash directory is
-     *  self-describing (kind / model / experiment / completion), for a user browsing the filesystem. Best-effort. */
-    private fun writeRunMeta(cached: ksl.service.store.CachedResult) {
-        runCatching {
-            val stored = cached.stored
-            val summary = stored.payload.jsonObject["summary"] as? JsonObject
-            val meta = buildJsonObject {
-                put("resultId", stored.resultId)
-                put("kind", stored.kind.name.lowercase())
-                summary?.get("modelIdentifier")?.let { put("model", it) }
-                summary?.get("experimentName")?.let { put("experiment", it) }
-                summary?.get("endTime")?.let { put("completedAt", it) }
-                summary?.get("endingStatus")?.let { put("status", it) }
-            }
-            artifactStore.writeMeta(stored.resultId, json.encodeToString(JsonObject.serializer(), meta))
-        }
-    }
-
-    /**
-     * The reports to render for a run, derived from its capture toggles: a Welch report when Welch
-     * analysis was captured, a trace report when response tracing was; null when neither (no post-run
-     * reporting) — **in the formats `outputConfig.reports` names**.
-     *
-     * Those formats used to be ignored: both reports took their default of HTML alone, so a config
-     * asking for MARKDOWN got HTML and nothing said otherwise. That is the whole of what the field can
-     * mean on this path, and it now means it.
-     *
-     * What it does **not** mean, because its type cannot carry it: `reports` is a set of *formats*, not
-     * a set of report kinds, so naming a format does not cause a report to exist. A run that captured
-     * neither Welch analysis nor a response trace has nothing to render in any format, and
-     * `reports = ["HTML"]` alone produces no artifact. The field's own documentation describes it as
-     * driving "the Single app's pre-run auto-render workflow"; an agent reading the name as "make me a
-     * report" is reading a promise it never made, which is why the tool schema now says so as well.
-     */
-    private fun reportRequestFor(outputConfig: ksl.app.config.OutputConfig): ksl.service.capability.report.ReportRequest? {
-        // Empty is the default rather than "no formats": a config that cleared the set was asking for
-        // the default, not for a report with no representation.
-        val formats = outputConfig.reports.map { it.name }.ifEmpty { listOf("HTML") }
-        val request = ksl.service.capability.report.ReportRequest(
-            welch = if (outputConfig.enableWelchAnalysis) ksl.service.capability.report.WelchReport(formats = formats) else null,
-            trace = if (outputConfig.enableResponseTrace) ksl.service.capability.report.TraceReport(formats = formats) else null,
-        )
-        return if (request.isEmpty) null else request
+    /** The card for a blocking run's completion: the stored result, or an error when it did not run. */
+    private fun completionResult(
+        completion: RunCompletion,
+        failMessage: String,
+        warnings: List<ksl.app.validation.FieldError> = emptyList(),
+    ): CallToolResult = when (completion) {
+        is RunCompletion.Ready -> runResult(completion.cached, warnings)
+        is RunCompletion.AtCapacity -> error("server is at capacity (${completion.limit} concurrent jobs); try again shortly")
+        is RunCompletion.Failed -> error("$failMessage: ${completion.message}")
     }
 
     /**
@@ -1541,7 +1450,7 @@ class KslMcpTools(
         // result would reach the caller long after they could act on it -- and a caller that polls
         // `get_run_result` may never read this envelope again. Report it here as well as there.
         val warnings = runCatching { runService.validateRunConfig(built.config).warnings }.getOrDefault(emptyList())
-        return when (val outcome = runApp.submitRun(built.config, built.key, built.request, useCache(arguments))) {
+        return when (val outcome = runApp.submit(RunWork.Run(built.config), useCache(arguments))) {
             is RunSubmitOutcome.AlreadyCached -> jobResult(buildJsonObject {
                 put("jobId", outcome.resultId)
                 put("status", JobStatus.TERMINAL.name)
@@ -1555,6 +1464,7 @@ class KslMcpTools(
                 put("resultId", outcome.resultId)
                 put("cached", false)
                 outcome.reusedReplications?.let { put("reusedReplications", it) }
+                if (outcome.joined) put("joined", true)
                 if (warnings.isNotEmpty()) put("warnings", warningsArray(warnings))
             })
             is RunSubmitOutcome.AtCapacity ->
@@ -1596,10 +1506,10 @@ class KslMcpTools(
     /**
      * `get_run_result` — once the run has finished, a compact result card with a
      * `resultId` (the full payload is retrievable via `get_result`); a
-     * `{status: RUNNING}` marker while still in flight. On the first terminal
-     * fetch the result is stored under its content key (store-on-completion), so
-     * it is projectable and an identical future submit is a cache hit. A cached /
-     * content-key `jobId` resolves straight from the store.
+     * `{status: RUNNING}` marker while still in flight. The result is stored
+     * under its content key when the job ends, so it is projectable and an
+     * identical future submit is a cache hit. A cached / content-key `jobId`
+     * resolves straight from the store.
      */
     suspend fun getRunResult(arguments: JsonObject?): CallToolResult {
         val jobId = arguments.string("jobId") ?: return error("missing required argument 'jobId'")
@@ -1610,8 +1520,6 @@ class KslMcpTools(
             )
             is RunResultOutcome.Ready -> runResult(outcome.cached)
             RunResultOutcome.Unavailable -> error("result for '$jobId' is unavailable")
-            RunResultOutcome.EvictedBase ->
-                error("the incremental base run was evicted before completion; please re-submit")
             RunResultOutcome.Unknown -> error("unknown jobId '$jobId'")
         }
     }
@@ -1756,7 +1664,7 @@ class KslMcpTools(
     }
 
     /** A built single-run document plus its content key and canonical request. */
-    private class BuiltRun(val config: RunConfiguration, val key: String, val request: JsonElement)
+    private class BuiltRun(val config: RunConfiguration)
 
     /**
      * Builds the single-run document from flattened arguments (shared by
@@ -1805,11 +1713,7 @@ class KslMcpTools(
         val config = if (tracing) {
             baseConfig.copy(tracingConfig = ksl.app.config.TracingConfig(animationTraceFile = "animation.atf"))
         } else baseConfig
-        return BuiltRun(
-            config = config,
-            key = ResultKeys.forRunConfig(config, CacheVersion.forRun(registry, config)),
-            request = json.parseToJsonElement(RunConfigurationJson.encode(config)),
-        ) to null
+        return BuiltRun(config) to null
     }
 
     /**
@@ -1861,54 +1765,7 @@ class KslMcpTools(
         }
         val validation = runService.validateOptimizationConfig(config)
         if (!validation.isValid) return validationError(validation)
-        return runCached(
-            key = ResultKeys.forOptimizationConfig(config, CacheVersion.forOptimization(registry, config)),
-            kind = ResultKind.OPTIMIZATION,
-            request = json.parseToJsonElement(OptimizationRunConfigurationJson.encode(config)),
-            useCache = useCache(arguments),
-            failMessage = "optimization failed",
-        ) {
-            runJobs.result(runJobs.register { runService.submitOptimizationConfig(config) }.jobId)
-                ?: kotlin.error("optimization vanished")
-        }
-    }
-
-    /**
-     * The one cached run-and-card path every run tool funnels through: on a
-     * cache miss it runs [produce], maps the terminal result to a
-     * `RunResultDto`, stores it under [key], and returns a compact card; on a hit
-     * it returns the stored card without running. So caching and progressive
-     * disclosure are identical across the flattened and document tools.
-     */
-    private suspend fun runCached(
-        key: String,
-        kind: ResultKind,
-        request: JsonElement,
-        useCache: Boolean,
-        failMessage: String,
-        produce: suspend () -> RunResult,
-    ): CallToolResult {
-        val cached = try {
-            // A stored failure is kept for diagnosis but never served: the identical request runs again.
-            resultStore.cachedRun(key, kind, request, useCache, serves = { it.holdsServableResult() }) {
-                // Only a run that executes is begun: a cached answer keeps its folders where they were written.
-                artifactStore.beginRun(key)
-                try {
-                    json.encodeToJsonElement(
-                        RunResultDto.serializer(),
-                        produce().toDto().withArtifacts(artifactStore.list(key)),
-                    )
-                } catch (e: Throwable) {
-                    artifactStore.abandonRun(key)
-                    throw e
-                }
-            }
-        } catch (e: JobAtCapacityException) {
-            return error("server is at capacity (${e.limit} concurrent jobs); try again shortly")
-        } catch (e: Exception) {
-            return error("$failMessage: ${e.message}")
-        }
-        return runResult(cached)
+        return completionResult(runApp.run(RunWork.Optimization(config), useCache(arguments)), "optimization failed")
     }
 
     /** The optional `useCache` flag (default true); `false` forces a re-run. */
@@ -2830,16 +2687,7 @@ class KslMcpTools(
             replicationsPerEvaluation = arguments.int("replicationsPerEvaluation") ?: 10,
             maximize = arguments?.get("maximize")?.jsonPrimitive?.booleanOrNull ?: false,
         )
-        return runCached(
-            key = ResultKeys.forOptimizationConfig(config, CacheVersion.forOptimization(registry, config)),
-            kind = ResultKind.OPTIMIZATION,
-            request = json.parseToJsonElement(OptimizationRunConfigurationJson.encode(config)),
-            useCache = useCache(arguments),
-            failMessage = "optimization failed",
-        ) {
-            runJobs.result(runJobs.register { runService.submitOptimizationConfig(config) }.jobId)
-                ?: kotlin.error("optimization vanished")
-        }
+        return completionResult(runApp.run(RunWork.Optimization(config), useCache(arguments)), "optimization failed")
     }
 
     /**
@@ -2863,36 +2711,14 @@ class KslMcpTools(
         }
         if (factors.size < 2) return error("a factorial experiment needs at least two factors")
         val numReps = arguments.int("numRepsPerDesignPoint")
-        // Opt-in: retain each design point's results in a KSL database so the
-        // experiment_regression and db_* tools can analyze them afterward. Folded
-        // into the cache key, so enabling it forces a fresh run that writes the DB
-        // rather than returning a prior no-database result.
+        // Opt-in: retain each design point's results in a KSL database so the experiment_regression and db_*
+        // tools can analyze them afterward. Part of the result key, so enabling it runs afresh rather than
+        // serving a result without a database.
         val enableKSLDatabase = arguments?.get("enableKSLDatabase")?.jsonPrimitive?.booleanOrNull ?: false
-
-        // No serializable document backs a designed experiment, so key on a
-        // canonical request: the model, the rep count, and the factors in a
-        // stable (name-sorted) order — everything that determines the result.
-        val request = buildJsonObject {
-            put("modelId", modelId)
-            numReps?.let { put("numRepsPerDesignPoint", it) }
-            if (enableKSLDatabase) put("enableKSLDatabase", true)
-            putJsonArray("factors") {
-                factors.sortedBy { it.name }.forEach { add(json.encodeToJsonElement(ExperimentFactorSpec.serializer(), it)) }
-            }
-        }
-        val key = ResultStore.sha256("${registry.versionSaltFor(listOf(modelId))}|experiment:$request")
-        return runCached(
-            key = key,
-            kind = ResultKind.BATCH,
-            request = request,
-            useCache = useCache(arguments),
-            failMessage = "experiment failed",
-        ) {
-            // Resolved once the run is begun, so a run after a change of workspace writes into the new one.
-            val captureDir = if (enableKSLDatabase) artifactStore.outputDirFor(key) else null
-            runJobs.result(runJobs.register { runService.submitExperiment(modelId, factors, numReps, captureDir) }.jobId)
-                ?: kotlin.error("experiment vanished")
-        }
+        return completionResult(
+            runApp.run(RunWork.Experiment(modelId, factors, numReps, enableKSLDatabase), useCache(arguments)),
+            "experiment failed",
+        )
     }
 
     /**
@@ -2978,22 +2804,9 @@ class KslMcpTools(
         val descriptor = experimentDescriptor(config) ?: return error("the document references an unknown model")
         val validation = ExperimentDocuments.validate(config, descriptor)
         if (!validation.isValid) return validationError(validation)
-        val key = ExperimentDocuments.key(config, CacheVersion.forExperiment(registry, config))
-        // A document that opts into a database (outputConfig.enableKSLDatabase)
-        // has its per-design-point results retained under the result id so the
-        // experiment_regression and db_* tools can analyze them afterward. The
-        // key already reflects the flag (it hashes the whole document).
-        return runCached(
-            key = key,
-            kind = ResultKind.BATCH,
-            request = json.parseToJsonElement(ExperimentDocuments.encode(config)),
-            useCache = useCache(arguments),
-            failMessage = "experiment failed",
-        ) {
-            val captureDir = if (config.outputConfig.enableKSLDatabase) artifactStore.outputDirFor(key) else null
-            runJobs.result(runJobs.register { runService.submitExperimentConfig(config, captureDir) }.jobId)
-                ?: kotlin.error("experiment vanished")
-        }
+        // A document that opts into a database (outputConfig.enableKSLDatabase) keeps its per-design-point results
+        // under the result id, for the experiment_regression and db_* tools.
+        return completionResult(runApp.run(RunWork.ExperimentDocument(config), useCache(arguments)), "experiment failed")
     }
 
     /** Resolves the model descriptor a document references by its provider id. */
@@ -3862,6 +3675,7 @@ class KslMcpTools(
 
     override fun close() {
         modaService.close()
+        runApp.close()
         runService.close()
         scope.cancel()
     }

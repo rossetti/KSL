@@ -23,7 +23,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
-import kotlin.time.Clock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -47,7 +46,6 @@ import ksl.app.dist.config.FitSpec
 import ksl.app.dist.result.FitResultData
 import ksl.app.config.RunConfigurationJson
 import ksl.app.config.optimization.OptimizationInputSpec
-import ksl.app.config.optimization.OptimizationRunConfigurationJson
 import ksl.app.dist.session.FitResult
 import ksl.app.validation.ValidationResult
 import ksl.service.capability.run.RunTemplates
@@ -61,13 +59,12 @@ import ksl.service.capability.run.RunInputs
 import ksl.app.config.ModelReference
 import ksl.app.config.experiment.ExperimentConfiguration
 import ksl.service.capability.run.ExperimentDocuments
-import ksl.service.capability.run.CacheVersion
-import ksl.service.capability.run.IncrementalCombine
-import ksl.service.capability.run.IncrementalRunCache
-import ksl.service.capability.run.ResultKeys
 import ksl.service.capability.run.RunService
-import ksl.service.capability.run.holdsServableResult
-import ksl.app.config.OutputConfig
+import ksl.service.capability.run.RunApplicationService
+import ksl.service.capability.run.RunResultOutcome
+import ksl.service.capability.run.RunSubmitOutcome
+import ksl.service.capability.run.RunWork
+import ksl.service.job.JobAtCapacityException
 import ksl.app.config.ReportFormat
 import ksl.service.capability.dbanalysis.DEFAULT_VIEW_ROW_LIMIT
 import ksl.service.capability.dbanalysis.DbExportFormat
@@ -77,26 +74,18 @@ import ksl.service.capability.dbanalysis.DbStatusDto
 import ksl.service.capability.dbanalysis.ExperimentInfoDto
 import ksl.service.capability.dbanalysis.ResultDatabaseService
 import ksl.service.capability.report.ReportArtifactService
-import ksl.service.capability.report.ReportRequest
-import ksl.service.capability.report.TraceReport
-import ksl.service.capability.report.WelchReport
 import ksl.service.capability.run.dto.ArtifactRef
 import ksl.service.capability.run.dto.RunResultDto
 import ksl.service.config.ConfigDocuments
 import ksl.service.preview.DocumentPreview
-import ksl.service.capability.run.dto.mapping.toDto
-import ksl.service.capability.run.dto.mapping.withArtifacts
 import ksl.service.capability.run.schema.SchemaTranslator
-import ksl.service.job.JobHandleView
 import ksl.service.job.JobManager
 import ksl.service.job.JobStatus
 import ksl.service.store.ArtifactStore
 import ksl.service.store.ResultKind
 import ksl.service.store.ResultStore
 import ksl.app.moda.toDTO
-import ksl.service.store.StoredResult
 import java.nio.file.Path
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The transport-agnostic application service behind the REST routes: it holds
@@ -114,7 +103,7 @@ class KslRestService(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val runService = RunService.fromRegistry(registry, runDeadline = runDeadline)
-    private val runJobs = JobManager<RunEvent, RunResult>(scope, maxConcurrentJobs)
+    private val runJobs = RunApplicationService.jobManager(scope, maxConcurrentJobs)
     private val fitService = FitService()
     private val modaService = ksl.service.capability.moda.ModaService()
     private val modaJobs = JobManager<ksl.app.moda.ModaEvent, ksl.app.moda.ModaStudyOutcome>(
@@ -126,25 +115,8 @@ class KslRestService(
         allowSpecialFloatingPointValues = true // ControlData bounds can be ±∞
     }
 
-    // jobId -> the content key + kind + request a live run will be stored under
-    // when it terminates (store-on-completion). Bounded by the JobManager's own
-    // retention; cleared lazily when a result is stored.
-    private val pending = ConcurrentHashMap<String, ResultMeta>()
-
-    private data class ResultMeta(
-        val resultId: String,
-        val kind: ResultKind,
-        val request: JsonElement,
-        val identity: String? = null,
-        val replications: Int? = null,
-        val topUp: TopUp? = null,
-        // Post-run reporting: the server-owned capture dir and the reports to
-        // render from it once the run completes (null when nothing was captured).
-        val outputDir: Path? = null,
-        val reportRequest: ReportRequest? = null,
-    )
-
-    private data class TopUp(val cachedResultId: String, val reuseN: Int)
+    // The one run lifecycle: every run, optimization and experiment route submits through it.
+    private val runApp = RunApplicationService(registry, runService, runJobs, resultStore, artifactStore, reportArtifacts, json)
 
     fun listBundles() = registry.listBundles()
 
@@ -247,111 +219,26 @@ class KslRestService(
             modelId, replications, length, bound.controlOverrides, bound.rvOverrides,
             streamAdvances = streamAdvances, antithetic = antithetic,
         )
-        return acceptRunIncremental(config)
+        return accept(RunWork.Run(config))
     }
 
     /**
-     * The cache-aware run-submit shared by the flattened and document run paths.
-     * Exact hit → a terminal cached id; otherwise, when the replication count grew
-     * over a cached shorter run of the same identity, register a job for only the
-     * missing replications (the combine happens on result fetch) and report
-     * `reusedReplications`; else register the full run. Eligible runs record their
-     * identity so completion feeds the run-identity family index.
-     */
-    private fun acceptRunIncremental(config: ksl.app.config.RunConfiguration): RunSubmission {
-        val salt = CacheVersion.forRun(registry, config)
-        val resultId = ResultKeys.forRunConfig(config, salt)
-        // Serve only a successful stored result; a stored failure is kept for diagnosis and the request reruns.
-        if (resultStore.get(resultId)?.holdsServableResult() == true) {
-            return RunSubmission(resultId = resultId, cached = true, jobId = resultId, status = JobStatus.TERMINAL)
-        }
-        val m = IncrementalRunCache.replications(config)
-        val identity = if (m != null && IncrementalRunCache.eligible(config)) IncrementalRunCache.runIdentity(config, salt) else null
-        val topUp = identity?.let { planTopUp(it, m!!) }
-        val baseConfig = if (topUp != null) IncrementalRunCache.topUpConfig(config, topUp.reuseN) else config
-        // When the run captures Welch/trace data, redirect its output into a
-        // server-owned per-result dir so reporting can find it, and remember the
-        // reports to render once the run completes.  The output directory is an
-        // execution detail, not part of the logical request — resultId was keyed
-        // off the original config above, so caching is unaffected.
-        val reportRequest = reportRequestFor(config.outputConfig)
-        // Redirect output into the server-owned per-result dir when the run produces
-        // any managed output: Welch/trace reports OR a KSL database (for analysis).
-        val capturesOutput = reportRequest != null || config.outputConfig.enableKSLDatabase
-        // This run executes: its folders go under the current workspace, even if an earlier one holds the same id.
-        artifactStore.beginRun(resultId)
-        val captureDir = if (capturesOutput) artifactStore.outputDirFor(resultId) else null
-        val runConfig = if (captureDir != null) {
-            baseConfig.copy(outputConfig = baseConfig.outputConfig.copy(outputDirectory = captureDir.toString()))
-        } else baseConfig
-        val jobId = runJobs.register { runService.submitRunConfig(runConfig) }.jobId
-        pending[jobId] = ResultMeta(
-            resultId, ResultKind.RUN, json.parseToJsonElement(RunConfigurationJson.encode(config)),
-            identity, m, topUp, outputDir = captureDir, reportRequest = reportRequest,
-        )
-        return RunSubmission(resultId, cached = false, jobId = jobId, status = JobStatus.RUNNING, reusedReplications = topUp?.reuseN ?: 0)
-    }
-
-    /**
-     * The default reports to render for a run, derived from its capture toggles:
-     * a Welch report when Welch analysis was captured, a trace report when
-     * response tracing was captured. Null when the run captured neither (no
-     * post-run reporting — the common case), **in the formats `outputConfig.reports` names**.
+     * Submits [work] through the run lifecycle, cache-aware: a servable stored result comes back as a terminal
+     * cached id (the `jobId` is the result id, which [runStatus] and [runResult] resolve from the store);
+     * otherwise a job produces the result, joining an identical running request when there is one.
      *
-     * Those formats used to be ignored here: both reports took their default of HTML alone, so a config
-     * asking for MARKDOWN got HTML and nothing said otherwise.
-     *
-     * What `reports` does not mean, because its type cannot carry it: it is a set of *formats*, not of
-     * report kinds, so naming one does not cause a report to exist. A run that captured neither Welch
-     * analysis nor a response trace has nothing to render in any format.
+     * @throws JobAtCapacityException at capacity
+     * @throws IllegalArgumentException when the work cannot be started for a reason in the request
      */
-    private fun reportRequestFor(outputConfig: OutputConfig): ReportRequest? {
-        // Empty is the default rather than "no formats": a config that cleared the set was asking for
-        // the default, not for a report with no representation.
-        val formats = outputConfig.reports.map { it.name }.ifEmpty { listOf("HTML") }
-        val request = ReportRequest(
-            welch = if (outputConfig.enableWelchAnalysis) WelchReport(formats = formats) else null,
-            trace = if (outputConfig.enableResponseTrace) TraceReport(formats = formats) else null,
+    private fun accept(work: RunWork): RunSubmission = when (val outcome = runApp.submit(work, useCache = true)) {
+        is RunSubmitOutcome.AlreadyCached ->
+            RunSubmission(resultId = outcome.resultId, cached = true, jobId = outcome.resultId, status = JobStatus.TERMINAL)
+        is RunSubmitOutcome.Started -> RunSubmission(
+            resultId = outcome.resultId, cached = false, jobId = outcome.jobId, status = JobStatus.RUNNING,
+            reusedReplications = outcome.reusedReplications ?: 0,
         )
-        return if (request.isEmpty) null else request
-    }
-
-    /** Renders any requested reports from the run's capture output into the result's
-     *  artifact dir, before persistence so they are listed with the result. Best-effort. */
-    private fun materializeReports(meta: ResultMeta) {
-        val request = meta.reportRequest ?: return
-        val outputDir = meta.outputDir ?: return
-        runCatching { reportArtifacts.materialize(artifactStore.dirFor(meta.resultId), outputDir, request) }
-    }
-
-    private fun planTopUp(identity: String, target: Int): TopUp? {
-        val best = resultStore.familyMembers(identity).filterKeys { it < target }.maxByOrNull { it.key } ?: return null
-        val dto = resultStore.get(best.value)?.payload
-            ?.let { runCatching { json.decodeFromJsonElement(RunResultDto.serializer(), it) }.getOrNull() }
-        val usable = dto is RunResultDto.Completed && dto.responses.all { it.sum != null && it.deviationSumOfSquares != null }
-        return if (usable) TopUp(best.value, best.key) else null
-    }
-
-    /**
-     * Either returns a cached result id (no run) when an identical request is
-     * already retained, or registers a live job and records what content key it
-     * will be stored under when it terminates ([runResult] performs the
-     * store-on-completion). On a cache hit the returned `jobId` *is* the result
-     * id, which resolves through the store fallback in [runStatus]/[runResult] —
-     * so the existing `/runs/{id}/result` flow serves cached results transparently.
-     */
-    private fun acceptOrCached(
-        resultId: String,
-        kind: ResultKind,
-        request: JsonElement,
-        submit: () -> JobHandleView<RunEvent, RunResult>,
-    ): RunSubmission {
-        if (resultStore.get(resultId)?.holdsServableResult() == true) {
-            return RunSubmission(resultId = resultId, cached = true, jobId = resultId, status = JobStatus.TERMINAL)
-        }
-        val jobId = runJobs.register { submit() }.jobId
-        pending[jobId] = ResultMeta(resultId, kind, request)
-        return RunSubmission(resultId = resultId, cached = false, jobId = jobId, status = JobStatus.RUNNING)
+        is RunSubmitOutcome.AtCapacity -> throw JobAtCapacityException(outcome.limit)
+        is RunSubmitOutcome.Failed -> throw outcome.cause ?: IllegalStateException(outcome.message)
     }
 
     /**
@@ -369,7 +256,7 @@ class KslRestService(
         require(validation.isValid) {
             "invalid configuration: " + validation.errors.joinToString("; ") { "${it.path}: ${it.message}" }
         }
-        return acceptRunIncremental(config)
+        return accept(RunWork.Run(config))
     }
 
     /** Document-centric submit for a complete optimization document. */
@@ -383,11 +270,7 @@ class KslRestService(
         require(validation.isValid) {
             "invalid configuration: " + validation.errors.joinToString("; ") { "${it.path}: ${it.message}" }
         }
-        return acceptOrCached(
-            ResultKeys.forOptimizationConfig(config, CacheVersion.forOptimization(registry, config)),
-            ResultKind.OPTIMIZATION,
-            json.parseToJsonElement(OptimizationRunConfigurationJson.encode(config)),
-        ) { runService.submitOptimizationConfig(config) }
+        return accept(RunWork.Optimization(config))
     }
 
     /**
@@ -406,11 +289,7 @@ class KslRestService(
         val config = runService.optimizationRunConfig(
             modelId, objectiveResponse, inputs, maxIterations, replicationsPerEvaluation, maximize,
         )
-        return acceptOrCached(
-            ResultKeys.forOptimizationConfig(config, CacheVersion.forOptimization(registry, config)),
-            ResultKind.OPTIMIZATION,
-            json.parseToJsonElement(OptimizationRunConfigurationJson.encode(config)),
-        ) { runService.submitOptimizationConfig(config) }
+        return accept(RunWork.Optimization(config))
     }
 
     /**
@@ -424,16 +303,7 @@ class KslRestService(
         factors: List<ExperimentFactorSpec>,
         numRepsPerDesignPoint: Int?,
     ): RunSubmission {
-        val request = buildJsonObject {
-            put("modelId", modelId)
-            numRepsPerDesignPoint?.let { put("numRepsPerDesignPoint", it) }
-            putJsonArray("factors") {
-                factors.sortedBy { it.name }.forEach { add(json.encodeToJsonElement(ExperimentFactorSpec.serializer(), it)) }
-            }
-        }
-        return acceptOrCached(ResultStore.sha256("${registry.versionSaltFor(listOf(modelId))}|experiment:$request"), ResultKind.BATCH, request) {
-            runService.submitExperiment(modelId, factors, numRepsPerDesignPoint)
-        }
+        return accept(RunWork.Experiment(modelId, factors, numRepsPerDesignPoint))
     }
 
     // ----- experiment documents -----
@@ -462,9 +332,7 @@ class KslRestService(
         require(validation.isValid) {
             "invalid configuration: " + validation.errors.joinToString("; ") { "${it.path}: ${it.message}" }
         }
-        return acceptOrCached(
-            ExperimentDocuments.key(config, CacheVersion.forExperiment(registry, config)), ResultKind.BATCH, json.parseToJsonElement(ExperimentDocuments.encode(config)),
-        ) { runService.submitExperimentConfig(config) }
+        return accept(RunWork.ExperimentDocument(config))
     }
 
     private fun decodeExperiment(documentText: String): ExperimentConfiguration =
@@ -518,66 +386,16 @@ class KslRestService(
 
     /** Live job status, or TERMINAL for a content-key id already retained in the store. */
     fun runStatus(jobId: String): JobStatus? =
-        runJobs.status(jobId) ?: if (resultStore.get(jobId) != null) JobStatus.TERMINAL else null
+        runApp.runStatus(jobId) ?: if (resultStore.get(jobId) != null) JobStatus.TERMINAL else null
 
     /**
-     * The terminal result DTO; only call once [runStatus] is TERMINAL. For a live
-     * job this also performs the store-on-completion (retaining the result under
-     * its content key for caching + projection); for a content-key id it reads
-     * the retained result back from the store.
+     * The terminal result as stored: a finished job's result, or the stored result for a content-key id; null
+     * while the job runs, for an unknown id, or when a finished job could not store its result. The run lifecycle
+     * stores a job's result when the job ends, so this only reads.
      */
-    suspend fun runResult(jobId: String): RunResultDto? {
-        runJobs.result(jobId)?.let { result ->
-            val dto = result.toDto()
-            val meta = pending.remove(jobId)
-            // Store unless a successful result is already stored; a rerun's result replaces a stored failure.
-            if (meta != null && resultStore.get(meta.resultId)?.holdsServableResult() != true) {
-                // Render reports from the capture output BEFORE persistRun, so the
-                // freshly-written artifacts are listed onto the stored result.
-                materializeReports(meta)
-                val topUp = meta.topUp
-                if (topUp != null) {
-                    // Incremental: combine the (M−N)-rep top-up with the cached N-rep run.
-                    val cachedDto = resultStore.get(topUp.cachedResultId)?.payload
-                        ?.let { runCatching { json.decodeFromJsonElement(RunResultDto.serializer(), it) }.getOrNull() }
-                    if (cachedDto !is RunResultDto.Completed || dto !is RunResultDto.Completed) {
-                        // Base evicted before completion — cannot assemble the full result.
-                        return null
-                    }
-                    val combined = IncrementalCombine.completed(cachedDto, dto)
-                    val storedCombined = persistRun(meta.resultId, meta.request, combined)
-                    indexFamily(meta)
-                    return storedCombined
-                }
-                val stored = persistRun(meta.resultId, meta.request, dto)
-                if (dto is RunResultDto.Completed) indexFamily(meta)
-                return stored
-            }
-            return dto
-        }
-        // A cached / content-key id: serve the retained result.
-        return resultStore.get(jobId)?.let { json.decodeFromJsonElement(RunResultDto.serializer(), it.payload) }
-    }
-
-    /**
-     * Stores [dto] under [resultId], first attaching any artifacts a capability
-     * has materialized for the result (empty until the reporting phases). Returns
-     * the result as retained, so callers hand the client the same payload a later
-     * read of the result gives: artifact-enriched, without per-replication values.
-     */
-    private fun persistRun(resultId: String, request: JsonElement, dto: RunResultDto): RunResultDto {
-        val enriched = dto.withArtifacts(artifactStore.list(resultId))
-        val retained = resultStore.put(
-            StoredResult(
-                resultId = resultId,
-                kind = ResultKind.RUN,
-                createdAt = Clock.System.now(),
-                request = request,
-                payload = json.encodeToJsonElement(RunResultDto.serializer(), enriched),
-            ),
-        )
-        // The retained form: a batch's per-replication values stay beside the stored result, not in a reply.
-        return json.decodeFromJsonElement(RunResultDto.serializer(), retained.payload)
+    fun runResult(jobId: String): RunResultDto? = when (val outcome = runApp.getRunResult(jobId)) {
+        is RunResultOutcome.Ready -> json.decodeFromJsonElement(RunResultDto.serializer(), outcome.cached.stored.payload)
+        else -> null
     }
 
     /** The artifacts (rendered reports, plot images, exports) retained for a result. */
@@ -649,12 +467,6 @@ class KslRestService(
             experimentName, level, showPlots, formats,
         )
 
-    private fun indexFamily(meta: ResultMeta) {
-        val identity = meta.identity ?: return
-        val replications = meta.replications ?: return
-        resultStore.indexFamily(identity, replications, meta.resultId)
-    }
-
     // ----- retained-result projection -----
 
     /**
@@ -692,7 +504,9 @@ class KslRestService(
             else -> emptyList()
         }
 
-    fun cancelRun(jobId: String, reason: String) = runJobs.cancel(jobId, reason)
+    fun cancelRun(jobId: String, reason: String) {
+        runApp.cancelRun(jobId, reason)
+    }
 
     /** One run event as a small JSON object for an SSE `data:` payload. */
     fun runEventJson(event: RunEvent): JsonObject = buildJsonObject {
@@ -902,6 +716,7 @@ class KslRestService(
     override fun close() {
         modaService.close()
         fitService.close()
+        runApp.close()
         runService.close()
         scope.cancel()
     }

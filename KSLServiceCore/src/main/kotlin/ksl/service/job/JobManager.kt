@@ -19,6 +19,10 @@
 package ksl.service.job
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -78,6 +82,15 @@ data class JobRecord(
  * should prefer [events], whose flow completes only after the journal is closed
  * and therefore never yields a truncated journal.
  *
+ * With [isTerminal], the live collector reads each job's events up to its terminal
+ * event before the tail is recovered, so a collector that lags behind does not lose
+ * the events still buffered for it; without it, or when the terminal event does not
+ * arrive within a few seconds, the collector is stopped and the tail is recovered
+ * from the replay cache alone.
+ *
+ * The tail is matched by identity, so a job emits a distinct event object each
+ * time; an object emitted twice can make the recovery skip the events between.
+ *
  * This is why the transports fetch a result only once status reads TERMINAL
  * (see `ksl.service.capability.run.RunApplicationService.getRunResult`).
  *
@@ -89,6 +102,7 @@ class JobManager<E, R>(
     private val scope: CoroutineScope,
     private val maxConcurrent: Int = Runtime.getRuntime().availableProcessors(),
     private val retention: Duration = 30.minutes,
+    private val isTerminal: ((E) -> Boolean)? = null,
 ) {
 
     private class Entry<E, R>(
@@ -153,22 +167,32 @@ class JobManager<E, R>(
         }
 
         // Collect the job's events into the journal, live and unbounded.
-        val collector = scope.launch { handle.events.collect { journal.append(it) } }
+        val terminal = isTerminal
+        val collector = scope.launch {
+            val events = if (terminal == null) handle.events else handle.events.transformWhile { emit(it); !terminal(it) }
+            events.collect { journal.append(it) }
+        }
 
-        // When the job terminates, recover any tail events the live collector
-        // had not yet appended (the bounded replayCache always holds the most
-        // recent events, including the terminal one), then close the journal.
+        // When the job terminates, stop the live collector, then recover the tail
+        // events it had not yet appended: the bounded replayCache always holds the
+        // most recent events, including the terminal one, so append those after the
+        // last event journaled (all of them when that one has left the cache, since
+        // every event in it then came later). Then close the journal.
         //
-        // Order matters and is load-bearing: terminatedAt is published last, so
-        // that a caller observing TERMINAL is guaranteed a drained, closed
-        // journal. This coroutine races the callers of result(), which await the
-        // very same deferred, so TERMINAL — not result() returning — is the only
-        // marker of journal completeness.
+        // Order matters and is load-bearing: the collector is stopped before the
+        // recovery, so no event is appended twice; terminatedAt is published last, so
+        // that a caller observing TERMINAL is guaranteed a drained, closed journal.
+        // This coroutine races the callers of result(), which await the very same
+        // deferred, so TERMINAL, not result() returning, is the only marker of
+        // journal completeness.
         scope.launch {
             handle.result.await()
+            if (terminal != null) withTimeoutOrNull(TERMINAL_DRAIN) { collector.join() }
+            collector.cancelAndJoin()
             val cache = handle.events.replayCache
-            for (k in journal.size until cache.size) journal.append(cache[k])
-            collector.cancel()
+            val lastJournaled = journal.available(journal.size - 1).lastOrNull()
+            val from = if (lastJournaled == null) 0 else cache.indexOfLast { it === lastJournaled } + 1
+            for (event in cache.drop(from)) journal.append(event)
             journal.complete()
             entry.terminatedAt = Clock.System.now()
             scope.launch {
@@ -227,4 +251,9 @@ class JobManager<E, R>(
         submittedAt = submittedAt,
         terminatedAt = terminatedAt,
     )
+
+    private companion object {
+        /** How long the tail recovery waits for a lagging collector to reach the terminal event. */
+        val TERMINAL_DRAIN = 5.seconds
+    }
 }
