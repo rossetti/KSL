@@ -77,7 +77,7 @@ class PalletWorkCenter(
     val totalProcessingTime: ResponseCIfc
         get() = myTotalProcessingTime
     private val myOverTime: IndicatorResponse = IndicatorResponse(
-        predicate = { x -> x >= 480.0 },
+        predicate = { x -> x > 480.0 },
         observedResponse = myTotalProcessingTime,
         name = "P{total time > 480 minutes}"
     )
@@ -95,9 +95,9 @@ class PalletWorkCenter(
     }
 
     private fun endTransport(event: KSLEvent<Nothing>) {
+        numToProcess = numToProcess - 1
         if (numToProcess >= 1) {
             schedule(eventAction = endTransportEvent, timeToEvent = myTransportTimeRV)
-            numToProcess = numToProcess - 1
         }
         val pallet = QObject()
         arrivalAtWorkCenter(pallet)

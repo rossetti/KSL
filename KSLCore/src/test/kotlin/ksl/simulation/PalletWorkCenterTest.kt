@@ -49,23 +49,23 @@ class PalletWorkCenterTest {
         // Streams: numPallets=BinomialRV(0.8,100,stream 1), transport=Exp(5,stream 2),
         //          processing=Triangular(8,12,15,stream 3)
         // Fast config: 5 reps, natural termination | default KSL seed
-        private const val SINGLE_SYS_TIME_AVG        = 49.665504520740484
-        private const val SINGLE_SYS_TIME_VAR        = 331.69902773891323
-        private const val SINGLE_TOTAL_PROC_AVG      = 495.1370292705993
-        private const val SINGLE_TOTAL_PROC_VAR      = 969.6111605694548
-        private const val SINGLE_NUM_PROCESSED_AVG   = 79.6
-        private const val SINGLE_UTIL_AVG            = 0.9417789842059965
-        private const val SINGLE_PROB_OVERTIME_AVG   = 0.6
+        private const val SINGLE_SYS_TIME_AVG        = 49.31066553825759
+        private const val SINGLE_SYS_TIME_VAR        = 328.3901323208913
+        private const val SINGLE_TOTAL_PROC_AVG      = 491.1830002695367
+        private const val SINGLE_TOTAL_PROC_VAR      = 1023.0907720795511
+        private const val SINGLE_NUM_PROCESSED_AVG   = 78.6
+        private const val SINGLE_UTIL_AVG            = 0.9382462696939117
+        private const val SINGLE_PROB_OVERTIME_AVG   = 0.4
 
         // ── Golden values: IND experiments ────────────────────────────────────
         // Fast config: 5 reps, natural termination | default KSL seed
-        private const val IND_2W_TOTAL_PROC_AVG      = 495.1370292705993
-        private const val IND_3W_TOTAL_PROC_AVG      = 390.25078864594207
+        private const val IND_2W_TOTAL_PROC_AVG      = 491.1830002695367
+        private const val IND_3W_TOTAL_PROC_AVG      = 387.4051511502415
 
         // ── Golden values: CRN experiments ────────────────────────────────────
         // Fast config: 5 reps, natural termination, resetStartStreamOption=true | default KSL seed
-        private const val CRN_2W_TOTAL_PROC_AVG      = 495.1370292705993
-        private const val CRN_3W_TOTAL_PROC_AVG      = 431.4413431830633
+        private const val CRN_2W_TOTAL_PROC_AVG      = 491.1830002695367
+        private const val CRN_3W_TOTAL_PROC_AVG      = 426.1936778399033
     }
 
     // ── Shared simulation state ───────────────────────────────────────────────
