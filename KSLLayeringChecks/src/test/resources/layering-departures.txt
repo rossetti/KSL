@@ -29,7 +29,6 @@
 2 | KSLMcpSuite | ksl.app.settings.UserSettingsStore | Workspace and settings are reached from the transports | Reads the active workspace.
 2 | KSLServerMcp | ksl.app.moda.toDTO | MODA results are encoded in both transports | Maps a MODA result to its transfer form.
 2 | KSLServerRest | ksl.app.moda.toDTO | MODA results are encoded in both transports | Maps a MODA result to its transfer form.
-2 | KSLServerMcp | ksl.app.comparison.ComparisonDataSourceIfc | Stored results are read in the transports | The in-memory comparison fallback builds its own source.
 
 # Rule 3: desktop apps drive sessions, not orchestrators.
 3 | KSLAppSwingSimopt/SimoptAppController.kt | ksl.app.orchestrator | The simopt app submits below its session | Submits an interactively built solver, with its trackers attached, to the orchestrator.

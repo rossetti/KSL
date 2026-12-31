@@ -29,6 +29,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import kotlin.test.BeforeTest
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -77,6 +78,28 @@ class McpSilentDropTest {
             "list_results" in (s["message"]?.jsonPrimitive?.content ?: ""),
             "and should point at how to find a real id"
         )
+    }
+
+    @Test
+    @DisplayName("the unknown-id guidance reads word for word as it always has")
+    fun unknownResultIdTextIsUnchanged() {
+        val s = structured(tools.dbExperiments(buildJsonObject { put("resultId", "nope") }))
+        assertEquals(
+            "No result 'nope' is known to this server, so there is no database to analyze. " +
+                "Check the resultId \u2014 a run returns it as 'resultId', and list_results shows the ids " +
+                "this server is holding. Re-running with the database enabled will not help if the id " +
+                "is wrong.",
+            s["message"]?.jsonPrimitive?.content,
+        )
+    }
+
+    @Test
+    @DisplayName("opening an external database quotes the path exactly as it was given")
+    fun externalPathIsQuotedAsGiven() {
+        val missing = Files.createTempDirectory("mcp-external").resolve("nowhere").toString() + "/"
+        assertTrue("'$missing'" in textOf(tools.dbOpenExternal(buildJsonObject { put("path", missing) })))
+        val empty = Files.createTempDirectory("mcp-external-empty").toString() + "//"
+        assertTrue("'$empty'" in textOf(tools.dbOpenExternal(buildJsonObject { put("path", empty) })))
     }
 
     @Test

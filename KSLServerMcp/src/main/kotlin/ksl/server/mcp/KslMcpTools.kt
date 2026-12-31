@@ -18,6 +18,7 @@
 
 package ksl.server.mcp
 
+import ksl.service.capability.results.ResultRead
 import ksl.app.animation.layout.LayoutDocument
 import ksl.app.animation.layout.LayoutPresentation
 import ksl.app.animation.layout.proposedAreas
@@ -103,14 +104,12 @@ import ksl.service.capability.run.RunWork
 import ksl.service.capability.run.RunResultOutcome
 import ksl.service.capability.run.RunService
 import ksl.service.capability.run.RunSubmitOutcome
-import ksl.service.capability.run.holdsServableResult
 import ksl.service.capability.run.dto.RunResultDto
 import ksl.service.capability.run.schema.SchemaTranslator
 import ksl.service.config.ConfigDocuments
 import ksl.service.config.ServerConfig
 import ksl.service.job.JobManager
 import ksl.service.job.JobStatus
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The MCP tool logic for the run capability, backed by [KSLServiceCore]'s
@@ -182,7 +181,8 @@ class KslMcpTools(
     // The one run lifecycle: every run, optimization and experiment tool, blocking or not, goes through it.
     private val runApp = RunApplicationService(registry, runService, runJobs, resultStore, artifactStore, reportArtifacts, json)
     private val modaService = ksl.service.capability.moda.ModaService()
-    private val resultDb = ksl.service.capability.dbanalysis.ResultDatabaseService()
+    // Every read of a stored result or of a result's database, shared with the REST server.
+    private val results = ksl.service.capability.results.ResultReadService(resultStore, artifactStore, json = json)
     private val bundleAuthoring = ksl.service.capability.authoring.BundleAuthoringService()
 
     // Session-scoped raw fit observations (resultId -> data), bounded LRU. The fit
@@ -2030,7 +2030,7 @@ class KslMcpTools(
      *  structuredContent it would have on the original call. */
     fun getResult(arguments: JsonObject?): CallToolResult {
         val id = arguments.string("resultId") ?: return error("missing required argument 'resultId'")
-        val stored = resultStore.get(id) ?: return error("no retained result '$id'")
+        val stored = results.stored(id) ?: return error("no retained result '$id'")
         return when (stored.kind) {
             ResultKind.FIT -> fitResult(CachedResult(stored, fromCache = true))
             else -> runResult(stored, fromCache = true)
@@ -2040,8 +2040,10 @@ class KslMcpTools(
     /** `list_responses` — the response names available in a retained result. */
     fun listResponses(arguments: JsonObject?): CallToolResult {
         val id = arguments.string("resultId") ?: return error("missing required argument 'resultId'")
-        val stored = resultStore.get(id) ?: return error("no retained result '$id'")
-        val names = responsesFrom(stored.payload.jsonObject).map { it.jsonObject["name"]!!.jsonPrimitive.content }
+        val names = when (val read = results.responseNames(id)) {
+            is ResultRead.Found -> read.value
+            is ResultRead.Missing -> return error(read.message)
+        }
         val payload = buildJsonObject { putJsonArray("responses") { names.forEach { add(it) } } }
         val summary = if (names.isEmpty()) {
             "No responses in result '$id'."
@@ -2181,13 +2183,8 @@ class KslMcpTools(
      *  user can find and fetch their runs / reports / databases / traces / images. */
     fun listResults(arguments: JsonObject?): CallToolResult {
         data class Row(val id: String, val kind: String, val outcome: String, val artifacts: List<String>)
-        val rows = resultStore.allIds().mapNotNull { id ->
-            resultStore.get(id)?.let { stored ->
-                // A retained failure is reviewable here but was never served as a cache hit.
-                val outcome = if (stored.holdsServableResult()) "ok" else "failed"
-                Row(id, stored.kind.name, outcome, artifactStore.list(id).map { a -> a.name })
-            }
-        }
+        // A retained failure is reviewable here but was never served as a cache hit.
+        val rows = results.results().map { Row(it.resultId, it.kind.name, if (it.succeeded) "ok" else "failed", it.artifacts) }
         val structured = buildJsonObject {
             putJsonArray("results") {
                 rows.forEach { row ->
@@ -2238,11 +2235,6 @@ class KslMcpTools(
         return result(summary, structured)
     }
 
-    // External KSL databases opened via db_open_external: resultId -> the database's own path (a file,
-    // or a Derby directory), so a foreign database (one the server did not produce) is analyzed by the
-    // same db_* tools.
-    private val externalDbs = ConcurrentHashMap<String, java.nio.file.Path>()
-
     /**
      * The requested report formats, or an error naming a value that is not one.
      *
@@ -2269,11 +2261,6 @@ class KslMcpTools(
         return parsed.ifEmpty { setOf(ksl.app.config.ReportFormat.HTML) } to null
     }
 
-    /** Where the db_* tools find [resultId]'s database: a registered external database's own path, else the
-     *  result's output directory, which is searched for its database. */
-    private fun dbLocationFor(resultId: String): java.nio.file.Path =
-        externalDbs[resultId] ?: artifactStore.outputDirFor(resultId)
-
     /**
      * The "this result has no database" answer, distinguishing it from "there is no such result".
      *
@@ -2290,12 +2277,12 @@ class KslMcpTools(
     private fun dbUnavailable(resultId: String, extra: JsonObject = JsonObject(emptyMap())): CallToolResult {
         // Looked up rather than listed: the listing is the current workspace's, and a result from an earlier one is
         // still known.
-        val known = externalDbs.containsKey(resultId) || resultStore.get(resultId) != null
+        val known = results.isKnown(resultId)
         val message = if (known) {
             ksl.service.capability.dbanalysis.NO_DATABASE_MESSAGE
         } else {
             "No result '" + resultId + "' is known to this server, so there is no database to analyze. " +
-                "Check the resultId — a run returns it as 'resultId', and list_results shows the ids " +
+                "Check the resultId \u2014 a run returns it as 'resultId', and list_results shows the ids " +
                 "this server is holding. Re-running with the database enabled will not help if the id " +
                 "is wrong."
         }
@@ -2318,28 +2305,11 @@ class KslMcpTools(
      */
     fun dbOpenExternal(arguments: JsonObject?): CallToolResult {
         val pathStr = arguments.string("path") ?: return error("missing required argument 'path'")
-        val path = try {
-            java.nio.file.Path.of(pathStr).toAbsolutePath().normalize()
-        } catch (e: Exception) {
-            return error("invalid path '$pathStr': ${e.message}")
+        val opened = when (val outcome = results.openExternal(pathStr)) {
+            is ksl.service.capability.results.ExternalOpen.Opened -> outcome
+            is ksl.service.capability.results.ExternalOpen.NotOpened -> return error(outcome.reason)
         }
-        if (!java.nio.file.Files.exists(path)) return error("no database found at '$pathStr'")
-        val database = resultDb.databaseAt(path)?.toAbsolutePath()?.normalize()
-            ?: return error(
-                "no KSL database found at '$pathStr'; pass a SQLite or H2 database file, a Derby database " +
-                    "directory, or a directory holding a SQLite or H2 file",
-            )
-        // Opening validates the schema (KSLDatabase.init throws for a non-ksl_db file).
-        val experiments = try {
-            resultDb.experiments(database)
-        } catch (e: IllegalStateException) {
-            // an H2 file another program holds open, or a file the engine cannot open as it stands
-            return error("'$pathStr' could not be opened: ${e.message}")
-        } catch (e: Exception) {
-            return error("'$pathStr' is not a readable KSL database: ${e.message}")
-        } ?: return error("no KSL database found at '$pathStr'")
-        val resultId = "external-" + ksl.service.store.ResultStore.sha256(database.toString()).take(16)
-        externalDbs[resultId] = database
+        val (resultId, database, experiments) = opened
         val element = json.encodeToJsonElement(
             kotlinx.serialization.builtins.ListSerializer(ksl.service.capability.dbanalysis.ExperimentInfoDto.serializer()),
             experiments,
@@ -2360,7 +2330,7 @@ class KslMcpTools(
     /** `db_status` — whether a result has an analyzable KSL database, with guidance when not. */
     fun dbStatus(arguments: JsonObject?): CallToolResult {
         val resultId = arguments.string("resultId") ?: return error("missing required argument 'resultId'")
-        val status = resultDb.status(dbLocationFor(resultId))
+        val status = results.dbStatus(resultId)
         val structured = buildJsonObject {
             put("present", status.present)
             put("experimentCount", status.experimentCount)
@@ -2372,7 +2342,7 @@ class KslMcpTools(
     /** `db_experiments` — the experiments recorded in a result's database. */
     fun dbExperiments(arguments: JsonObject?): CallToolResult {
         val resultId = arguments.string("resultId") ?: return error("missing required argument 'resultId'")
-        val experiments = resultDb.experiments(dbLocationFor(resultId))
+        val experiments = results.dbExperiments(resultId)
             ?: return dbUnavailable(resultId)
         val element = json.encodeToJsonElement(
             kotlinx.serialization.builtins.ListSerializer(ksl.service.capability.dbanalysis.ExperimentInfoDto.serializer()),
@@ -2387,14 +2357,8 @@ class KslMcpTools(
     fun dbSummary(arguments: JsonObject?): CallToolResult {
         val resultId = arguments.string("resultId") ?: return error("missing required argument 'resultId'")
         val experiment = arguments.string("experimentName") ?: return error("missing required argument 'experimentName'")
-        val dbOutcome = resultDb.summary(dbLocationFor(resultId), experiment)
-        // With no database, project the retained batch item's across-replication statistics.
-        val outcome = if (dbOutcome is ksl.service.capability.dbanalysis.DbQueryResult.NoDatabase) {
-            inMemorySummary(resultId, experiment) ?: dbOutcome
-        } else {
-            dbOutcome
-        }
-        return dbJsonResult(outcome, "summary", resultId)
+        // With no database, a stored batch answers with its own across-replication statistics.
+        return dbJsonResult(results.dbSummary(resultId, experiment), "summary", resultId)
     }
 
     /** `db_compare` — multiple-comparison (MCB) analysis of a response, as JSON. */
@@ -2406,47 +2370,14 @@ class KslMcpTools(
         }
         val delta = arguments?.get("delta")?.jsonPrimitive?.doubleOrNull ?: 0.0
         val level = arguments?.get("level")?.jsonPrimitive?.doubleOrNull ?: 0.95
-        return dbJsonResult(
-            resultDb.compare(
-                dbLocationFor(resultId), response, experiments, delta, level,
-                // With no database (a headless batch), analyze the retained per-replication
-                // observations instead — same analyzer, same JSON, transparent to the caller.
-                fallbackSource = { inMemoryComparisonSource(resultId) },
-            ),
-            "comparison",
-            resultId,
-        )
-    }
-
-    /** The retained result for [resultId] decoded as a batch, or null when it is not a retained batch. */
-    private fun retainedBatch(resultId: String, withObservations: Boolean = false): RunResultDto.BatchCompleted? {
-        // The per-replication values are kept beside the result and read only when a comparison needs them.
-        val payload = (if (withObservations) resultStore.payloadWithObservations(resultId) else resultStore.get(resultId)?.payload)
-            ?: return null
-        val dto = runCatching { json.decodeFromJsonElement(RunResultDto.serializer(), payload) }.getOrNull()
-        return dto as? RunResultDto.BatchCompleted
-    }
-
-    /** A comparison source rehydrated from a retained batch's per-replication observations,
-     *  or null when there is no retained batch — so the database path's NoDatabase result stands. */
-    private fun inMemoryComparisonSource(resultId: String): ksl.app.comparison.ComparisonDataSourceIfc? =
-        retainedBatch(resultId, withObservations = true)?.let { ksl.service.capability.dbanalysis.RunResultComparisonSource.fromBatch(it) }
-
-    /** The retained batch item's across-replication statistics as a summary JSON — the headless
-     *  counterpart to the database summary — or null when there is no matching retained item. */
-    private fun inMemorySummary(resultId: String, experimentName: String): ksl.service.capability.dbanalysis.DbQueryResult? {
-        val item = retainedBatch(resultId)?.items?.firstOrNull { it.itemName == experimentName } ?: return null
-        val payload = json.encodeToJsonElement(
-            kotlinx.serialization.builtins.ListSerializer(ksl.service.capability.run.dto.ResponseStatDto.serializer()),
-            item.responses,
-        )
-        return ksl.service.capability.dbanalysis.DbQueryResult.Json(payload.toString())
+        // With no database (a headless batch), the same analysis runs on the stored per-replication values.
+        return dbJsonResult(results.dbCompare(resultId, response, experiments, delta, level), "comparison", resultId)
     }
 
     /** `db_views` — the statistical DataFrame views available for a result's database. */
     fun dbViews(arguments: JsonObject?): CallToolResult {
         val resultId = arguments.string("resultId") ?: return error("missing required argument 'resultId'")
-        val names = resultDb.viewNames(dbLocationFor(resultId))
+        val names = results.dbViewNames(resultId)
             ?: return dbUnavailable(resultId)
         val structured = buildJsonObject { putJsonArray("views") { names.forEach { add(it) } } }
         return result("${names.size} view(s): ${names.joinToString(", ")}", structured)
@@ -2458,7 +2389,7 @@ class KslMcpTools(
         val view = arguments.string("view") ?: return error("missing required argument 'view'")
         val experiment = arguments.string("experiment")
         val limit = arguments.string("limit")?.toIntOrNull() ?: ksl.service.capability.dbanalysis.DEFAULT_VIEW_ROW_LIMIT
-        return dbJsonResult(resultDb.viewJson(dbLocationFor(resultId), view, experiment, limit), "view", resultId)
+        return dbJsonResult(results.dbView(resultId, view, experiment, limit), "view", resultId)
     }
 
     /** `db_compare_report` — render a comparison (MCB) report (with plots) as an artifact. */
@@ -2476,19 +2407,12 @@ class KslMcpTools(
         // Which half of the MCB output the report should carry. The renderer and KSLCore have had an
         // MCBDirection all along; only the tool never exposed it, so an agent had to know that a time in
         // system is a "smaller is better" measure and read the right half of a report containing both.
-        val direction = when (arguments.string("direction")?.uppercase()) {
-            null, "BOTH" -> ksl.utilities.io.report.extensions.MCBDirection.BOTH
-            "MAX", "LARGER", "LARGER_IS_BETTER" -> ksl.utilities.io.report.extensions.MCBDirection.MAX
-            "MIN", "SMALLER", "SMALLER_IS_BETTER" -> ksl.utilities.io.report.extensions.MCBDirection.MIN
-            else -> return error(
+        val direction = ksl.service.capability.results.ResultReadService.directionOf(arguments.string("direction"))
+            ?: return error(
                 "unknown 'direction' '" + arguments.string("direction") +
                     "'; valid values are MAX (larger is better), MIN (smaller is better), or BOTH",
             )
-        }
-        val outcome = resultDb.renderComparisonReport(
-            dbLocationFor(resultId), artifactStore.dirFor(resultId),
-            response, experiments, delta, level, formats, direction,
-        )
+        val outcome = results.dbCompareReport(resultId, response, experiments, delta, level, formats, direction)
         return dbReportResult(outcome, resultId)
     }
 
@@ -2499,7 +2423,7 @@ class KslMcpTools(
         val format = ksl.service.capability.dbanalysis.DbExportFormat.entries
             .firstOrNull { it.name.equals(formatName, ignoreCase = true) }
             ?: return error("format must be CSV or EXCEL")
-        val outcome = resultDb.exportDatabase(dbLocationFor(resultId), artifactStore.dirFor(resultId), format)
+        val outcome = results.dbExport(resultId, format)
         return dbReportResult(outcome, resultId)
     }
 
@@ -2512,10 +2436,7 @@ class KslMcpTools(
         val (formats, formatError) = reportFormats(arguments)
         if (formatError != null) return formatError
         formats!!
-        val outcome = resultDb.renderExperimentSummaryReport(
-            dbLocationFor(resultId), artifactStore.dirFor(resultId),
-            experiment, level, showPlots, formats,
-        )
+        val outcome = results.dbSummaryReport(resultId, experiment, level, showPlots, formats)
         return dbReportResult(outcome, resultId)
     }
 
@@ -2535,10 +2456,7 @@ class KslMcpTools(
             ?: emptyList()
         val coded = arguments.string("coded")?.toBooleanStrictOrNull() ?: true
         val level = arguments?.get("level")?.jsonPrimitive?.doubleOrNull ?: 0.95
-        val outcome = resultDb.renderExperimentRegressionReport(
-            dbLocationFor(resultId), artifactStore.dirFor(resultId),
-            responseName, effects, interactions, coded, intercept = true, level,
-        )
+        val outcome = results.dbRegressionReport(resultId, responseName, effects, interactions, coded, level)
         return dbReportResult(outcome, resultId)
     }
 
@@ -2616,11 +2534,10 @@ class KslMcpTools(
     fun getResponse(arguments: JsonObject?): CallToolResult {
         val id = arguments.string("resultId") ?: return error("missing required argument 'resultId'")
         val name = arguments.string("name") ?: return error("missing required argument 'name'")
-        val stored = resultStore.get(id) ?: return error("no retained result '$id'")
-        val match = responsesFrom(stored.payload.jsonObject)
-            .firstOrNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNull == name }
-            ?: return error("no response '$name' in result '$id'")
-        val o = match.jsonObject
+        val o = when (val read = results.response(id, name)) {
+            is ResultRead.Found -> read.value
+            is ResultRead.Missing -> return error(read.message)
+        }
         val summary = "$name — average ${o.str("average")}, std err ${o.str("stdErr")}, " +
             "95% CI half-width ${o.str("halfWidth")} (n=${o.str("count")})"
         return result(summary, o)
@@ -2630,11 +2547,10 @@ class KslMcpTools(
     fun getDesignPoint(arguments: JsonObject?): CallToolResult {
         val id = arguments.string("resultId") ?: return error("missing required argument 'resultId'")
         val index = arguments.int("index") ?: return error("missing required argument 'index'")
-        val stored = resultStore.get(id) ?: return error("no retained result '$id'")
-        val items = stored.payload.jsonObject["items"]?.jsonArray
-            ?: return error("result '$id' is not a batch")
-        if (index !in items.indices) return error("design-point index $index out of range (0..${items.size - 1})")
-        val o = items[index].jsonObject
+        val o = when (val read = results.designPoint(id, index)) {
+            is ResultRead.Found -> read.value
+            is ResultRead.Missing -> return error(read.message)
+        }
         val responses = o["responses"]?.jsonArray
         val summary = buildString {
             append("Design point $index of result '$id'")
@@ -2643,14 +2559,6 @@ class KslMcpTools(
         }
         return result(summary, o)
     }
-
-    /** The response array of a completed run, or the first item of a batch. */
-    private fun responsesFrom(payload: JsonObject): List<JsonElement> =
-        when (payload["type"]?.jsonPrimitive?.contentOrNull) {
-            "completed" -> payload["responses"]?.jsonArray?.toList() ?: emptyList()
-            "batch" -> payload["items"]?.jsonArray?.firstOrNull()?.jsonObject?.get("responses")?.jsonArray?.toList() ?: emptyList()
-            else -> emptyList()
-        }
 
     private fun validationError(validation: ksl.app.validation.ValidationResult): CallToolResult =
         error("invalid configuration: " + validation.errors.joinToString("; ") { "${it.path}: ${it.message}" })

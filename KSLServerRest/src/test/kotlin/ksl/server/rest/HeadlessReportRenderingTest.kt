@@ -46,8 +46,8 @@ import kotlin.test.assertTrue
  *
  * `java.awt.headless=true` is forced before any lets-plot class loads (the server's production target is
  * headless), and the test asserts the display frontend's class is absent, so it fails if a dependency change
- * brings the frontend back onto the class path. The build's headless test task also runs this class in a JVM
- * started headless.
+ * brings the frontend back onto the class path. The build also starts this module's test JVM
+ * headless.
  */
 class HeadlessReportRenderingTest {
 

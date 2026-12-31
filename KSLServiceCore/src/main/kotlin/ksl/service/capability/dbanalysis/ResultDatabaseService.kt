@@ -18,7 +18,10 @@
 
 package ksl.service.capability.dbanalysis
 
-import ksl.app.comparison.ComparisonDataSourceIfc
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import ksl.service.capability.run.dto.ResponseStatDto
+import ksl.service.capability.run.dto.RunResultDto
 import ksl.app.results.EmbeddedDbFiles
 import java.nio.file.Files
 import java.nio.file.Path
@@ -81,10 +84,20 @@ class ResultDatabaseService(
         return withDatabase(db) { analysis.listExperiments(it) }
     }
 
-    /** Across-replication summary statistics for [experimentName] as JSON. */
-    fun summary(location: Path, experimentName: String): DbQueryResult {
-        val db = databaseAt(location) ?: return DbQueryResult.NoDatabase
-        return withDatabase(db) { DbQueryResult.Json(analysis.acrossReplicationSummaryJson(it, experimentName)) }
+    /**
+     * Across-replication summary statistics for [experimentName] as JSON. With no database, the statistics of the
+     * item of that name in [retainedBatch] (a stored batch's own across-replication statistics); with neither,
+     * [DbQueryResult.NoDatabase].
+     */
+    fun summary(
+        location: Path,
+        experimentName: String,
+        retainedBatch: () -> RunResultDto.BatchCompleted? = { null },
+    ): DbQueryResult {
+        val db = databaseAt(location)
+        if (db != null) return withDatabase(db) { DbQueryResult.Json(analysis.acrossReplicationSummaryJson(it, experimentName)) }
+        val item = retainedBatch()?.items?.firstOrNull { it.itemName == experimentName } ?: return DbQueryResult.NoDatabase
+        return DbQueryResult.Json(summaryJson.encodeToString(ListSerializer(ResponseStatDto.serializer()), item.responses))
     }
 
     /** The named statistical views available, or null when the result has no database. */
@@ -104,15 +117,18 @@ class ResultDatabaseService(
         return withDatabase(db) { analysis.viewJson(it, viewName, experiment, limit) }
     }
 
-    /** Multiple-comparison analysis of [responseName] as JSON, or a graceful
-     *  [DbQueryResult.NoDatabase] / [DbQueryResult.Invalid] when not analyzable. */
+    /**
+     * Multiple-comparison analysis of [responseName] as JSON, or a graceful [DbQueryResult.NoDatabase] /
+     * [DbQueryResult.Invalid] when not analyzable. With no database, the same analysis runs on the per-replication
+     * values of [retainedBatch] (a stored batch read with its observations).
+     */
     fun compare(
         location: Path,
         responseName: String,
         experimentNames: List<String>? = null,
         delta: Double = 0.0,
         level: Double = 0.95,
-        fallbackSource: () -> ComparisonDataSourceIfc? = { null },
+        retainedBatch: () -> RunResultDto.BatchCompleted? = { null },
     ): DbQueryResult {
         val db = databaseAt(location)
         if (db != null) return withDatabase(db) { analysis.comparisonJson(it, responseName, experimentNames, delta, level) }
@@ -120,7 +136,8 @@ class ResultDatabaseService(
         // (a headless batch rehydrated into a source), or degrade gracefully when there are none.
         // The source is built only here: rehydrating a large batch's values is costly, and with a
         // database it is never needed.
-        return fallbackSource()?.let { analysis.comparisonJson(it, responseName, experimentNames, delta, level) }
+        return retainedBatch()?.let { RunResultComparisonSource.fromBatch(it) }
+            ?.let { analysis.comparisonJson(it, responseName, experimentNames, delta, level) }
             ?: DbQueryResult.NoDatabase
     }
 
@@ -197,6 +214,7 @@ class ResultDatabaseService(
     }
 
     private companion object {
+        val summaryJson = Json { encodeDefaults = true; allowSpecialFloatingPointValues = true }
         val FILE_KINDS = setOf(EmbeddedDbFiles.Kind.SQLITE, EmbeddedDbFiles.Kind.H2)
     }
 

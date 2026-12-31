@@ -48,7 +48,8 @@ import ksl.app.config.ReportFormat
 import ksl.service.capability.dbanalysis.DbExportFormat
 import ksl.service.capability.dbanalysis.DbQueryResult
 import ksl.service.capability.dbanalysis.DbReportResult
-import ksl.service.capability.dbanalysis.NO_DATABASE_MESSAGE
+import ksl.service.capability.results.ResultRead
+import ksl.service.capability.results.ResultReadService
 import ksl.service.capability.run.ExperimentFactorSpec
 import ksl.service.config.HealthEndpoints
 import ksl.service.config.ServerAuth
@@ -57,7 +58,8 @@ import ksl.service.job.JobStatus
 
 /** `POST /runs` body. */
 /** Body of `POST /results/{id}/database/compare` and `.../compare/report` — the
- *  MCB analysis request. [formats] applies only to the report variant. */
+ *  MCB analysis request. [formats] and [direction] apply only to the report variant;
+ *  [direction] is BOTH (the default), MAX (larger is better) or MIN (smaller is better). */
 @Serializable
 data class CompareRequest(
     val response: String,
@@ -65,6 +67,7 @@ data class CompareRequest(
     val delta: Double? = null,
     val level: Double? = null,
     val formats: List<String>? = null,
+    val direction: String? = null,
 )
 
 /** Body of `POST /results/{id}/database/export` — `format` is "CSV" or "EXCEL". */
@@ -85,10 +88,10 @@ data class ViewsResponse(val views: List<String>)
 
 /** Maps a [DbQueryResult] onto the HTTP response: JSON body, a 404 with guidance
  *  when there is no database, or a 422 with the precondition explanation. */
-private suspend fun respondDbJson(call: ApplicationCall, result: DbQueryResult) {
+private suspend fun respondDbJson(call: ApplicationCall, service: KslRestService, resultId: String, result: DbQueryResult) {
     when (result) {
         DbQueryResult.NoDatabase ->
-            call.respond(HttpStatusCode.NotFound, StatusResponse(NO_DATABASE_MESSAGE))
+            call.respond(HttpStatusCode.NotFound, StatusResponse(service.noDatabaseMessage(resultId)))
         is DbQueryResult.Invalid ->
             call.respond(HttpStatusCode.UnprocessableEntity, StatusResponse(result.reason))
         is DbQueryResult.Json ->
@@ -102,7 +105,7 @@ private suspend fun respondDbJson(call: ApplicationCall, result: DbQueryResult) 
 private suspend fun respondDbReport(call: ApplicationCall, service: KslRestService, resultId: String, result: DbReportResult) {
     when (result) {
         DbReportResult.NoDatabase ->
-            call.respond(HttpStatusCode.NotFound, StatusResponse(NO_DATABASE_MESSAGE))
+            call.respond(HttpStatusCode.NotFound, StatusResponse(service.noDatabaseMessage(resultId)))
         is DbReportResult.Invalid ->
             call.respond(HttpStatusCode.UnprocessableEntity, StatusResponse(result.reason))
         is DbReportResult.Ok ->
@@ -474,29 +477,33 @@ fun Application.kslRestModule(
         get("/results/{resultId}") {
             val fields = call.request.queryParameters["fields"]
                 ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
-            val payload = service.storedResult(call.parameters["resultId"]!!, fields)
-                ?: return@get call.respond(HttpStatusCode.NotFound, StatusResponse("no retained result"))
-            call.respondText(payload.toString(), ContentType.Application.Json)
+            when (val read = service.storedResult(call.parameters["resultId"]!!, fields)) {
+                is ResultRead.Found -> call.respondText(read.value.toString(), ContentType.Application.Json)
+                is ResultRead.Missing -> call.respond(HttpStatusCode.NotFound, StatusResponse(read.message))
+            }
         }
 
         get("/results/{resultId}/responses") {
-            val names = service.storedResponseNames(call.parameters["resultId"]!!)
-                ?: return@get call.respond(HttpStatusCode.NotFound, StatusResponse("no retained result"))
-            call.respond(names)
+            when (val read = service.storedResponseNames(call.parameters["resultId"]!!)) {
+                is ResultRead.Found -> call.respond(read.value)
+                is ResultRead.Missing -> call.respond(HttpStatusCode.NotFound, StatusResponse(read.message))
+            }
         }
 
         get("/results/{resultId}/responses/{name}") {
-            val response = service.storedResponse(call.parameters["resultId"]!!, call.parameters["name"]!!)
-                ?: return@get call.respond(HttpStatusCode.NotFound, StatusResponse("no such response in result"))
-            call.respondText(response.toString(), ContentType.Application.Json)
+            when (val read = service.storedResponse(call.parameters["resultId"]!!, call.parameters["name"]!!)) {
+                is ResultRead.Found -> call.respondText(read.value.toString(), ContentType.Application.Json)
+                is ResultRead.Missing -> call.respond(HttpStatusCode.NotFound, StatusResponse(read.message))
+            }
         }
 
         get("/results/{resultId}/design-points/{index}") {
             val index = call.parameters["index"]!!.toIntOrNull()
                 ?: return@get call.respond(HttpStatusCode.BadRequest, StatusResponse("index must be an integer"))
-            val point = service.storedDesignPoint(call.parameters["resultId"]!!, index)
-                ?: return@get call.respond(HttpStatusCode.NotFound, StatusResponse("no such design point"))
-            call.respondText(point.toString(), ContentType.Application.Json)
+            when (val read = service.storedDesignPoint(call.parameters["resultId"]!!, index)) {
+                is ResultRead.Found -> call.respondText(read.value.toString(), ContentType.Application.Json)
+                is ResultRead.Missing -> call.respond(HttpStatusCode.NotFound, StatusResponse(read.message))
+            }
         }
 
         get("/results/{resultId}/artifacts") {
@@ -516,25 +523,29 @@ fun Application.kslRestModule(
         }
 
         get("/results/{resultId}/database/experiments") {
-            val experiments = service.dbExperiments(call.parameters["resultId"]!!)
-                ?: return@get call.respond(HttpStatusCode.NotFound, StatusResponse(NO_DATABASE_MESSAGE))
+            val id = call.parameters["resultId"]!!
+            val experiments = service.dbExperiments(id)
+                ?: return@get call.respond(HttpStatusCode.NotFound, StatusResponse(service.noDatabaseMessage(id)))
             call.respond(experiments)
         }
 
         get("/results/{resultId}/database/views") {
-            val names = service.dbViewNames(call.parameters["resultId"]!!)
-                ?: return@get call.respond(HttpStatusCode.NotFound, StatusResponse(NO_DATABASE_MESSAGE))
+            val id = call.parameters["resultId"]!!
+            val names = service.dbViewNames(id)
+                ?: return@get call.respond(HttpStatusCode.NotFound, StatusResponse(service.noDatabaseMessage(id)))
             call.respond(ViewsResponse(names))
         }
 
         get("/results/{resultId}/database/views/{view}") {
             val experiment = call.request.queryParameters["experiment"]
             val limit = call.request.queryParameters["limit"]?.toIntOrNull()
-            respondDbJson(call, service.dbView(call.parameters["resultId"]!!, call.parameters["view"]!!, experiment, limit))
+            val id = call.parameters["resultId"]!!
+            respondDbJson(call, service, id, service.dbView(id, call.parameters["view"]!!, experiment, limit))
         }
 
         get("/results/{resultId}/database/experiments/{exp}/summary") {
-            respondDbJson(call, service.dbSummary(call.parameters["resultId"]!!, call.parameters["exp"]!!))
+            val id = call.parameters["resultId"]!!
+            respondDbJson(call, service, id, service.dbSummary(id, call.parameters["exp"]!!))
         }
 
         post("/results/{resultId}/database/compare") {
@@ -543,12 +554,16 @@ fun Application.kslRestModule(
             } catch (e: Exception) {
                 return@post call.respond(HttpStatusCode.BadRequest, StatusResponse("invalid compare request: ${e.message}"))
             }
+            if (req.direction != null) {
+                return@post call.respond(
+                    HttpStatusCode.BadRequest,
+                    StatusResponse("'direction' applies only to the comparison report (.../compare/report)"),
+                )
+            }
+            val id = call.parameters["resultId"]!!
             respondDbJson(
-                call,
-                service.dbCompare(
-                    call.parameters["resultId"]!!, req.response, req.experiments,
-                    req.delta ?: 0.0, req.level ?: 0.95,
-                ),
+                call, service, id,
+                service.dbCompare(id, req.response, req.experiments, req.delta ?: 0.0, req.level ?: 0.95),
             )
         }
 
@@ -559,11 +574,19 @@ fun Application.kslRestModule(
             } catch (e: Exception) {
                 return@post call.respond(HttpStatusCode.BadRequest, StatusResponse("invalid compare request: ${e.message}"))
             }
+            val direction = ResultReadService.directionOf(req.direction)
+                ?: return@post call.respond(
+                    HttpStatusCode.BadRequest,
+                    StatusResponse(
+                        "unknown direction '${req.direction}'; valid values are MAX (larger is better), " +
+                            "MIN (smaller is better), or BOTH",
+                    ),
+                )
             respondDbReport(
                 call, service, id,
                 service.dbCompareReport(
                     id, req.response, req.experiments, req.delta ?: 0.0, req.level ?: 0.95,
-                    parseReportFormats(req.formats),
+                    parseReportFormats(req.formats), direction,
                 ),
             )
         }
