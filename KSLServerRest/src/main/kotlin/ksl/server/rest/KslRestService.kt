@@ -72,7 +72,10 @@ import ksl.service.capability.dbanalysis.DbQueryResult
 import ksl.service.capability.dbanalysis.DbReportResult
 import ksl.service.capability.dbanalysis.DbStatusDto
 import ksl.service.capability.dbanalysis.ExperimentInfoDto
-import ksl.service.capability.dbanalysis.ResultDatabaseService
+import ksl.service.capability.dbanalysis.NO_DATABASE_MESSAGE
+import ksl.service.capability.results.ResultRead
+import ksl.service.capability.results.ResultReadService
+import ksl.utilities.io.report.extensions.MCBDirection
 import ksl.service.capability.report.ReportArtifactService
 import ksl.service.capability.run.dto.ArtifactRef
 import ksl.service.capability.run.dto.RunResultDto
@@ -404,32 +407,29 @@ class KslRestService(
     /** Resolves one artifact file by name within a result, or null if absent / escaping the dir. */
     fun artifactFile(resultId: String, name: String): Path? = artifactStore.resolve(resultId, name)
 
-    // ----- result database analysis (by resultId, stateless) -----
+    // ----- stored results and their databases, read through the shared read service -----
 
-    private val resultDb = ResultDatabaseService()
+    private val results = ResultReadService(resultStore, artifactStore, json = json)
 
     /** Whether the result has an analyzable database (always succeeds). */
-    fun dbStatus(resultId: String): DbStatusDto = resultDb.status(artifactStore.outputDirFor(resultId))
+    fun dbStatus(resultId: String): DbStatusDto = results.dbStatus(resultId)
 
     /** The experiments in the result's database, or null when there is none. */
-    fun dbExperiments(resultId: String): List<ExperimentInfoDto>? =
-        resultDb.experiments(artifactStore.outputDirFor(resultId))
+    fun dbExperiments(resultId: String): List<ExperimentInfoDto>? = results.dbExperiments(resultId)
 
-    /** Across-replication summary statistics for one experiment as JSON. */
-    fun dbSummary(resultId: String, experimentName: String): DbQueryResult =
-        resultDb.summary(artifactStore.outputDirFor(resultId), experimentName)
+    /** Across-replication summary statistics for one experiment as JSON; a batch with no database answers from itself. */
+    fun dbSummary(resultId: String, experimentName: String): DbQueryResult = results.dbSummary(resultId, experimentName)
 
-    /** Multiple-comparison analysis of a response as JSON. */
+    /** Multiple-comparison analysis of a response as JSON; a batch with no database answers from its values. */
     fun dbCompare(
         resultId: String,
         responseName: String,
         experimentNames: List<String>?,
         delta: Double,
         level: Double,
-    ): DbQueryResult =
-        resultDb.compare(artifactStore.outputDirFor(resultId), responseName, experimentNames, delta, level)
+    ): DbQueryResult = results.dbCompare(resultId, responseName, experimentNames, delta, level)
 
-    /** Renders a comparison (MCB) report into the result's artifact dir. */
+    /** Renders a comparison (MCB) report, for [direction], into the result's artifact dir. */
     fun dbCompareReport(
         resultId: String,
         responseName: String,
@@ -437,22 +437,18 @@ class KslRestService(
         delta: Double,
         level: Double,
         formats: Set<ReportFormat>,
-    ): DbReportResult =
-        resultDb.renderComparisonReport(
-            artifactStore.outputDirFor(resultId), artifactStore.dirFor(resultId),
-            responseName, experimentNames, delta, level, formats,
-        )
+        direction: MCBDirection = MCBDirection.BOTH,
+    ): DbReportResult = results.dbCompareReport(resultId, responseName, experimentNames, delta, level, formats, direction)
 
     /** Exports the result's database into its artifact dir. */
-    fun dbExport(resultId: String, format: DbExportFormat): DbReportResult =
-        resultDb.exportDatabase(artifactStore.outputDirFor(resultId), artifactStore.dirFor(resultId), format)
+    fun dbExport(resultId: String, format: DbExportFormat): DbReportResult = results.dbExport(resultId, format)
 
     /** The statistical-view names available for the result's database, or null when there is none. */
-    fun dbViewNames(resultId: String): List<String>? = resultDb.viewNames(artifactStore.outputDirFor(resultId))
+    fun dbViewNames(resultId: String): List<String>? = results.dbViewNames(resultId)
 
     /** A named statistical view as a JSON envelope. */
     fun dbView(resultId: String, viewName: String, experiment: String?, limit: Int?): DbQueryResult =
-        resultDb.viewJson(artifactStore.outputDirFor(resultId), viewName, experiment, limit ?: DEFAULT_VIEW_ROW_LIMIT)
+        results.dbView(resultId, viewName, experiment, limit ?: DEFAULT_VIEW_ROW_LIMIT)
 
     /** Renders a single-experiment summary report into the result's artifact dir. */
     fun dbSummaryReport(
@@ -461,48 +457,30 @@ class KslRestService(
         level: Double,
         showPlots: Boolean,
         formats: Set<ReportFormat>,
-    ): DbReportResult =
-        resultDb.renderExperimentSummaryReport(
-            artifactStore.outputDirFor(resultId), artifactStore.dirFor(resultId),
-            experimentName, level, showPlots, formats,
-        )
+    ): DbReportResult = results.dbSummaryReport(resultId, experimentName, level, showPlots, formats)
 
-    // ----- retained-result projection -----
-
-    /**
-     * A retained result's payload, optionally narrowed to [fields] (a set of
-     * top-level keys — the REST `?fields=` projection), or null if unknown.
-     */
-    fun storedResult(resultId: String, fields: Set<String> = emptySet()): JsonObject? {
-        val payload = resultStore.get(resultId)?.payload?.jsonObject ?: return null
-        if (fields.isEmpty()) return payload
-        return buildJsonObject { payload.forEach { (k, v) -> if (k in fields) put(k, v) } }
-    }
-
-    /** The response names in a retained result, or null if unknown. */
-    fun storedResponseNames(resultId: String): List<String>? {
-        val payload = resultStore.get(resultId)?.payload?.jsonObject ?: return null
-        return responsesOf(payload).map { it.jsonObject["name"]!!.jsonPrimitive.content }
-    }
-
-    /** One response's statistics from a retained result, or null if the id/name is unknown. */
-    fun storedResponse(resultId: String, name: String): JsonObject? {
-        val payload = resultStore.get(resultId)?.payload?.jsonObject ?: return null
-        return responsesOf(payload).firstOrNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNull == name }?.jsonObject
-    }
-
-    /** One design-point/scenario result from a retained batch, or null if out of range. */
-    fun storedDesignPoint(resultId: String, index: Int): JsonObject? {
-        val items = resultStore.get(resultId)?.payload?.jsonObject?.get("items")?.jsonArray ?: return null
-        return items.getOrNull(index)?.jsonObject
-    }
-
-    private fun responsesOf(payload: JsonObject): List<JsonElement> =
-        when (payload["type"]?.jsonPrimitive?.contentOrNull) {
-            "completed" -> payload["responses"]?.jsonArray?.toList() ?: emptyList()
-            "batch" -> payload["items"]?.jsonArray?.firstOrNull()?.jsonObject?.get("responses")?.jsonArray?.toList() ?: emptyList()
-            else -> emptyList()
+    /** Why a database read found no database: the result has none, or no such result is known. */
+    fun noDatabaseMessage(resultId: String): String =
+        if (results.isKnown(resultId)) {
+            NO_DATABASE_MESSAGE
+        } else {
+            "No result '$resultId' is known to this server, so there is no database to analyze. Check the " +
+                "resultId: a submission returns it as 'resultId'. Re-running with the database enabled will not " +
+                "help if the id is wrong."
         }
+
+    /** A retained result's payload, optionally narrowed to [fields] (the REST `?fields=` projection). */
+    fun storedResult(resultId: String, fields: Set<String> = emptySet()): ResultRead<JsonObject> =
+        results.payload(resultId, fields)
+
+    /** The response names in a retained result. */
+    fun storedResponseNames(resultId: String): ResultRead<List<String>> = results.responseNames(resultId)
+
+    /** One response's statistics from a retained result. */
+    fun storedResponse(resultId: String, name: String): ResultRead<JsonObject> = results.response(resultId, name)
+
+    /** One design-point/scenario result from a retained batch. */
+    fun storedDesignPoint(resultId: String, index: Int): ResultRead<JsonObject> = results.designPoint(resultId, index)
 
     fun cancelRun(jobId: String, reason: String) {
         runApp.cancelRun(jobId, reason)

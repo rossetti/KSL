@@ -135,7 +135,7 @@ class RestDatabaseAnalysisTest {
     }
 
     @Test
-    @DisplayName("a run without the database option is reported gracefully")
+    @DisplayName("a run without the database option reports no database, and is compared from its stored values")
     fun noDatabaseRunIsGraceful() = runBlocking {
         val (service, close) = freshService()
         try {
@@ -144,7 +144,9 @@ class RestDatabaseAnalysisTest {
             val status = service.dbStatus(resultId)
             assertTrue(!status.present, "no database expected; got $status")
             assertTrue(status.message.contains("enableKSLDatabase"), "guidance expected; got: ${status.message}")
-            assertTrue(service.dbCompare(resultId, "System Time", null, 0.0, 0.95) == DbQueryResult.NoDatabase)
+            // A batch with no database is still compared, from its stored per-replication values.
+            assertTrue(service.dbCompare(resultId, "System Time", null, 0.0, 0.95) is DbQueryResult.Json)
+            assertTrue(service.dbViewNames(resultId) == null, "the views need a database")
         } finally {
             close()
         }

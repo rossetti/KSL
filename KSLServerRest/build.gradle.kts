@@ -55,6 +55,8 @@ kotlin {
 
 tasks.test {
     useJUnitPlatform()
+    // The server runs headless; so do its tests, whichever renders a plot first.
+    systemProperty("java.awt.headless", "true")
 }
 
 // Stamp the version into the jar manifest, matching KSLServiceCore so all
