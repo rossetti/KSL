@@ -18,6 +18,8 @@
 
 package ksl.server.mcp
 
+import ksl.app.config.experiment.ExperimentConfigurationJson
+import ksl.app.dist.config.FitConfigurationJson
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -472,7 +474,7 @@ class KslMcpToolsTest {
             designSpec = ksl.app.config.experiment.DesignSpec.TwoLevelFactorial(),
             replications = ksl.app.config.experiment.ReplicationSpec.Uniform(10),
         )
-        val configJson = Json.parseToJsonElement(ksl.service.capability.run.ExperimentDocuments.encode(config)).jsonObject
+        val configJson = Json.parseToJsonElement(ksl.app.config.experiment.ExperimentConfigurationJson.encode(config)).jsonObject
         val result = tools.previewExperiment(buildJsonObject { put("config", configJson) })
         assertEquals(false, result.isError ?: false, firstText(result))
         val preview = structured(result)
@@ -610,7 +612,7 @@ class KslMcpToolsTest {
             estimatorIds = ksl.app.dist.catalog.FittingCatalog.defaultEstimatorIds(ksl.app.dist.config.DistributionKind.CONTINUOUS),
             scoringModelIds = ksl.app.dist.catalog.FittingCatalog.defaultScoringModelIds(),
         )
-        val configJson = Json.parseToJsonElement(ksl.service.capability.fit.FitDocuments.encode(config)).jsonObject
+        val configJson = Json.parseToJsonElement(ksl.app.dist.config.FitConfigurationJson.encode(config)).jsonObject
 
         // validate_fit_config accepts it (verdict in structuredContent).
         val report = structured(tools.validateFit(buildJsonObject { put("config", configJson) }))
@@ -630,7 +632,7 @@ class KslMcpToolsTest {
             dataSource = ksl.app.dist.config.DataSourceReference.Inline(mapOf("empty" to DoubleArray(0))),
             kind = ksl.app.dist.config.DistributionKind.CONTINUOUS,
         )
-        val configJson = Json.parseToJsonElement(ksl.service.capability.fit.FitDocuments.encode(config)).jsonObject
+        val configJson = Json.parseToJsonElement(ksl.app.dist.config.FitConfigurationJson.encode(config)).jsonObject
         val result = tools.fitConfig(buildJsonObject { put("config", configJson) })
         assertEquals(true, result.isError)
     }
@@ -1118,7 +1120,7 @@ class KslMcpToolsTest {
             designSpec = ksl.app.config.experiment.DesignSpec.TwoLevelFactorial(),
             replications = ksl.app.config.experiment.ReplicationSpec.Uniform(10),
         )
-        val expJson = Json.parseToJsonElement(ksl.service.capability.run.ExperimentDocuments.encode(expConfig)).jsonObject
+        val expJson = Json.parseToJsonElement(ksl.app.config.experiment.ExperimentConfigurationJson.encode(expConfig)).jsonObject
         check("preview_experiment_config", tools.previewExperiment(buildJsonObject { put("config", expJson) }))
 
         // Execution result + projection (Groups D, E).

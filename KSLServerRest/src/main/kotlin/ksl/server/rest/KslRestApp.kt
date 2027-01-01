@@ -418,7 +418,7 @@ fun Application.kslRestModule(
         get("/moda/value-functions") { call.respond(service.modaValueFunctions()) }
 
         // Checking without running. A study that is merely unwise still reports
-        // as runnable, with the remarks alongside.
+        // as valid, with the remarks as warnings.
         post("/moda/validate") {
             val text = call.receiveText()
             val report = try {

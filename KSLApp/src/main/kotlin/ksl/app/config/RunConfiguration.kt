@@ -80,8 +80,10 @@ import net.peanuuutz.tomlkt.TomlComment
  *                        consisting entirely of `ByJar` or
  *                        `ByProviderId` scenarios authored
  *                        programmatically).
- * @property scenarios    the scenarios to run.  Must have unique
- *                        names within the document.
+ * @property scenarios    the scenarios to run.  Their names must be
+ *                        unique within the document; the validator
+ *                        reports a repeated name at its path, as it
+ *                        does a repeated bundle id.
  * @property tracingConfig animation trace capture settings;
  *                        document-wide.
  * @property outputConfig pre-run side-effect toggles (database, CSV) and
@@ -136,13 +138,4 @@ data class RunConfiguration(
         "order until one resolves."
     )
     val bundleRefs: List<BundleRef> = emptyList()
-) {
-    init {
-        require(scenarios.map { it.name }.toSet().size == scenarios.size) {
-            "scenarios must have unique names"
-        }
-        require(bundleRefs.map { it.bundleId }.toSet().size == bundleRefs.size) {
-            "bundleRefs must have unique bundleIds"
-        }
-    }
-}
+)

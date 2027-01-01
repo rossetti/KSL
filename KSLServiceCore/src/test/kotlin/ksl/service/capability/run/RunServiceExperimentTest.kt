@@ -18,6 +18,8 @@
 
 package ksl.service.capability.run
 
+import ksl.app.validation.ExperimentConfigurationValidator
+import ksl.app.config.experiment.ExperimentConfigurationJson
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import ksl.app.session.RunResult
@@ -101,8 +103,8 @@ class RunServiceExperimentTest {
             // Author the document via the scaffold, round-trip through the codec,
             // validate against the model, then run it.
             val document = ExperimentDocuments.template(descriptor, modelId)
-            val decoded = ExperimentDocuments.decode(ExperimentDocuments.encode(document))
-            assertTrue(ExperimentDocuments.validate(decoded, descriptor).isValid, "templated document should validate")
+            val decoded = ExperimentConfigurationJson.decode(ExperimentConfigurationJson.encode(document))
+            assertTrue(ExperimentConfigurationValidator.validate(decoded, descriptor).isValid, "templated document should validate")
 
             RunService.fromRegistry(registry).use { service ->
                 val handle = service.submitExperimentConfig(decoded)

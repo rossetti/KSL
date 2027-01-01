@@ -18,6 +18,8 @@
 
 package ksl.server.rest
 
+import ksl.app.config.experiment.ExperimentConfigurationJson
+import ksl.app.dist.config.FitConfigurationJson
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation as ClientContentNegotiation
 import io.ktor.client.request.get
@@ -561,7 +563,7 @@ class KslRestAppTest {
                 estimatorIds = ksl.app.dist.catalog.FittingCatalog.defaultEstimatorIds(ksl.app.dist.config.DistributionKind.CONTINUOUS),
                 scoringModelIds = ksl.app.dist.catalog.FittingCatalog.defaultScoringModelIds(),
             )
-            val documentText = ksl.service.capability.fit.FitDocuments.encode(config)
+            val documentText = ksl.app.dist.config.FitConfigurationJson.encode(config)
 
             // validate accepts it.
             val report = client.post("/validate/fit") {
@@ -589,7 +591,7 @@ class KslRestAppTest {
             assertTrue(again.body<FitCard>().cached, "second identical fit should be a cache hit")
 
             // An invalid document (empty inline dataset) → 400.
-            val badText = ksl.service.capability.fit.FitDocuments.encode(
+            val badText = ksl.app.dist.config.FitConfigurationJson.encode(
                 ksl.app.dist.config.FitConfiguration(
                     dataSource = ksl.app.dist.config.DataSourceReference.Inline(mapOf("empty" to DoubleArray(0))),
                     kind = ksl.app.dist.config.DistributionKind.CONTINUOUS,
@@ -621,7 +623,7 @@ class KslRestAppTest {
                 designSpec = ksl.app.config.experiment.DesignSpec.TwoLevelFactorial(),
                 replications = ksl.app.config.experiment.ReplicationSpec.Uniform(10),
             )
-            val documentText = ksl.service.capability.run.ExperimentDocuments.encode(config)
+            val documentText = ksl.app.config.experiment.ExperimentConfigurationJson.encode(config)
             val response = client.post("/preview/experiment") {
                 contentType(ContentType.Application.Json); setBody(documentText)
             }

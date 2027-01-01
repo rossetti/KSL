@@ -115,7 +115,7 @@ class McpModaTest {
     fun `a sound study checks out as runnable`() {
         val reply = tools.validateModaStudy(args(document()))
         val payload = structured(reply)
-        assertTrue(payload["runnable"]!!.jsonPrimitive.content.toBoolean(), "payload was $payload")
+        assertTrue(payload["valid"]!!.jsonPrimitive.content.toBoolean(), "payload was $payload")
         assertEquals("Siting", payload["name"]!!.jsonPrimitive.content)
         assertTrue(firstText(reply).contains("can be run"), "the text does not give a verdict")
     }
@@ -127,8 +127,8 @@ class McpModaTest {
         )
         val reply = tools.validateModaStudy(args(broken))
         val payload = structured(reply)
-        assertTrue(!payload["runnable"]!!.jsonPrimitive.content.toBoolean())
-        val messages = payload["issues"]!!.jsonArray.map { it.jsonObject["message"]!!.jsonPrimitive.content }
+        assertTrue(!payload["valid"]!!.jsonPrimitive.content.toBoolean())
+        val messages = payload["errors"]!!.jsonArray.map { it.jsonObject["message"]!!.jsonPrimitive.content }
         assertTrue(messages.any { it.contains("sigmoid") }, "issues were $messages")
         assertTrue(messages.any { it.contains("linear") }, "the reply does not say what exists: $messages")
         assertTrue(firstText(reply).contains("cannot be run"), "the text does not give a verdict")
@@ -138,7 +138,7 @@ class McpModaTest {
     fun `every problem names the part of the document it concerns`() {
         val broken = document().copy(alternatives = listOf("North"), name = "")
         val payload = structured(tools.validateModaStudy(args(broken)))
-        val elements = payload["issues"]!!.jsonArray.map { it.jsonObject["element"]!!.jsonPrimitive.content }
+        val elements = payload["errors"]!!.jsonArray.map { it.jsonObject["path"]!!.jsonPrimitive.content }
         assertTrue("alternatives" in elements, "elements were $elements")
         assertTrue("name" in elements, "elements were $elements")
     }
@@ -155,7 +155,7 @@ class McpModaTest {
     fun tomlStudyChecksOut() {
         val reply = tools.validateModaStudy(buildJsonObject { put("config", ModaDocumentFormats.toToml(document())) })
         val payload = structured(reply)
-        assertTrue(payload["runnable"]!!.jsonPrimitive.content.toBoolean(), "payload was $payload")
+        assertTrue(payload["valid"]!!.jsonPrimitive.content.toBoolean(), "payload was $payload")
     }
 
     @Test
@@ -219,7 +219,7 @@ class McpModaTest {
         val reply = tools.runModaStudy(args(broken))
         val payload = structured(reply)
         assertEquals("REFUSED", payload["outcome"]!!.jsonPrimitive.content)
-        assertTrue(payload["issues"]!!.jsonArray.isNotEmpty())
+        assertTrue(payload["validation"]!!.jsonObject["errors"]!!.jsonArray.isNotEmpty())
         assertTrue(firstText(reply).contains("was not run"), "the text does not say it did not run")
     }
 

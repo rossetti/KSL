@@ -127,28 +127,4 @@ class ConfigInvariantsTest {
             )
         }
     }
-
-    // ── RunConfiguration ─────────────────────────────────────────────────────
-
-    @Test fun `RunConfiguration rejects duplicate scenario names`() {
-        assertThrows<IllegalArgumentException> {
-            RunConfiguration(
-                scenarios = listOf(
-                    ScenarioSpec(name = "s", modelReference = ModelReference.ByProviderId("MM1")),
-                    ScenarioSpec(name = "s", modelReference = ModelReference.ByProviderId("MM1"))
-                )
-            )
-        }
-    }
-
-    @Test fun `RunConfiguration rejects duplicate bundleRef bundleIds`() {
-        assertThrows<IllegalArgumentException> {
-            RunConfiguration(
-                bundleRefs = listOf(
-                    BundleRef(paths = listOf("a.jar"), bundleId = "edu.example.dup"),
-                    BundleRef(paths = listOf("b.jar"), bundleId = "edu.example.dup")
-                )
-            )
-        }
-    }
 }

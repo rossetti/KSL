@@ -18,36 +18,13 @@
 
 package ksl.app.moda
 
+import ksl.app.validation.FieldError
+import ksl.app.validation.ValidationResult
+import ksl.app.validation.ValidationSeverity
 import ksl.utilities.moda.AdditiveMODAModel
 import ksl.utilities.moda.AggregationMethod
 import ksl.utilities.statistic.Statistic
 import java.nio.file.Paths
-
-/**
- *  How much a problem with a document matters.
- */
-enum class Severity {
-
-    /** The study cannot be run as written. */
-    ERROR,
-
-    /** The study can be run, but it probably does not say what was meant. */
-    WARNING
-}
-
-/**
- *  Something wrong, or worth remarking on, in a document.
- *
- *  Each names the part of the document it concerns, so a long list can be worked through one entry
- *  at a time rather than re-read against the document to work out where each applies.
- */
-data class ValidationIssue(
-    val severity: Severity,
-    val element: String,
-    val message: String
-) {
-    override fun toString(): String = "[$severity] $element: $message"
-}
 
 /**
  *  Checks a document before anything is run.
@@ -67,8 +44,12 @@ class ModaDocumentValidator(
     private val resolver: ModaSourceResolver = ModaSourceResolver()
 ) {
 
-    fun validate(document: ModaDocument): List<ValidationIssue> {
-        val issues = mutableListOf<ValidationIssue>()
+    /**
+     *  Every problem with [document], each at the path of the part it concerns (`metrics.<name>`, `source`) with a
+     *  code naming the check (`modaValueFunctionUnknown`). Errors stop the study from running; warnings do not.
+     */
+    fun validate(document: ModaDocument): ValidationResult {
+        val issues = mutableListOf<FieldError>()
         checkVersion(document, issues)
         checkShape(document, issues)
         checkMetrics(document, issues)
@@ -77,7 +58,10 @@ class ModaDocumentValidator(
         checkSource(document, issues)
         checkInlineScores(document, issues)
         checkElicitation(document, issues)
-        return issues
+        return ValidationResult(
+            errors = issues.filter { it.severity == ValidationSeverity.ERROR },
+            warnings = issues.filter { it.severity == ValidationSeverity.WARNING },
+        )
     }
 
     /**
@@ -86,7 +70,7 @@ class ModaDocumentValidator(
      *  outside them would be refused when the study runs; it is reported here, under its metric, instead. Scores
      *  from a file or a provider are known only when the study runs, and are checked then.
      */
-    private fun checkInlineScores(document: ModaDocument, issues: MutableList<ValidationIssue>) {
+    private fun checkInlineScores(document: ModaDocument, issues: MutableList<FieldError>) {
         val inline = document.source as? ModaSourceReference.InlineScores ?: return
         for (metric in document.metrics) {
             if (!metric.hasUsableLimits) continue
@@ -95,16 +79,16 @@ class ModaDocumentValidator(
                 val element = "metrics.${metric.name}"
                 when {
                     !value.isFinite() -> issues.error(
-                        element,
+                        element, "modaScoreOutOfRange",
                         "The score of alternative '$alternative' is $value, which is not a finite number."
                     )
                     value < metric.lowerLimit -> issues.error(
-                        element,
+                        element, "modaScoreOutOfRange",
                         "The score of alternative '$alternative' is $value, below the metric's lower limit " +
                                 "${metric.lowerLimit}. Declare limits that hold every score."
                     )
                     value > metric.upperLimit -> issues.error(
-                        element,
+                        element, "modaScoreOutOfRange",
                         "The score of alternative '$alternative' is $value, above the metric's upper limit " +
                                 "${metric.upperLimit}. Declare limits that hold every score."
                     )
@@ -114,46 +98,45 @@ class ModaDocumentValidator(
     }
 
     /** Whether the document can be run as written. */
-    fun isRunnable(document: ModaDocument): Boolean =
-        validate(document).none { it.severity == Severity.ERROR }
+    fun isRunnable(document: ModaDocument): Boolean = validate(document).isValid
 
-    private fun MutableList<ValidationIssue>.error(element: String, message: String) =
-        add(ValidationIssue(Severity.ERROR, element, message))
+    private fun MutableList<FieldError>.error(path: String, code: String, message: String) =
+        add(FieldError(path, message, ValidationSeverity.ERROR, code))
 
-    private fun MutableList<ValidationIssue>.warn(element: String, message: String) =
-        add(ValidationIssue(Severity.WARNING, element, message))
+    private fun MutableList<FieldError>.warn(path: String, code: String, message: String) =
+        add(FieldError(path, message, ValidationSeverity.WARNING, code))
 
-    private fun checkVersion(document: ModaDocument, issues: MutableList<ValidationIssue>) {
+    private fun checkVersion(document: ModaDocument, issues: MutableList<FieldError>) {
         if (document.schemaVersion > ModaDocument.SCHEMA_VERSION) {
             issues.error(
-                "schemaVersion",
+                "schemaVersion", "modaSchemaVersion",
                 "This document is version ${document.schemaVersion} but this reader understands up " +
                         "to ${ModaDocument.SCHEMA_VERSION}. It was written by a later version and " +
                         "cannot be read faithfully."
             )
         }
         if (document.schemaVersion < 1) {
-            issues.error("schemaVersion", "A document's version must be at least 1. It was ${document.schemaVersion}.")
+            issues.error("schemaVersion", "modaSchemaVersion", "A document's version must be at least 1. It was ${document.schemaVersion}.")
         }
     }
 
-    private fun checkShape(document: ModaDocument, issues: MutableList<ValidationIssue>) {
+    private fun checkShape(document: ModaDocument, issues: MutableList<FieldError>) {
         if (document.name.isBlank()) {
-            issues.error("name", "A study must be named, so its results can be told apart from another's.")
+            issues.error("name", "modaNameMissing", "A study must be named, so its results can be told apart from another's.")
         }
         if (document.metrics.isEmpty()) {
-            issues.error("metrics", "A study must have at least one metric to compare alternatives on.")
+            issues.error("metrics", "modaMetricsMissing", "A study must have at least one metric to compare alternatives on.")
         }
         if (document.alternatives.size < 2) {
             issues.error(
-                "alternatives",
+                "alternatives", "modaAlternativesTooFew",
                 "A study must compare at least two alternatives. It has ${document.alternatives.size}."
             )
         }
         val duplicateAlternatives = document.alternatives.groupBy { it }.filter { it.value.size > 1 }.keys
         if (duplicateAlternatives.isNotEmpty()) {
             issues.error(
-                "alternatives",
+                "alternatives", "modaAlternativesRepeated",
                 "Alternatives must be named only once. Repeated: ${duplicateAlternatives.sorted().joinToString(", ")}."
             )
         }
@@ -161,7 +144,7 @@ class ModaDocumentValidator(
             document.metrics.size > document.alternatives.size
         ) {
             issues.warn(
-                "metrics",
+                "metrics", "modaMetricsExceedAlternatives",
                 "There are more metrics (${document.metrics.size}) than alternatives " +
                         "(${document.alternatives.size}). That is allowed, but with so few " +
                         "alternatives the metrics have little to separate."
@@ -169,11 +152,11 @@ class ModaDocumentValidator(
         }
     }
 
-    private fun checkMetrics(document: ModaDocument, issues: MutableList<ValidationIssue>) {
+    private fun checkMetrics(document: ModaDocument, issues: MutableList<FieldError>) {
         val duplicates = document.metrics.groupBy { it.name }.filter { it.value.size > 1 }.keys
         if (duplicates.isNotEmpty()) {
             issues.error(
-                "metrics",
+                "metrics", "modaMetricsRepeated",
                 "Metric names must be unique within a study, since every report and record refers " +
                         "to them by name. Repeated: ${duplicates.sorted().joinToString(", ")}."
             )
@@ -181,32 +164,32 @@ class ModaDocumentValidator(
         for (metric in document.metrics) {
             val element = "metrics.${metric.name}"
             if (metric.name.isBlank()) {
-                issues.error("metrics", "Every metric must be named.")
+                issues.error("metrics", "modaMetricUnnamed", "Every metric must be named.")
             }
             if (!registry.contains(metric.valueFunctionId)) {
                 issues.error(
-                    element,
+                    element, "modaValueFunctionUnknown",
                     "No value function is registered under '${metric.valueFunctionId}'. " +
                             "Available: ${registry.availableIds.joinToString(", ")}."
                 )
             }
             if (metric.directionOrNull() == null) {
                 issues.error(
-                    element,
+                    element, "modaDirectionUnknown",
                     "'${metric.direction}' is not a direction. It must be one of: " +
                             ksl.utilities.moda.MetricIfc.Direction.entries.joinToString(", ") { it.name } + "."
                 )
             }
             if (!metric.hasUsableLimits) {
                 issues.error(
-                    element,
+                    element, "modaLimitsOrder",
                     "The lower limit (${metric.lowerLimit}) must be below the upper limit " +
                             "(${metric.upperLimit}), and the range between them must be finite."
                 )
             }
             if (document.rescalePolicy == RescalePolicy.FIXED && !metric.hasFiniteLimits) {
                 issues.error(
-                    element,
+                    element, "modaLimitsNotReal",
                     "The ${RescalePolicy.FIXED} policy needs real limits, because the weights are " +
                             "tied to them. This metric leaves a limit unbounded " +
                             "(${metric.lowerLimit} to ${metric.upperLimit})."
@@ -214,7 +197,7 @@ class ModaDocumentValidator(
             }
             if (metric.upperLimit == Double.MAX_VALUE && document.rescalePolicy != RescalePolicy.FIXED) {
                 issues.warn(
-                    element,
+                    element, "modaUpperLimitDefault",
                     "This metric has no real upper limit, which is the default rather than a " +
                             "considered choice. Values will be computed against whatever range the " +
                             "scores happen to cover."
@@ -223,36 +206,36 @@ class ModaDocumentValidator(
         }
     }
 
-    private fun checkWeights(document: ModaDocument, issues: MutableList<ValidationIssue>) {
+    private fun checkWeights(document: ModaDocument, issues: MutableList<FieldError>) {
         if (document.metrics.isEmpty()) return
         var eachValid = true
         for (metric in document.metrics) {
             AdditiveMODAModel.weightProblem(metric.weight)?.let { problem ->
                 eachValid = false
-                issues.error("metrics.${metric.name}", problem)
+                issues.error("metrics.${metric.name}", "modaWeightInvalid", problem)
             }
         }
         // the total is judged only when every weight is usable, so one bad weight is reported once
         if (eachValid && !AdditiveMODAModel.areValidWeights(document.metrics.map { it.weight })) {
             issues.error(
-                "metrics",
+                "metrics", "modaWeightsZero",
                 "The weights must add up to something above zero, otherwise no metric counts " +
                         "towards the result."
             )
         }
     }
 
-    private fun checkMethods(document: ModaDocument, issues: MutableList<ValidationIssue>) {
+    private fun checkMethods(document: ModaDocument, issues: MutableList<FieldError>) {
         if (document.rankingMethodOrNull() == null) {
             issues.error(
-                "rankingMethod",
+                "rankingMethod", "modaRankingMethodUnknown",
                 "'${document.rankingMethod}' is not a ranking method. It must be one of: " +
                         Statistic.Companion.Ranking.entries.joinToString(", ") { it.name } + "."
             )
         }
         if (document.aggregationMethodOrNull() == null) {
             issues.error(
-                "aggregationMethod",
+                "aggregationMethod", "modaAggregationMethodUnknown",
                 "'${document.aggregationMethod}' is not an aggregation method. It must be one of: " +
                         AggregationMethod.entries.joinToString(", ") { it.name } + "."
             )
@@ -273,16 +256,16 @@ class ModaDocumentValidator(
         return DRIVE_PATH.containsMatchIn(p) || runCatching { Paths.get(p).isAbsolute }.getOrDefault(false)
     }
 
-    private fun checkSource(document: ModaDocument, issues: MutableList<ValidationIssue>) {
+    private fun checkSource(document: ModaDocument, issues: MutableList<FieldError>) {
         val problem = resolver.resolutionProblem(document.source)
         if (problem != null) {
-            issues.error("source", problem)
+            issues.error("source", "modaSourceUnresolved", problem)
         }
         val source = document.source
         if (source is ModaSourceReference.DelimitedFile) {
             if (isAbsoluteOnAnyPlatform(source.path)) {
                 issues.warn(
-                    "source",
+                    "source", "modaSourcePathAbsolute",
                     "The path '${source.path}' is absolute, so this study will only run on a machine " +
                             "with that exact layout. A path relative to the document travels with it."
                 )
@@ -291,7 +274,7 @@ class ModaDocumentValidator(
             val unmatched = named - source.metricColumns.toSet()
             if (unmatched.isNotEmpty()) {
                 issues.error(
-                    "source",
+                    "source", "modaSourceColumnsMissing",
                     "No column is named for metric(s): ${unmatched.sorted().joinToString(", ")}. " +
                             "The file supplies: ${source.metricColumns.joinToString(", ")}."
                 )
@@ -301,14 +284,14 @@ class ModaDocumentValidator(
             val missing = document.alternatives.filter { !source.table.containsKey(it) }
             if (missing.isNotEmpty()) {
                 issues.error(
-                    "source",
+                    "source", "modaInlineScoresMissing",
                     "The document holds no scores for: ${missing.sorted().joinToString(", ")}."
                 )
             }
         }
     }
 
-    private fun checkElicitation(document: ModaDocument, issues: MutableList<ValidationIssue>) {
+    private fun checkElicitation(document: ModaDocument, issues: MutableList<FieldError>) {
         val elicitation = document.elicitation ?: return
         if (document.rescalePolicy != RescalePolicy.FIXED) {
             val detail = if (document.rescalePolicy == RescalePolicy.FROM_SCORES) {
@@ -319,7 +302,7 @@ class ModaDocumentValidator(
                         "bounds when they were shown."
             }
             issues.error(
-                "elicitation",
+                "elicitation", "modaElicitationNeedsFixed",
                 "Weights elicited from someone require the ${RescalePolicy.FIXED} policy. $detail"
             )
         }
@@ -327,14 +310,14 @@ class ModaDocumentValidator(
         val unknown = elicitation.ratings.keys - metricNames
         if (unknown.isNotEmpty()) {
             issues.error(
-                "elicitation",
+                "elicitation", "modaElicitationMetrics",
                 "Weights were given for metric(s) the study does not have: ${unknown.sorted().joinToString(", ")}."
             )
         }
         val unrated = metricNames - elicitation.ratings.keys
         if (unrated.isNotEmpty()) {
             issues.error(
-                "elicitation",
+                "elicitation", "modaElicitationMetrics",
                 "No weight was given for metric(s): ${unrated.sorted().joinToString(", ")}. " +
                         "Every metric must be rated for the weights to be comparable."
             )
@@ -343,11 +326,11 @@ class ModaDocumentValidator(
         for ((metric, rating) in elicitation.ratings.toSortedMap()) {
             AdditiveMODAModel.weightProblem(rating)?.let { problem ->
                 ratingsValid = false
-                issues.error("elicitation", "The rating of metric '$metric' is not usable. $problem")
+                issues.error("elicitation", "modaElicitationRatings", "The rating of metric '$metric' is not usable. $problem")
             }
         }
         if (ratingsValid && !AdditiveMODAModel.areValidWeights(elicitation.ratings.values)) {
-            issues.error("elicitation", "At least one swing must have been rated above zero.")
+            issues.error("elicitation", "modaElicitationRatings", "At least one swing must have been rated above zero.")
         }
         // The ranges someone was shown, against what the document now declares. A document edited
         // after the weights were given is the case this catches, and the numbers look fine.
@@ -357,7 +340,7 @@ class ModaDocumentValidator(
         }.map { it.name }
         if (moved.isNotEmpty()) {
             issues.error(
-                "elicitation",
+                "elicitation", "modaElicitationRangeMoved",
                 "The weights were given against ranges the study no longer declares, for: " +
                         "${moved.sorted().joinToString(", ")}. A swing weight is tied to the range " +
                         "it was given against, so these weights no longer describe the study."

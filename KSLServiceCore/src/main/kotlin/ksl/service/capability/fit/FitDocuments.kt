@@ -18,47 +18,28 @@
 
 package ksl.service.capability.fit
 
-import kotlinx.serialization.json.Json
 import ksl.app.dist.catalog.FittingCatalog
 import ksl.app.dist.config.DataSourceReference
 import ksl.app.dist.config.DistributionKind
 import ksl.app.dist.config.FitConfiguration
-import ksl.app.dist.config.FitSpec
+import ksl.app.dist.config.FitConfigurationJson
 import ksl.app.dist.validation.FitConfigurationValidator
 import ksl.app.validation.ValidationResult
 import ksl.service.store.ResultStore
 
 /**
- * The fit capability's document surface: JSON codec, a
- * ready-to-edit scaffold, content key, and validation for a [FitConfiguration]
- * — the fit counterpart to `RunConfigurationJson` + `RunTemplates` +
- * `ResultKeys` + the run validator. Kept in the service layer (the substrate's
- * `FitConfiguration` is `@Serializable`, so no KSLCore codec is required) so the
- * MCP and REST transports author, validate, key, and run fit documents
- * identically.
+ * The fit capability's service-side document surface: the content key a fit result is stored under, and a
+ * ready-to-edit scaffold. The document's codecs, decoder and validator are in KSLApp, beside the document
+ * (`FitConfigurationJson`, `FitConfigurationDocuments`, [FitConfigurationValidator]); [validate] reaches the
+ * validator for the servers.
  */
 object FitDocuments {
 
-    private val json = Json {
-        prettyPrint = true
-        encodeDefaults = true
-        allowSpecialFloatingPointValues = true
-    }
-
-    /** Serializes a [FitConfiguration] to JSON (the authored document). */
-    fun encode(config: FitConfiguration): String =
-        json.encodeToString(FitConfiguration.serializer(), config)
-
-    /** Parses a [FitConfiguration] from JSON. */
-    fun decode(text: String): FitConfiguration =
-        json.decodeFromString(FitConfiguration.serializer(), text)
-
     /** The content key the result is cached under (the document is the request). */
-    fun key(config: FitConfiguration): String = ResultStore.sha256("fit:" + encode(config))
+    fun key(config: FitConfiguration): String = ResultStore.sha256("fit:" + FitConfigurationJson.encode(config))
 
-    /** Validates a fit document (delegates to the substrate validator). */
-    fun validate(config: FitConfiguration): ValidationResult =
-        FitConfigurationValidator.validate(FitSpec.Single(config))
+    /** The configuration's [FitConfigurationValidator] result, checked as a single fit. */
+    fun validate(config: FitConfiguration): ValidationResult = FitConfigurationValidator.validate(config)
 
     /**
      * A ready-to-edit fit scaffold for [kind]: an inline data source the author

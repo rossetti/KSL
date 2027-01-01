@@ -343,12 +343,12 @@ class ModaSession(
         val now = Clock.System.now()
         return when (run) {
             is ModaRunResult.Invalid -> {
-                lifecycle.emit(ModaEvent.Checked(studyId, run.errors.size, run.issues.size - run.errors.size))
+                lifecycle.emit(ModaEvent.Checked(studyId, run.errors.size, run.validation.warnings.size))
                 ModaStudyOutcome.Finished(studyId, run) to
                         ModaEvent.Refused(studyId, run.errors.size, now)
             }
             is ModaRunResult.Completed -> {
-                lifecycle.emit(ModaEvent.Checked(studyId, 0, run.issues.size))
+                lifecycle.emit(ModaEvent.Checked(studyId, 0, run.validation.warnings.size))
                 lifecycle.emit(
                     ModaEvent.ScoresRead(studyId, run.snapshot.alternatives.size, run.missing.size)
                 )

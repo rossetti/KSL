@@ -454,6 +454,18 @@ class ScenarioAppControllerTest {
     }
 
     @Test
+    @DisplayName("a document that repeats a scenario name is refused and leaves the editor as it was")
+    fun loadConfigurationRefusesRepeatedScenarioNames() {
+        val c = fresh()
+        c.addScenario(spec("kept"))
+        val repeated = RunConfiguration(scenarios = listOf(spec("same"), spec("other"), spec("same")))
+        val outcome = c.loadConfiguration(repeated)
+        assertTrue(outcome is ScenarioAppController.LoadResult.Rejected, "outcome was $outcome")
+        assertTrue("same" in outcome.reason, "the reason does not name the repeated scenario: ${outcome.reason}")
+        assertEquals(listOf("kept"), c.scenarios.value.map { it.name })
+    }
+
+    @Test
     fun `resetConfiguration empties everything`() {
         val c = fresh()
         c.addScenario(spec("a"))

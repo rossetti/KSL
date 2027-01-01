@@ -18,6 +18,9 @@
 
 package ksl.app.moda
 
+import ksl.app.validation.FieldError
+import ksl.app.validation.ValidationResult
+import ksl.app.validation.ValidationSeverity
 import ksl.utilities.moda.ModaSnapshot
 
 /**
@@ -29,10 +32,10 @@ sealed interface PerReplicationResult {
      *  The study was not run this way, because the runs will not support it.
      */
     data class Refused(
-        val issues: List<ValidationIssue>
+        val validation: ValidationResult
     ) : PerReplicationResult {
         val reasons: List<String>
-            get() = issues.map { it.message }
+            get() = validation.allIssues.map { it.message }
     }
 
     /**
@@ -113,33 +116,40 @@ class ReplicatedModaRunner(
         document: ModaDocument,
         source: ReplicatedModaSourceIfc
     ): PerReplicationResult {
-        val issues = mutableListOf<ValidationIssue>()
+        val issues = mutableListOf<FieldError>()
+        fun refused() = PerReplicationResult.Refused(
+            ValidationResult(
+                errors = issues.filter { it.severity == ValidationSeverity.ERROR },
+                warnings = issues.filter { it.severity == ValidationSeverity.WARNING },
+            )
+        )
 
         // The document is checked the same way as for any run, except that where its scores come
         // from is settled by the source it was handed rather than by what it says.
         val documentIssues = ModaDocumentValidator(registry, resolverAccepting(document))
             .validate(document)
-            .filter { it.element != "source" }
+            .allIssues
+            .filter { it.path != "source" }
         issues.addAll(documentIssues)
-        if (issues.any { it.severity == Severity.ERROR }) {
-            return PerReplicationResult.Refused(issues)
+        if (issues.any { it.severity == ValidationSeverity.ERROR }) {
+            return refused()
         }
 
         val counts = document.alternatives.associateWith { source.replicationIds(it).size }
         val absent = counts.filterValues { it == 0 }.keys
         if (absent.isNotEmpty()) {
             issues.add(
-                ValidationIssue(
-                    Severity.ERROR, "alternatives",
+                replicationError(
+                    "modaReplicationsMissing",
                     "No replications were found for: ${absent.sorted().joinToString(", ")}."
                 )
             )
-            return PerReplicationResult.Refused(issues)
+            return refused()
         }
         if (counts.values.distinct().size > 1) {
             issues.add(
-                ValidationIssue(
-                    Severity.ERROR, "alternatives",
+                replicationError(
+                    "modaReplicationsUnequal",
                     "Comparing replication by replication needs every alternative observed over the " +
                             "same number of replications, so that each comparison is between runs " +
                             "under the same conditions. Counts were: " +
@@ -147,20 +157,20 @@ class ReplicatedModaRunner(
                             ". Compare the averages instead, or re-run so the counts match."
                 )
             )
-            return PerReplicationResult.Refused(issues)
+            return refused()
         }
 
         val shared = source.commonReplicationIds(document.alternatives)
         if (shared.size < 2) {
             issues.add(
-                ValidationIssue(
-                    Severity.ERROR, "alternatives",
+                replicationError(
+                    "modaReplicationsTooFew",
                     "The alternatives share only ${shared.size} replication(s), which is too few to " +
                             "compare them replication by replication. Replications are matched by " +
                             "number, so alternatives run over different replication numbers share none."
                 )
             )
-            return PerReplicationResult.Refused(issues)
+            return refused()
         }
 
         val snapshots = LinkedHashMap<Int, ModaSnapshot>()
@@ -176,7 +186,7 @@ class ReplicatedModaRunner(
                     issues.addAll(single.errors.map {
                         it.copy(message = "In replication $replication: ${it.message}")
                     })
-                    return PerReplicationResult.Refused(issues)
+                    return refused()
                 }
                 is ModaRunResult.Completed -> {
                     snapshots[replication] = single.snapshot
@@ -197,6 +207,10 @@ class ReplicatedModaRunner(
             winCounts = wins
         )
     }
+
+    /** An error about the alternatives' replications, with the [code] of the check that found it. */
+    private fun replicationError(code: String, message: String) =
+        FieldError("alternatives", message, ValidationSeverity.ERROR, code)
 
     /** The scores of one replication, in the shape a source supplies. */
     private fun tableFor(

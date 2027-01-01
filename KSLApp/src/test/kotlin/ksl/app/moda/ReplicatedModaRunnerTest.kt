@@ -18,6 +18,7 @@
 
 package ksl.app.moda
 
+import ksl.app.validation.ValidationSeverity
 import ksl.utilities.io.dbutil.WithinRepViewData
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -235,8 +236,8 @@ class ReplicatedModaRunnerTest {
         val result = ReplicatedModaRunner().runPerReplication(broken, SimulationModaSource(data))
         val refused = assertIs<PerReplicationResult.Refused>(result)
         assertTrue(
-            refused.issues.any { it.element == "alternatives" && it.severity == Severity.ERROR },
-            "${refused.issues}"
+            refused.validation.allIssues.any { it.path == "alternatives" && it.severity == ValidationSeverity.ERROR },
+            "${refused.validation.allIssues}"
         )
     }
 
