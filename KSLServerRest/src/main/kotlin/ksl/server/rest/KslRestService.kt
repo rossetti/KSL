@@ -18,6 +18,8 @@
 
 package ksl.server.rest
 
+import ksl.app.config.experiment.ExperimentConfigurationJson
+import ksl.app.dist.config.FitConfigurationJson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -315,7 +317,7 @@ class KslRestService(
     fun experimentTemplateDocument(bundleId: String, modelId: String): String? {
         val descriptor = registry.describeModel(bundleId, modelId) ?: return null
         // template() throws IllegalArgumentException for < 2 numeric controls (→ 400).
-        return ExperimentDocuments.encode(ExperimentDocuments.template(descriptor, modelId))
+        return ExperimentConfigurationJson.encode(ExperimentDocuments.template(descriptor, modelId))
     }
 
     /** Validates an ExperimentConfiguration document; throws [IllegalArgumentException] if malformed/unknown model. */
@@ -507,7 +509,7 @@ class KslRestService(
 
     /** A ready-to-edit FitConfiguration scaffold (JSON) for a kind. */
     fun fitTemplateDocument(kind: DistributionKind): String =
-        FitDocuments.encode(FitDocuments.template(kind))
+        FitConfigurationJson.encode(FitDocuments.template(kind))
 
     /** Validates a FitConfiguration document; throws [IllegalArgumentException] if malformed. */
     fun validateFitDocument(documentText: String): ValidationReport {
@@ -551,7 +553,7 @@ class KslRestService(
         resultStore.cachedRun(
             key = FitDocuments.key(config),
             kind = ResultKind.FIT,
-            request = json.parseToJsonElement(FitDocuments.encode(config)),
+            request = json.parseToJsonElement(FitConfigurationJson.encode(config)),
             useCache = true,
         ) {
             when (val result = fitService.submit(FitSpec.Single(config)).result.await()) {
@@ -583,19 +585,10 @@ class KslRestService(
      */
     fun checkModaDocument(documentText: String): JsonObject {
         val document = decodeModa(documentText)
-        val issues = modaService.check(document)
+        val report = validationJson(modaService.check(document))
         return buildJsonObject {
             put("name", document.name)
-            put("runnable", issues.none { it.severity == ksl.app.moda.Severity.ERROR })
-            putJsonArray("issues") {
-                issues.forEach { issue ->
-                    add(buildJsonObject {
-                        put("severity", issue.severity.name)
-                        put("element", issue.element)
-                        put("message", issue.message)
-                    })
-                }
-            }
+            report.forEach { (key, value) -> put(key, value) }
         }
     }
 
@@ -649,12 +642,12 @@ class KslRestService(
                         }) }
                     }
                     putJsonArray("warnings") { run.snapshot.warnings.forEach { add(it.message) } }
-                    putJsonArray("issues") { run.issues.forEach { add(issueJson(it)) } }
+                    put("validation", validationJson(run.validation))
                 }
                 is ksl.app.moda.ModaRunResult.Invalid -> buildJsonObject {
                     put("studyId", outcome.studyId)
                     put("outcome", "REFUSED")
-                    putJsonArray("issues") { run.issues.forEach { add(issueJson(it)) } }
+                    put("validation", validationJson(run.validation))
                 }
             }
             is ksl.app.moda.ModaStudyOutcome.Failed -> buildJsonObject {
@@ -679,11 +672,9 @@ class KslRestService(
         put("detail", event.toString())
     }
 
-    private fun issueJson(issue: ksl.app.moda.ValidationIssue): JsonObject = buildJsonObject {
-        put("severity", issue.severity.name)
-        put("element", issue.element)
-        put("message", issue.message)
-    }
+    /** A validation result as the validate routes return it: valid, errors and warnings, each a path, message and code. */
+    private fun validationJson(validation: ValidationResult): JsonObject =
+        json.encodeToJsonElement(ValidationReport.serializer(), validation.toReport()).jsonObject
 
     private fun decodeModa(documentText: String): ksl.app.moda.ModaDocument = try {
         ConfigDocuments.decodeModa(documentText)

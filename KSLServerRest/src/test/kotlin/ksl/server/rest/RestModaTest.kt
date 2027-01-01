@@ -128,7 +128,7 @@ class RestModaTest {
             }
             assertEquals(HttpStatusCode.OK, response.status)
             val report = json.parseToJsonElement(response.bodyAsText()).jsonObject
-            assertTrue(report["runnable"]!!.jsonPrimitive.content.toBoolean(), "report was $report")
+            assertTrue(report["valid"]!!.jsonPrimitive.content.toBoolean(), "report was $report")
             assertEquals("Siting", report["name"]!!.jsonPrimitive.content)
         } finally {
             service.close()
@@ -148,7 +148,7 @@ class RestModaTest {
             }
             assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
             val report = json.parseToJsonElement(response.bodyAsText()).jsonObject
-            assertTrue(report["runnable"]!!.jsonPrimitive.content.toBoolean(), "report was $report")
+            assertTrue(report["valid"]!!.jsonPrimitive.content.toBoolean(), "report was $report")
         } finally {
             service.close()
         }
@@ -173,8 +173,8 @@ class RestModaTest {
             }
             assertEquals(HttpStatusCode.OK, response.status)
             val report = json.parseToJsonElement(response.bodyAsText()).jsonObject
-            assertTrue(!report["runnable"]!!.jsonPrimitive.content.toBoolean())
-            val messages = report["issues"]!!.jsonArray.map { it.jsonObject["message"]!!.jsonPrimitive.content }
+            assertTrue(!report["valid"]!!.jsonPrimitive.content.toBoolean())
+            val messages = report["errors"]!!.jsonArray.map { it.jsonObject["message"]!!.jsonPrimitive.content }
             assertTrue(messages.any { it.contains("sigmoid") }, "issues were $messages")
             assertTrue(messages.any { it.contains("linear") }, "the reply does not say what is on offer: $messages")
         } finally {
@@ -255,10 +255,10 @@ class RestModaTest {
 
             val result = awaitResult(client, studyId)
             assertEquals("REFUSED", result["outcome"]!!.jsonPrimitive.content)
-            val issues = result["issues"]!!.jsonArray.map { it.jsonObject }
-            assertTrue(issues.any { it["severity"]!!.jsonPrimitive.content == "ERROR" })
+            val issues = result["validation"]!!.jsonObject["errors"]!!.jsonArray.map { it.jsonObject }
+            assertTrue(issues.any { it["code"]!!.jsonPrimitive.content == "modaAlternativesTooFew" }, "errors were $issues")
             assertTrue(
-                issues.any { it["element"]!!.jsonPrimitive.content == "alternatives" },
+                issues.any { it["path"]!!.jsonPrimitive.content == "alternatives" },
                 "the refusal does not say which part was wrong: $issues"
             )
         } finally {

@@ -18,6 +18,7 @@
 
 package ksl.service.capability.run
 
+import ksl.app.validation.ExperimentConfigurationValidator
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -97,7 +98,7 @@ class AuthoringTest {
                 "MM1 has 1 control + 2 RV params; the factorial scaffold must still yield two factors")
             assertTrue(scaffold.factors.any { it.binding is ControlBinding.RVParameter },
                 "at least one factor must bind an RV parameter (an MM1 mean), not only @KSLControl controls")
-            assertTrue(ExperimentDocuments.validate(scaffold, descriptor).isValid,
+            assertTrue(ExperimentConfigurationValidator.validate(scaffold, descriptor).isValid,
                 "the RV-parameter factorial scaffold must validate against the model's inputs")
         }
     }

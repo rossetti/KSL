@@ -6,6 +6,8 @@
 
 0 | * | ksl.app.config.RunConfigurationJson | Configuration codec | A configuration's codec is part of its definition, so it counts as data.
 0 | * | ksl.app.config.optimization.OptimizationRunConfigurationJson | Configuration codec | A configuration's codec is part of its definition, so it counts as data.
+0 | * | ksl.app.config.experiment.ExperimentConfigurationJson | Configuration codec | A configuration's codec is part of its definition, so it counts as data.
+0 | * | ksl.app.dist.config.FitConfigurationJson | Configuration codec | A configuration's codec is part of its definition, so it counts as data.
 0 | * | ksl.app.dist.catalog.FittingCatalog | Catalog read | Lists the distribution families; reading a catalog carries data.
 0 | * | ksl.app.moda.ValueFunctionRegistry | Catalog read | Lists the value functions; reading a catalog carries data.
 0 | * | ksl.app.bundle.BundleValidation.ValidationReport | Bundle validation report | A data type declared inside the bundle validation object.

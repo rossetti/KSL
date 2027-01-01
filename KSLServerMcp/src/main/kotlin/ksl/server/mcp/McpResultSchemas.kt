@@ -474,28 +474,13 @@ internal object McpResultSchemas {
         required = listOf("valueFunctionIds"),
     )
 
-    /** validate_moda_study: whether a study can be run, and everything wrong or worth remarking on. */
+    /** validate_moda_study: whether a study can be run, in the validate tools' shape, with the study's name. */
     val modaValidation = ToolSchema(
         properties = buildJsonObject {
             putJsonObject("name") { put("type", "string") }
-            putJsonObject("runnable") {
-                put("type", "boolean")
-                put("description", "False only when something makes the study impossible; remarks alone leave it true.")
-            }
-            putJsonObject("issues") {
-                put("type", "array")
-                put("description", "Each names the part of the document it concerns, so they can be worked through one at a time.")
-                putJsonObject("items") {
-                    put("type", "object")
-                    putJsonObject("properties") {
-                        putJsonObject("severity") { put("type", "string"); put("description", "ERROR or WARNING.") }
-                        putJsonObject("element") { put("type", "string") }
-                        putJsonObject("message") { put("type", "string") }
-                    }
-                }
-            }
+            validation.properties?.forEach { (key, value) -> put(key, value) }
         },
-        required = listOf("name", "runnable", "issues"),
+        required = listOf("name", "valid", "errors"),
     )
 
     /** run_moda_study: what the study concluded, or why it was not run. */
@@ -520,10 +505,13 @@ internal object McpResultSchemas {
                 putJsonObject("items") { put("type", "string") }
                 put("description", "Notable things about the study, such as a metric every alternative tied on.")
             }
-            putJsonObject("issues") {
-                put("type", "array")
-                put("description", "Why the study was not run. Present only when the outcome is REFUSED.")
-                putJsonObject("items") { put("type", "object") }
+            putJsonObject("validation") {
+                put("type", "object")
+                put(
+                    "description",
+                    "Why the study was not run, in the validate tools' shape (valid, errors, warnings, each entry " +
+                        "a path, a message and a code). Present only when the outcome is REFUSED.",
+                )
             }
         },
         required = listOf("studyId", "outcome"),

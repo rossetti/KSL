@@ -18,6 +18,7 @@
 
 package ksl.server.rest
 
+import ksl.app.config.experiment.ExperimentConfigurationJson
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -119,7 +120,7 @@ class RestRunLifecycleTest {
         Fixture(root).use { f ->
             val (bundleId, modelId) = f.twoControlModel()
             val template = ConfigDocuments.decodeExperiment(assertNotNull(f.service.experimentTemplateDocument(bundleId, modelId)))
-            val document = ExperimentDocuments.encode(
+            val document = ExperimentConfigurationJson.encode(
                 template.copy(outputConfig = template.outputConfig.copy(enableKSLDatabase = true)),
             )
             val id = f.finish(f.service.submitExperimentDocument(document))

@@ -18,53 +18,31 @@
 
 package ksl.service.capability.run
 
-import kotlinx.serialization.json.Json
 import ksl.app.config.ModelReference
 import ksl.app.config.experiment.ControlBinding
 import ksl.app.config.experiment.DesignSpec
 import ksl.app.config.experiment.ExperimentConfiguration
+import ksl.app.config.experiment.ExperimentConfigurationJson
+import ksl.app.validation.ExperimentConfigurationValidator
+import ksl.app.validation.ValidationResult
 import ksl.app.config.experiment.FactorSpec
 import ksl.app.config.experiment.ReplicationSpec
-import ksl.app.validation.FieldError
-import ksl.app.validation.ValidationResult
-import ksl.app.validation.ValidationSeverity
 import ksl.simulation.ModelDescriptor
 import ksl.service.store.ResultStore
 import ksl.utilities.random.rvariable.parameters.RVParameterSetter
 
 /**
- * The experiment capability's document surface: JSON codec, a
- * ready-to-edit scaffold, content key, and model-aware validation for an
- * [ExperimentConfiguration] — the experiment counterpart to `RunConfigurationJson`
- * + `RunTemplates` + `ResultKeys` + the run validator. Kept in the service layer
- * (the substrate's `ExperimentConfiguration` is `@Serializable`), so no KSLCore
- * codec is required.
- *
- * Structural validation (≥1 factor, unique names, design/level consistency) is
- * enforced by `ExperimentConfiguration.init`, so [decode] throws on a malformed
- * document; [validate] adds the *model-aware* check (every factor binds to a real
- * control / RV parameter) that the substrate otherwise defers to submit time.
+ * The experiment capability's service-side document surface: the content key an experiment's result is stored
+ * under, and a ready-to-edit scaffold. The document's codecs, decoder and validator are in KSLApp, beside the
+ * document (`ExperimentConfigurationJson`, `ExperimentConfigurationDocuments`, `ExperimentConfigurationValidator`);
+ * [validate] reaches the validator for the servers.
  */
 object ExperimentDocuments {
-
-    private val json = Json {
-        prettyPrint = true
-        encodeDefaults = true
-        allowSpecialFloatingPointValues = true
-    }
-
-    /** Serializes an [ExperimentConfiguration] to JSON (the authored document). */
-    fun encode(config: ExperimentConfiguration): String =
-        json.encodeToString(ExperimentConfiguration.serializer(), config)
-
-    /** Parses an [ExperimentConfiguration] from JSON; throws on structural errors (`init`). */
-    fun decode(text: String): ExperimentConfiguration =
-        json.decodeFromString(ExperimentConfiguration.serializer(), text)
 
     /** The content key the batch result is cached under (the document is the request).
      *  [versionSalt] folds in the model's code version so a rebuilt model invalidates it. */
     fun key(config: ExperimentConfiguration, versionSalt: String = ""): String =
-        ResultStore.sha256("$versionSalt|experiment-doc:" + encode(config))
+        ResultStore.sha256("$versionSalt|experiment-doc:" + ExperimentConfigurationJson.encode(config))
 
     /**
      * A ready-to-edit two-level factorial scaffold over the model's first two
@@ -114,29 +92,7 @@ object ExperimentDocuments {
         )
     }
 
-    /**
-     * Model-aware validation: every factor must bind to a control key or RV
-     * parameter the model actually exposes ([ModelDescriptor.inputNames]).
-     * Structural validity is already guaranteed by [decode].
-     */
-    fun validate(config: ExperimentConfiguration, descriptor: ModelDescriptor): ValidationResult {
-        val errors = mutableListOf<FieldError>()
-        config.factors.forEachIndexed { i, factor ->
-            val key = when (val binding = factor.binding) {
-                is ControlBinding.Control -> binding.controlKey
-                is ControlBinding.RVParameter -> "${binding.rvName}${RVParameterSetter.rvParamConCatChar}${binding.paramName}"
-            }
-            if (key !in descriptor.inputNames) {
-                errors.add(
-                    FieldError(
-                        path = "factors[$i].binding",
-                        message = "input key '$key' is not a control or RV parameter of model '${descriptor.modelIdentifier}'",
-                        severity = ValidationSeverity.ERROR,
-                        code = "unknownInput",
-                    ),
-                )
-            }
-        }
-        return ValidationResult(errors = errors)
-    }
+    /** The configuration checked against the model [descriptor] describes, by `ExperimentConfigurationValidator`. */
+    fun validate(config: ExperimentConfiguration, descriptor: ModelDescriptor): ValidationResult =
+        ExperimentConfigurationValidator.validate(config, descriptor)
 }

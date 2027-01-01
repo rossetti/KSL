@@ -64,6 +64,9 @@ private fun warning(path: String, message: String, code: String): FieldError =
  */
 object FitConfigurationValidator {
 
+    /** Validates one fit configuration, as a single fit. */
+    fun validate(config: FitConfiguration): ValidationResult = validate(FitSpec.Single(config))
+
     /** Validates one spec. */
     fun validate(spec: FitSpec): ValidationResult = when (spec) {
         is FitSpec.Single -> validate(spec.config, path = "config")

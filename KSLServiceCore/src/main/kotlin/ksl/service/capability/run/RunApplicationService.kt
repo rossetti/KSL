@@ -18,6 +18,7 @@
 
 package ksl.service.capability.run
 
+import ksl.app.config.experiment.ExperimentConfigurationJson
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
@@ -392,7 +393,7 @@ class RunApplicationService(
             Plan(
                 resultId = ExperimentDocuments.key(work.config, CacheVersion.forExperiment(registry, work.config)),
                 kind = ResultKind.BATCH,
-                request = json.parseToJsonElement(ExperimentDocuments.encode(work.config)),
+                request = json.parseToJsonElement(ExperimentConfigurationJson.encode(work.config)),
                 reportRequest = null,
                 traceName = null,
                 wantsDatabase = wantsDatabase,

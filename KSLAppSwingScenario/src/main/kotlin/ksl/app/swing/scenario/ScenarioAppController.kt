@@ -18,6 +18,7 @@
 
 package ksl.app.swing.scenario
 
+import ksl.app.validation.RunConfigurationValidator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -929,12 +930,21 @@ class ScenarioAppController(
      *  (typically the Open flow) should call [markSaved] separately
      *  after a successful load.
      *
-     *  This method assumes [config] is well-formed (the TOML codec
-     *  produces structurally-valid `RunConfiguration`s).  It does not
-     *  resolve per-scenario model references against loaded bundles,
-     *  so the returned [LoadResult.Loaded.warnings] is empty.
+     *  A document that repeats a scenario name is [LoadResult.Rejected]
+     *  with the validator's message, and the editor is left unchanged,
+     *  since the editor keys its rows and their run status by name.
+     *  This method does not resolve per-scenario model references
+     *  against loaded bundles, so the returned
+     *  [LoadResult.Loaded.warnings] is empty.
      */
     fun loadConfiguration(config: RunConfiguration): LoadResult {
+        val repeated = RunConfigurationValidator.validate(config).errors
+            .filter { it.code == "SCENARIO_NAME_DUPLICATE" }
+        if (repeated.isNotEmpty()) {
+            return LoadResult.Rejected(
+                "Scenario names must be unique: " + repeated.joinToString("; ") { it.message }
+            )
+        }
         myScenarios.value = config.scenarios
         myOutputConfig.value = config.outputConfig.copy(outputDirectory = null)
         myExecutionMode.value = config.executionMode

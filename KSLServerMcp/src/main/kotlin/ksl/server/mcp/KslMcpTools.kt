@@ -18,6 +18,8 @@
 
 package ksl.server.mcp
 
+import ksl.app.config.experiment.ExperimentConfigurationJson
+import ksl.app.dist.config.FitConfigurationJson
 import ksl.service.capability.results.ResultRead
 import ksl.app.animation.layout.LayoutDocument
 import ksl.app.animation.layout.LayoutPresentation
@@ -2640,7 +2642,7 @@ class KslMcpTools(
         val descriptor = registry.describeModel(bundleId, modelId)
             ?: return error("no model '$modelId' in bundle '$bundleId'")
         return try {
-            documentResult("ExperimentConfiguration", ExperimentDocuments.encode(ExperimentDocuments.template(descriptor, modelId)))
+            documentResult("ExperimentConfiguration", ExperimentConfigurationJson.encode(ExperimentDocuments.template(descriptor, modelId)))
         } catch (e: IllegalArgumentException) {
             error(e.message ?: "cannot scaffold an experiment for '$modelId'")
         }
@@ -2792,7 +2794,7 @@ class KslMcpTools(
             "DISCRETE" -> DistributionKind.DISCRETE
             else -> return error("'kind' must be CONTINUOUS or DISCRETE")
         }
-        return documentResult("FitConfiguration", FitDocuments.encode(FitDocuments.template(kind)))
+        return documentResult("FitConfiguration", FitConfigurationJson.encode(FitDocuments.template(kind)))
     }
 
     /** The one cached fit-and-card path `fit_dataset` and `fit_config` share. */
@@ -2801,7 +2803,7 @@ class KslMcpTools(
             resultStore.cachedRun(
                 key = FitDocuments.key(config),
                 kind = ResultKind.FIT,
-                request = json.parseToJsonElement(FitDocuments.encode(config)),
+                request = json.parseToJsonElement(FitConfigurationJson.encode(config)),
                 useCache = useCache,
             ) {
                 val result = FitService().use { service -> service.submit(FitSpec.Single(config)).result.await() }
@@ -3489,20 +3491,18 @@ class KslMcpTools(
         } catch (e: Exception) {
             return error("invalid MODA study document: ${e.message}")
         }
-        val issues = modaService.check(document)
-        val errors = issues.filter { it.severity == ksl.app.moda.Severity.ERROR }
+        val validation = modaService.check(document)
         val payload = buildJsonObject {
             put("name", document.name)
-            put("runnable", errors.isEmpty())
-            putJsonArray("issues") { issues.forEach { add(modaIssueJson(it)) } }
+            validationStructured(validation).forEach { (key, value) -> put(key, value) }
         }
         val summary = buildString {
-            if (errors.isEmpty()) {
+            if (validation.isValid) {
                 appendLine("Study '${document.name}' can be run.")
             } else {
-                appendLine("Study '${document.name}' cannot be run: ${errors.size} problem(s).")
+                appendLine("Study '${document.name}' cannot be run: ${validation.errors.size} problem(s).")
             }
-            issues.forEach { appendLine("  - [${it.severity}] ${it.element}: ${it.message}") }
+            validation.allIssues.forEach { appendLine("  - [${it.severity}] ${it.path}: ${it.message}") }
         }.trimEnd()
         return result(summary, payload)
     }
@@ -3559,12 +3559,12 @@ class KslMcpTools(
                     val payload = buildJsonObject {
                         put("studyId", outcome.studyId)
                         put("outcome", "REFUSED")
-                        putJsonArray("issues") { run.issues.forEach { add(modaIssueJson(it)) } }
+                        put("validation", validationStructured(run.validation))
                     }
                     result(
                         buildString {
                             appendLine("Study '${document.name}' was not run:")
-                            run.errors.forEach { appendLine("  - ${it.element}: ${it.message}") }
+                            run.errors.forEach { appendLine("  - ${it.path}: ${it.message}") }
                         }.trimEnd(),
                         payload
                     )
@@ -3573,12 +3573,6 @@ class KslMcpTools(
             is ksl.app.moda.ModaStudyOutcome.Failed -> error("the study stopped: ${outcome.message}")
             is ksl.app.moda.ModaStudyOutcome.Cancelled -> error("the study was cancelled: ${outcome.reason}")
         }
-    }
-
-    private fun modaIssueJson(issue: ksl.app.moda.ValidationIssue): JsonObject = buildJsonObject {
-        put("severity", issue.severity.name)
-        put("element", issue.element)
-        put("message", issue.message)
     }
 
     override fun close() {

@@ -18,6 +18,8 @@
 
 package ksl.app.moda
 
+import ksl.app.validation.ValidationSeverity
+import ksl.app.validation.FieldError
 import java.io.File
 import java.nio.file.Paths
 import kotlin.test.Test
@@ -68,15 +70,15 @@ class ModaDocumentValidatorTest {
         )
     )
 
-    private fun errorsOf(document: ModaDocument): List<ValidationIssue> =
-        validator.validate(document).filter { it.severity == Severity.ERROR }
+    private fun errorsOf(document: ModaDocument): List<FieldError> =
+        validator.validate(document).errors
 
-    private fun warningsOf(document: ModaDocument): List<ValidationIssue> =
-        validator.validate(document).filter { it.severity == Severity.WARNING }
+    private fun warningsOf(document: ModaDocument): List<FieldError> =
+        validator.validate(document).warnings
 
     private fun assertErrorMentioning(document: ModaDocument, element: String, vararg fragments: String) {
         val errors = errorsOf(document)
-        val matching = errors.filter { it.element == element }
+        val matching = errors.filter { it.path == element }
         assertTrue(matching.isNotEmpty(), "no error against '$element'. Errors were: $errors")
         for (fragment in fragments) {
             assertTrue(
@@ -105,10 +107,34 @@ class ModaDocumentValidatorTest {
             alternatives = listOf("A"),
             metrics = listOf(MetricSpec("Cost", valueFunctionId = "nope", upperLimit = 100.0))
         )
-        val elements = errorsOf(broken).map { it.element }.toSet()
+        val elements = errorsOf(broken).map { it.path }.toSet()
         assertTrue(elements.contains("name"), "elements were $elements")
         assertTrue(elements.contains("alternatives"), "elements were $elements")
         assertTrue(elements.any { it.startsWith("metrics") }, "elements were $elements")
+    }
+
+    @Test
+    @DisplayName("each problem carries the code of the check that found it")
+    fun eachProblemCarriesItsCode() {
+        val broken = soundDocument().copy(
+            name = "",
+            alternatives = listOf("A"),
+            metrics = listOf(MetricSpec("Cost", valueFunctionId = "nope", upperLimit = 100.0))
+        )
+        val found = validator.validate(broken).errors.map { it.path to it.code }.toSet()
+        assertTrue(("name" to "modaNameMissing") in found, "found $found")
+        assertTrue(("alternatives" to "modaAlternativesTooFew") in found, "found $found")
+        assertTrue(("metrics.Cost" to "modaValueFunctionUnknown") in found, "found $found")
+        assertTrue(validator.validate(broken).allIssues.all { it.code.startsWith("moda") }, "a problem had no MODA code")
+    }
+
+    @Test
+    @DisplayName("a remark is a warning and leaves the study valid")
+    fun aRemarkIsAWarning() {
+        val document = soundDocument().copy(metrics = soundDocument().metrics.map { it.copy(upperLimit = Double.MAX_VALUE) })
+        val result = validator.validate(document)
+        assertTrue(result.isValid, "errors were ${result.errors}")
+        assertTrue(result.warnings.any { it.code == "modaUpperLimitDefault" }, "warnings were ${result.warnings}")
     }
 
     // ------------------------------------------------------------------------------------------
@@ -348,7 +374,7 @@ class ModaDocumentValidatorTest {
         )
         assertTrue(errorsOf(document).isEmpty())
         assertTrue(
-            warningsOf(document).any { it.element == "metrics.Cost" },
+            warningsOf(document).any { it.path == "metrics.Cost" },
             "an unbounded metric was not remarked on"
         )
         assertTrue(validator.isRunnable(document))
@@ -369,7 +395,7 @@ class ModaDocumentValidatorTest {
             )
         )
         assertTrue(
-            warningsOf(document).any { it.element == "source" && it.message.contains("absolute") },
+            warningsOf(document).any { it.path == "source" && it.message.contains("absolute") },
             "an absolute path was not remarked on"
         )
     }
@@ -384,7 +410,7 @@ class ModaDocumentValidatorTest {
                 source = ModaSourceReference.DelimitedFile(path, "alternative", listOf("Cost", "Delay"))
             )
             assertTrue(
-                warningsOf(document).any { it.element == "source" && it.message.contains("absolute") },
+                warningsOf(document).any { it.path == "source" && it.message.contains("absolute") },
                 "'$path' is absolute somewhere and was not remarked on"
             )
         }
@@ -411,7 +437,7 @@ class ModaDocumentValidatorTest {
             )
         )
         assertTrue(errorsOf(document).isEmpty(), "${errorsOf(document)}")
-        assertTrue(warningsOf(document).any { it.element == "metrics" })
+        assertTrue(warningsOf(document).any { it.path == "metrics" })
     }
 
     @Test
@@ -421,8 +447,8 @@ class ModaDocumentValidatorTest {
             soundDocument().copy(
                 metrics = listOf(MetricSpec("Cost", valueFunctionId = "nope", upperLimit = 100.0))
             )
-        ).first { it.element == "metrics.Cost" }
-        assertEquals(Severity.ERROR, issue.severity)
+        ).first { it.path == "metrics.Cost" }
+        assertEquals(ValidationSeverity.ERROR, issue.severity)
         assertTrue(issue.toString().contains("metrics.Cost"))
         assertFalse(issue.message.isBlank())
     }

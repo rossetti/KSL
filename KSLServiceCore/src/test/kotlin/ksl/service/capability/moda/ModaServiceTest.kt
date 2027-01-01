@@ -18,6 +18,7 @@
 
 package ksl.service.capability.moda
 
+import ksl.app.validation.ValidationSeverity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,7 +35,6 @@ import ksl.app.moda.ModaSourceReference
 import ksl.app.moda.ModaSourceResolver
 import ksl.app.moda.ModaStudyOutcome
 import ksl.app.moda.ScoreTable
-import ksl.app.moda.Severity
 import ksl.service.job.JobAtCapacityException
 import ksl.service.job.JobManager
 import ksl.service.job.JobStatus
@@ -329,14 +329,14 @@ class ModaServiceTest {
     @Test
     fun `a study can be checked without being run`() {
         val issues = service.check(document())
-        assertTrue(issues.none { it.severity == Severity.ERROR }, "a sound study was faulted: $issues")
+        assertTrue(issues.isValid, "a sound study was faulted: $issues")
 
         val broken = document().copy(
             metrics = listOf(MetricSpec("Cost", valueFunctionId = "nope", upperLimit = 100.0))
         )
         val problems = service.check(broken)
-        assertTrue(problems.any { it.severity == Severity.ERROR }, "a broken study was passed")
-        assertTrue(problems.any { it.message.contains("nope") }, "the problem does not name the cause")
+        assertTrue(!problems.isValid, "a broken study was passed")
+        assertTrue(problems.errors.any { it.message.contains("nope") }, "the problem does not name the cause")
     }
 
     @Test

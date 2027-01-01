@@ -109,34 +109,34 @@ class RunConfigurationTest {
     }
 
     @Test
-    fun `duplicate scenario names are rejected at construction`() {
-        // Substrate invariant: scenario names are unique.
-        try {
-            RunConfiguration(
-                scenarios = listOf(
-                    mm1Scenario("same"),
-                    mm1Scenario("same")
-                )
+    @DisplayName("a repeated scenario name reads, and the validator reports it at its path")
+    fun repeatedScenarioNameReachesTheValidator() {
+        val config = RunConfiguration(scenarios = listOf(mm1Scenario("same"), mm1Scenario("same")))
+        for (text in listOf(RunConfigurationJson.encode(config), RunConfigurationToml.encode(config))) {
+            val decoded = RunConfigurationDocuments.decodeAndValidate(text, provider = null)
+            val errors = decoded.validation.errors
+            assertTrue(decoded is ksl.app.document.Decoded.Invalid, "a repeated name was accepted")
+            assertTrue(
+                errors.any { it.code == "SCENARIO_NAME_DUPLICATE" && it.path == "scenarios[1].name" },
+                "the repeated name was not reported at scenarios[1].name: $errors"
             )
-            kotlin.test.fail("Expected IllegalArgumentException for duplicate scenario names")
-        } catch (_: IllegalArgumentException) {
-            // expected
         }
     }
 
     @Test
-    fun `duplicate bundleRef bundleIds are rejected at construction`() {
-        try {
-            RunConfiguration(
-                bundleRefs = listOf(
-                    BundleRef(paths = listOf("a.jar"), bundleId = "edu.example.dup"),
-                    BundleRef(paths = listOf("b.jar"), bundleId = "edu.example.dup")
-                )
-            )
-            kotlin.test.fail("Expected IllegalArgumentException for duplicate bundleIds")
-        } catch (_: IllegalArgumentException) {
-            // expected
-        }
+    @DisplayName("a repeated bundle id reads, and the validator reports it at its path")
+    fun repeatedBundleIdReachesTheValidator() {
+        val config = RunConfiguration(
+            scenarios = listOf(mm1Scenario("one")),
+            bundleRefs = listOf(BundleRef(bundleId = "b"), BundleRef(bundleId = "b"))
+        )
+        val decoded = RunConfigurationDocuments.decodeAndValidate(RunConfigurationJson.encode(config), provider = null)
+        assertTrue(
+            decoded.validation.errors.any {
+                it.code == "BUNDLE_REF_BUNDLE_ID_DUPLICATE" && it.path == "bundleRefs[1].bundleId"
+            },
+            "the repeated bundle id was not reported at bundleRefs[1].bundleId: ${decoded.validation.errors}"
+        )
     }
 
     // ── OutputConfig field on RunConfiguration ───────────────────────────────

@@ -18,6 +18,9 @@
 
 package ksl.app.moda
 
+import ksl.app.validation.FieldError
+import ksl.app.validation.ValidationResult
+import ksl.app.validation.ValidationSeverity
 import ksl.utilities.moda.AdditiveMODAModel
 import ksl.utilities.moda.AlternativeRejection
 import ksl.utilities.moda.MetricIfc
@@ -31,7 +34,7 @@ import ksl.utilities.moda.ValueFunctionIfc
 sealed interface ModaRunResult {
 
     /** Everything worth telling the caller about the document, whether or not it ran. */
-    val issues: List<ValidationIssue>
+    val validation: ValidationResult
 
     /**
      *  The study was not run, because the document says something that cannot be carried out.
@@ -40,10 +43,10 @@ sealed interface ModaRunResult {
      *  produce numbers, and numbers are believed.
      */
     data class Invalid(
-        override val issues: List<ValidationIssue>
+        override val validation: ValidationResult
     ) : ModaRunResult {
-        val errors: List<ValidationIssue>
-            get() = issues.filter { it.severity == Severity.ERROR }
+        val errors: List<FieldError>
+            get() = validation.errors
     }
 
     /**
@@ -57,7 +60,7 @@ sealed interface ModaRunResult {
         val snapshot: ModaSnapshot,
         val rejected: List<AlternativeRejection>,
         val missing: List<MissingScore>,
-        override val issues: List<ValidationIssue>
+        override val validation: ValidationResult
     ) : ModaRunResult {
 
         /** Whether every alternative asked for made it into the result. */
@@ -91,7 +94,7 @@ class ModaRunner(
 
     fun run(document: ModaDocument): ModaRunResult {
         val issues = validator.validate(document)
-        if (issues.any { it.severity == Severity.ERROR }) {
+        if (!issues.isValid) {
             return ModaRunResult.Invalid(issues)
         }
 
@@ -116,7 +119,7 @@ class ModaRunner(
         // so it is reported as a refused study naming the score rather than failing inside Score.
         val outside = outOfDomainIssues(table, metrics)
         if (outside.isNotEmpty()) {
-            return ModaRunResult.Invalid(issues + outside)
+            return ModaRunResult.Invalid(issues + ValidationResult(errors = outside))
         }
 
         val scores = table.values.mapValues { (_, byMetric) ->
@@ -127,8 +130,8 @@ class ModaRunner(
         if (model.alternatives.size < 2) {
             // Comparing needs something to compare against. Say which of the two ways it ran short.
             return ModaRunResult.Invalid(
-                issues + ValidationIssue(
-                    Severity.ERROR, "alternatives",
+                issues + refusal(
+                    "alternatives", "modaAlternativesTooFew",
                     "Only ${model.alternatives.size} alternative(s) could be evaluated, which is too " +
                             "few to compare. " + shortfallDetail(table, defined.rejected)
                 )
@@ -148,7 +151,7 @@ class ModaRunner(
         val invalidation = elicitation?.invalidationReason(snapshot)
         if (invalidation != null) {
             return ModaRunResult.Invalid(
-                issues + ValidationIssue(Severity.ERROR, "elicitation", invalidation)
+                issues + refusal("elicitation", "modaElicitationRangeMoved", invalidation)
             )
         }
 
@@ -156,7 +159,7 @@ class ModaRunner(
             snapshot = snapshot,
             rejected = defined.rejected,
             missing = table.missing,
-            issues = issues
+            validation = issues
         )
     }
 
@@ -176,24 +179,30 @@ class ModaRunner(
      *  One error for each score that is not a finite number or lies outside its metric's declared domain, in metric
      *  then alternative order.
      */
-    private fun outOfDomainIssues(table: ScoreTable, metrics: List<MetricIfc>): List<ValidationIssue> =
+    private fun outOfDomainIssues(table: ScoreTable, metrics: List<MetricIfc>): List<FieldError> =
         metrics.flatMap { metric ->
             table.values.toSortedMap().mapNotNull { (alternative, byMetric) ->
                 val value = byMetric[metric.name] ?: return@mapNotNull null
                 if (metric.domain.contains(value)) return@mapNotNull null
-                if (!value.isFinite()) return@mapNotNull ValidationIssue(
-                    Severity.ERROR, "metrics.${metric.name}",
+                if (!value.isFinite()) return@mapNotNull scoreError(
+                    "metrics.${metric.name}",
                     "The score of alternative '$alternative' on metric '${metric.name}' is $value, which is not a " +
                             "finite number. Every score must be a number; correct it where the scores come from."
                 )
-                ValidationIssue(
-                    Severity.ERROR, "metrics.${metric.name}",
+                scoreError(
+                    "metrics.${metric.name}",
                     "The score of alternative '$alternative' on metric '${metric.name}' is $value, which is " +
                             "outside the metric's declared domain (${metric.domain.lowerLimit} to " +
                             "${metric.domain.upperLimit}). Declare limits that hold every score."
                 )
             }
         }
+
+    private fun scoreError(path: String, message: String) =
+        FieldError(path, message, ValidationSeverity.ERROR, "modaScoreOutOfRange")
+
+    private fun refusal(path: String, code: String, message: String) =
+        ValidationResult(errors = listOf(FieldError(path, message, ValidationSeverity.ERROR, code)))
 
     private fun shortfallDetail(table: ScoreTable, rejected: List<AlternativeRejection>): String {
         val parts = mutableListOf<String>()

@@ -18,6 +18,8 @@
 
 package ksl.service.config
 
+import ksl.app.config.experiment.ExperimentConfigurationJson
+import ksl.app.dist.config.FitConfigurationJson
 import net.peanuuutz.tomlkt.Toml
 import ksl.app.config.ExperimentRunOverrides
 import ksl.app.config.ModelReference
@@ -85,9 +87,9 @@ class ConfigDocumentsTest {
             designSpec = DesignSpec.TwoLevelFactorial(),
             replications = ReplicationSpec.Uniform(10),
         )
-        val canonical = ExperimentDocuments.encode(original)
-        assertEquals(canonical, ExperimentDocuments.encode(ConfigDocuments.decodeExperiment(ExperimentDocuments.encode(original))))
-        assertEquals(canonical, ExperimentDocuments.encode(ConfigDocuments.decodeExperiment(ExperimentConfigurationToml.encode(original))))
+        val canonical = ExperimentConfigurationJson.encode(original)
+        assertEquals(canonical, ExperimentConfigurationJson.encode(ConfigDocuments.decodeExperiment(ExperimentConfigurationJson.encode(original))))
+        assertEquals(canonical, ExperimentConfigurationJson.encode(ConfigDocuments.decodeExperiment(ExperimentConfigurationToml.encode(original))))
     }
 
     @Test
@@ -98,10 +100,10 @@ class ConfigDocumentsTest {
             estimatorIds = FittingCatalog.defaultEstimatorIds(DistributionKind.CONTINUOUS),
             scoringModelIds = FittingCatalog.defaultScoringModelIds(),
         )
-        val canonical = FitDocuments.encode(original)
-        assertEquals(canonical, FitDocuments.encode(ConfigDocuments.decodeFit(FitDocuments.encode(original))))
+        val canonical = FitConfigurationJson.encode(original)
+        assertEquals(canonical, FitConfigurationJson.encode(ConfigDocuments.decodeFit(FitConfigurationJson.encode(original))))
         val tomlText = fitToml.encodeToString(FitConfiguration.serializer(), original)
-        assertEquals(canonical, FitDocuments.encode(ConfigDocuments.decodeFit(tomlText)))
+        assertEquals(canonical, FitConfigurationJson.encode(ConfigDocuments.decodeFit(tomlText)))
     }
 
     @Test

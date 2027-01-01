@@ -18,7 +18,9 @@
 
 package ksl.service.config
 
-import net.peanuuutz.tomlkt.Toml
+import ksl.app.config.experiment.ExperimentConfigurationJson
+import ksl.app.dist.config.FitConfigurationToml
+import ksl.app.dist.config.FitConfigurationJson
 import ksl.app.config.RunConfiguration
 import ksl.app.config.RunConfigurationJson
 import ksl.app.config.RunConfigurationToml
@@ -30,8 +32,6 @@ import ksl.app.config.optimization.OptimizationRunConfigurationToml
 import ksl.app.dist.config.FitConfiguration
 import ksl.app.moda.ModaDocument
 import ksl.app.moda.ModaDocumentFormats
-import ksl.service.capability.fit.FitDocuments
-import ksl.service.capability.run.ExperimentDocuments
 
 /**
  * Format-tolerant decoding for the server transports: accepts a configuration
@@ -58,9 +58,6 @@ import ksl.service.capability.run.ExperimentDocuments
  */
 object ConfigDocuments {
 
-    /** TOML codec for a [FitConfiguration]; `explicitNulls = false` matches the other KSL TOML codecs. */
-    private val fitToml = Toml { explicitNulls = false }
-
     /** Decodes a [RunConfiguration] from JSON or TOML text. */
     fun decodeRun(text: String): RunConfiguration =
         decode(text, RunConfigurationJson::decode, RunConfigurationToml::decode)
@@ -71,11 +68,11 @@ object ConfigDocuments {
 
     /** Decodes an [ExperimentConfiguration] from JSON or TOML text. */
     fun decodeExperiment(text: String): ExperimentConfiguration =
-        decode(text, ExperimentDocuments::decode, ExperimentConfigurationToml::decode)
+        decode(text, ExperimentConfigurationJson::decode, ExperimentConfigurationToml::decode)
 
     /** Decodes a [FitConfiguration] from JSON or TOML text. */
     fun decodeFit(text: String): FitConfiguration =
-        decode(text, FitDocuments::decode) { fitToml.decodeFromString(FitConfiguration.serializer(), it) }
+        decode(text, FitConfigurationJson::decode, FitConfigurationToml::decode)
 
     /** Decodes a MODA study [ModaDocument] from JSON or TOML text. */
     fun decodeModa(text: String): ModaDocument =

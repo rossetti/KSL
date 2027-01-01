@@ -24,7 +24,7 @@ import ksl.app.moda.ModaEvent
 import ksl.app.moda.ModaSession
 import ksl.app.moda.ModaSourceResolver
 import ksl.app.moda.ModaStudyOutcome
-import ksl.app.moda.ValidationIssue
+import ksl.app.validation.ValidationResult
 import ksl.app.moda.ValueFunctionRegistry
 import ksl.service.job.JobHandleView
 import ksl.service.job.asJobView
@@ -68,7 +68,7 @@ class ModaService(
         document: ModaDocument,
         registry: ValueFunctionRegistry = ValueFunctionRegistry.Default,
         sourceResolver: ModaSourceResolver = ModaSourceResolver()
-    ): List<ValidationIssue> = ModaDocumentValidator(registry, sourceResolver).validate(document)
+    ): ValidationResult = ModaDocumentValidator(registry, sourceResolver).validate(document)
 
     override fun close() = session.close()
 }

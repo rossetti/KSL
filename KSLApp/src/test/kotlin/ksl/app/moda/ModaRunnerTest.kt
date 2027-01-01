@@ -18,6 +18,7 @@
 
 package ksl.app.moda
 
+import ksl.app.validation.ValidationSeverity
 import ksl.utilities.moda.AggregationMethod
 import ksl.utilities.moda.ModaWarning
 import java.nio.file.Files
@@ -197,7 +198,7 @@ class ModaRunnerTest {
             )
         )
         val invalid = assertIs<ModaRunResult.Invalid>(ModaRunner().run(document))
-        assertTrue(invalid.errors.any { it.element == "source" }, "${invalid.errors}")
+        assertTrue(invalid.errors.any { it.path == "source" }, "${invalid.errors}")
     }
 
     /**
@@ -250,8 +251,8 @@ class ModaRunnerTest {
         )
         val completed = assertIs<ModaRunResult.Completed>(ModaRunner().run(document))
         assertTrue(
-            completed.issues.any { it.severity == Severity.WARNING && it.element == "metrics.Cost" },
-            "the unbounded metric was not remarked on: ${completed.issues}"
+            completed.validation.allIssues.any { it.severity == ValidationSeverity.WARNING && it.path == "metrics.Cost" },
+            "the unbounded metric was not remarked on: ${completed.validation.allIssues}"
         )
     }
 
@@ -314,7 +315,7 @@ class ModaRunnerTest {
             )
         )
         val invalid = assertIs<ModaRunResult.Invalid>(ModaRunner().run(document))
-        assertTrue(invalid.errors.any { it.element == "elicitation" }, "${invalid.errors}")
+        assertTrue(invalid.errors.any { it.path == "elicitation" }, "${invalid.errors}")
     }
 
     // ------------------------------------------------------------------------------------------
@@ -447,7 +448,7 @@ class ModaRunnerTest {
             )
         )
         val invalid = assertIs<ModaRunResult.Invalid>(ModaRunner().run(document))
-        val issue = invalid.errors.single { it.element == "metrics.Cost" }
+        val issue = invalid.errors.single { it.path == "metrics.Cost" }
         assertTrue(issue.message.contains("South") && issue.message.contains("120.0"), issue.message)
     }
 
@@ -464,7 +465,7 @@ class ModaRunnerTest {
             )
         )
         val invalid = assertIs<ModaRunResult.Invalid>(ModaRunner().run(document))
-        val issue = invalid.errors.single { it.element == "metrics.Cost" }
+        val issue = invalid.errors.single { it.path == "metrics.Cost" }
         assertTrue(issue.message.contains("not a finite number") && !issue.message.contains("Declare limits"), issue.message)
     }
 }

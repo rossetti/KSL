@@ -18,6 +18,8 @@
 
 package ksl.service.preview
 
+import ksl.app.config.experiment.ExperimentConfigurationJson
+import ksl.app.dist.config.FitConfigurationJson
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -108,7 +110,7 @@ object DocumentPreview {
             put("designPointCount", points.size)
             put("totalReplications", totalReplications)
         }
-        return envelope("ExperimentConfiguration", ExperimentDocuments.encode(config), workload)
+        return envelope("ExperimentConfiguration", ExperimentConfigurationJson.encode(config), workload)
     }
 
     fun forFit(config: FitConfiguration): JsonObject {
@@ -126,7 +128,7 @@ object DocumentPreview {
             put("scoringModelCount", config.scoringModelIds.size)
             put("bootstrap", config.bootstrap != null)
         }
-        return envelope("FitConfiguration", FitDocuments.encode(config), workload)
+        return envelope("FitConfiguration", FitConfigurationJson.encode(config), workload)
     }
 
     private fun envelope(documentType: String, canonicalJson: String, workload: JsonObject): JsonObject =

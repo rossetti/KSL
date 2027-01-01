@@ -1105,10 +1105,10 @@ object KslMcpServer {
 
         server.addTool(
             name = "validate_moda_study",
-            description = "Check a MODA study document without running it. structuredContent reports every " +
-                "problem and remark, each naming the part of the document it concerns, and whether the study " +
-                "can be run at all. A study that is merely unwise still reports as runnable, with the " +
-                "remarks alongside.",
+            description = "Check a MODA study document without running it. structuredContent reports whether " +
+                "the study can be run (valid), its problems (errors) and its remarks (warnings), each with the " +
+                "path of the part of the document it concerns and a code. A study that is merely unwise still " +
+                "reports as valid, with the remarks as warnings.",
             inputSchema = configDocSchema("ModaDocument"),
             outputSchema = McpResultSchemas.modaValidation,
             toolAnnotations = McpToolBehaviour.of("validate_moda_study"),
