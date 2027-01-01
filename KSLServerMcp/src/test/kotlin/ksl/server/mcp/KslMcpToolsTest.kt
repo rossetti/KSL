@@ -1233,32 +1233,53 @@ class KslMcpToolsTest {
     }
 
     @Test
-    fun `the server registers the full tool surface`() {
-        val server = KslMcpServer.build(tools)
-        val toolNames = server.tools.keys
-        assertNotNull(toolNames)
-        assertTrue(
-            toolNames.containsAll(
-                setOf(
-                    "list_bundles", "list_models", "describe_model",
-                    "run_model", "submit_run", "get_run_events", "get_run_result", "cancel_run",
-                    "run_config", "run_optimization", "run_optimization_config",
-                    "run_experiment", "fit_dataset",
-                    "experiment_template", "experiment_config", "validate_experiment_config",
-                    "fit_template", "fit_config", "validate_fit_config",
-                    "preview_run_config", "preview_optimization_config",
-                    "preview_experiment_config", "preview_fit_config",
-                    "run_template", "optimization_template",
-                    "validate_run_config", "validate_optimization_config",
-                    "get_result", "list_responses", "get_response", "get_design_point",
-                    "get_fit_scoring", "get_fit_report",
-                    "list_distributions", "generate_variates",
-                    "summarize_data", "get_fit_data_summary",
-                    "acf_analysis", "shift_analysis", "family_frequency_bootstrap",
-                    "get_workspace", "set_workspace",
+    @org.junit.jupiter.api.DisplayName("a document that fails validation is summarized with its count of errors")
+    fun validationSummaryCountsErrors() {
+        val unknownModel = Json.parseToJsonElement(
+            ksl.app.config.RunConfigurationJson.encode(
+                ksl.app.config.RunConfiguration(
+                    scenarios = listOf(ksl.app.config.ScenarioSpec("x", ksl.app.config.ModelReference.ByProviderId("Nope"))),
+                ),
+            ),
+        ).jsonObject
+        val text = firstText(tools.validateRun(buildJsonObject { put("config", unknownModel) }))
+        assertTrue(Regex("""INVALID .* \d+ error\(s\):""").containsMatchIn(text), "the summary reads: $text")
+    }
+
+    @Test
+    @org.junit.jupiter.api.DisplayName("every served tool records its use")
+    fun everyToolRecordsItsUse() = runBlocking {
+        val recorded = java.util.concurrent.ConcurrentLinkedQueue<String>()
+        val server = io.modelcontextprotocol.kotlin.sdk.server.Server(
+            serverInfo = io.modelcontextprotocol.kotlin.sdk.types.Implementation(name = "usage-test", version = "0"),
+            options = io.modelcontextprotocol.kotlin.sdk.server.ServerOptions(
+                capabilities = io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities(
+                    tools = io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities.Tools(listChanged = true),
+                    prompts = io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities.Prompts(listChanged = false),
                 ),
             ),
         )
+        KslMcpServer.registerKslTools(server, tools, recorder = { name, _, _, _ -> recorded.add(name) })
+        // The tools never use the connection, so a stand-in that answers nothing serves.
+        val connection = java.lang.reflect.Proxy.newProxyInstance(
+            javaClass.classLoader, arrayOf(io.modelcontextprotocol.kotlin.sdk.server.ClientConnection::class.java),
+        ) { _, _, _ -> throw UnsupportedOperationException() } as io.modelcontextprotocol.kotlin.sdk.server.ClientConnection
+        for ((name, registered) in server.tools) {
+            val request = io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest(
+                io.modelcontextprotocol.kotlin.sdk.types.CallToolRequestParams(name = name, arguments = buildJsonObject {}),
+            )
+            runCatching { registered.handler(connection, request) }
+        }
+        assertEquals(emptySet(), server.tools.keys - recorded.toSet(), "the tools that recorded no use")
+        assertEquals(server.tools.size, recorded.size, "a tool recorded more than once")
+    }
+
+    @Test
+    @org.junit.jupiter.api.DisplayName("the server serves exactly the tools with a stated behaviour, less the suite's textbook and code tools")
+    fun theServerServesExactlyItsTools() {
+        val served = KslMcpServer.build(tools).tools.keys
+        assertEquals(McpToolBehaviour.names - McpToolBehaviour.textbookAndCodeNames, served)
+        assertEquals(83, served.size, "the count of tools the standalone server serves")
     }
 
     @Test

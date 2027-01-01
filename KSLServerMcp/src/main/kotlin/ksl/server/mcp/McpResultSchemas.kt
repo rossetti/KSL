@@ -29,7 +29,7 @@ import kotlinx.serialization.json.putJsonObject
 /**
  * `outputSchema`s for the execution-result tools. They
  * describe the `structuredContent` returned by [KslMcpTools.runResult] /
- * [KslMcpTools.fitResult], so an agent knows the result's exact shape and can
+ * [fitResult], so an agent knows the result's exact shape and can
  * reason over its fields rather than parsing an opaque text blob. Intentionally
  * permissive (the run result is a union over `type`); the key fields are typed.
  */
