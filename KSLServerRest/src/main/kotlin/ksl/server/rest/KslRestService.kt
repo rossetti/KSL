@@ -18,6 +18,7 @@
 
 package ksl.server.rest
 
+import ksl.app.document.Decoded
 import ksl.app.config.experiment.ExperimentConfigurationJson
 import ksl.app.dist.config.FitConfigurationJson
 import kotlinx.coroutines.CoroutineScope
@@ -81,7 +82,6 @@ import ksl.utilities.io.report.extensions.MCBDirection
 import ksl.service.capability.report.ReportArtifactService
 import ksl.service.capability.run.dto.ArtifactRef
 import ksl.service.capability.run.dto.RunResultDto
-import ksl.service.config.ConfigDocuments
 import ksl.service.preview.DocumentPreview
 import ksl.service.capability.run.schema.SchemaTranslator
 import ksl.service.job.JobManager
@@ -162,31 +162,19 @@ class KslRestService(
         return RunConfigurationJson.encode(RunTemplates.runDocument(descriptor, modelId))
     }
 
-    /** Validates a RunConfiguration document; throws [IllegalArgumentException] if malformed. */
-    fun validateRunDocument(documentText: String): ValidationReport {
-        val config = try {
-            ConfigDocuments.decodeRun(documentText)
-        } catch (e: Exception) {
-            throw IllegalArgumentException("invalid RunConfiguration document: ${e.message}")
-        }
-        return runService.validateRunConfig(config).toReport()
-    }
+    /** Validates a RunConfiguration document; throws [InvalidDocumentException] if it does not read. */
+    fun validateRunDocument(documentText: String): ValidationReport =
+        runApp.validateRunDocument(documentText).orThrow().toReport()
 
-    /** Validates an OptimizationRunConfiguration document. */
-    fun validateOptimizationDocument(documentText: String): ValidationReport {
-        val config = try {
-            ConfigDocuments.decodeOptimization(documentText)
-        } catch (e: Exception) {
-            throw IllegalArgumentException("invalid OptimizationRunConfiguration document: ${e.message}")
-        }
-        return runService.validateOptimizationConfig(config).toReport()
-    }
+    /** Validates an OptimizationRunConfiguration document; throws [InvalidDocumentException] if it does not read. */
+    fun validateOptimizationDocument(documentText: String): ValidationReport =
+        runApp.validateOptimizationDocument(documentText).orThrow().toReport()
 
-    private fun ValidationResult.toReport(): ValidationReport = ValidationReport(
-        valid = isValid,
-        errors = errors.map { ValidationIssue(it.path, it.message, it.code) },
-        warnings = warnings.map { ValidationIssue(it.path, it.message, it.code) },
-    )
+    /** The document [this] read, or an [InvalidDocumentException] carrying why it did not. */
+    private fun <T> Decoded<T>.orThrow(): T = when (this) {
+        is Decoded.Invalid -> throw InvalidDocumentException(validation.toReport())
+        is Decoded.Document -> value
+    }
 
     // ----- runs (job-shaped) -----
 
@@ -235,7 +223,9 @@ class KslRestService(
      * @throws JobAtCapacityException at capacity
      * @throws IllegalArgumentException when the work cannot be started for a reason in the request
      */
-    private fun accept(work: RunWork): RunSubmission = when (val outcome = runApp.submit(work, useCache = true)) {
+    private fun accept(work: RunWork): RunSubmission = accepted(runApp.submit(work, useCache = true))
+
+    private fun accepted(outcome: RunSubmitOutcome): RunSubmission = when (outcome) {
         is RunSubmitOutcome.AlreadyCached ->
             RunSubmission(resultId = outcome.resultId, cached = true, jobId = outcome.resultId, status = JobStatus.TERMINAL)
         is RunSubmitOutcome.Started -> RunSubmission(
@@ -244,39 +234,20 @@ class KslRestService(
         )
         is RunSubmitOutcome.AtCapacity -> throw JobAtCapacityException(outcome.limit)
         is RunSubmitOutcome.Failed -> throw outcome.cause ?: IllegalStateException(outcome.message)
+        is RunSubmitOutcome.Invalid -> throw InvalidDocumentException(outcome.validation.toReport())
     }
 
     /**
-     * Document-centric submit: decodes, validates, and runs a complete
-     * [ksl.app.config.RunConfiguration] document. Throws [IllegalArgumentException]
-     * on a malformed or invalid document (→ 400).
+     * Document-centric submit: reads, validates, and runs a complete
+     * [ksl.app.config.RunConfiguration] document. Throws [InvalidDocumentException]
+     * when the document does not read or does not validate (→ 400 with the report).
      */
-    fun submitRunDocument(documentText: String): RunSubmission {
-        val config = try {
-            ConfigDocuments.decodeRun(documentText)
-        } catch (e: Exception) {
-            throw IllegalArgumentException("invalid RunConfiguration document: ${e.message}")
-        }
-        val validation = runService.validateRunConfig(config)
-        require(validation.isValid) {
-            "invalid configuration: " + validation.errors.joinToString("; ") { "${it.path}: ${it.message}" }
-        }
-        return accept(RunWork.Run(config))
-    }
+    fun submitRunDocument(documentText: String): RunSubmission =
+        accepted(runApp.submitRunDocument(documentText, useCache = true))
 
-    /** Document-centric submit for a complete optimization document. */
-    fun submitOptimizationDocument(documentText: String): RunSubmission {
-        val config = try {
-            ConfigDocuments.decodeOptimization(documentText)
-        } catch (e: Exception) {
-            throw IllegalArgumentException("invalid OptimizationRunConfiguration document: ${e.message}")
-        }
-        val validation = runService.validateOptimizationConfig(config)
-        require(validation.isValid) {
-            "invalid configuration: " + validation.errors.joinToString("; ") { "${it.path}: ${it.message}" }
-        }
-        return accept(RunWork.Optimization(config))
-    }
+    /** Document-centric submit for a complete optimization document, as [submitRunDocument] describes. */
+    fun submitOptimizationDocument(documentText: String): RunSubmission =
+        accepted(runApp.submitOptimizationDocument(documentText, useCache = true))
 
     /**
      * Registers an optimization run in the same run JobManager; returns its job
@@ -320,71 +291,30 @@ class KslRestService(
         return ExperimentConfigurationJson.encode(ExperimentDocuments.template(descriptor, modelId))
     }
 
-    /** Validates an ExperimentConfiguration document; throws [IllegalArgumentException] if malformed/unknown model. */
-    fun validateExperimentDocument(documentText: String): ValidationReport {
-        val config = decodeExperiment(documentText)
-        val descriptor = experimentDescriptor(config)
-            ?: throw IllegalArgumentException("the document references an unknown model")
-        return ExperimentDocuments.validate(config, descriptor).toReport()
-    }
+    /**
+     * Validates an ExperimentConfiguration document against the model it names; throws [InvalidDocumentException]
+     * if it does not read. An unknown model is an error of the report.
+     */
+    fun validateExperimentDocument(documentText: String): ValidationReport =
+        runApp.validateExperimentDocument(documentText).orThrow().toReport()
 
     /** Document-centric experiment submit (job-shaped; result/progress via `/runs/{id}/...`). */
-    fun submitExperimentDocument(documentText: String): RunSubmission {
-        val config = decodeExperiment(documentText)
-        val descriptor = experimentDescriptor(config)
-            ?: throw IllegalArgumentException("the document references an unknown model")
-        val validation = ExperimentDocuments.validate(config, descriptor)
-        require(validation.isValid) {
-            "invalid configuration: " + validation.errors.joinToString("; ") { "${it.path}: ${it.message}" }
-        }
-        return accept(RunWork.ExperimentDocument(config))
-    }
-
-    private fun decodeExperiment(documentText: String): ExperimentConfiguration =
-        try {
-            ConfigDocuments.decodeExperiment(documentText)
-        } catch (e: Exception) {
-            throw IllegalArgumentException("invalid ExperimentConfiguration document: ${e.message}")
-        }
-
-    private fun experimentDescriptor(config: ExperimentConfiguration) =
-        (config.modelReference as? ModelReference.ByProviderId)?.providerId?.let { registry.descriptorForModelId(it) }
+    fun submitExperimentDocument(documentText: String): RunSubmission =
+        accepted(runApp.submitExperimentDocument(documentText, useCache = true))
 
     // ----- preview: canonical echo + workload/cost -----
 
-    /** Canonical RunConfiguration + workload; throws [IllegalArgumentException] if malformed. */
-    fun previewRunDocument(documentText: String): JsonObject =
-        DocumentPreview.forRun(decodeRun(documentText))
+    /** Canonical RunConfiguration + workload; throws [InvalidDocumentException] if it does not read. */
+    fun previewRunDocument(documentText: String): JsonObject = DocumentPreview.run(documentText).orThrow()
 
     /** Canonical OptimizationRunConfiguration + its iteration/replication budget. */
-    fun previewOptimizationDocument(documentText: String): JsonObject =
-        DocumentPreview.forOptimization(decodeOptimization(documentText))
+    fun previewOptimizationDocument(documentText: String): JsonObject = DocumentPreview.optimization(documentText).orThrow()
 
     /** Canonical ExperimentConfiguration + its design-point/replication count. */
-    fun previewExperimentDocument(documentText: String): JsonObject =
-        DocumentPreview.forExperiment(decodeExperiment(documentText))
+    fun previewExperimentDocument(documentText: String): JsonObject = DocumentPreview.experiment(documentText).orThrow()
 
     /** Canonical FitConfiguration + its dataset/estimator counts. */
-    fun previewFitDocument(documentText: String): JsonObject =
-        DocumentPreview.forFit(decodeFit(documentText))
-
-    private fun decodeRun(text: String) = try {
-        ConfigDocuments.decodeRun(text)
-    } catch (e: Exception) {
-        throw IllegalArgumentException("invalid RunConfiguration document: ${e.message}")
-    }
-
-    private fun decodeOptimization(text: String) = try {
-        ConfigDocuments.decodeOptimization(text)
-    } catch (e: Exception) {
-        throw IllegalArgumentException("invalid OptimizationRunConfiguration document: ${e.message}")
-    }
-
-    private fun decodeFit(text: String) = try {
-        ConfigDocuments.decodeFit(text)
-    } catch (e: Exception) {
-        throw IllegalArgumentException("invalid FitConfiguration document: ${e.message}")
-    }
+    fun previewFitDocument(documentText: String): JsonObject = DocumentPreview.fit(documentText).orThrow()
 
     /** Replayable event flow for SSE (from offset 0; completes when the run ends). */
     fun runEvents(jobId: String): Flow<RunEvent>? = runJobs.events(jobId)
@@ -511,32 +441,18 @@ class KslRestService(
     fun fitTemplateDocument(kind: DistributionKind): String =
         FitConfigurationJson.encode(FitDocuments.template(kind))
 
-    /** Validates a FitConfiguration document; throws [IllegalArgumentException] if malformed. */
-    fun validateFitDocument(documentText: String): ValidationReport {
-        val config = try {
-            ConfigDocuments.decodeFit(documentText)
-        } catch (e: Exception) {
-            throw IllegalArgumentException("invalid FitConfiguration document: ${e.message}")
-        }
-        return FitDocuments.validate(config).toReport()
-    }
+    /** Validates a FitConfiguration document; throws [InvalidDocumentException] if it does not read. */
+    fun validateFitDocument(documentText: String): ValidationReport =
+        FitDocuments.validateDocument(documentText).orThrow().toReport()
 
     /**
      * Document-centric fit: decodes, validates, and runs a complete
      * [FitConfiguration] document (any data source). The result is cached and
      * retained for projection; a compact [FitCard] is returned. Throws
-     * [IllegalArgumentException] on a malformed or invalid document (→ 400).
+     * [InvalidDocumentException] when the document does not read or does not validate (→ 400).
      */
     suspend fun submitFitDocument(documentText: String): FitCard {
-        val config = try {
-            ConfigDocuments.decodeFit(documentText)
-        } catch (e: Exception) {
-            throw IllegalArgumentException("invalid FitConfiguration document: ${e.message}")
-        }
-        val validation = FitDocuments.validate(config)
-        require(validation.isValid) {
-            "invalid configuration: " + validation.errors.joinToString("; ") { "${it.path}: ${it.message}" }
-        }
+        val config = FitDocuments.check(documentText).orThrow()
         val cached = runFit(config)
         val payload = cached.stored.payload.jsonObject
         return FitCard(
@@ -581,10 +497,10 @@ class KslRestService(
      * worth remarking on. Answered directly rather than as a job, because
      * checking is quick and produces nothing that needs keeping.
      *
-     * @throws IllegalArgumentException if the document cannot be read at all
+     * @throws InvalidDocumentException if the document cannot be read at all
      */
     fun checkModaDocument(documentText: String): JsonObject {
-        val document = decodeModa(documentText)
+        val document = modaService.decode(documentText).orThrow()
         val report = validationJson(modaService.check(document))
         return buildJsonObject {
             put("name", document.name)
@@ -595,11 +511,13 @@ class KslRestService(
     /**
      * Submits a study document to be run, returning the id to follow it by.
      *
-     * @throws IllegalArgumentException if the document cannot be read
+     * A study that does not read or does not pass its checks never becomes a job.
+     *
+     * @throws InvalidDocumentException if the document does not read or does not pass its checks
      * @throws ksl.service.job.JobAtCapacityException if too many jobs are running
      */
     fun submitModaDocument(documentText: String): ModaSubmission {
-        val document = decodeModa(documentText)
+        val document = modaService.checkDocument(documentText).orThrow()
         val record = modaJobs.register { modaService.submit(document) }
         return ModaSubmission(record.jobId, record.status.name)
     }
@@ -675,12 +593,6 @@ class KslRestService(
     /** A validation result as the validate routes return it: valid, errors and warnings, each a path, message and code. */
     private fun validationJson(validation: ValidationResult): JsonObject =
         json.encodeToJsonElement(ValidationReport.serializer(), validation.toReport()).jsonObject
-
-    private fun decodeModa(documentText: String): ksl.app.moda.ModaDocument = try {
-        ConfigDocuments.decodeModa(documentText)
-    } catch (e: Exception) {
-        throw IllegalArgumentException("invalid MODA study document: ${e.message}")
-    }
 
     override fun close() {
         modaService.close()

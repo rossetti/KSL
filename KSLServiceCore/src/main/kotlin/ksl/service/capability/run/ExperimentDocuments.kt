@@ -23,8 +23,6 @@ import ksl.app.config.experiment.ControlBinding
 import ksl.app.config.experiment.DesignSpec
 import ksl.app.config.experiment.ExperimentConfiguration
 import ksl.app.config.experiment.ExperimentConfigurationJson
-import ksl.app.validation.ExperimentConfigurationValidator
-import ksl.app.validation.ValidationResult
 import ksl.app.config.experiment.FactorSpec
 import ksl.app.config.experiment.ReplicationSpec
 import ksl.simulation.ModelDescriptor
@@ -34,8 +32,8 @@ import ksl.utilities.random.rvariable.parameters.RVParameterSetter
 /**
  * The experiment capability's service-side document surface: the content key an experiment's result is stored
  * under, and a ready-to-edit scaffold. The document's codecs, decoder and validator are in KSLApp, beside the
- * document (`ExperimentConfigurationJson`, `ExperimentConfigurationDocuments`, `ExperimentConfigurationValidator`);
- * [validate] reaches the validator for the servers.
+ * document (`ExperimentConfigurationJson`, `ExperimentConfigurationDocuments`, `ExperimentConfigurationValidator`).
+ * The run application service reads and validates a document given as text.
  */
 object ExperimentDocuments {
 
@@ -91,8 +89,4 @@ object ExperimentDocuments {
             replications = ReplicationSpec.Uniform(10),
         )
     }
-
-    /** The configuration checked against the model [descriptor] describes, by `ExperimentConfigurationValidator`. */
-    fun validate(config: ExperimentConfiguration, descriptor: ModelDescriptor): ValidationResult =
-        ExperimentConfigurationValidator.validate(config, descriptor)
 }

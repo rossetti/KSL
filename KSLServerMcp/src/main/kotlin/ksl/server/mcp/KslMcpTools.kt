@@ -18,6 +18,7 @@
 
 package ksl.server.mcp
 
+import ksl.app.document.Decoded
 import ksl.app.config.experiment.ExperimentConfigurationJson
 import ksl.app.dist.config.FitConfigurationJson
 import ksl.service.capability.results.ResultRead
@@ -108,7 +109,6 @@ import ksl.service.capability.run.RunService
 import ksl.service.capability.run.RunSubmitOutcome
 import ksl.service.capability.run.dto.RunResultDto
 import ksl.service.capability.run.schema.SchemaTranslator
-import ksl.service.config.ConfigDocuments
 import ksl.service.config.ServerConfig
 import ksl.service.job.JobManager
 import ksl.service.job.JobStatus
@@ -346,7 +346,7 @@ class KslMcpTools(
      *  the findings (unresolved catalog keys, bad bundleId, unsupportable app claims) to fix before assembling. */
     fun previewBundleAuthoring(arguments: JsonObject?): CallToolResult {
         val path = bundleJarArg(arguments) ?: return error("missing required argument 'buildersJarPath'")
-        val request = parseAuthoring(arguments) ?: return error("missing/invalid required argument 'authoring' (a bundle-authoring payload with at least identity.bundleId)")
+        val request = parseAuthoring(arguments) { return it }
         val report = try {
             bundleAuthoring.preview(path, request)
         } catch (e: Exception) {
@@ -359,7 +359,7 @@ class KslMcpTools(
      *  a runnable bundle JAR whose catalog/classification/identity carry the LLM's authoring. */
     fun assembleBundle(arguments: JsonObject?): CallToolResult {
         val path = bundleJarArg(arguments) ?: return error("missing required argument 'buildersJarPath'")
-        val request = parseAuthoring(arguments) ?: return error("missing/invalid required argument 'authoring' (a bundle-authoring payload with at least identity.bundleId)")
+        val request = parseAuthoring(arguments) { return it }
         val output = arguments.string("outputPath")?.let { java.nio.file.Path.of(it) }
         val force = arguments.string("force")?.toBooleanStrictOrNull() ?: false
         val outcome = try {
@@ -378,16 +378,23 @@ class KslMcpTools(
         return if (java.nio.file.Files.isRegularFile(p)) p else null
     }
 
-    /** Decodes the `authoring` argument (a JSON object, or a JSON string) into a request. */
-    private fun parseAuthoring(arguments: JsonObject?): ksl.service.capability.authoring.BundleAuthoringRequest? {
-        val element = when (val e = arguments?.get("authoring")) {
-            is JsonObject -> e
-            is JsonPrimitive -> if (e.isString) runCatching { json.parseToJsonElement(e.content) }.getOrNull() else null
+    /**
+     * The `authoring` argument (a JSON object, or a JSON string) read as a request by the authoring service, or the
+     * tool's error: a missing argument, or the reader's reasons when it does not read.
+     */
+    private inline fun parseAuthoring(
+        arguments: JsonObject?,
+        onError: (CallToolResult) -> Nothing,
+    ): ksl.service.capability.authoring.BundleAuthoringRequest {
+        val text = when (val e = arguments?.get("authoring")) {
+            is JsonObject -> e.toString()
+            is JsonPrimitive -> if (e.isString) e.content else null
             else -> null
-        } ?: return null
-        return runCatching {
-            json.decodeFromJsonElement(ksl.service.capability.authoring.BundleAuthoringRequest.serializer(), element)
-        }.getOrNull()
+        } ?: onError(error("missing required argument 'authoring' (a bundle-authoring payload with at least identity.bundleId)"))
+        return when (val read = bundleAuthoring.decodeRequest(text)) {
+            is Decoded.Invalid -> onError(invalidDocument("bundle-authoring", read.validation, "bundle_authoring_candidates"))
+            is Decoded.Document -> read.value
+        }
     }
 
     /** A validation/assemble result: a findings summary + structured {ok, errorCount, warningCount, findings, output?}. */
@@ -486,11 +493,7 @@ class KslMcpTools(
         } catch (e: Exception) {
             return error("failed to build model '$modelId' in bundle '$bundleId': ${e.message}")
         }
-        val document = try {
-            parseDocument(layoutText)
-        } catch (e: Exception) {
-            return error("could not parse the layout (expected a JSON or TOML AnimationLayout): ${e.message}")
-        }
+        val document = parseDocument(layoutText) { return it }
         val layout = document.layout
         val report = layout.validateAgainst(model)
         val presentationIssues = document.presentation.validate(layout)
@@ -531,11 +534,7 @@ class KslMcpTools(
     fun renderAnimationLayout(arguments: JsonObject?): CallToolResult {
         val layoutText = arguments.string("layout")
             ?: return error("missing required argument 'layout' (a JSON or TOML AnimationLayout)")
-        val document = try {
-            parseDocument(layoutText)
-        } catch (e: Exception) {
-            return error("could not parse the layout (expected a JSON or TOML AnimationLayout): ${e.message}")
-        }
+        val document = parseDocument(layoutText) { return it }
         val layout = document.layout
         // A guide path's geometry and a conveyor's cells are the model's, not the layout's; with a model named,
         // draw them as a run would.
@@ -614,7 +613,7 @@ class KslMcpTools(
         val projection = projectionArgument(arguments) { return error(it) }
         // A view the page is to open on must be one the layout has, or the page would silently open on another.
         arguments.string("view")?.let { view ->
-            val views = arguments.string("layout")?.let { runCatching { parseDocument(it).presentation.views }.getOrNull() }.orEmpty()
+            val views = arguments.string("layout")?.let { parseDocument(it) { failure -> return failure }.presentation.views }.orEmpty()
             if (views.none { it.name == view }) {
                 return error("the layout has no view named '$view'" +
                     if (views.isEmpty()) "; it has no views" else "; its views are ${views.map { it.name }}")
@@ -630,11 +629,7 @@ class KslMcpTools(
 
         // An explicit layout wins; otherwise the exporter scaffolds from the trace.
         val layoutFile = arguments.string("layout")?.let { text ->
-            val document = try {
-                parseDocument(text)
-            } catch (e: Exception) {
-                return error("could not parse the layout (expected a JSON or TOML AnimationLayout): ${e.message}")
-            }
+            val document = parseDocument(text) { return it }
             java.nio.file.Files.createTempFile("ksl-mcp-layout-", ".lay.json").also { document.write(it) }
         }
 
@@ -706,11 +701,7 @@ class KslMcpTools(
             }
         }
         val document = working ?: arguments.string("layout")?.let { text ->
-            try {
-                parseDocument(text)
-            } catch (e: Exception) {
-                return error("could not parse the layout (expected a JSON or TOML AnimationLayout): ${e.message}")
-            }
+            parseDocument(text) { return it }
         } ?: runCatching {
             LayoutDocument(ksl.app.animation.replay.ReplayModel.build(traced).autoLayout(traced.events, traced.header.description))
         }.getOrNull()
@@ -880,10 +871,12 @@ class KslMcpTools(
         return model to name
     }
 
-    private fun parseLayout(text: String): AnimationLayout = parseDocument(text).layout
-
-    /** A layout file's text, JSON or TOML, with its layers, areas and views. */
-    private fun parseDocument(text: String): LayoutDocument = LayoutDocument.parse(text)
+    /** The layout in [text], read by the layout workbench, or the tool's error when it does not read. */
+    private inline fun parseDocument(text: String, onInvalid: (CallToolResult) -> Nothing): LayoutDocument =
+        when (val read = layoutBench.decodeLayout(text)) {
+            is Decoded.Invalid -> onInvalid(invalidDocument("layout", read.validation))
+            is Decoded.Document -> read.value
+        }
 
     /** `list_animation_layouts` — a model's working layouts, each with its saved versions. */
     fun listAnimationLayouts(arguments: JsonObject?): CallToolResult {
@@ -932,11 +925,7 @@ class KslMcpTools(
     fun saveAnimationLayout(arguments: JsonObject?): CallToolResult {
         val (model, name) = modelAndName(arguments) ?: return error("missing required arguments 'model' and 'name'")
         val text = arguments.string("layout") ?: return error("missing required argument 'layout' (a JSON or TOML AnimationLayout)")
-        val document = try {
-            parseDocument(text)
-        } catch (e: Exception) {
-            return error("could not parse the layout (expected a JSON or TOML AnimationLayout): ${e.message}")
-        }
+        val document = parseDocument(text) { return it }
         val replaced = layoutBench.fileOf(model, name) != null
         val file = try {
             // Text without layers, areas or views keeps the ones the working layout has.
@@ -964,10 +953,14 @@ class KslMcpTools(
         if ((target == null) == (given == null)) {
             return error("give either 'model' and 'name' (a working layout) or 'layout' (layout text), not both")
         }
-        val document = try {
-            if (target != null) layoutBench.readDocument(target.first, target.second) else parseDocument(given!!)
-        } catch (e: Exception) {
-            return error("could not read the layout: ${e.message}")
+        val document = if (target != null) {
+            try {
+                layoutBench.readDocument(target.first, target.second)
+            } catch (e: Exception) {
+                return error("could not read the layout: ${e.message}")
+            }
+        } else {
+            parseDocument(given!!) { return it }
         }
         val outcome = try {
             ksl.service.capability.layout.LayoutEdits.apply(document, operations)
@@ -1048,10 +1041,14 @@ class KslMcpTools(
         if ((target == null) == (given == null)) {
             return error("give either 'model' and 'name' (a working layout) or 'layout' (layout text), not both")
         }
-        val document = try {
-            if (target != null) layoutBench.readDocument(target.first, target.second) else parseDocument(given!!)
-        } catch (e: Exception) {
-            return error("could not read the layout: ${e.message}")
+        val document = if (target != null) {
+            try {
+                layoutBench.readDocument(target.first, target.second)
+            } catch (e: Exception) {
+                return error("could not read the layout: ${e.message}")
+            }
+        } else {
+            parseDocument(given!!) { return it }
         }
         val (source, problem) = diagnosticSource(arguments, document)
         if (source == null) return error(problem!!)
@@ -1248,24 +1245,15 @@ class KslMcpTools(
     fun validateRun(arguments: JsonObject?): CallToolResult {
         val (text, argErr) = configDocText(arguments, "RunConfiguration")
         if (argErr != null) return argErr
-        val config = try {
-            ConfigDocuments.decodeRun(text!!)
-        } catch (e: Exception) {
-            return error("invalid RunConfiguration document: ${e.message}")
-        }
-        return validationResult(runService.validateRunConfig(config))
+        return runApp.validateRunDocument(text!!).orInvalid("RunConfiguration", "run_template", structured = true) { validationResult(it) }
     }
 
     /** `validate_optimization_config` — validates an OptimizationRunConfiguration without running. */
     fun validateOptimization(arguments: JsonObject?): CallToolResult {
         val (text, argErr) = configDocText(arguments, "OptimizationRunConfiguration")
         if (argErr != null) return argErr
-        val config = try {
-            ConfigDocuments.decodeOptimization(text!!)
-        } catch (e: Exception) {
-            return error("invalid OptimizationRunConfiguration document: ${e.message}")
-        }
-        return validationResult(runService.validateOptimizationConfig(config))
+        return runApp.validateOptimizationDocument(text!!)
+            .orInvalid("OptimizationRunConfiguration", "optimization_template", structured = true) { validationResult(it) }
     }
 
     // ----- preview: canonical echo + workload/cost -----
@@ -1274,52 +1262,34 @@ class KslMcpTools(
     fun previewRun(arguments: JsonObject?): CallToolResult {
         val (text, argErr) = configDocText(arguments, "RunConfiguration")
         if (argErr != null) return argErr
-        val config = try {
-            ConfigDocuments.decodeRun(text!!)
-        } catch (e: Exception) {
-            return error("invalid RunConfiguration document: ${e.message}")
-        }
-        return previewResult(DocumentPreview.forRun(config))
+        return DocumentPreview.run(text!!).orInvalid("RunConfiguration", "run_template") { previewResult(it) }
     }
 
     /** `preview_optimization_config` — the canonical document + its iteration/replication budget. */
     fun previewOptimization(arguments: JsonObject?): CallToolResult {
         val (text, argErr) = configDocText(arguments, "OptimizationRunConfiguration")
         if (argErr != null) return argErr
-        val config = try {
-            ConfigDocuments.decodeOptimization(text!!)
-        } catch (e: Exception) {
-            return error("invalid OptimizationRunConfiguration document: ${e.message}")
-        }
-        return previewResult(DocumentPreview.forOptimization(config))
+        return DocumentPreview.optimization(text!!)
+            .orInvalid("OptimizationRunConfiguration", "optimization_template") { previewResult(it) }
     }
 
     /** `preview_experiment_config` — the canonical document + the design-point/replication count. */
     fun previewExperiment(arguments: JsonObject?): CallToolResult {
         val (text, argErr) = configDocText(arguments, "ExperimentConfiguration")
         if (argErr != null) return argErr
-        val config = try {
-            ConfigDocuments.decodeExperiment(text!!)
+        val preview = try {
+            DocumentPreview.experiment(text!!)
         } catch (e: Exception) {
-            return error("invalid ExperimentConfiguration document: ${e.message}")
+            return error("cannot preview experiment: ${e.message}")
         }
-        return try {
-            previewResult(DocumentPreview.forExperiment(config))
-        } catch (e: Exception) {
-            error("cannot preview experiment: ${e.message}")
-        }
+        return preview.orInvalid("ExperimentConfiguration", "experiment_template") { previewResult(it) }
     }
 
     /** `preview_fit_config` — the canonical document + the dataset/estimator counts. */
     fun previewFit(arguments: JsonObject?): CallToolResult {
         val (text, argErr) = configDocText(arguments, "FitConfiguration")
         if (argErr != null) return argErr
-        val config = try {
-            ConfigDocuments.decodeFit(text!!)
-        } catch (e: Exception) {
-            return error("invalid FitConfiguration document: ${e.message}")
-        }
-        return previewResult(DocumentPreview.forFit(config))
+        return DocumentPreview.fit(text!!).orInvalid("FitConfiguration", "fit_template") { previewResult(it) }
     }
 
     /** submit_run envelope: the job's identity + cache disposition as `structuredContent`. */
@@ -1429,10 +1399,12 @@ class KslMcpTools(
         completion: RunCompletion,
         failMessage: String,
         warnings: List<ksl.app.validation.FieldError> = emptyList(),
+        invalid: Pair<String, String?> = "configuration" to null,
     ): CallToolResult = when (completion) {
         is RunCompletion.Ready -> runResult(completion.cached, warnings)
         is RunCompletion.AtCapacity -> error("server is at capacity (${completion.limit} concurrent jobs); try again shortly")
         is RunCompletion.Failed -> error("$failMessage: ${completion.message}")
+        is RunCompletion.Invalid -> invalidDocument(invalid.first, completion.validation, invalid.second)
     }
 
     /**
@@ -1472,6 +1444,7 @@ class KslMcpTools(
             is RunSubmitOutcome.AtCapacity ->
                 error("server is at capacity (${outcome.limit} concurrent runs); try again shortly")
             is RunSubmitOutcome.Failed -> error("could not start run: ${outcome.message}")
+            is RunSubmitOutcome.Invalid -> invalidDocument("RunConfiguration", outcome.validation)
         }
     }
 
@@ -1642,29 +1615,6 @@ class KslMcpTools(
         return config.copy(scenarios = updated) to null
     }
 
-    /**
-     * A document decode failure, with kotlinx's developer-facing advice replaced by something a caller
-     * can act on.
-     *
-     * The raw message for a misspelled key reads "Encountered an unknown key 'parameters' ... Use
-     * 'ignoreUnknownKeys = true' in 'Json {}' builder" — written for whoever maintains the server, and
-     * it points an agent at a fix it cannot make. The key it names is the useful part, so that is kept
-     * and the advice is replaced.
-     */
-    private fun documentError(kind: String, e: Exception): String {
-        val raw = e.message ?: return "invalid $kind document"
-        val unknownKey = Regex("""[Uu]nknown key '([^']+)'""").find(raw)?.groupValues?.get(1)
-        return if (unknownKey != null) {
-            "invalid $kind document: '$unknownKey' is not a field of this document at that position. " +
-                "Start from ${if (kind == "RunConfiguration") "run_template" else "the matching *_template tool"}, " +
-                "which emits every field with its default, and edit that — and note that a scenario's " +
-                "control and RV overrides can be given as a flat 'inputs' argument instead, keyed as " +
-                "describe_model advertises."
-        } else {
-            "invalid $kind document: $raw"
-        }
-    }
-
     /** A built single-run document plus its content key and canonical request. */
     private class BuiltRun(val config: RunConfiguration)
 
@@ -1737,10 +1687,9 @@ class KslMcpTools(
     suspend fun runConfig(arguments: JsonObject?): CallToolResult {
         val (text, argErr) = configDocText(arguments, "RunConfiguration")
         if (argErr != null) return argErr
-        val decoded = try {
-            ConfigDocuments.decodeRun(text!!)
-        } catch (e: Exception) {
-            return error(documentError("RunConfiguration", e))
+        val decoded = when (val read = runApp.decodeRunDocument(text!!)) {
+            is Decoded.Invalid -> return invalidDocument("RunConfiguration", read.validation, "run_template")
+            is Decoded.Document -> read.value
         }
         // Applied before validation, so the validator sees the configuration that will actually run and
         // its warnings describe the effective values rather than the document's.
@@ -1748,7 +1697,7 @@ class KslMcpTools(
         if (inputsError != null) return inputsError
         config!!
         val validation = runService.validateRunConfig(config)
-        if (!validation.isValid) return validationError(validation)
+        if (!validation.isValid) return invalidDocument("RunConfiguration", validation, "run_template")
         return incrementalRunConfig(config, useCache(arguments))
     }
 
@@ -1760,14 +1709,11 @@ class KslMcpTools(
     suspend fun runOptimizationConfig(arguments: JsonObject?): CallToolResult {
         val (text, argErr) = configDocText(arguments, "OptimizationRunConfiguration")
         if (argErr != null) return argErr
-        val config = try {
-            ConfigDocuments.decodeOptimization(text!!)
-        } catch (e: Exception) {
-            return error("invalid OptimizationRunConfiguration document: ${e.message}")
-        }
-        val validation = runService.validateOptimizationConfig(config)
-        if (!validation.isValid) return validationError(validation)
-        return completionResult(runApp.run(RunWork.Optimization(config), useCache(arguments)), "optimization failed")
+        return completionResult(
+            runApp.runOptimizationDocument(text!!, useCache(arguments)),
+            "optimization failed",
+            invalid = "OptimizationRunConfiguration" to "optimization_template",
+        )
     }
 
     /** The optional `useCache` flag (default true); `false` forces a re-run. */
@@ -1777,9 +1723,8 @@ class KslMcpTools(
     /**
      * Extracts the configuration-document text from the `config` argument, which may be
      * either a JSON document object (back-compat) or a string carrying the document as
-     * JSON **or TOML** text. The typed [ksl.service.config.ConfigDocuments] decoder then
-     * accepts either format, so an agent can pass a `.toml` file's contents verbatim —
-     * e.g. a scenario file saved by the KSL desktop app — without converting it to JSON.
+     * JSON **or TOML** text. The capability service decodes either format, so an agent can pass a `.toml` file's contents verbatim,
+     * for example a scenario file saved by the KSL desktop app, without converting it to JSON.
      */
     private fun configDocText(arguments: JsonObject?, docType: String): Pair<String?, CallToolResult?> =
         when (val element = arguments?.get("config")) {
@@ -2001,6 +1946,9 @@ class KslMcpTools(
     }
 
     companion object {
+        /** The code of a key that is not a field of the document where it is written. */
+        private const val UNKNOWN_KEY = "unknownKey"
+
         /**
          * The most characters of structured result a run tool returns inline. Above it the reply is the result's
          * outline with links: a client and its connection cope with a few hundred kilobytes, not tens of
@@ -2127,11 +2075,7 @@ class KslMcpTools(
             "json" -> "json"
             else -> return error("'format' must be toml or json")
         }
-        val document = try {
-            parseDocument(layoutText)
-        } catch (e: Exception) {
-            return error("could not parse the layout (expected a JSON or TOML AnimationLayout): ${e.message}")
-        }
+        val document = parseDocument(layoutText) { return it }
         val base = name.removeSuffix(".lay.toml").removeSuffix(".lay.json").removeSuffix(".toml").removeSuffix(".json")
         val target = try {
             val dir = java.nio.file.Path.of(dirArg)
@@ -2562,8 +2506,54 @@ class KslMcpTools(
         return result(summary, o)
     }
 
-    private fun validationError(validation: ksl.app.validation.ValidationResult): CallToolResult =
-        error("invalid configuration: " + validation.errors.joinToString("; ") { "${it.path}: ${it.message}" })
+    /**
+     * A document that did not read or did not validate, as the tool's error. The text gives each problem's path,
+     * message and code, and, when a key is not a field of the document, points to [template], the tool that writes
+     * the document with every field.
+     *
+     * The validation result (valid, errors, warnings) goes in the structured content only when [structured] is
+     * true, which is for the configuration validate tools alone: their output schema is that shape, and every
+     * other tool's schema describes its own result, which structured content must match even on an error.
+     */
+    private fun invalidDocument(
+        kind: String,
+        validation: ValidationResult,
+        template: String? = null,
+        structured: Boolean = false,
+    ): CallToolResult {
+        val text = buildString {
+            append("invalid $kind document: ")
+            append(
+                validation.errors.joinToString("; ") {
+                    (if (it.path.isEmpty()) it.message else "${it.path}: ${it.message}") + " (code ${it.code})"
+                }
+            )
+            if (template != null && validation.errors.any { it.code == UNKNOWN_KEY }) {
+                append(". A key is not a field of this document at that position: start from $template, which writes ")
+                append("every field with its default, and edit that.")
+                if (kind == "RunConfiguration") {
+                    append(" A scenario's control and RV overrides can also be given as a flat 'inputs' argument, ")
+                    append("keyed as describe_model advertises.")
+                }
+            }
+        }
+        return CallToolResult(
+            content = listOf(TextContent(text)),
+            structuredContent = if (structured) sanitizeNonFinite(validationStructured(validation)).jsonObject else null,
+            isError = true,
+        )
+    }
+
+    /** The tool's answer for [this] read: [onDocument] of the value, or [invalidDocument] when it did not read. */
+    private inline fun <T> Decoded<T>.orInvalid(
+        kind: String,
+        template: String?,
+        structured: Boolean = false,
+        onDocument: (T) -> CallToolResult,
+    ): CallToolResult = when (this) {
+        is Decoded.Invalid -> invalidDocument(kind, validation, template, structured)
+        is Decoded.Document -> onDocument(value)
+    }
 
     /**
      * `run_optimization` — runs a simulation-optimization (stochastic hill
@@ -2688,13 +2678,8 @@ class KslMcpTools(
     fun validateExperiment(arguments: JsonObject?): CallToolResult {
         val (text, argErr) = configDocText(arguments, "ExperimentConfiguration")
         if (argErr != null) return argErr
-        val config = try {
-            ConfigDocuments.decodeExperiment(text!!)
-        } catch (e: Exception) {
-            return error("invalid ExperimentConfiguration document: ${e.message}")
-        }
-        val descriptor = experimentDescriptor(config) ?: return error("the document references an unknown model")
-        return validationResult(ExperimentDocuments.validate(config, descriptor))
+        return runApp.validateExperimentDocument(text!!)
+            .orInvalid("ExperimentConfiguration", "experiment_template", structured = true) { validationResult(it) }
     }
 
     /**
@@ -2706,22 +2691,14 @@ class KslMcpTools(
     suspend fun experimentConfig(arguments: JsonObject?): CallToolResult {
         val (text, argErr) = configDocText(arguments, "ExperimentConfiguration")
         if (argErr != null) return argErr
-        val config = try {
-            ConfigDocuments.decodeExperiment(text!!)
-        } catch (e: Exception) {
-            return error("invalid ExperimentConfiguration document: ${e.message}")
-        }
-        val descriptor = experimentDescriptor(config) ?: return error("the document references an unknown model")
-        val validation = ExperimentDocuments.validate(config, descriptor)
-        if (!validation.isValid) return validationError(validation)
         // A document that opts into a database (outputConfig.enableKSLDatabase) keeps its per-design-point results
         // under the result id, for the experiment_regression and db_* tools.
-        return completionResult(runApp.run(RunWork.ExperimentDocument(config), useCache(arguments)), "experiment failed")
+        return completionResult(
+            runApp.runExperimentDocument(text!!, useCache(arguments)),
+            "experiment failed",
+            invalid = "ExperimentConfiguration" to "experiment_template",
+        )
     }
-
-    /** Resolves the model descriptor a document references by its provider id. */
-    private fun experimentDescriptor(config: ksl.app.config.experiment.ExperimentConfiguration) =
-        (config.modelReference as? ModelReference.ByProviderId)?.providerId?.let { registry.descriptorForModelId(it) }
 
     /**
      * `fit_dataset` — capability B's quick path: fits candidate distributions to
@@ -2761,26 +2738,14 @@ class KslMcpTools(
     suspend fun fitConfig(arguments: JsonObject?): CallToolResult {
         val (text, argErr) = configDocText(arguments, "FitConfiguration")
         if (argErr != null) return argErr
-        val config = try {
-            ConfigDocuments.decodeFit(text!!)
-        } catch (e: Exception) {
-            return error("invalid FitConfiguration document: ${e.message}")
-        }
-        val validation = FitDocuments.validate(config)
-        if (!validation.isValid) return validationError(validation)
-        return cachedFit(config, useCache(arguments))
+        return FitDocuments.check(text!!).orInvalid("FitConfiguration", "fit_template") { cachedFit(it, useCache(arguments)) }
     }
 
     /** `validate_fit_config` — validates a FitConfiguration document without running it. */
     fun validateFit(arguments: JsonObject?): CallToolResult {
         val (text, argErr) = configDocText(arguments, "FitConfiguration")
         if (argErr != null) return argErr
-        val config = try {
-            ConfigDocuments.decodeFit(text!!)
-        } catch (e: Exception) {
-            return error("invalid FitConfiguration document: ${e.message}")
-        }
-        return validationResult(FitDocuments.validate(config))
+        return FitDocuments.validateDocument(text!!).orInvalid("FitConfiguration", "fit_template", structured = true) { validationResult(it) }
     }
 
     /**
@@ -3486,10 +3451,9 @@ class KslMcpTools(
     fun validateModaStudy(arguments: JsonObject?): CallToolResult {
         val (text, argErr) = configDocText(arguments, "ModaDocument")
         if (argErr != null) return argErr
-        val document = try {
-            ConfigDocuments.decodeModa(text!!)
-        } catch (e: Exception) {
-            return error("invalid MODA study document: ${e.message}")
+        val document = when (val read = modaService.decode(text!!)) {
+            is Decoded.Invalid -> return invalidDocument("MODA study", read.validation)
+            is Decoded.Document -> read.value
         }
         val validation = modaService.check(document)
         val payload = buildJsonObject {
@@ -3519,10 +3483,10 @@ class KslMcpTools(
     suspend fun runModaStudy(arguments: JsonObject?): CallToolResult {
         val (text, argErr) = configDocText(arguments, "ModaDocument")
         if (argErr != null) return argErr
-        val document = try {
-            ConfigDocuments.decodeModa(text!!)
-        } catch (e: Exception) {
-            return error("invalid MODA study document: ${e.message}")
+        // A study that does not read or does not pass its checks never becomes a run.
+        val document = when (val read = modaService.checkDocument(text!!)) {
+            is Decoded.Invalid -> return invalidDocument("MODA study", read.validation)
+            is Decoded.Document -> read.value
         }
         return when (val outcome = modaService.submit(document).result.await()) {
             is ksl.app.moda.ModaStudyOutcome.Finished -> when (val run = outcome.run) {

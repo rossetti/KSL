@@ -194,7 +194,8 @@ class RestModaTest {
                     setBody("{ this is not json")
                 }
                 assertEquals(HttpStatusCode.BadRequest, response.status, "for $path")
-                assertTrue(response.bodyAsText().contains("MODA"), "the refusal does not say what was wrong")
+                val errors = json.parseToJsonElement(response.bodyAsText()).jsonObject["errors"]!!.jsonArray
+                assertEquals("unreadable", errors.first().jsonObject["code"]!!.jsonPrimitive.content, "for $path")
             }
         } finally {
             service.close()
@@ -239,7 +240,8 @@ class RestModaTest {
      *  caller has to be able to tell them apart to know whether to fix something or report it.
      */
     @Test
-    fun `a study that cannot be run comes back refused with the reasons`() = testApplication {
+    @org.junit.jupiter.api.DisplayName("a study that cannot be run is refused with the reasons and never becomes a job")
+    fun aStudyThatCannotBeRunIsRefusedAndNeverBecomesAJob() = testApplication {
         val service = freshService(TestBundles.registry())
         application { kslRestModule(service) }
         val client = createClient { install(ClientContentNegotiation) { json() } }
@@ -249,13 +251,8 @@ class RestModaTest {
                 contentType(ContentType.Application.Json)
                 setBody(ModaDocumentFormats.toJson(broken))
             }
-            assertEquals(HttpStatusCode.Accepted, submitted.status)
-            val studyId = json.parseToJsonElement(submitted.bodyAsText())
-                .jsonObject["jobId"]!!.jsonPrimitive.content
-
-            val result = awaitResult(client, studyId)
-            assertEquals("REFUSED", result["outcome"]!!.jsonPrimitive.content)
-            val issues = result["validation"]!!.jsonObject["errors"]!!.jsonArray.map { it.jsonObject }
+            assertEquals(HttpStatusCode.BadRequest, submitted.status)
+            val issues = json.parseToJsonElement(submitted.bodyAsText()).jsonObject["errors"]!!.jsonArray.map { it.jsonObject }
             assertTrue(issues.any { it["code"]!!.jsonPrimitive.content == "modaAlternativesTooFew" }, "errors were $issues")
             assertTrue(
                 issues.any { it["path"]!!.jsonPrimitive.content == "alternatives" },

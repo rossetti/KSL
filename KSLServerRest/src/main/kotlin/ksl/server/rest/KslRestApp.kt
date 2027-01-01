@@ -41,6 +41,10 @@ import io.ktor.server.sse.SSE
 import io.ktor.server.sse.sse
 import io.ktor.sse.ServerSentEvent
 import kotlinx.serialization.Serializable
+import ksl.service.document.RequestBodies
+import ksl.app.validation.ValidationResult
+import ksl.app.document.Decoded
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import ksl.app.config.optimization.OptimizationInputSpec
 import ksl.app.dist.config.DistributionKind
@@ -213,6 +217,41 @@ data class ValidationReport(
 @Serializable
 data class ValidationIssue(val path: String, val message: String, val code: String)
 
+/** [this] as the validation report a route returns. */
+fun ValidationResult.toReport(): ValidationReport = ValidationReport(
+    valid = isValid,
+    errors = errors.map { ValidationIssue(it.path, it.message, it.code) },
+    warnings = warnings.map { ValidationIssue(it.path, it.message, it.code) },
+)
+
+/**
+ * A document or request body that did not read or did not validate, refused with [report], the validation report
+ * a route answers with a 400.
+ */
+class InvalidDocumentException(val report: ValidationReport) :
+    IllegalArgumentException(report.errors.joinToString("; ") { if (it.path.isEmpty()) it.message else "${it.path}: ${it.message}" })
+
+/** Answers a refused request with a 400: the validation report for an [InvalidDocumentException], else [e]'s message. */
+private suspend fun ApplicationCall.badRequest(e: Exception, fallback: String) =
+    if (e is InvalidDocumentException) respond(HttpStatusCode.BadRequest, e.report)
+    else respond(HttpStatusCode.BadRequest, StatusResponse(e.message ?: fallback))
+
+/**
+ * The request body read as [serializer]'s type, or null once the call is answered with a 400 and the validation
+ * report of why it does not read. A blank body reads as [empty] when one is given.
+ */
+private suspend fun <T> ApplicationCall.receiveRequest(serializer: KSerializer<T>, empty: T? = null): T? {
+    val text = receiveText()
+    if (text.isBlank() && empty != null) return empty
+    return when (val read = RequestBodies.decode(text, serializer, restJson)) {
+        is Decoded.Invalid -> {
+            respond(HttpStatusCode.BadRequest, read.validation.toReport())
+            null
+        }
+        is Decoded.Document -> read.value
+    }
+}
+
 private val restJson = Json {
     encodeDefaults = true
     allowSpecialFloatingPointValues = true // ControlData bounds can be ±∞
@@ -305,7 +344,7 @@ fun Application.kslRestModule(
             val report = try {
                 service.validateRunDocument(call.receiveText())
             } catch (e: IllegalArgumentException) {
-                return@post call.respond(HttpStatusCode.BadRequest, StatusResponse(e.message ?: "invalid document"))
+                return@post call.badRequest(e, "invalid document")
             }
             call.respond(report)
         }
@@ -314,7 +353,7 @@ fun Application.kslRestModule(
             val report = try {
                 service.validateOptimizationDocument(call.receiveText())
             } catch (e: IllegalArgumentException) {
-                return@post call.respond(HttpStatusCode.BadRequest, StatusResponse(e.message ?: "invalid document"))
+                return@post call.badRequest(e, "invalid document")
             }
             call.respond(report)
         }
@@ -324,7 +363,7 @@ fun Application.kslRestModule(
             val preview = try {
                 service.previewRunDocument(call.receiveText())
             } catch (e: Exception) {
-                return@post call.respond(HttpStatusCode.BadRequest, StatusResponse(e.message ?: "invalid document"))
+                return@post call.badRequest(e, "invalid document")
             }
             call.respondText(preview.toString(), ContentType.Application.Json)
         }
@@ -333,7 +372,7 @@ fun Application.kslRestModule(
             val preview = try {
                 service.previewOptimizationDocument(call.receiveText())
             } catch (e: Exception) {
-                return@post call.respond(HttpStatusCode.BadRequest, StatusResponse(e.message ?: "invalid document"))
+                return@post call.badRequest(e, "invalid document")
             }
             call.respondText(preview.toString(), ContentType.Application.Json)
         }
@@ -342,7 +381,7 @@ fun Application.kslRestModule(
             val preview = try {
                 service.previewExperimentDocument(call.receiveText())
             } catch (e: Exception) {
-                return@post call.respond(HttpStatusCode.BadRequest, StatusResponse(e.message ?: "invalid document"))
+                return@post call.badRequest(e, "invalid document")
             }
             call.respondText(preview.toString(), ContentType.Application.Json)
         }
@@ -351,14 +390,14 @@ fun Application.kslRestModule(
             val preview = try {
                 service.previewFitDocument(call.receiveText())
             } catch (e: Exception) {
-                return@post call.respond(HttpStatusCode.BadRequest, StatusResponse(e.message ?: "invalid document"))
+                return@post call.badRequest(e, "invalid document")
             }
             call.respondText(preview.toString(), ContentType.Application.Json)
         }
 
         // ----- runs (job-shaped, SSE progress) -----
         post("/runs") {
-            val request = call.receive<RunRequest>()
+            val request = call.receiveRequest(RunRequest.serializer()) ?: return@post
             if (!service.modelExists(request.bundleId, request.modelId)) {
                 return@post call.respond(
                     HttpStatusCode.BadRequest,
@@ -374,7 +413,7 @@ fun Application.kslRestModule(
             } catch (e: JobAtCapacityException) {
                 return@post call.respond(HttpStatusCode.ServiceUnavailable, StatusResponse("at capacity (${e.limit})"))
             } catch (e: IllegalArgumentException) {
-                return@post call.respond(HttpStatusCode.BadRequest, StatusResponse(e.message ?: "invalid inputs"))
+                return@post call.badRequest(e, "invalid inputs")
             }
             call.respond(submission.httpStatus(), submission.toAccepted())
         }
@@ -424,7 +463,7 @@ fun Application.kslRestModule(
             val report = try {
                 service.checkModaDocument(text)
             } catch (e: IllegalArgumentException) {
-                return@post call.respond(HttpStatusCode.BadRequest, StatusResponse(e.message ?: "invalid document"))
+                return@post call.badRequest(e, "invalid document")
             }
             call.respond(report)
         }
@@ -436,7 +475,7 @@ fun Application.kslRestModule(
             } catch (e: JobAtCapacityException) {
                 return@post call.respond(HttpStatusCode.ServiceUnavailable, StatusResponse("at capacity (${e.limit})"))
             } catch (e: IllegalArgumentException) {
-                return@post call.respond(HttpStatusCode.BadRequest, StatusResponse(e.message ?: "invalid document"))
+                return@post call.badRequest(e, "invalid document")
             }
             call.respond(HttpStatusCode.Accepted, submission)
         }
@@ -606,7 +645,8 @@ fun Application.kslRestModule(
         post("/results/{resultId}/database/experiments/{exp}/report") {
             val id = call.parameters["resultId"]!!
             val exp = call.parameters["exp"]!!
-            val req = runCatching { call.receive<SummaryReportRequest>() }.getOrElse { SummaryReportRequest() }
+            // An empty body asks for the defaults; a body that does not read is refused.
+            val req = call.receiveRequest(SummaryReportRequest.serializer(), empty = SummaryReportRequest()) ?: return@post
             respondDbReport(
                 call, service, id,
                 service.dbSummaryReport(id, exp, req.level ?: 0.95, req.showPlots ?: true, parseReportFormats(req.formats)),
@@ -620,7 +660,7 @@ fun Application.kslRestModule(
             } catch (e: JobAtCapacityException) {
                 return@post call.respond(HttpStatusCode.ServiceUnavailable, StatusResponse("at capacity (${e.limit})"))
             } catch (e: IllegalArgumentException) {
-                return@post call.respond(HttpStatusCode.BadRequest, StatusResponse(e.message ?: "invalid document"))
+                return@post call.badRequest(e, "invalid document")
             }
             call.respond(submission.httpStatus(), submission.toAccepted())
         }
@@ -631,14 +671,14 @@ fun Application.kslRestModule(
             } catch (e: JobAtCapacityException) {
                 return@post call.respond(HttpStatusCode.ServiceUnavailable, StatusResponse("at capacity (${e.limit})"))
             } catch (e: IllegalArgumentException) {
-                return@post call.respond(HttpStatusCode.BadRequest, StatusResponse(e.message ?: "invalid document"))
+                return@post call.badRequest(e, "invalid document")
             }
             call.respond(submission.httpStatus(), submission.toAccepted())
         }
 
         // ----- optimization (job-shaped; shares the /runs/{id} endpoints) -----
         post("/optimizations") {
-            val request = call.receive<OptimizationRequest>()
+            val request = call.receiveRequest(OptimizationRequest.serializer()) ?: return@post
             if (!service.modelExists(request.bundleId, request.modelId)) {
                 return@post call.respond(
                     HttpStatusCode.BadRequest,
@@ -661,7 +701,7 @@ fun Application.kslRestModule(
 
         // ----- designed experiments (job-shaped; shares the /runs/{id} endpoints) -----
         post("/experiments") {
-            val request = call.receive<ExperimentRequest>()
+            val request = call.receiveRequest(ExperimentRequest.serializer()) ?: return@post
             if (!service.modelExists(request.bundleId, request.modelId)) {
                 return@post call.respond(
                     HttpStatusCode.BadRequest,
@@ -696,7 +736,7 @@ fun Application.kslRestModule(
             val report = try {
                 service.validateExperimentDocument(call.receiveText())
             } catch (e: IllegalArgumentException) {
-                return@post call.respond(HttpStatusCode.BadRequest, StatusResponse(e.message ?: "invalid document"))
+                return@post call.badRequest(e, "invalid document")
             }
             call.respond(report)
         }
@@ -707,7 +747,7 @@ fun Application.kslRestModule(
             } catch (e: JobAtCapacityException) {
                 return@post call.respond(HttpStatusCode.ServiceUnavailable, StatusResponse("at capacity (${e.limit})"))
             } catch (e: IllegalArgumentException) {
-                return@post call.respond(HttpStatusCode.BadRequest, StatusResponse(e.message ?: "invalid document"))
+                return@post call.badRequest(e, "invalid document")
             }
             call.respond(submission.httpStatus(), submission.toAccepted())
         }
@@ -726,7 +766,7 @@ fun Application.kslRestModule(
             val report = try {
                 service.validateFitDocument(call.receiveText())
             } catch (e: IllegalArgumentException) {
-                return@post call.respond(HttpStatusCode.BadRequest, StatusResponse(e.message ?: "invalid document"))
+                return@post call.badRequest(e, "invalid document")
             }
             call.respond(report)
         }
@@ -735,7 +775,7 @@ fun Application.kslRestModule(
             val card = try {
                 service.submitFitDocument(call.receiveText())
             } catch (e: IllegalArgumentException) {
-                return@post call.respond(HttpStatusCode.BadRequest, StatusResponse(e.message ?: "invalid document"))
+                return@post call.badRequest(e, "invalid document")
             } catch (e: Exception) {
                 return@post call.respond(HttpStatusCode.BadRequest, StatusResponse("fit failed: ${e.message}"))
             }
@@ -744,7 +784,7 @@ fun Application.kslRestModule(
 
         // ----- fits (awaited) -----
         post("/fits") {
-            val request = call.receive<FitRequest>()
+            val request = call.receiveRequest(FitRequest.serializer()) ?: return@post
             if (request.data.size < 2) {
                 return@post call.respond(HttpStatusCode.BadRequest, StatusResponse("'data' needs at least two values"))
             }

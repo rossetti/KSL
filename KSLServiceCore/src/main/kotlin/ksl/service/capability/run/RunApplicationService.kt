@@ -35,6 +35,18 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import ksl.app.config.OutputConfig
+import ksl.app.validation.ValidationSeverity
+import ksl.app.validation.ValidationResult
+import ksl.app.validation.FieldError
+import ksl.app.validation.ExperimentConfigurationValidator
+import ksl.app.document.Decoded
+import ksl.app.config.optimization.OptimizationRunConfigurationDocuments
+import ksl.app.config.optimization.OptimizationRunConfiguration
+import ksl.app.config.experiment.ExperimentConfigurationDocuments
+import ksl.app.config.experiment.ExperimentConfiguration
+import ksl.app.config.RunConfigurationDocuments
+import ksl.app.config.RunConfiguration
+import ksl.app.config.ModelReference
 import ksl.app.config.RunConfigurationJson
 import ksl.app.config.optimization.OptimizationRunConfigurationJson
 import ksl.app.session.RunEvent
@@ -85,6 +97,9 @@ sealed interface RunSubmitOutcome {
 
     /** The work could not be started, with a diagnostic [message] and the [cause] when one was thrown. */
     data class Failed(val message: String, val cause: Throwable? = null) : RunSubmitOutcome
+
+    /** The document given as text did not read or did not validate; nothing was begun. */
+    data class Invalid(val validation: ValidationResult) : RunSubmitOutcome
 }
 
 /** The outcome of fetching a job's result. */
@@ -272,7 +287,94 @@ class RunApplicationService(
             }
             is RunSubmitOutcome.AtCapacity -> RunCompletion.AtCapacity(submitted.limit)
             is RunSubmitOutcome.Failed -> RunCompletion.Failed(submitted.message, submitted.cause)
+            is RunSubmitOutcome.Invalid -> RunCompletion.Invalid(submitted.validation)
         }
+
+    // ----- documents given as text -----
+
+    /** The run document in [text], or why it does not read. */
+    fun decodeRunDocument(text: String): Decoded<RunConfiguration> = RunConfigurationDocuments.decode(text)
+
+    /** The optimization document in [text], or why it does not read. */
+    fun decodeOptimizationDocument(text: String): Decoded<OptimizationRunConfiguration> =
+        OptimizationRunConfigurationDocuments.decode(text)
+
+    /** The experiment document in [text], or why it does not read. */
+    fun decodeExperimentDocument(text: String): Decoded<ExperimentConfiguration> =
+        ExperimentConfigurationDocuments.decode(text)
+
+    /**
+     * The run document in [text] validated against the models this server provides: [Decoded.Invalid] when the text
+     * does not read, otherwise the whole validation result, warnings included.
+     */
+    fun validateRunDocument(text: String): Decoded<ValidationResult> =
+        decodeRunDocument(text).map { runService.validateRunConfig(it) }
+
+    /** The optimization document in [text] validated, as [validateRunDocument] describes. */
+    fun validateOptimizationDocument(text: String): Decoded<ValidationResult> =
+        decodeOptimizationDocument(text).map { runService.validateOptimizationConfig(it) }
+
+    /** The experiment document in [text] validated against the model it names, as [validateRunDocument] describes. */
+    fun validateExperimentDocument(text: String): Decoded<ValidationResult> =
+        decodeExperimentDocument(text).map { validateExperiment(it) }
+
+    /**
+     * [config] checked against the model it names. A model no loaded bundle provides, or a reference other than by
+     * provider id, is an error at `modelReference` with code `unknownModel`.
+     */
+    fun validateExperiment(config: ExperimentConfiguration): ValidationResult {
+        val providerId = (config.modelReference as? ModelReference.ByProviderId)?.providerId
+        val descriptor = providerId?.let { registry.descriptorForModelId(it) }
+            ?: return ValidationResult(
+                errors = listOf(
+                    FieldError(
+                        "modelReference",
+                        if (providerId == null) "an experiment names its model by provider id (byProviderId)"
+                        else "no loaded bundle provides the model '$providerId'",
+                        ValidationSeverity.ERROR,
+                        UNKNOWN_MODEL,
+                    )
+                )
+            )
+        return ExperimentConfigurationValidator.validate(config, descriptor)
+    }
+
+    /** Submits the run document in [text], as [submit] does, after it reads and validates; else [RunSubmitOutcome.Invalid]. */
+    fun submitRunDocument(text: String, useCache: Boolean): RunSubmitOutcome =
+        checked(decodeRunDocument(text), runService::validateRunConfig) { submit(RunWork.Run(it), useCache) }
+
+    /** Submits the optimization document in [text], as [submitRunDocument] describes. */
+    fun submitOptimizationDocument(text: String, useCache: Boolean): RunSubmitOutcome =
+        checked(decodeOptimizationDocument(text), runService::validateOptimizationConfig) {
+            submit(RunWork.Optimization(it), useCache)
+        }
+
+    /** Submits the experiment document in [text], as [submitRunDocument] describes. */
+    fun submitExperimentDocument(text: String, useCache: Boolean): RunSubmitOutcome =
+        checked(decodeExperimentDocument(text), ::validateExperiment) { submit(RunWork.ExperimentDocument(it), useCache) }
+
+    /** Runs the optimization document in [text] and waits, as [run] does, or [RunCompletion.Invalid]. */
+    suspend fun runOptimizationDocument(text: String, useCache: Boolean): RunCompletion =
+        when (val outcome = decodeOptimizationDocument(text).validatedBy(runService::validateOptimizationConfig)) {
+            is Decoded.Invalid -> RunCompletion.Invalid(outcome.validation)
+            is Decoded.Document -> run(RunWork.Optimization(outcome.value), useCache)
+        }
+
+    /** Runs the experiment document in [text] and waits, as [run] does, or [RunCompletion.Invalid]. */
+    suspend fun runExperimentDocument(text: String, useCache: Boolean): RunCompletion =
+        when (val outcome = decodeExperimentDocument(text).validatedBy(::validateExperiment)) {
+            is Decoded.Invalid -> RunCompletion.Invalid(outcome.validation)
+            is Decoded.Document -> run(RunWork.ExperimentDocument(outcome.value), useCache)
+        }
+
+    private fun <T> checked(
+        decoded: Decoded<T>,
+        check: (T) -> ValidationResult,
+        submitValid: (T) -> RunSubmitOutcome,
+    ): RunSubmitOutcome = when (val outcome = decoded.validatedBy(check)) {
+        is Decoded.Invalid -> RunSubmitOutcome.Invalid(outcome.validation)
+        is Decoded.Document -> submitValid(outcome.value)
+    }
 
     /** The live job status, or null if there is no live job with that id. */
     fun runStatus(jobId: String): JobStatus? = runJobs.status(jobId)
@@ -319,6 +421,9 @@ class RunApplicationService(
     }
 
     companion object {
+        /** The code of an experiment document naming a model no loaded bundle provides. */
+        const val UNKNOWN_MODEL = "unknownModel"
+
         /**
          * The job manager for this service's jobs: it reads each job's events up to the event that ends the run, so
          * a journal keeps every event the buffers hold.

@@ -47,6 +47,21 @@ sealed class Decoded<out T> {
     /** The document, or null when the text did not decode. */
     fun valueOrNull(): T? = (this as? Document<T>)?.value
 
+    /** The document turned into something else by [transform], or this read's failure. */
+    fun <R> map(transform: (T) -> R): Decoded<R> = when (this) {
+        is Invalid -> this
+        is Document -> Document(transform(value))
+    }
+
+    /**
+     * Everything known about the text once the document is checked by [check]: the read's failure when it did not
+     * decode, otherwise all [check] found, warnings included. A validate tool reports this whole.
+     */
+    fun validationBy(check: (T) -> ValidationResult): ValidationResult = when (this) {
+        is Invalid -> validation
+        is Document -> check(value)
+    }
+
     /** This document checked by [check]: still a document when [check] finds no error, otherwise invalid. */
     fun validatedBy(check: (T) -> ValidationResult): Decoded<T> = when (this) {
         is Invalid -> this

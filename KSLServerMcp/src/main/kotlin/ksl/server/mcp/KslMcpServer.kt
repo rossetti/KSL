@@ -95,7 +95,7 @@ object KslMcpServer {
      * union that still carries `properties`/`required`, keeping the object branch and silently
      * dropping the other, so a TOML string was rejected by client-side input validation before it
      * ever reached the server — which has accepted strings all along (see
-     * `KslMcpTools.configDocText`, and `ConfigDocuments.decode`, which sniffs JSON vs TOML).
+     * `KslMcpTools.configDocText`, and the capability services' decoders, which tell JSON from TOML).
      * This is the same converter bug `ConfigSchemaGenerator.asNullable` documents and works around
      * the same way. Do not "simplify" this back to a type array.
      */

@@ -62,4 +62,7 @@ sealed interface RunCompletion {
 
     /** The work could not be submitted, with a diagnostic [message] and the [cause] when one was thrown. */
     data class Failed(val message: String, val cause: Throwable? = null) : RunCompletion
+
+    /** The document given as text did not read or did not validate; nothing ran. */
+    data class Invalid(val validation: ksl.app.validation.ValidationResult) : RunCompletion
 }

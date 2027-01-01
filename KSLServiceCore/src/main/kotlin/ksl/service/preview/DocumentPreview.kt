@@ -27,6 +27,11 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import ksl.app.config.RunConfiguration
+import ksl.app.document.Decoded
+import ksl.app.dist.config.FitConfigurationDocuments
+import ksl.app.config.experiment.ExperimentConfigurationDocuments
+import ksl.app.config.optimization.OptimizationRunConfigurationDocuments
+import ksl.app.config.RunConfigurationDocuments
 import ksl.app.config.RunConfigurationJson
 import ksl.app.config.experiment.ExperimentConfiguration
 import ksl.app.config.experiment.materializeDesign
@@ -130,6 +135,22 @@ object DocumentPreview {
         }
         return envelope("FitConfiguration", FitConfigurationJson.encode(config), workload)
     }
+
+    /** The preview of the run document in [text], or why it does not read. */
+    fun run(text: String): Decoded<JsonObject> = RunConfigurationDocuments.decode(text).map(::forRun)
+
+    /** The preview of the optimization document in [text], or why it does not read. */
+    fun optimization(text: String): Decoded<JsonObject> =
+        OptimizationRunConfigurationDocuments.decode(text).map(::forOptimization)
+
+    /**
+     * The preview of the experiment document in [text], or why it does not read. Throws as [forExperiment] does
+     * when the design cannot be laid out.
+     */
+    fun experiment(text: String): Decoded<JsonObject> = ExperimentConfigurationDocuments.decode(text).map(::forExperiment)
+
+    /** The preview of the fit document in [text], or why it does not read. */
+    fun fit(text: String): Decoded<JsonObject> = FitConfigurationDocuments.decode(text).map(::forFit)
 
     private fun envelope(documentType: String, canonicalJson: String, workload: JsonObject): JsonObject =
         buildJsonObject {
