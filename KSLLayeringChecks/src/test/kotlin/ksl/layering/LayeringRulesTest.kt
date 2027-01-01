@@ -70,6 +70,24 @@ class LayeringRulesTest {
     }
 
     @Test
+    @DisplayName("Only the application layer ends submitted work")
+    fun lifecyclesLiveInTheApplication() {
+        requireSources(LayeringRules.APPLICATION)
+        report(
+            LayeringRules.lifecyclesLiveInTheApplication(index),
+            "Only the application layer ends submitted work",
+            "Build the work's handle on the shared session lifecycle in KSLApp instead of pairing an event flow " +
+                "with a result of your own. If a decision accepts the departure, add the file to " +
+                "LayeringRules.LIFECYCLE_EXCEPTIONS with its reason.",
+        )
+        report(
+            LayeringRules.staleLifecycleExceptions(index),
+            "Every listed lifecycle exception still owns an event flow and a result",
+            "Remove the entry from LayeringRules.LIFECYCLE_EXCEPTIONS.",
+        )
+    }
+
+    @Test
     @DisplayName("Desktop apps drive sessions, not orchestrators")
     fun desktopAppsUseNoOrchestrator() {
         graph.directories.keys.filter { LayeringRules.isDesktop(it) }.forEach { requireSources(it) }

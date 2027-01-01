@@ -21,7 +21,8 @@ package ksl.app.dist.session
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.runBlocking
+import ksl.app.session.SessionHandle
+import ksl.app.session.SessionHandleImpl
 
 /**
  * Live reference to a fitting job submitted through a
@@ -32,10 +33,13 @@ import kotlinx.coroutines.runBlocking
  * `result.await()` never throws — it resolves to a `FitResult` variant for
  * every outcome including cancellation and failure.
  */
-interface FitHandle {
+interface FitHandle : SessionHandle<FitEvent, FitResult> {
 
     /** Unique identifier for this fit, assigned by the session. */
     val fitId: String
+
+    /** The same as [fitId]. */
+    override val id: String get() = fitId
 
     /**
      * Hot `SharedFlow` of lifecycle events. Replays a bounded recent
@@ -45,13 +49,13 @@ interface FitHandle {
      * after the terminal event (`FitCompleted`, `FitFailed`, or
      * `FitCancelled`).
      */
-    val events: SharedFlow<FitEvent>
+    override val events: SharedFlow<FitEvent>
 
     /**
      * Deferred terminal result. Resolves normally with one of
      * `FitResult.Completed`, `FitResult.Failed`, or `FitResult.Cancelled`.
      */
-    val result: Deferred<FitResult>
+    override val result: Deferred<FitResult>
 
     /**
      * Requests cooperative cancellation. The public lifecycle resolves
@@ -60,36 +64,18 @@ interface FitHandle {
      * cancelled. Calling cancel more than once or after the fit has
      * already ended is safe and has no effect.
      */
-    fun cancel(reason: String = "Cancelled by user")
-
-    /**
-     * Synchronously waits for `result` and returns it via `runBlocking`.
-     * Do not call from inside a coroutine running on the session's own
-     * scope, or from a UI thread — those callers should observe `result`
-     * asynchronously instead.
-     */
-    fun awaitResultBlocking(): FitResult = runBlocking { result.await() }
+    override fun cancel(reason: String)
 }
 
 /**
  * Package-internal implementation returned by the session and executor.
  */
 internal class FitHandleImpl(
-    private val lifecycle: FitLifecycle,
-    private val job: Job
-) : FitHandle {
+    lifecycle: FitLifecycle,
+    job: Job
+) : SessionHandleImpl<FitEvent, FitResult, FittingError>(lifecycle, job), FitHandle {
 
-    init {
-        lifecycle.attachJobFallback(job)
-    }
+    override val id: String get() = lifecycle.id
 
-    override val fitId: String get() = lifecycle.fitId
-    override val events: SharedFlow<FitEvent> get() = lifecycle.events
-    override val result: Deferred<FitResult> get() = lifecycle.result
-
-    override fun cancel(reason: String) {
-        if (lifecycle.completeCancelled(reason)) {
-            job.cancel(kotlinx.coroutines.CancellationException(reason))
-        }
-    }
+    override val fitId: String get() = lifecycle.id
 }

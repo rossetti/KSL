@@ -303,6 +303,42 @@ object LayeringRules {
             }
         }
 
+    /**
+     * The main sources outside the application layer that may own an event flow and a result together, each with
+     * why. The service layer's run job relays a run's events, the terminal one included, and settles its own result
+     * only after its finishing step; it claims no ending of its own.
+     */
+    val LIFECYCLE_EXCEPTIONS: Map<String, String> = mapOf(
+        "KSLServiceCore/src/main/kotlin/ksl/service/capability/run/RunLifecycleJob.kt" to
+            "relays the run's events and settles after its finishing step",
+    )
+
+    private val eventFlow = Regex("""\bMutableSharedFlow\b""")
+    private val settledResult = Regex("""\bCompletableDeferred\b""")
+
+    /**
+     * Only the application layer ends submitted work: no main source outside [APPLICATION] names both a
+     * `MutableSharedFlow` and a `CompletableDeferred`, which together make a lifecycle of its own, unless
+     * [LIFECYCLE_EXCEPTIONS] lists it. Returns one line per offence.
+     */
+    fun lifecyclesLiveInTheApplication(index: SourceIndex): List<String> =
+        index.files
+            .filter { it.module != APPLICATION && it.path !in LIFECYCLE_EXCEPTIONS }
+            .filter { file ->
+                val code = SourceIndex.codeOnly(file.text)
+                eventFlow.containsMatchIn(code) && settledResult.containsMatchIn(code)
+            }
+            .map { "${it.module}  ${it.path}" }
+
+    /** The exceptions that no longer name a file owning both, so the list cannot go stale. */
+    fun staleLifecycleExceptions(index: SourceIndex): List<String> =
+        LIFECYCLE_EXCEPTIONS.keys.filter { path ->
+            val file = index.files.firstOrNull { it.path == path }
+            file == null || SourceIndex.codeOnly(file.text).let {
+                !(eventFlow.containsMatchIn(it) && settledResult.containsMatchIn(it))
+            }
+        }
+
     private val libraryLayoutUse =
         Regex("""(?<![\w.])ksl\.animation\.(${LIBRARY_LAYOUT_NAMES.joinToString("|")})\b""")
     private val wildcardAnimationImport = Regex("""(?m)^[ \t]*import\s+ksl\.animation\.\*""")

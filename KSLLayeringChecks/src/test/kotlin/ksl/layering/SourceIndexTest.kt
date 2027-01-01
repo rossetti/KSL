@@ -313,4 +313,29 @@ class SourceIndexTest {
         )
         assertTrue(LayeringRules.sharedLowerPackages(SourceIndex(listOf(app))).isEmpty())
     }
+
+    @Test
+    @DisplayName("The lifecycle rule fails an event flow paired with a result outside the application layer")
+    fun lifecycleRuleFailsAPairOutsideTheApplication() {
+        val both = "import kotlinx.coroutines.CompletableDeferred\nimport kotlinx.coroutines.flow.MutableSharedFlow\n"
+        val owner = SourceFile("KSLServiceCore", "KSLServiceCore/src/main/kotlin/a/Owner.kt", "package a\n$both")
+        val app = SourceFile("KSLApp", "KSLApp/src/main/kotlin/b/Life.kt", "package b\n$both")
+        val flowOnly = SourceFile(
+            "KSLServerMcp", "KSLServerMcp/src/main/kotlin/c/Flow.kt",
+            "package c\nimport kotlinx.coroutines.flow.MutableSharedFlow\n// a CompletableDeferred in a comment\n",
+        )
+        val listed = SourceFile(
+            "KSLServiceCore", LayeringRules.LIFECYCLE_EXCEPTIONS.keys.single(), "package d\n$both",
+        )
+        val index = SourceIndex(listOf(owner, app, flowOnly, listed))
+        assertEquals(
+            listOf("KSLServiceCore  KSLServiceCore/src/main/kotlin/a/Owner.kt"),
+            LayeringRules.lifecyclesLiveInTheApplication(index),
+        )
+        assertEquals(emptyList(), LayeringRules.staleLifecycleExceptions(index))
+        assertEquals(
+            LayeringRules.LIFECYCLE_EXCEPTIONS.keys.toList(),
+            LayeringRules.staleLifecycleExceptions(SourceIndex(listOf(owner))),
+        )
+    }
 }

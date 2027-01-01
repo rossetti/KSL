@@ -52,7 +52,7 @@ internal object BatchFittingExecutor {
         scope: CoroutineScope
     ): FitHandle {
         val fitId = "batch-" + UUID.randomUUID().toString().take(8)
-        val lifecycle = FitLifecycle(fitId, replay = 8, extraBufferCapacity = 64)
+        val lifecycle = fitLifecycle(fitId, replay = 8, extraBufferCapacity = 64)
 
         val job = scope.launch {
             if (!lifecycle.tryStart()) {

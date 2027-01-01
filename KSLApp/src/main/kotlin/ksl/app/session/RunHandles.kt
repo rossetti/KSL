@@ -18,7 +18,6 @@
 
 package ksl.app.session
 
-import kotlinx.coroutines.Job
 import ksl.utilities.io.KSL
 
 private const val FAILED_HANDLE_REPLAY = 8
@@ -33,9 +32,8 @@ internal fun failedRunHandle(
     error: KSLRuntimeError,
     runId: String = KSL.randomUUIDString()
 ): RunHandle {
-    val lifecycle = RunLifecycle(runId, replay = FAILED_HANDLE_REPLAY, extraBufferCapacity = 0)
-    lifecycle.completeFailed(error)
-    val job = Job()
-    job.complete()
-    return RunHandleImpl(lifecycle, job)
+    val lifecycle = settledLifecycle(
+        runId, RunLifecycleKind, RunResult.Failed(error), RunEvent.RunFailed(error), replay = FAILED_HANDLE_REPLAY,
+    )
+    return RunHandleImpl(lifecycle, finishedJob())
 }

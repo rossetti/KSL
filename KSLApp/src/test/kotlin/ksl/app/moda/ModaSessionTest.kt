@@ -19,6 +19,7 @@
 package ksl.app.moda
 
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
@@ -285,5 +286,33 @@ class ModaSessionTest {
             )
             assertEquals(50.0, completed.snapshot.scores["North"]!!["Cost"])
         }
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Ending exactly once
+    // ------------------------------------------------------------------------------------------
+
+    @Test
+    @DisplayName("a study whose job is cancelled before it starts ends cancelled")
+    fun aStudyCancelledBeforeItStartsEndsCancelled() {
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Job()).also { it.cancel() }
+        val handle = ModaSession(scope = scope).submit(standardDocument())
+        val outcome = runBlocking { kotlinx.coroutines.withTimeoutOrNull(5_000) { handle.result.await() } }
+        assertIs<ModaStudyOutcome.Cancelled>(outcome, "the study must end, and end cancelled")
+    }
+
+    @Test
+    @DisplayName("raced against its ending, no progress event follows a study's terminal event")
+    fun noProgressEventFollowsTheEnd() {
+        var late = 0
+        repeat(3_000) {
+            val lifecycle = modaLifecycle("s")
+            val start = java.util.concurrent.CountDownLatch(1)
+            val emitter = Thread { start.await(); repeat(40) { lifecycle.emitProgress(ModaEvent.Checked("s", 0, 0)) } }
+            val ender = Thread { start.await(); lifecycle.completeCancelled("stop") }
+            emitter.start(); ender.start(); start.countDown(); emitter.join(); ender.join()
+            if (lifecycle.events.replayCache.last() !is ModaEvent.Cancelled) late++
+        }
+        assertEquals(0, late, "progress events that followed the terminal event")
     }
 }
