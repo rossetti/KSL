@@ -110,6 +110,25 @@ class DocumentDecoderTest {
     }
 
     @Test
+    @DisplayName("a JSON number where text belongs is of the wrong type")
+    fun jsonNumberForText() {
+        val error = onlyError(RunConfigurationDocuments.decode(withSecondScenario { it.with("name", JsonPrimitive(3)) }))
+        assertEquals(DocumentDecoder.WRONG_TYPE, error.code, error.message)
+        assertEquals("scenarios[1].name", error.path)
+    }
+
+    @Test
+    @DisplayName("JSON whose syntax is broken is unreadable")
+    fun jsonBrokenSyntax() {
+        for (text in listOf("{ this is not json", "{\"outputConfig\" {}}", "{\"scenarios\": [,]}")) {
+            val read = RunConfigurationDocuments.decode(text)
+            assertIs<Decoded.Invalid>(read, "$text was read")
+            val error = read.validation.errors.single()
+            assertEquals(DocumentDecoder.UNREADABLE, error.code, "$text: ${error.message}")
+        }
+    }
+
+    @Test
     @DisplayName("a JSON subtype that does not exist names the subtypes that do")
     fun jsonUnknownType() {
         val error = onlyError(

@@ -75,6 +75,25 @@ class McpBundleAuthoringTest {
             .jsonArray.first().jsonObject["builderClass"]!!.jsonPrimitive.content
 
     @Test
+    @org.junit.jupiter.api.DisplayName("an authoring request that does not read says why, at its path")
+    fun unreadableAuthoringRequestSaysWhy() {
+        val jar = buildersJar("mcp-bundle-auth-bad")
+        val authoring = buildJsonObject {
+            putJsonObject("identity") { put("bundleId", "edu.test.mcp.mm1"); put("bundelId", "typo") }
+        }
+        for (reply in listOf(
+            tools.previewBundleAuthoring(buildJsonObject { put("buildersJarPath", jar.toString()); put("authoring", authoring) }),
+            tools.assembleBundle(buildJsonObject { put("buildersJarPath", jar.toString()); put("authoring", authoring) }),
+        )) {
+            assertEquals(true, reply.isError)
+            assertTrue("bundelId" in reply.content.toString(), "the reader's message was lost: ${reply.content}")
+            val text = reply.content.toString()
+            assertTrue("identity: " in text && "(code unknownKey)" in text, "the reply does not give the path and code: $text")
+            assertEquals(null, reply.structuredContent, "the error carries content its outputSchema does not describe")
+        }
+    }
+
+    @Test
     fun `candidates then assemble_bundle produces a loadable bundle with the authored identity and catalog`() {
         val jar = buildersJar("mcp-bundle-auth")
         val candModel = structured(tools.bundleAuthoringCandidates(buildJsonObject { put("buildersJarPath", jar.toString()) }))["models"]!!

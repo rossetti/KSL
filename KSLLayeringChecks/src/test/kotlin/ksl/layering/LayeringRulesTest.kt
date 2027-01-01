@@ -58,6 +58,18 @@ class LayeringRulesTest {
     }
 
     @Test
+    @DisplayName("No server transport decodes a document")
+    fun transportsDecodeNoDocument() {
+        LayeringRules.TRANSPORTS.forEach { requireSources(it) }
+        report(
+            LayeringRules.transportsDecodeNoDocument(index),
+            "No server transport decodes a document",
+            "Pass the document's text to its capability service, which decodes and validates it through the " +
+                "document's KSLApp decoder and answers Invalid with the validation result when it does not read.",
+        )
+    }
+
+    @Test
     @DisplayName("Desktop apps drive sessions, not orchestrators")
     fun desktopAppsUseNoOrchestrator() {
         graph.directories.keys.filter { LayeringRules.isDesktop(it) }.forEach { requireSources(it) }

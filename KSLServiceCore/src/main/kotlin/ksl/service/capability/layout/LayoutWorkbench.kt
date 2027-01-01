@@ -23,6 +23,8 @@ import ksl.app.animation.layout.prunedTo
 import ksl.app.animation.layout.withoutPlacesInLists
 import ksl.app.animation.layout.AnimationLayout
 import ksl.app.animation.layout.LayoutDocument
+import ksl.app.document.Decoded
+import ksl.app.animation.layout.LayoutDocuments
 import ksl.app.animation.layout.LayoutPresentation
 import ksl.app.animation.io.AnimationWorkspace
 import ksl.service.store.DocumentStore
@@ -71,6 +73,9 @@ class LayoutWorkbench(private val workspace: () -> Path, private val documents: 
         val dir = layoutsDir(modelName)
         return listOf(dir.resolve(base + TOML), dir.resolve(base + JSON)).firstOrNull { Files.isRegularFile(it) }
     }
+
+    /** The layout in [text], JSON or TOML, or why it does not read. */
+    fun decodeLayout(text: String): Decoded<LayoutDocument> = LayoutDocuments.decode(text)
 
     /** The model's layout [name]; an error when there is none. */
     fun read(modelName: String, name: String): AnimationLayout = readDocument(modelName, name).layout

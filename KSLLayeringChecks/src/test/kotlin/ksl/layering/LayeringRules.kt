@@ -269,6 +269,40 @@ object LayeringRules {
         "scaffoldLayout", "withScaffoldOverlapsNudged", "proposeCoordinates",
     )
 
+    /** The documents a caller writes, which only a capability service decodes. */
+    val DOCUMENT_TYPES = listOf(
+        "RunConfiguration", "OptimizationRunConfiguration", "ExperimentConfiguration", "FitConfiguration",
+        "AnalysisDocument", "ModaDocument", "AnimationLayout", "LayoutDocument", "BundleAuthoringRequest",
+    )
+
+    private val documentType = """(?:[\w.]+\.)?(?:${DOCUMENT_TYPES.joinToString("|")})"""
+
+    private val documentDecodes = listOf(
+        // a document's decoder object, or the server's older one
+        Regex("""\b\w*Documents\.(?:decode\w*|read)\s*\("""),
+        // a configuration codec's decode
+        Regex("""\b[A-Z]\w*(?:Json|Toml)\.decode\s*\("""),
+        // the MODA and layout readers
+        Regex("""\b(?:ModaDocumentFormats|LayoutDocument)\.(?:fromJson|fromToml|parse|read)\s*\("""),
+        // a serializer call with a document type
+        Regex("""\bdecodeFrom\w*\s*\(\s*$documentType\.serializer\(\)"""),
+        Regex("""\bdecodeFrom\w*\s*<\s*$documentType\s*>"""),
+    )
+
+    /**
+     * No transport main source decodes a document: it calls no document decoder and no codec `decode`, no MODA or
+     * layout reader (`fromJson`, `fromToml`, `parse`, `read`), and no `decodeFrom` with a document type. It passes
+     * the text to its capability service, which decodes it. Returns one line per offence.
+     */
+    fun transportsDecodeNoDocument(index: SourceIndex): List<String> =
+        TRANSPORTS.flatMap { index.filesOf(it) }.flatMap { file ->
+            val code = SourceIndex.codeOnly(file.text)
+            fun at(offset: Int) = code.substring(0, offset).count { it == '\n' } + 1
+            documentDecodes.flatMap { p ->
+                p.findAll(code).map { "${file.module}  ${file.path}:${at(it.range.first)}  ${it.value.trim()}" }
+            }
+        }
+
     private val libraryLayoutUse =
         Regex("""(?<![\w.])ksl\.animation\.(${LIBRARY_LAYOUT_NAMES.joinToString("|")})\b""")
     private val wildcardAnimationImport = Regex("""(?m)^[ \t]*import\s+ksl\.animation\.\*""")

@@ -16,51 +16,59 @@
  *     along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package ksl.service.config
 
-import ksl.app.config.experiment.ExperimentConfigurationJson
-import ksl.app.dist.config.FitConfigurationJson
-import net.peanuuutz.tomlkt.Toml
+package ksl.app.document
+
 import ksl.app.config.ExperimentRunOverrides
 import ksl.app.config.ModelReference
 import ksl.app.config.OutputConfig
 import ksl.app.config.RunConfiguration
+import ksl.app.config.RunConfigurationDocuments
 import ksl.app.config.RunConfigurationJson
 import ksl.app.config.RunConfigurationToml
 import ksl.app.config.ScenarioSpec
 import ksl.app.config.experiment.ControlBinding
 import ksl.app.config.experiment.DesignSpec
 import ksl.app.config.experiment.ExperimentConfiguration
+import ksl.app.config.experiment.ExperimentConfigurationDocuments
+import ksl.app.config.experiment.ExperimentConfigurationJson
 import ksl.app.config.experiment.ExperimentConfigurationToml
 import ksl.app.config.experiment.FactorSpec
 import ksl.app.config.experiment.ReplicationSpec
+import ksl.app.config.optimization.OptimizationRunConfigurationDocuments
 import ksl.app.config.optimization.OptimizationRunConfigurationJson
 import ksl.app.config.optimization.OptimizationRunConfigurationToml
 import ksl.app.dist.catalog.FittingCatalog
 import ksl.app.dist.config.DataSourceReference
 import ksl.app.dist.config.DistributionKind
 import ksl.app.dist.config.FitConfiguration
-import ksl.service.capability.fit.FitDocuments
-import ksl.service.capability.run.ExperimentDocuments
+import ksl.app.dist.config.FitConfigurationDocuments
+import ksl.app.dist.config.FitConfigurationJson
+import ksl.app.dist.config.FitConfigurationToml
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /**
- * Proves the server transports' format-tolerant decoder accepts a configuration
- * document as either JSON or TOML and lands on the same configuration — so a
- * `.toml` file authored by a KSL desktop app runs without a JSON conversion.
+ * Each configuration document reads the same from JSON and from TOML through its decoder, so a `.toml` file
+ * authored by a KSL desktop app runs without a JSON conversion.
  *
- * Equality is asserted on the canonical re-encoded JSON rather than the config
- * object, sidestepping `DoubleArray` identity-equality in an inline fit source.
+ * Equality is asserted on the canonical re-encoded JSON rather than the configuration object, sidestepping
+ * `DoubleArray` identity-equality in an inline fit source.
  */
-class ConfigDocumentsTest {
+class DocumentDecodersTest {
 
-    private val fitToml = Toml { explicitNulls = false }
+    /** The document [decode] reads from [text], failing the test with the reasons when it does not read. */
+    private fun <T> read(decode: (String) -> Decoded<T>, text: String): T = when (val read = decode(text)) {
+        is Decoded.Invalid -> fail("the text did not read: ${read.validation.errors}")
+        is Decoded.Document -> read.value
+    }
 
     @Test
-    fun `run configuration decodes identically from JSON and TOML`() {
+    @DisplayName("run configuration decodes identically from JSON and TOML")
+    fun runConfigurationDecodesIdenticallyFromJSONAndTOML() {
         val original = RunConfiguration(
             scenarios = listOf(
                 ScenarioSpec(
@@ -72,12 +80,13 @@ class ConfigDocumentsTest {
             outputConfig = OutputConfig(reports = emptySet()),
         )
         val canonical = RunConfigurationJson.encode(original)
-        assertEquals(canonical, RunConfigurationJson.encode(ConfigDocuments.decodeRun(RunConfigurationJson.encode(original))))
-        assertEquals(canonical, RunConfigurationJson.encode(ConfigDocuments.decodeRun(RunConfigurationToml.encode(original))))
+        assertEquals(canonical, RunConfigurationJson.encode(read(RunConfigurationDocuments::decode, RunConfigurationJson.encode(original))))
+        assertEquals(canonical, RunConfigurationJson.encode(read(RunConfigurationDocuments::decode, RunConfigurationToml.encode(original))))
     }
 
     @Test
-    fun `experiment configuration decodes identically from JSON and TOML`() {
+    @DisplayName("experiment configuration decodes identically from JSON and TOML")
+    fun experimentConfigurationDecodesIdenticallyFromJSONAndTOML() {
         val original = ExperimentConfiguration(
             modelReference = ModelReference.ByProviderId("MM1"),
             factors = listOf(
@@ -88,12 +97,13 @@ class ConfigDocumentsTest {
             replications = ReplicationSpec.Uniform(10),
         )
         val canonical = ExperimentConfigurationJson.encode(original)
-        assertEquals(canonical, ExperimentConfigurationJson.encode(ConfigDocuments.decodeExperiment(ExperimentConfigurationJson.encode(original))))
-        assertEquals(canonical, ExperimentConfigurationJson.encode(ConfigDocuments.decodeExperiment(ExperimentConfigurationToml.encode(original))))
+        assertEquals(canonical, ExperimentConfigurationJson.encode(read(ExperimentConfigurationDocuments::decode, ExperimentConfigurationJson.encode(original))))
+        assertEquals(canonical, ExperimentConfigurationJson.encode(read(ExperimentConfigurationDocuments::decode, ExperimentConfigurationToml.encode(original))))
     }
 
     @Test
-    fun `fit configuration decodes identically from JSON and TOML`() {
+    @DisplayName("fit configuration decodes identically from JSON and TOML")
+    fun fitConfigurationDecodesIdenticallyFromJSONAndTOML() {
         val original = FitConfiguration(
             dataSource = DataSourceReference.Inline(mapOf("svc" to doubleArrayOf(1.0, 2.0, 3.0, 4.0, 5.0))),
             kind = DistributionKind.CONTINUOUS,
@@ -101,13 +111,14 @@ class ConfigDocumentsTest {
             scoringModelIds = FittingCatalog.defaultScoringModelIds(),
         )
         val canonical = FitConfigurationJson.encode(original)
-        assertEquals(canonical, FitConfigurationJson.encode(ConfigDocuments.decodeFit(FitConfigurationJson.encode(original))))
-        val tomlText = fitToml.encodeToString(FitConfiguration.serializer(), original)
-        assertEquals(canonical, FitConfigurationJson.encode(ConfigDocuments.decodeFit(tomlText)))
+        assertEquals(canonical, FitConfigurationJson.encode(read(FitConfigurationDocuments::decode, FitConfigurationJson.encode(original))))
+        val tomlText = FitConfigurationToml.encode(original)
+        assertEquals(canonical, FitConfigurationJson.encode(read(FitConfigurationDocuments::decode, tomlText)))
     }
 
     @Test
-    fun `optimization configuration decodes from both formats`() {
+    @DisplayName("optimization configuration decodes from both formats")
+    fun optimizationConfigurationDecodesFromBothFormats() {
         // A minimal, model-only document (null problem/solver) — enough to prove
         // both codecs route through the decoder.
         val tomlText = """
@@ -135,26 +146,30 @@ class ConfigDocumentsTest {
             numberOfStreamAdvancesPriorToRunning = 0
             garbageCollectAfterReplicationFlag = false
         """.trimIndent()
-        val fromToml = ConfigDocuments.decodeOptimization(tomlText)
+        val fromToml = read(OptimizationRunConfigurationDocuments::decode, tomlText)
         assertEquals("HandAuthored", fromToml.output.analysisName)
         // Re-encode to TOML and JSON and confirm both round-trip through the decoder.
         assertEquals(
             OptimizationRunConfigurationJson.encode(fromToml),
-            OptimizationRunConfigurationJson.encode(ConfigDocuments.decodeOptimization(OptimizationRunConfigurationToml.encode(fromToml))),
+            OptimizationRunConfigurationJson.encode(read(OptimizationRunConfigurationDocuments::decode, OptimizationRunConfigurationToml.encode(fromToml))),
         )
         assertEquals(
             OptimizationRunConfigurationJson.encode(fromToml),
-            OptimizationRunConfigurationJson.encode(ConfigDocuments.decodeOptimization(OptimizationRunConfigurationJson.encode(fromToml))),
+            OptimizationRunConfigurationJson.encode(read(OptimizationRunConfigurationDocuments::decode, OptimizationRunConfigurationJson.encode(fromToml))),
         )
     }
 
     @Test
-    fun `a malformed document is rejected with an error`() {
-        assertFailsWith<IllegalArgumentException> { ConfigDocuments.decodeRun("this is neither json nor valid toml = = =") }
+    @DisplayName("a malformed document is unreadable")
+    fun aMalformedDocumentIsUnreadable() {
+        val read = RunConfigurationDocuments.decode("this is neither json nor valid toml = = =")
+        assertTrue(read is Decoded.Invalid, "a malformed document was read")
+        assertEquals(DocumentDecoder.UNREADABLE, read.validation.errors.single().code)
     }
 
     @Test
-    fun `a mis-sniffed but valid document still decodes via fallback`() {
+    @DisplayName("a mis-sniffed but valid document still decodes via fallback")
+    fun aMisSniffedButValidDocumentStillDecodesViaFallback() {
         // TOML content is decoded even though the helper would try JSON first only
         // for {/[ leads; here a TOML doc leads with a comment then a section header.
         val original = RunConfiguration(
@@ -165,7 +180,7 @@ class ConfigDocumentsTest {
         assertTrue(tomlText.trimStart().startsWith("#"), "the TOML doc leads with a comment banner")
         assertEquals(
             RunConfigurationJson.encode(original),
-            RunConfigurationJson.encode(ConfigDocuments.decodeRun(tomlText)),
+            RunConfigurationJson.encode(read(RunConfigurationDocuments::decode, tomlText)),
         )
     }
 }

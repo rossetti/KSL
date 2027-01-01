@@ -214,13 +214,13 @@ class McpModaTest {
     }
 
     @Test
-    fun `a study that cannot be run comes back refused with the reasons`() = runBlocking {
+    @org.junit.jupiter.api.DisplayName("a study that cannot be run is refused with the reasons and never runs")
+    fun aStudyThatCannotBeRunIsRefusedAndNeverRuns() = runBlocking {
         val broken = document().copy(alternatives = listOf("North"))
         val reply = tools.runModaStudy(args(broken))
-        val payload = structured(reply)
-        assertEquals("REFUSED", payload["outcome"]!!.jsonPrimitive.content)
-        assertTrue(payload["validation"]!!.jsonObject["errors"]!!.jsonArray.isNotEmpty())
-        assertTrue(firstText(reply).contains("was not run"), "the text does not say it did not run")
+        assertEquals(true, reply.isError, "a study that fails its checks was run")
+        val text = firstText(reply)
+        assertTrue("alternatives: " in text && "(code modaAlternativesTooFew)" in text, "the reply does not give the path and code: $text")
     }
 
     @Test

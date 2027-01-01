@@ -19,6 +19,8 @@
 package ksl.service.capability.moda
 
 import ksl.app.moda.ModaDocument
+import ksl.app.document.Decoded
+import ksl.app.moda.ModaDocuments
 import ksl.app.moda.ModaDocumentValidator
 import ksl.app.moda.ModaEvent
 import ksl.app.moda.ModaSession
@@ -69,6 +71,16 @@ class ModaService(
         registry: ValueFunctionRegistry = ValueFunctionRegistry.Default,
         sourceResolver: ModaSourceResolver = ModaSourceResolver()
     ): ValidationResult = ModaDocumentValidator(registry, sourceResolver).validate(document)
+
+    /** The study in [text], or why it does not read. */
+    fun decode(text: String): Decoded<ModaDocument> = ModaDocuments.decode(text)
+
+    /** The study in [text] read and checked as [check] checks it: [Decoded.Invalid] when it fails either. */
+    fun checkDocument(
+        text: String,
+        registry: ValueFunctionRegistry = ValueFunctionRegistry.Default,
+        sourceResolver: ModaSourceResolver = ModaSourceResolver(),
+    ): Decoded<ModaDocument> = ModaDocuments.decodeAndValidate(text, ModaDocumentValidator(registry, sourceResolver))
 
     override fun close() = session.close()
 }

@@ -1084,6 +1084,69 @@ class KslMcpToolsTest {
     }
 
     @Test
+    @org.junit.jupiter.api.DisplayName("a document that does not read or validate is an error that keeps to the tool's outputSchema")
+    fun documentErrorsConformToTheirOutputSchemas() = runBlocking {
+        val server = KslMcpServer.build(tools)
+        val structuredOn = setOf("validate_run_config", "validate_optimization_config", "validate_experiment_config", "validate_fit_config")
+        fun check(name: String, result: io.modelcontextprotocol.kotlin.sdk.types.CallToolResult) {
+            assertEquals(true, result.isError, "$name did not refuse the document: ${firstText(result)}")
+            assertTrue(firstText(result).startsWith("invalid "), "$name refused for another reason: ${firstText(result)}")
+            assertTrue("(code " in firstText(result), "$name does not give the code: ${firstText(result)}")
+            val sc = result.structuredContent
+            if (name in structuredOn) {
+                assertNotNull(sc, "$name gave no validation result")
+                val errs = SchemaConformance.validate(sc.jsonObject, server.tools[name]!!.tool.outputSchema!!)
+                assertTrue(errs.isEmpty(), "$name structuredContent violates its outputSchema: $errs")
+            } else {
+                assertNull(sc, "$name carries structured content its outputSchema does not describe: $sc")
+            }
+        }
+        val unreadable = buildJsonObject { put("config", "{") }
+        check("validate_run_config", tools.validateRun(unreadable))
+        check("validate_optimization_config", tools.validateOptimization(unreadable))
+        check("validate_experiment_config", tools.validateExperiment(unreadable))
+        check("validate_fit_config", tools.validateFit(unreadable))
+        check("preview_run_config", tools.previewRun(unreadable))
+        check("preview_optimization_config", tools.previewOptimization(unreadable))
+        check("preview_experiment_config", tools.previewExperiment(unreadable))
+        check("preview_fit_config", tools.previewFit(unreadable))
+        check("run_config", tools.runConfig(unreadable))
+        check("run_optimization_config", tools.runOptimizationConfig(unreadable))
+        check("experiment_config", tools.experimentConfig(unreadable))
+        check("fit_config", tools.fitConfig(unreadable))
+        check("validate_moda_study", tools.validateModaStudy(unreadable))
+        check("run_moda_study", tools.runModaStudy(unreadable))
+        // A document that reads but does not validate.
+        val unknownModel = Json.parseToJsonElement(
+            ksl.app.config.RunConfigurationJson.encode(
+                ksl.app.config.RunConfiguration(
+                    scenarios = listOf(ksl.app.config.ScenarioSpec("x", ksl.app.config.ModelReference.ByProviderId("Nope"))),
+                ),
+            ),
+        ).jsonObject
+        check("run_config", tools.runConfig(buildJsonObject { put("config", unknownModel) }))
+
+        val run = tools.runModel(buildJsonObject {
+            put("bundleId", "ksl.examples.mm1"); put("modelId", "MM1")
+            put("numberOfReplications", 1); put("lengthOfReplication", 200.0); put("tracing", true)
+        })
+        val resultId = structured(run)["resultId"]!!.jsonPrimitive.content
+        val layout: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit = {
+            put("bundleId", "ksl.examples.mm1"); put("modelId", "MM1"); put("resultId", resultId); put("layout", "{")
+        }
+        check("validate_animation_layout", tools.validateAnimationLayout(buildJsonObject(layout)))
+        check("render_animation_layout", tools.renderAnimationLayout(buildJsonObject(layout)))
+        check("render_animation_html", tools.renderAnimationHtml(buildJsonObject { layout(); put("view", "v") }))
+        check("render_animation_frames", tools.renderAnimationFrames(buildJsonObject(layout)))
+        check("save_animation_layout", tools.saveAnimationLayout(buildJsonObject { layout(); put("model", "MM1"); put("name", "n") }))
+        check("edit_animation_layout", tools.editAnimationLayout(buildJsonObject { layout(); put("operations", kotlinx.serialization.json.JsonArray(emptyList())) }))
+        check("check_animation_layout", tools.checkAnimationLayout(buildJsonObject(layout)))
+        check("export_layout", tools.exportLayout(buildJsonObject {
+            layout(); put("name", "n"); put("dir", java.nio.file.Files.createTempDirectory("export-layout").toString())
+        }))
+    }
+
+    @Test
     fun `every result conforms to its declared outputSchema`() = runBlocking {
         val server = KslMcpServer.build(tools)
         fun check(name: String, result: io.modelcontextprotocol.kotlin.sdk.types.CallToolResult) {

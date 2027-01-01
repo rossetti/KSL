@@ -22,6 +22,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -196,6 +197,17 @@ class McpAnimationFramesTest {
         assertEquals(false, checked.isError ?: false, checked.content.toString())
         val badView = tools.checkAnimationLayout(buildJsonObject { put("layout", layout); put("view", "Nope") })
         assertEquals(true, badView.isError)
+    }
+
+    @Test
+    @org.junit.jupiter.api.DisplayName("a page asked for a view of a layout that does not read says the layout does not read")
+    fun aViewOfAnUnreadableLayoutReportsTheLayout() {
+        val page = tools.renderAnimationHtml(buildJsonObject {
+            put("resultId", resultId); put("layout", "{\"queues\": [ }"); put("view", "Collapsed")
+        })
+        assertEquals(true, page.isError)
+        assertFalse("no view named" in page.content.toString(), "the parse failure read as a missing view: ${page.content}")
+        assertTrue("(code unreadable)" in page.content.toString(), "the reply does not say the layout is unreadable: ${page.content}")
     }
 
     @Test

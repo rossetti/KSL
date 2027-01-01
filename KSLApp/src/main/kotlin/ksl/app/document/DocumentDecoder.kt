@@ -25,6 +25,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.descriptors.PolymorphicKind
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.StructureKind
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonDecodingException
 import ksl.app.validation.FieldError
 import ksl.app.validation.ValidationResult
@@ -91,7 +92,7 @@ object DocumentDecoder {
         } catch (_: Exception) {
             // the first format's failure is the one reported
         }
-        return invalid(failureOf(failure, primary, descriptor))
+        return invalid(failureOf(failure, primary, descriptor, text))
     }
 
     /** Reads [text] in one [format] only, for a document that has one codec. */
@@ -103,14 +104,14 @@ object DocumentDecoder {
     ): Decoded<T> = try {
         Decoded.Document(codec(text))
     } catch (e: Exception) {
-        invalid(failureOf(e, format, descriptor))
+        invalid(failureOf(e, format, descriptor, text))
     }
 
     /** A decode that failed for a reason outside the reader, such as a file that cannot be opened. */
     fun unreadable(message: String): Decoded.Invalid = invalid(error("", message, UNREADABLE))
 
-    /** The one error [failure] becomes, for a text read as [format] into a document shaped [descriptor]. */
-    fun failureOf(failure: Throwable, format: DocumentFormat, descriptor: SerialDescriptor): FieldError {
+    /** The one error [failure] becomes, for [text] read as [format] into a document shaped [descriptor]. */
+    private fun failureOf(failure: Throwable, format: DocumentFormat, descriptor: SerialDescriptor, text: String): FieldError {
         val message = failure.message.orEmpty()
         subtypeFailure(message)?.let { (value, base) ->
             val objectPath = if (format == DocumentFormat.JSON) jsonElementPath(failure) else null
@@ -123,7 +124,7 @@ object DocumentDecoder {
                 val path = if (format == DocumentFormat.JSON && field != null) join(base, field) else base
                 error(path, withoutPath(message), MISSING_FIELD)
             }
-            failure is JsonDecodingException -> jsonFailure(failure)
+            failure is JsonDecodingException -> jsonFailure(failure, text)
             failure is SerializationException && failure::class.simpleName == "UnknownKeyException" ->
                 error("", "Encountered an unknown key '$message'", UNKNOWN_KEY)
             failure is SerializationException -> error("", readerMessage(failure, format), UNREADABLE)
@@ -132,17 +133,26 @@ object DocumentDecoder {
         }
     }
 
-    private fun jsonFailure(failure: JsonDecodingException): FieldError {
+    /**
+     * The error a JSON read's [failure] becomes. The reader words a value of the wrong type and broken syntax
+     * alike ("Expected quotation mark"), so a text that is not well-formed JSON is unreadable whatever the
+     * message says: only a value in a well-formed text can be of the wrong type.
+     */
+    private fun jsonFailure(failure: JsonDecodingException, text: String): FieldError {
         val short = failure.shortMessage
         val path = jsonPath(failure.path)
         val code = when {
             "unknown key" in short -> UNKNOWN_KEY
             "'EOF'" in short -> UNREADABLE
+            !isWellFormedJson(text) -> UNREADABLE
             WRONG_TYPE_PATTERNS.any { it.containsMatchIn(short) } -> WRONG_TYPE
             else -> UNREADABLE
         }
         return error(path, short, code)
     }
+
+    private fun isWellFormedJson(text: String): Boolean =
+        runCatching { Json.parseToJsonElement(text) }.isSuccess
 
     private fun readerMessage(failure: Throwable, format: DocumentFormat): String {
         val message = failure.message

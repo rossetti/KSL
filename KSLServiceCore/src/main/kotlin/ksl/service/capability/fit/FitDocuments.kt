@@ -23,23 +23,35 @@ import ksl.app.dist.config.DataSourceReference
 import ksl.app.dist.config.DistributionKind
 import ksl.app.dist.config.FitConfiguration
 import ksl.app.dist.config.FitConfigurationJson
+import ksl.app.document.Decoded
+import ksl.app.dist.config.FitConfigurationDocuments
 import ksl.app.dist.validation.FitConfigurationValidator
 import ksl.app.validation.ValidationResult
 import ksl.service.store.ResultStore
 
 /**
- * The fit capability's service-side document surface: the content key a fit result is stored under, and a
- * ready-to-edit scaffold. The document's codecs, decoder and validator are in KSLApp, beside the document
- * (`FitConfigurationJson`, `FitConfigurationDocuments`, [FitConfigurationValidator]); [validate] reaches the
- * validator for the servers.
+ * The fit capability's service-side document surface: reading a document given as text, the content key a fit
+ * result is stored under, and a ready-to-edit scaffold. The document's codecs, decoder and validator are in KSLApp, beside the document
+ * (`FitConfigurationJson`, `FitConfigurationDocuments`, [FitConfigurationValidator]); [decode], [check] and
+ * [validateDocument] read a document given as text through them for the servers.
  */
 object FitDocuments {
 
     /** The content key the result is cached under (the document is the request). */
     fun key(config: FitConfiguration): String = ResultStore.sha256("fit:" + FitConfigurationJson.encode(config))
 
-    /** The configuration's [FitConfigurationValidator] result, checked as a single fit. */
-    fun validate(config: FitConfiguration): ValidationResult = FitConfigurationValidator.validate(config)
+    /** The fit document in [text], or why it does not read. */
+    fun decode(text: String): Decoded<FitConfiguration> = FitConfigurationDocuments.decode(text)
+
+    /** The fit document in [text] read and validated: [Decoded.Invalid] when it fails either. */
+    fun check(text: String): Decoded<FitConfiguration> = FitConfigurationDocuments.decodeAndValidate(text)
+
+    /**
+     * The fit document in [text] validated: [Decoded.Invalid] when the text does not read, otherwise the whole
+     * validation result, warnings included.
+     */
+    fun validateDocument(text: String): Decoded<ValidationResult> =
+        decode(text).map { FitConfigurationValidator.validate(it) }
 
     /**
      * A ready-to-edit fit scaffold for [kind]: an inline data source the author

@@ -18,6 +18,7 @@
 
 package ksl.service.capability.authoring
 
+import ksl.app.document.Decoded
 import kotlinx.serialization.Serializable
 import ksl.app.bundle.BundleAuthoringSession
 import ksl.app.bundle.BundleValidation
@@ -127,6 +128,9 @@ data class AssembleOutcome(val written: Path?, val report: BundleValidation.Vali
  * intelligence (the naming / describing / unit / classification).
  */
 class BundleAuthoringService {
+
+    /** The authoring request in [text], JSON, or why it does not read. */
+    fun decodeRequest(text: String): Decoded<BundleAuthoringRequest> = BundleAuthoringDocuments.decode(text)
 
     /** The annotatable candidates for every model discoverable in [buildersJar]. */
     fun candidates(buildersJar: Path): BundleCandidates {
