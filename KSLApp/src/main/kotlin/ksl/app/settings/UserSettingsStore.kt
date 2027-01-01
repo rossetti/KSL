@@ -22,9 +22,11 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import net.peanuuutz.tomlkt.Toml
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import kotlin.io.path.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
@@ -40,8 +42,17 @@ private val logger = KotlinLogging.logger {}
  * Loads eagerly at construction so the first observer of [settings] sees
  * real state immediately.  Mutation methods write the file
  * synchronously; failures (read-only `~/.ksl/`, locked file, etc.) are
- * logged and absorbed — the in-memory flow always reflects the user's
- * latest action even when persistence is unavailable.
+ * logged and absorbed, and the in-memory flow still reflects the user's
+ * latest action when persistence is unavailable.
+ *
+ * Several apps and servers share the file, so each change reads it first and
+ * writes only its own edit over what the file holds, keeping what the others
+ * wrote. The file is replaced whole, through a temporary file, so a reader
+ * never sees half of it. A file that cannot be read, or a store whose last
+ * write failed, changes from the copy in memory instead. The workspace is the
+ * exception: a store keeps its own [UserSettings] workspace choice in memory
+ * until it is changed through this store, so another app's choice reaches a
+ * running app only when it next starts.
  *
  * Constructor injection of [settingsDir] lets tests redirect the
  * settings location to a temporary directory.  Production code uses the
@@ -107,17 +118,17 @@ class UserSettingsStore(
                 return asPath
             }
             logger.warn { "Saved workspace '$current' no longer exists; falling back to default." }
-            mySettings.update { s ->
+            change(ownDirectory = null) { s ->
                 s.copy(
                     workspace = s.workspace.copy(
-                        currentDirectory = null,
+                        // another app may have chosen a workspace since this store last read the file
+                        currentDirectory = s.workspace.currentDirectory.takeIf { it != current },
                         recent = s.workspace.recent.copy(
                             directories = s.workspace.recent.directories - current
                         )
                     )
                 )
             }
-            persist()
         }
         val fallback = defaultWorkspaceProvider(userHome)
         return try {
@@ -136,7 +147,7 @@ class UserSettingsStore(
     @Synchronized
     fun setCurrentDirectory(path: Path) {
         val canonical = path.toAbsolutePath().normalize().toString()
-        mySettings.update { s ->
+        change(ownDirectory = canonical) { s ->
             val newRecent = (listOf(canonical) + s.workspace.recent.directories.filter { it != canonical })
                 .take(RECENT_LIMIT)
             s.copy(
@@ -146,7 +157,6 @@ class UserSettingsStore(
                 )
             )
         }
-        persist()
     }
 
     /**
@@ -160,12 +170,11 @@ class UserSettingsStore(
     @Synchronized
     fun addRecentDirectory(path: Path) {
         val canonical = path.toAbsolutePath().normalize().toString()
-        mySettings.update { s ->
+        change { s ->
             val newRecent = (listOf(canonical) + s.workspace.recent.directories.filter { it != canonical })
                 .take(RECENT_LIMIT)
             s.copy(workspace = s.workspace.copy(recent = s.workspace.recent.copy(directories = newRecent)))
         }
-        persist()
     }
 
     /**
@@ -179,29 +188,81 @@ class UserSettingsStore(
     @Synchronized
     fun addRecentConfiguration(path: Path) {
         val canonical = path.toAbsolutePath().normalize().toString()
-        mySettings.update { s ->
+        change { s ->
             val newRecent = (listOf(canonical) + s.configurations.files.filter { it != canonical })
                 .take(RECENT_LIMIT)
             s.copy(configurations = s.configurations.copy(files = newRecent))
         }
-        persist()
     }
 
-    private fun loadOrDefault(): UserSettings =
+    /**
+     * Reads the settings file again, so [settings] shows the recent lists and other settings another app or server
+     * wrote since this store read it. This store's own workspace choice is kept. A missing or unreadable file, or a
+     * store whose last write failed, keeps the copy in memory.
+     */
+    @Synchronized
+    fun refresh() {
+        mySettings.value = withOwnDirectory(base(), mySettings.value.workspace.currentDirectory)
+    }
+
+    /** True when this store's last write failed, so the file may not hold its latest change. */
+    private var myWriteFailed = false
+
+    /**
+     * True when this store's last change could not be written to the settings file (a read-only `~/.ksl`, for
+     * example), so it is held only in memory and the other apps will not see it.
+     */
+    val lastWriteFailed: Boolean
+        @Synchronized get() = myWriteFailed
+
+    /**
+     * Applies [edit] to the settings as the file holds them now (see [base]), writes the result, and keeps it in
+     * memory with [ownDirectory] as this store's workspace choice.
+     */
+    private fun change(
+        ownDirectory: String? = mySettings.value.workspace.currentDirectory,
+        edit: (UserSettings) -> UserSettings,
+    ) {
+        val edited = edit(base())
+        persist(edited)
+        mySettings.value = withOwnDirectory(edited, ownDirectory)
+    }
+
+    /** What a change starts from: the file, unless it cannot be read or this store's last write failed. */
+    private fun base(): UserSettings = if (myWriteFailed) mySettings.value else readFile() ?: mySettings.value
+
+    private fun withOwnDirectory(settings: UserSettings, ownDirectory: String?): UserSettings =
+        if (settings.workspace.currentDirectory == ownDirectory) settings
+        else settings.copy(workspace = settings.workspace.copy(currentDirectory = ownDirectory))
+
+    /** The file's settings, or null when there is no file or it cannot be read. */
+    private fun readFile(): UserSettings? =
         try {
             if (settingsFile.exists()) toml.decodeFromString(UserSettings.serializer(), settingsFile.readText())
-            else UserSettings()
+            else null
         } catch (t: Throwable) {
-            logger.warn(t) { "Could not read $settingsFile; using defaults." }
-            UserSettings()
+            logger.warn(t) { "Could not read $settingsFile; keeping the settings in memory." }
+            null
         }
 
-    private fun persist() {
+    private fun loadOrDefault(): UserSettings = readFile() ?: UserSettings()
+
+    /** Replaces the file with [settings], through a temporary file, so a reader never sees half a file. */
+    private fun persist(settings: UserSettings) {
+        var temporary: Path? = null
         try {
             if (!settingsDir.exists()) settingsDir.createDirectories()
-            val text = toml.encodeToString(UserSettings.serializer(), mySettings.value)
-            settingsFile.writeText(text)
+            val text = toml.encodeToString(UserSettings.serializer(), settings)
+            temporary = Files.createTempFile(settingsDir, SETTINGS_FILENAME, ".tmp").also { it.writeText(text) }
+            try {
+                Files.move(temporary, settingsFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (e: AtomicMoveNotSupportedException) {
+                Files.move(temporary, settingsFile, StandardCopyOption.REPLACE_EXISTING)
+            }
+            myWriteFailed = false
         } catch (t: Throwable) {
+            myWriteFailed = true
+            temporary?.let { runCatching { Files.deleteIfExists(it) } }
             logger.warn(t) { "Could not write $settingsFile; in-memory state retained." }
         }
     }

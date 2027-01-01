@@ -303,6 +303,22 @@ object LayeringRules {
             }
         }
 
+    /** What a server reaches only through its workspace service: the user's settings and the app-layer helpers. */
+    val WORKSPACE_NAMES = listOf("UserSettingsStore", "AppWorkspacePaths", "sanitizeAnalysisName")
+
+    private val workspaceName = Regex("""\b(?:${WORKSPACE_NAMES.joinToString("|")})\b""")
+
+    /**
+     * No transport main source names [WORKSPACE_NAMES]: a server reads and changes the workspace, its folders and
+     * safe names only through the workspace service. Returns one line per offence.
+     */
+    fun transportsReachNoSettings(index: SourceIndex): List<String> =
+        TRANSPORTS.flatMap { index.filesOf(it) }.flatMap { file ->
+            val code = SourceIndex.codeOnly(file.text)
+            fun at(offset: Int) = code.substring(0, offset).count { it == '\n' } + 1
+            workspaceName.findAll(code).map { "${file.module}  ${file.path}:${at(it.range.first)}  ${it.value}" }
+        }
+
     /**
      * The main sources outside the application layer that may own an event flow and a result together, each with
      * why. The service layer's run job relays a run's events, the terminal one included, and settles its own result

@@ -1,5 +1,10 @@
 package ksl.app.settings
 
+import java.nio.file.attribute.PosixFilePermissions
+import java.nio.file.FileSystems
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import java.nio.file.Files
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -9,6 +14,7 @@ import kotlin.io.path.isDirectory
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -195,4 +201,138 @@ class UserSettingsStoreTest {
         assertEquals(workspace.toAbsolutePath().normalize().toString(), store.settings.value.workspace.currentDirectory)
         assertNotEquals(relative.toString(), store.settings.value.workspace.currentDirectory)
     }
+
+    @Test
+    @DisplayName("a change made through one store is kept when another store, built earlier, makes its own")
+    fun aChangeIsKeptAcrossStores(@TempDir tempDir: Path) {
+        val settingsDir = tempDir.resolve("settings")
+        val home = tempDir.resolve("home")
+        val workspace = Files.createDirectories(tempDir.resolve("ws"))
+        val server = UserSettingsStore(settingsDir = settingsDir, userHome = home)
+        val desktop = UserSettingsStore(settingsDir = settingsDir, userHome = home)
+        val configuration = tempDir.resolve("a.toml").toAbsolutePath().normalize().toString()
+
+        desktop.addRecentConfiguration(tempDir.resolve("a.toml"))
+        server.setCurrentDirectory(workspace)
+
+        val reread = UserSettingsStore(settingsDir = settingsDir, userHome = home).settings.value
+        assertEquals(listOf(configuration), reread.configurations.files)
+        assertEquals(workspace.toAbsolutePath().normalize().toString(), reread.workspace.currentDirectory)
+        assertEquals(listOf(configuration), server.settings.value.configurations.files)
+    }
+
+    @Test
+    @DisplayName("refresh reads the lists another store wrote and keeps this store's workspace")
+    fun refreshReadsTheFile(@TempDir tempDir: Path) {
+        val settingsDir = tempDir.resolve("settings")
+        val home = tempDir.resolve("home")
+        val workspace = Files.createDirectories(tempDir.resolve("ws"))
+        val server = UserSettingsStore(settingsDir = settingsDir, userHome = home)
+        UserSettingsStore(settingsDir = settingsDir, userHome = home).setCurrentDirectory(workspace)
+
+        assertTrue(server.settings.value.workspace.recent.directories.isEmpty())
+        server.refresh()
+        assertEquals(listOf(canonical(workspace)), server.settings.value.workspace.recent.directories)
+        assertNull(server.settings.value.workspace.currentDirectory, "the server keeps its own workspace choice")
+    }
+
+    @Test
+    @DisplayName("a store whose saved workspace has gone falls back to the default and keeps another store's choice in the file")
+    fun aGoneWorkspaceKeepsAnotherStoresChoice(@TempDir tempDir: Path) {
+        val settingsDir = tempDir.resolve("settings")
+        val home = tempDir.resolve("home")
+        val gone = Files.createDirectories(tempDir.resolve("gone"))
+        val chosen = Files.createDirectories(tempDir.resolve("chosen"))
+        UserSettingsStore(settingsDir = settingsDir, userHome = home).setCurrentDirectory(gone)
+        val stale = UserSettingsStore(settingsDir = settingsDir, userHome = home)
+        UserSettingsStore(settingsDir = settingsDir, userHome = home).setCurrentDirectory(chosen)
+        Files.delete(gone)
+
+        assertEquals(UserSettingsStore.resolveDefaultWorkspace(home), stale.activeWorkspace())
+        assertNull(stale.settings.value.workspace.currentDirectory)
+        val reread = UserSettingsStore(settingsDir = settingsDir, userHome = home).settings.value.workspace
+        assertEquals(canonical(chosen), reread.currentDirectory)
+        assertFalse(canonical(gone) in reread.recent.directories)
+    }
+
+    @Test
+    @DisplayName("a running app keeps its workspace when it records a recent file after another app chose another")
+    fun anAppKeepsItsOwnWorkspace(@TempDir tempDir: Path) {
+        val settingsDir = tempDir.resolve("settings")
+        val home = tempDir.resolve("home")
+        val mine = Files.createDirectories(tempDir.resolve("mine"))
+        val theirs = Files.createDirectories(tempDir.resolve("theirs"))
+        val app = UserSettingsStore(settingsDir = settingsDir, userHome = home).also { it.setCurrentDirectory(mine) }
+        UserSettingsStore(settingsDir = settingsDir, userHome = home).setCurrentDirectory(theirs)
+
+        app.addRecentConfiguration(tempDir.resolve("a.toml"))
+
+        assertEquals(mine.toAbsolutePath().normalize(), app.activeWorkspace())
+        val reread = UserSettingsStore(settingsDir = settingsDir, userHome = home).settings.value
+        assertEquals(canonical(theirs), reread.workspace.currentDirectory, "the other app's choice stays in the file")
+        assertEquals(listOf(canonical(tempDir.resolve("a.toml"))), reread.configurations.files)
+    }
+
+    @Test
+    @DisplayName("a change while the file cannot be read keeps the settings in memory rather than the defaults")
+    fun anUnreadableFileKeepsTheSettingsInMemory(@TempDir tempDir: Path) {
+        val settingsDir = tempDir.resolve("settings")
+        val home = tempDir.resolve("home")
+        val workspace = Files.createDirectories(tempDir.resolve("ws"))
+        val store = UserSettingsStore(settingsDir = settingsDir, userHome = home)
+        store.setCurrentDirectory(workspace)
+        store.addRecentConfiguration(tempDir.resolve("a.toml"))
+        Files.writeString(settingsDir.resolve(UserSettingsStore.SETTINGS_FILENAME), "this is [ not toml")
+
+        store.addRecentConfiguration(tempDir.resolve("b.toml"))
+
+        val reread = UserSettingsStore(settingsDir = settingsDir, userHome = home).settings.value
+        assertEquals(canonical(workspace), reread.workspace.currentDirectory)
+        assertEquals(listOf(canonical(tempDir.resolve("b.toml")), canonical(tempDir.resolve("a.toml"))), reread.configurations.files)
+    }
+
+    @Test
+    @DisplayName("when the settings folder cannot be made, each change keeps the ones before it in memory")
+    fun failedWritesKeepEarlierChanges(@TempDir tempDir: Path) {
+        val blocked = Files.writeString(tempDir.resolve("settings"), "a file where the folder should be")
+        val workspace = Files.createDirectories(tempDir.resolve("ws"))
+        val store = UserSettingsStore(settingsDir = blocked, userHome = tempDir.resolve("home"))
+
+        store.setCurrentDirectory(workspace)
+        store.addRecentConfiguration(tempDir.resolve("a.toml"))
+
+        assertEquals(workspace.toAbsolutePath().normalize(), store.activeWorkspace())
+        assertEquals(listOf(canonical(tempDir.resolve("a.toml"))), store.settings.value.configurations.files)
+    }
+
+    @Test
+    @DisplayName("when the file still reads but cannot be written, a change keeps the earlier unsaved change")
+    fun aReadableFileThatCannotBeWrittenKeepsEarlierChanges(@TempDir tempDir: Path) {
+        assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"))
+        val settingsDir = tempDir.resolve("settings")
+        val home = tempDir.resolve("home")
+        val first = Files.createDirectories(tempDir.resolve("first"))
+        val second = Files.createDirectories(tempDir.resolve("second"))
+        val store = UserSettingsStore(settingsDir = settingsDir, userHome = home).also { it.setCurrentDirectory(first) }
+        assertFalse(store.lastWriteFailed)
+        val writable = Files.getPosixFilePermissions(settingsDir)
+        Files.setPosixFilePermissions(settingsDir, PosixFilePermissions.fromString("r-xr-xr-x"))
+        try {
+            store.setCurrentDirectory(second)
+            assertTrue(store.lastWriteFailed)
+            store.addRecentConfiguration(tempDir.resolve("a.toml"))
+
+            assertEquals(second.toAbsolutePath().normalize(), store.activeWorkspace())
+            assertEquals(listOf(canonical(second), canonical(first)), store.settings.value.workspace.recent.directories)
+            assertEquals(listOf(canonical(tempDir.resolve("a.toml"))), store.settings.value.configurations.files)
+        } finally {
+            Files.setPosixFilePermissions(settingsDir, writable)
+        }
+        store.addRecentConfiguration(tempDir.resolve("b.toml"))
+        assertFalse(store.lastWriteFailed)
+        val reread = UserSettingsStore(settingsDir = settingsDir, userHome = home).settings.value
+        assertEquals(canonical(second), reread.workspace.currentDirectory, "the unsaved change is written once writing works")
+    }
+
+    private fun canonical(p: Path): String = p.toAbsolutePath().normalize().toString()
 }

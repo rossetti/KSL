@@ -31,10 +31,16 @@ data class DocumentRef(val kind: String, val name: String, val bytes: Long, val 
  *
  * It is *not* a session: every call is independent (save writes a file, load reads it, list scans a
  * directory), so it does not introduce server-side session lifecycle — the same durable-store pattern
- * as [ArtifactStore]/[ResultStore]. Documents live at `<root>/<kind>/<name>`; in the server [root] is
+ * as [ArtifactStore]/[ResultStore]. Documents live at `<root>/<kind>/<name>`; in the server the root is
  * `<workspace>/KSLServer/documents/` (beside the run artifacts).
  */
-class DocumentStore(private val root: Path = ResultStore.defaultDir().resolveSibling("documents")) {
+class DocumentStore(private val rootOf: () -> Path) {
+
+    /** A store with one fixed [root] (by default `~/.ksl/documents`, for tests and in-process use). */
+    constructor(root: Path = ResultStore.defaultDir().resolveSibling("documents")) : this({ root })
+
+    /** The folder documents are kept in now: the server's follows its workspace. */
+    private val root: Path get() = rootOf()
 
     /** Saves [content] under ([kind], [name]) (overwriting), returning the file path. */
     fun save(kind: String, name: String, content: String): Path {
@@ -55,6 +61,7 @@ class DocumentStore(private val root: Path = ResultStore.defaultDir().resolveSib
 
     /** Every saved document, or only those of [kind] when given (sorted by kind then name). */
     fun list(kind: String? = null): List<DocumentRef> {
+        val root = root // once, so a workspace move cannot split one listing
         if (!Files.isDirectory(root)) return emptyList()
         val kindDirs = when {
             kind != null -> listOf(root.resolve(safe(kind))).filter { Files.isDirectory(it) }

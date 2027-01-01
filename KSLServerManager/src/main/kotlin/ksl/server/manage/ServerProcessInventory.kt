@@ -23,6 +23,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import ksl.service.config.ServerConfig
+import ksl.service.config.WorkspaceService
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -110,7 +111,7 @@ object ServerProcessInventory {
     }
 
     /** The server's log folder, or null when the workspace cannot be resolved. */
-    fun defaultLogDir(): Path? = runCatching { ServerConfig.load().logDir() }.getOrNull()
+    fun defaultLogDir(): Path? = runCatching { WorkspaceService(ServerConfig.load()).logDir() }.getOrNull()
 
     /**
      * Starts [pb] with its console output in [logDir], so that what the JVM itself reports (running out of

@@ -23,7 +23,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import ksl.service.config.ServerConfig
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
@@ -101,20 +100,4 @@ class BundleDirectoryWatcher(
     private fun fileHash(path: Path): String =
         MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(path))
             .joinToString("") { "%02x".format(it) }
-
-    companion object {
-        /**
-         * The bundle directory a server watches, resolved through [ServerConfig]
-         * (`KSL_BUNDLES_DIR` > config file > `~/.ksl/bundles/`), created if absent.
-         * Kept as a convenience for callers that have no loaded config.
-         */
-        fun defaultDir(): Path = ServerConfig().bundlesDir()
-
-        /**
-         * The bundle directories a server watches — the `KSLWork/KSLServer/bundles/`
-         * and shared `KSLWork/bundles/` layers (or a `KSL_BUNDLES_DIR`/config
-         * override), created if absent. A convenience for callers with no loaded config.
-         */
-        fun defaultDirs(): List<Path> = ServerConfig().bundleDirs()
-    }
 }
