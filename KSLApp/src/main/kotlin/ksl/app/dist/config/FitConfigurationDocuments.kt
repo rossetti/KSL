@@ -19,6 +19,7 @@
 
 package ksl.app.dist.config
 
+import java.nio.file.Path
 import ksl.app.dist.validation.FitConfigurationValidator
 import ksl.app.document.Decoded
 import ksl.app.document.DocumentDecoder
@@ -40,6 +41,9 @@ object FitConfigurationDocuments {
 
 /** Reads the distribution app's [AnalysisDocument], which is written in TOML only. */
 object AnalysisDocuments {
+
+    /** The document in the file at [path], or why it does not read, a file that cannot be opened among the reasons. */
+    fun read(path: Path): Decoded<AnalysisDocument> = DocumentDecoder.readFile(path, "analysis", ::decode)
 
     /** The document in [text], or why it does not read. */
     fun decode(text: String): Decoded<AnalysisDocument> =

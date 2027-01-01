@@ -21,8 +21,6 @@ package ksl.app.animation.layout
 
 import ksl.app.document.Decoded
 import ksl.app.document.DocumentDecoder
-import java.io.IOException
-import java.nio.file.Files
 import java.nio.file.Path
 
 /**
@@ -38,12 +36,5 @@ object LayoutDocuments {
         )
 
     /** The layout in the file at [path], or why it does not read, a file that cannot be opened among the reasons. */
-    fun read(path: Path): Decoded<LayoutDocument> {
-        val text = try {
-            Files.readString(path)
-        } catch (e: IOException) {
-            return DocumentDecoder.unreadable("the layout file $path could not be read: ${e.message ?: e::class.simpleName}")
-        }
-        return decode(text)
-    }
+    fun read(path: Path): Decoded<LayoutDocument> = DocumentDecoder.readFile(path, "layout", ::decode)
 }

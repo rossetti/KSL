@@ -19,13 +19,25 @@
 
 package ksl.app.config
 
+import java.nio.file.Path
 import ksl.app.document.Decoded
 import ksl.app.document.DocumentDecoder
+import ksl.app.document.DocumentFormat
 import ksl.app.validation.RunConfigurationValidator
 import ksl.simulation.ModelProviderIfc
 
 /** Reads a [RunConfiguration] from JSON or TOML text, as [DocumentDecoder] describes. */
 object RunConfigurationDocuments {
+
+    /**
+     * The document in the file at [path], read as TOML, the format the desktop apps write; or why it does not read,
+     * a file that cannot be opened among the reasons. A file in JSON does not read, so a file the apps save over is
+     * always one they read as TOML.
+     */
+    fun readToml(path: Path): Decoded<RunConfiguration> =
+        DocumentDecoder.readFile(path, "configuration") {
+            DocumentDecoder.decodeIn(DocumentFormat.TOML, it, RunConfiguration.serializer().descriptor, RunConfigurationToml::decode)
+        }
 
     /** The document in [text], or why it does not read. */
     fun decode(text: String): Decoded<RunConfiguration> =

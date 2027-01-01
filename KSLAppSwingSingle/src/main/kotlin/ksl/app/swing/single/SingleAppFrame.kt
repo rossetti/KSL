@@ -18,6 +18,7 @@
 
 package ksl.app.swing.single
 
+import ksl.app.swing.common.validation.openFailureMessage
 import kotlinx.coroutines.launch
 import ksl.app.config.RunConfigurationToml
 import ksl.app.session.RunResult
@@ -724,30 +725,14 @@ class SingleAppFrame(
     }
 
     /**
-     *  Read [path], parse it as a [RunConfiguration], and route it
-     *  through the controller's load pipeline.  Shared by the File →
+     *  Open [path] through the controller's load pipeline.  Shared by the File →
      *  Open chooser and the File → Recent Configurations submenu so
      *  both code paths emit identical notifications and recents
      *  bookkeeping.
      */
     private fun loadConfigurationFile(path: Path) {
-        val text = try {
-            Files.readString(path)
-        } catch (t: Throwable) {
-            notifications.error("Could not read $path: ${t.message ?: t::class.simpleName}")
-            return
-        }
-        val config = try {
-            RunConfigurationToml.decode(text)
-        } catch (t: Throwable) {
-            notifications.error(
-                "Failed to parse configuration: ${t.message ?: t::class.simpleName}"
-            )
-            return
-        }
-        when (val outcome = controller.loadConfiguration(config)) {
+        when (val outcome = controller.openConfiguration(path)) {
             is SingleAppController.LoadResult.Loaded -> {
-                controller.markSaved(path)
                 controller.settingsStore.addRecentConfiguration(path)
                 outcome.warning?.let { notifications.warn(it) }
                 notifications.info("Opened ${path.fileName}")
@@ -763,7 +748,10 @@ class SingleAppFrame(
                 notifications.error(outcome.reason)
             }
             is SingleAppController.LoadResult.DifferentModel -> {
-                openModelForConfiguration(outcome, config, path)
+                openModelForConfiguration(outcome, path)
+            }
+            is SingleAppController.LoadResult.Unreadable -> {
+                notifications.error(openFailureMessage(path, outcome.validation))
             }
         }
     }
@@ -780,7 +768,6 @@ class SingleAppFrame(
      */
     private fun openModelForConfiguration(
         outcome: SingleAppController.LoadResult.DifferentModel,
-        config: ksl.app.config.RunConfiguration,
         path: Path
     ) {
         val library = controller.bundleLibrary ?: return
@@ -817,11 +804,10 @@ class SingleAppFrame(
         }
         // Load before the frame is built so the replacement comes up already
         // showing the configuration's values.
-        val replayed = next.loadConfiguration(config)
+        val replayed = next.openConfiguration(path)
         val replacement = reopenWith(next)
         when (replayed) {
             is SingleAppController.LoadResult.Loaded -> {
-                next.markSaved(path)
                 next.settingsStore.addRecentConfiguration(path)
                 replayed.warning?.let { replacement.notifications.warn(it) }
                 replacement.postNotice("Opened $target with ${path.fileName}")
@@ -836,6 +822,8 @@ class SingleAppFrame(
                 replacement.notifications.error(
                     "${path.fileName} does not match $target after opening it."
                 )
+            is SingleAppController.LoadResult.Unreadable ->
+                replacement.notifications.error(openFailureMessage(path, replayed.validation))
         }
     }
 

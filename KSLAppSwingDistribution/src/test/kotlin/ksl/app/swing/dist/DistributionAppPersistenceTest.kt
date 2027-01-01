@@ -18,6 +18,11 @@
 
 package ksl.app.swing.dist
 
+import kotlin.test.assertNull
+import java.nio.file.Path
+import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.api.DisplayName
+import kotlin.test.assertIs
 import ksl.app.dist.config.AnalysisDatasetEntry
 import ksl.app.dist.config.AnalysisDocument
 import ksl.app.dist.config.AnalysisDocumentToml
@@ -78,7 +83,7 @@ class DistributionAppPersistenceTest {
             Files.writeString(inPath, AnalysisDocumentToml.encode(doc))
 
             // Open: both datasets re-materialize (Generated samples; Inline embeds).
-            val open1 = controller.openDocument(inPath)
+            val open1 = assertIs<DocumentOpenResult.Opened>(controller.openDocument(inPath))
             assertTrue(open1.failures.isEmpty(), "open should not fail: ${open1.failures}")
             assertEquals(listOf("gen", "pasted"), controller.collection.value.map { it.name })
 
@@ -94,7 +99,7 @@ class DistributionAppPersistenceTest {
             // Re-open the saved document: same datasets, pasted values intact.
             val controller2 = DistributionAppController("DistTest")
             try {
-                val open2 = controller2.openDocument(outPath)
+                val open2 = assertIs<DocumentOpenResult.Opened>(controller2.openDocument(outPath))
                 assertTrue(open2.failures.isEmpty(), "reopen should not fail: ${open2.failures}")
                 assertEquals(listOf("gen", "pasted"), controller2.collection.value.map { it.name })
                 assertContentEquals(
@@ -104,6 +109,26 @@ class DistributionAppPersistenceTest {
             } finally {
                 controller2.dispose()
             }
+        } finally {
+            controller.dispose()
+        }
+    }
+
+    @Test
+    @DisplayName("an analysis file that does not read is unreadable, and the open document is kept")
+    fun openingAnUnreadableFileLeavesTheDocument(@TempDir dir: Path) {
+        val controller = DistributionAppController("DistTest")
+        try {
+            controller.setAnalysisName("kept")
+            val good = dir.resolve("good.toml")
+            controller.saveDocument(good)
+            val path = dir.resolve("broken.toml").also { Files.writeString(it, "datasets = \"not a list\"\n") }
+            val outcome = controller.openDocument(path)
+            assertTrue(outcome is DocumentOpenResult.Unreadable, "outcome was $outcome")
+            assertTrue(outcome.validation.errors.isNotEmpty() && outcome.validation.errors.all { it.code.isNotBlank() })
+            assertEquals(good, controller.currentFile.value, "the open document stays bound to its file")
+            assertEquals("kept", controller.analysisName.value, "the open document is unchanged")
+            assertFalse(controller.isDirty.value)
         } finally {
             controller.dispose()
         }

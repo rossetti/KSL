@@ -18,6 +18,8 @@
 
 package ksl.app.swing.simopt
 
+import ksl.app.document.Decoded
+import ksl.app.config.optimization.OptimizationRunConfigurationDocuments
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -1833,21 +1835,15 @@ class SimoptAppController(
      *  controllers' naming. */
     fun resetConfiguration() = newDocument()
 
-    /** Load a TOML document into the controller.  Returns a
+    /** Load a configuration file into the controller.  Returns a
      *  [LoadResult.Success] carrying the decoded configuration on
-     *  success and a [LoadResult.Failed] with the parser's message
-     *  on failure.  Side effects (clearing dirty, binding the file)
-     *  only occur on success. */
+     *  success and a [LoadResult.Unreadable] with the reasons when the
+     *  file does not read as a configuration.  Side effects (clearing
+     *  dirty, binding the file) only occur on success. */
     fun loadConfiguration(path: Path): LoadResult {
-        val text = try {
-            path.toFile().readText()
-        } catch (e: Exception) {
-            return LoadResult.Failed("Could not read file: ${e.message}")
-        }
-        val config = try {
-            OptimizationRunConfigurationToml.decode(text)
-        } catch (e: Exception) {
-            return LoadResult.Failed("Could not parse TOML: ${e.message}")
+        val config = when (val read = OptimizationRunConfigurationDocuments.readToml(path)) {
+            is Decoded.Invalid -> return LoadResult.Unreadable(read.validation)
+            is Decoded.Document -> read.value
         }
         installLoaded(config)
         documentLifecycle.markSaved(path)
@@ -2392,6 +2388,7 @@ class SimoptAppController(
     /** Outcome of [loadConfiguration]. */
     sealed class LoadResult {
         data class Success(val config: OptimizationRunConfiguration) : LoadResult()
-        data class Failed(val reason: String) : LoadResult()
+        /** The file did not read as a configuration, for the reasons in [validation]; the state is unchanged. */
+        data class Unreadable(val validation: ValidationResult) : LoadResult()
     }
 }

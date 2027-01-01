@@ -18,6 +18,7 @@
 
 package ksl.app.swing.scenario
 
+import ksl.app.swing.common.validation.openFailureMessage
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import ksl.app.config.RunConfigurationToml
@@ -655,23 +656,8 @@ class ScenarioAppFrame(
         }
         if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return
         val path: Path = chooser.selectedFile?.toPath() ?: return
-        val text = try {
-            Files.readString(path)
-        } catch (t: Throwable) {
-            notifications.error("Could not read $path: ${t.message ?: t::class.simpleName}")
-            return
-        }
-        val config = try {
-            RunConfigurationToml.decode(text)
-        } catch (t: Throwable) {
-            notifications.error(
-                "Failed to parse scenarios: ${t.message ?: t::class.simpleName}"
-            )
-            return
-        }
-        when (val outcome = controller.loadConfiguration(config)) {
+        when (val outcome = controller.openConfiguration(path)) {
             is ScenarioAppController.LoadResult.Loaded -> {
-                controller.markSaved(path)
                 // Wipe any stale notifications from the previous
                 // document — error chips from a prior failed run,
                 // info chips from a prior completed run — so the
@@ -692,6 +678,9 @@ class ScenarioAppFrame(
             }
             is ScenarioAppController.LoadResult.Rejected -> {
                 notifications.error(outcome.reason)
+            }
+            is ScenarioAppController.LoadResult.Unreadable -> {
+                notifications.error(openFailureMessage(path, outcome.validation))
             }
         }
     }

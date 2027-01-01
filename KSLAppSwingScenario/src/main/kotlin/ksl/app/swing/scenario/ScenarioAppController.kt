@@ -18,6 +18,9 @@
 
 package ksl.app.swing.scenario
 
+import ksl.app.validation.ValidationResult
+import ksl.app.document.Decoded
+import ksl.app.config.RunConfigurationDocuments
 import ksl.app.validation.RunConfigurationValidator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -876,6 +879,8 @@ class ScenarioAppController(
     sealed class LoadResult {
         data class Loaded(val warnings: List<String> = emptyList()) : LoadResult()
         data class Rejected(val reason: String) : LoadResult()
+        /** The file did not read as a configuration, for the reasons in [validation]; the state is unchanged. */
+        data class Unreadable(val validation: ValidationResult) : LoadResult()
     }
 
     /**
@@ -922,6 +927,21 @@ class ScenarioAppController(
                 bundleId = id
             )
         }
+    }
+
+    /**
+     *  Open the configuration file at [path]: read it, load it as [loadConfiguration] does, and on
+     *  [LoadResult.Loaded] bind the document to [path] as its saved file.  A file that does not read as a
+     *  configuration is [LoadResult.Unreadable] and leaves the state unchanged.
+     */
+    fun openConfiguration(path: Path): LoadResult {
+        val config = when (val read = RunConfigurationDocuments.readToml(path)) {
+            is Decoded.Invalid -> return LoadResult.Unreadable(read.validation)
+            is Decoded.Document -> read.value
+        }
+        val result = loadConfiguration(config)
+        if (result is LoadResult.Loaded) markSaved(path)
+        return result
     }
 
     /**

@@ -18,6 +18,7 @@
 
 package ksl.app.swing.experiment
 
+import ksl.app.swing.common.validation.openFailureMessage
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import ksl.app.config.experiment.ExperimentConfigurationToml
@@ -799,25 +800,8 @@ class ExperimentAppFrame(
         }
         if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return
         val path: Path = chooser.selectedFile?.toPath() ?: return
-        val text = try {
-            Files.readString(path)
-        } catch (t: Throwable) {
-            notifications.error(
-                "Could not read $path: ${t.message ?: t::class.simpleName}"
-            )
-            return
-        }
-        val config = try {
-            ExperimentConfigurationToml.decode(text)
-        } catch (t: Throwable) {
-            notifications.error(
-                "Failed to parse experiment: ${t.message ?: t::class.simpleName}"
-            )
-            return
-        }
-        when (val outcome = controller.loadConfiguration(config)) {
+        when (val outcome = controller.openConfiguration(path)) {
             is ExperimentAppController.LoadResult.Loaded -> {
-                controller.markSaved(path)
                 notifications.dismissAll()
                 outcome.warnings.forEach {
                     notifications.warn(it)
@@ -826,6 +810,9 @@ class ExperimentAppFrame(
             }
             is ExperimentAppController.LoadResult.Failed -> {
                 notifications.error(outcome.reason)
+            }
+            is ExperimentAppController.LoadResult.Unreadable -> {
+                notifications.error(openFailureMessage(path, outcome.validation))
             }
         }
     }

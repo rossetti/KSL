@@ -84,6 +84,9 @@ import ksl.app.session.RunResult
 import ksl.app.settings.UserSettingsStore
 import ksl.app.single.results.SingleAppPaths
 import ksl.app.validation.ValidationFeedbackBus
+import ksl.app.validation.ValidationResult
+import ksl.app.document.Decoded
+import ksl.app.config.RunConfigurationDocuments
 import ksl.controls.ModelControlsExport
 import ksl.controls.experiments.ExperimentRunDefaults
 import ksl.simulation.MapModelProvider
@@ -531,13 +534,21 @@ class AnimationAppController(
      */
     fun withModelLocations(layout: AnimationLayout): AnimationLayout = layout.withModelLocations(inventory)
 
-    /** Load a layout from [path]; the loaded state is, by definition, the saved state. */
-    fun loadLayout(path: Path) {
+    /**
+     * Load a layout from [path]; the loaded state is, by definition, the saved state. Returns why the file did not
+     * open, which leaves the current layout as it was, or an empty result when it did.
+     */
+    fun loadLayout(path: Path): ValidationResult {
+        val document = when (val read = LayoutDocuments.read(path)) {
+            is Decoded.Invalid -> return read.validation
+            is Decoded.Document -> read.value
+        }
         // Upgrade legacy layouts (locations saved as stations) before backfilling mover home bases so at-rest
         // movers still anchor to their home, matching what the replay draws.
-        adoptDocument(LayoutDocument.read(path))
+        adoptDocument(document)
         layoutLifecycle.markSaved(path)
         myLayoutStamp = fileStamp(path)
+        return ValidationResult()
     }
 
     /**
@@ -555,10 +566,12 @@ class AnimationAppController(
         layoutFile.value?.let { myLayoutStamp = fileStamp(it) }
     }
 
-    /** Reloads the layout from its file, which is again the saved state. */
-    fun reloadLayout() {
-        layoutFile.value?.let { loadLayout(it) }
-    }
+    /**
+     * Reloads the layout from its file, which is again the saved state. Returns why the file did not read, which
+     * leaves the layout as it was, or an empty result when it did or there is no file.
+     */
+    fun reloadLayout(): ValidationResult =
+        layoutFile.value?.let { loadLayout(it) } ?: ValidationResult()
 
     /**
      * Reclassify any legacy `stations` entry whose name is a model location into `locations`, so
@@ -604,14 +617,36 @@ class AnimationAppController(
      * *Save* at a file the student does not own and will lose. Unbound, the shipped copy stays pristine and
      * the first *Save* asks where to put it — defaulting, like every other layout, to their workspace.
      *
-     * Returns false when this model ships no layout, which callers use to decide whether to offer it at all.
+     * Returns [ShippedLayout.None] when this model ships no layout, and [ShippedLayout.Unreadable] when its file
+     * does not read, which leaves the current layout as it was.
      */
-    fun useShippedLayout(): Boolean {
-        val path = shippedLayout() ?: return false
-        adoptDocument(LayoutDocument.read(path))
+    fun useShippedLayout(): ShippedLayout {
+        val path = shippedLayout() ?: return ShippedLayout.None
+        return useShippedLayoutAt(path)
+    }
+
+    /** [useShippedLayout] with the shipped layout's file at [path]. */
+    internal fun useShippedLayoutAt(path: Path): ShippedLayout {
+        val document = when (val read = LayoutDocuments.read(path)) {
+            is Decoded.Invalid -> return ShippedLayout.Unreadable(path, read.validation)
+            is Decoded.Document -> read.value
+        }
+        adoptDocument(document)
         layoutLifecycle.reset()     // it is the suite's file, not this document's…
         layoutLifecycle.markDirty() // …so this is unsaved content the student owns
-        return true
+        return ShippedLayout.Used
+    }
+
+    /** Outcome of [useShippedLayout]. */
+    sealed class ShippedLayout {
+        /** This model ships no layout. */
+        data object None : ShippedLayout()
+
+        /** The shipped layout is now the current, unsaved layout. */
+        data object Used : ShippedLayout()
+
+        /** The shipped layout's file at [path] did not read, for the reasons in [validation]. */
+        data class Unreadable(val path: Path, val validation: ValidationResult) : ShippedLayout()
     }
 
     /** Start a new, empty layout (default canvas, no elements); becomes the active, unsaved, unbound document. */
@@ -919,11 +954,15 @@ class AnimationAppController(
 
     // ── Configuration snapshot / load / save ────────────────────────────────
 
-    /** Outcome of [loadConfiguration] (mirrors the single-app contract). */
+    /**
+     * Outcome of [loadConfiguration] and [openConfiguration] (mirrors the single-app contract). [Unreadable] is a
+     * file that did not read as a configuration, for the reasons in its `validation`; the state is unchanged.
+     */
     sealed class LoadResult {
         data class Loaded(val warning: String? = null) : LoadResult()
         data class Rejected(val reason: String) : LoadResult()
         data class WrongMode(val reason: String) : LoadResult()
+        data class Unreadable(val validation: ValidationResult) : LoadResult()
     }
 
     /**
@@ -1036,11 +1075,15 @@ class AnimationAppController(
      * rejected/wrong-mode result the in-memory state and file binding are left unchanged.
      */
     fun openConfiguration(path: Path): LoadResult {
-        val config = RunConfigurationToml.decode(Files.readString(path))
+        val config = when (val read = RunConfigurationDocuments.readToml(path)) {
+            is Decoded.Invalid -> return LoadResult.Unreadable(read.validation)
+            is Decoded.Document -> read.value
+        }
         val result = loadConfiguration(config)
         if (result is LoadResult.Loaded) markSaved(path)
         return result
     }
+
 
     // ── Run / trace production ───────────────────────────────────────
 

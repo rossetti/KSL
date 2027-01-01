@@ -18,6 +18,7 @@
 
 package ksl.app.swing.simopt
 
+import ksl.app.swing.common.validation.openFailureMessage
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import ksl.app.editor.BundleLibraryController
@@ -380,10 +381,8 @@ class SimoptAppFrame(
                 notifications.info(
                     "Loaded ${path.fileName}."
                 )
-            is SimoptAppController.LoadResult.Failed ->
-                notifications.error(
-                    "Could not load ${path.fileName}: ${result.reason}"
-                )
+            is SimoptAppController.LoadResult.Unreadable ->
+                notifications.error(openFailureMessage(path, result.validation))
         }
     }
 
