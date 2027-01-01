@@ -47,6 +47,16 @@ object McpToolBehaviour {
     /** Changes a layout by a list of edits; repeating one may not be safe, since an add fails the second time. */
     private val EDITS = ToolAnnotations(readOnlyHint = false, destructiveHint = true, idempotentHint = false, openWorldHint = false)
 
+    /**
+     * The textbook and source-code tools, which only the suite serves; every one reads. The standalone server
+     * serves the rest of [names].
+     */
+    val textbookAndCodeNames: Set<String> = setOf(
+        "search_textbook", "get_section", "get_chapter_outline", "list_chapters", "get_exercises",
+        "get_related_sections", "search_code", "get_class", "get_example", "get_package_overview",
+        "find_subclasses", "get_related_examples", "list_modules", "get_server_info",
+    )
+
     private val byName: Map<String, ToolAnnotations> = buildMap {
         listOf(
             // discovery and orientation
@@ -71,11 +81,8 @@ object McpToolBehaviour {
             "get_fit_data_summary", "get_fit_scoring",
             // decision studies, computed and returned
             "list_value_functions", "run_moda_study",
-            // the textbook and the source code
-            "search_textbook", "get_section", "get_chapter_outline", "list_chapters", "get_exercises",
-            "get_related_sections", "search_code", "get_class", "get_example", "get_package_overview",
-            "find_subclasses", "get_related_examples", "list_modules", "get_server_info",
         ).forEach { put(it, READS) }
+        textbookAndCodeNames.forEach { put(it, READS) }
         listOf(
             "run_model", "run_config", "run_experiment", "experiment_config", "run_optimization",
             "run_optimization_config", "fit_dataset", "fit_config",
