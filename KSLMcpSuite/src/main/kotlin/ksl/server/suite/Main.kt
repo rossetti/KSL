@@ -31,8 +31,8 @@ import ksl.service.capability.run.BundleDirectoryWatcher
 import ksl.service.capability.run.BundleRegistry
 import ksl.service.config.ServerConfig
 import ksl.service.config.ServerConfigToml
-import ksl.service.config.ServerWorkspace
-import ksl.app.settings.UserSettingsStore
+import ksl.service.config.WorkspaceService
+import ksl.service.store.DocumentStore
 import ksl.service.store.ArtifactStore
 import ksl.service.store.ArtifactUrls
 import ksl.service.store.ResultStore
@@ -89,15 +89,20 @@ fun main(args: Array<String>) {
 
 private fun runServer() {
     val config = ServerConfig.load()
+    // The workspace the server works in: the user's at startup, then wherever set_workspace moves it. The
+    // bundle folders, run output, cached results and saved documents follow it; the log and the usage record
+    // stay where the server started.
+    val workspace = WorkspaceService(config)
     runCatching {
         ServerLogFile.attach(
-            config.logDir(), ServerConfig.SUITE_LOG_FILE,
+            workspace.logDir(), ServerConfig.SUITE_LOG_FILE,
             quietConsole = System.getenv(ServerConfig.SUITE_QUIET_CONSOLE_ENV) == "true",
         )
     }
     // The store's level (from config) gates recording — including OFF for the opt-out — so recording can
     // be toggled live from the console without a restart.
-    val usage = UsageStore(config.usageDir(), config.usageDetail())
+    val usageDir = workspace.usageDir()
+    val usage = UsageStore(usageDir, config.usageDetail())
     val capabilities = mutableListOf<McpToolCapability>()
     val cleanups = mutableListOf<() -> Unit>()
     // Only the simulation surface needs a readiness gate (its initial bundle scan); without it the
@@ -112,17 +117,14 @@ private fun runServer() {
     if (config.simEnabled()) {
         val registry = BundleRegistry.empty()
         ready.set(false) // not ready until the initial bundle scan completes
-        // The workspace the server works in: the user's at startup, then wherever set_workspace moves it. The
-        // bundle folders, run output and cached results all follow it.
-        val workspace = ServerWorkspace(UserSettingsStore().activeWorkspace())
-        val watcher = BundleDirectoryWatcher(registry, { config.bundleDirs(workspace.current()) }, config.pollInterval())
+        val watcher = BundleDirectoryWatcher(registry, { workspace.bundleDirs() }, config.pollInterval())
         watcher.scanOnce()
         ready.set(true)
         val watcherScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         watcher.start(watcherScope)
 
         val resultStore = ResultStore(
-            { config.resultCacheDir(workspace.current()) },
+            { workspace.resultCacheDir() },
             config.cache.maxMemoryBytes,
             config.cache.maxDiskEntries,
             config.cache.maxDiskBytes,
@@ -130,7 +132,7 @@ private fun runServer() {
         // The base URL is baked into the store so every artifact ref it lists carries an openable
         // link, whichever tool produced it — rather than each call site remembering to add one.
         val store = ArtifactStore(
-            { config.outputRoot(workspace.current()) },
+            { workspace.outputRoot() },
             ArtifactUrls.baseUrl(config.bindHost(), config.mcpPort()),
         )
         artifactStore = store
@@ -140,6 +142,7 @@ private fun runServer() {
             store,
             maxConcurrentJobs = config.server.maxConcurrentJobs,
             runDeadline = config.runDeadline(),
+            documentStore = DocumentStore { workspace.documentsDir() },
             workspace = workspace,
         )
         capabilities += SimMcpCapability(kslTools, registry, usage.recorderFor("sim"))
@@ -166,7 +169,7 @@ private fun runServer() {
 
     val adminOps = InProcessAdminOperations(SuiteBuildInfo.version, capabilities, usage)
     val usageControl = UsageControl(
-        dir = config.usageDir().toString(),
+        dir = usageDir.toString(),
         level = { usage.level },
         setLevel = { lvl -> usage.level = lvl; persistUsageLevel(lvl) },  // live + persisted (the opt-out)
         exportAll = usage::all,       // CSV / JSONL export = the durable all-time log, not the current-run view

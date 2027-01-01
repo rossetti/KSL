@@ -79,7 +79,7 @@ class KslMcpToolsTest {
         tools = KslMcpTools(
             registry,
             ksl.service.store.ResultStore(java.nio.file.Files.createTempDirectory("mcp-rs")),
-            settingsStore = settings,
+            workspace = ksl.service.config.WorkspaceService(settings = settings),
         )
     }
 
@@ -410,7 +410,7 @@ class KslMcpToolsTest {
             KslMcpTools(
                 conflicting,
                 ksl.service.store.ResultStore(java.nio.file.Files.createTempDirectory("mcp-c-rs")),
-                settingsStore = isolated,
+                workspace = ksl.service.config.WorkspaceService(settings = isolated),
             ).use { t ->
                 val sc = structured(t.listBundles())
                 assertTrue("conflicts" in sc, "list_bundles should surface conflicts when bundleIds collide: ${sc.keys}")
@@ -1644,15 +1644,25 @@ class KslMcpToolsTest {
             userHome = java.nio.file.Files.createTempDirectory("mcp-home-server"),
             defaultWorkspaceProvider = { first },
         )
-        val workspace = ksl.service.config.ServerWorkspace(first)
-        val config = ksl.service.config.ServerConfig()
-        val artifacts = ksl.service.store.ArtifactStore({ config.outputRoot(workspace.current()) })
-        KslMcpTools(registry, artifactStore = artifacts, settingsStore = settings, workspace = workspace).use { server ->
+        val workspace = ksl.service.config.WorkspaceService(settings = settings)
+        val artifacts = ksl.service.store.ArtifactStore({ workspace.outputRoot() })
+        val documents = ksl.service.store.DocumentStore { workspace.documentsDir() }
+        KslMcpTools(registry, artifactStore = artifacts, documentStore = documents, workspace = workspace).use { server ->
+            assertTrue(documents.save("run", "before", "x").startsWith(first), "a document saved first goes into the first workspace")
             server.setWorkspace(buildJsonObject { put("path", second.toString()) })
             assertEquals(second.toAbsolutePath().normalize(), workspace.current().toAbsolutePath().normalize(),
                 "the server's workspace moves with set_workspace")
             assertEquals(second.toAbsolutePath().normalize().toString(), structured(server.getWorkspace())["workspace"]!!.jsonPrimitive.content)
-            assertTrue(config.bundleDirs(workspace.current()).any { it.startsWith(second) }, "bundles come from the new workspace")
+            assertTrue(workspace.bundleDirs().any { it.startsWith(second) }, "bundles come from the new workspace")
+            val saved = documents.save("run", "after", "y")
+            assertEquals(
+                second.toAbsolutePath().normalize()
+                    .resolve(ksl.service.config.ServerConfig.SERVER_APP_FOLDER)
+                    .resolve(ksl.service.config.ServerConfig.DOCUMENTS_FOLDER),
+                saved.parent.parent,
+                "a document saved now goes into the server's folder of the new workspace",
+            )
+            assertEquals(listOf("after"), documents.list().map { it.name }, "the listing is the new workspace's")
             artifacts.beginRun("r1")
             assertTrue(artifacts.dirFor("r1").startsWith(second), "a run started now writes into the new workspace")
         }

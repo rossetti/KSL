@@ -19,7 +19,6 @@
 package ksl.service.config
 
 import kotlinx.serialization.Serializable
-import ksl.app.settings.UserSettingsStore
 import ksl.app.settings.WorkspaceLayout
 import ksl.service.store.ResultStore
 import net.peanuuutz.tomlkt.TomlComment
@@ -38,7 +37,7 @@ import kotlin.time.Duration.Companion.seconds
  * the job-concurrency limit).
  *
  * Precedence is **explicit env var > config file > built-in default**: the
- * resolution helpers ([bundlesDir], [resultCacheDir], [mcpPort], [restPort])
+ * resolution helpers ([bundleDirs], [resultCacheDir], [mcpPort], [restPort])
  * overlay the matching env var on top of the file value, so an operator can
  * still override a single setting without editing the file. An absent file
  * reproduces the pre-config behavior exactly (every field has a default).
@@ -52,16 +51,13 @@ data class ServerConfig(
     val usage: UsageConfig = UsageConfig(),
 ) {
     /**
-     * The bundle directories the server discovers, in priority order: the
+     * The bundle directories the server discovers in [workspace], in priority order: the
      * server's own app folder (`KSLWork/KSLServer/bundles/`) first, then the
-     * shared workspace folder (`KSLWork/bundles/`) — the same KSLWork layout the
-     * desktop apps use, resolved through the user's active workspace. An explicit
+     * shared workspace folder (`KSLWork/bundles/`), the same KSLWork layout the
+     * desktop apps use. An explicit
      * `KSL_BUNDLES_DIR` env var or `bundles.dir` config value overrides both with a
      * single directory (the operator escape hatch). Directories are created if absent.
      */
-    fun bundleDirs(): List<Path> = bundleDirs(UserSettingsStore().activeWorkspace())
-
-    /** The bundle directories as [bundleDirs] gives them, for the given [workspace]. */
     fun bundleDirs(workspace: Path): List<Path> {
         System.getenv("KSL_BUNDLES_DIR")?.let { return listOf(ensureDir(expandHome(it))) }
         bundles.dir?.let { return listOf(ensureDir(expandHome(it))) }
@@ -77,22 +73,19 @@ data class ServerConfig(
     }
 
     /**
-     * The server's app folder under the active workspace (`<workspace>/KSLServer/`), created on demand with a
+     * The server's app folder in [workspace] (`<workspace>/KSLServer/`), created on demand with a
      * `README.txt` explaining the layout — so a user browsing the filesystem knows what `runs/`, `documents/`,
      * `bundles/`, and `result-cache/` are, and that they are server-managed (use the tools; safe to delete).
      */
-    fun appFolder(): Path = appFolder(UserSettingsStore().activeWorkspace())
-
-    /** The server's app folder under the given [workspace], as [appFolder] gives it. */
     fun appFolder(workspace: Path): Path {
         val dir = ensureDir(workspace.resolve(SERVER_APP_FOLDER))
         val readme = dir.resolve("README.txt")
-        if (!Files.exists(readme)) runCatching { Files.writeString(readme, APP_FOLDER_README) }
+        // The server owns this file: an older text is replaced, so it always describes the folder as it is.
+        runCatching {
+            if (!Files.exists(readme) || Files.readString(readme) != APP_FOLDER_README) Files.writeString(readme, APP_FOLDER_README)
+        }
         return dir
     }
-
-    /** The primary bundle directory — the server's own app folder; first of [bundleDirs]. */
-    fun bundlesDir(): Path = bundleDirs().first()
 
     private fun ensureDir(p: Path): Path {
         runCatching { Files.createDirectories(p) }
@@ -100,31 +93,27 @@ data class ServerConfig(
     }
 
     /**
-     * The result-cache directory: `KSL_RESULT_CACHE_DIR` > `cache.dir` > `KSLWork/KSLServer/result-cache/`.
+     * The result-cache directory in [workspace]: `KSL_RESULT_CACHE_DIR` > `cache.dir` > `KSLWork/KSLServer/result-cache/`.
      * Kept beside the run artifacts in the KSLWork workspace (like the desktop apps) so `~/.ksl` stays
      * settings-only rather than growing a cache. Created if absent.
      */
-    fun resultCacheDir(): Path = resultCacheDir(UserSettingsStore().activeWorkspace())
-
-    /** The result-cache directory as [resultCacheDir] gives it, for the given [workspace]. */
     fun resultCacheDir(workspace: Path): Path =
         resolveDir("KSL_RESULT_CACHE_DIR", cache.dir, appFolder(workspace).resolve(RESULT_CACHE_FOLDER))
 
     /**
      * The root for run **work output** — each result's `output/` (captured Welch/
      * trace files and the KSL database) and rendered `artifacts/` — under the
-     * server's KSLWork app folder (`KSLWork/KSLServer/runs/`), resolved through
-     * the user's active workspace. This is the same KSLWork layout the desktop
+     * server's KSLWork app folder in [workspace] (`KSLWork/KSLServer/runs/`). This is the same KSLWork layout the desktop
      * apps write into; the `~/.ksl` tree stays settings-only (config), not caches or work output.
      * `KSL_OUTPUT_DIR` overrides it (the operator escape hatch). Created if absent.
      */
-    fun outputRoot(): Path = outputRoot(UserSettingsStore().activeWorkspace())
-
-    /** The run work-output root as [outputRoot] gives it, for the given [workspace]. */
     fun outputRoot(workspace: Path): Path {
         System.getenv("KSL_OUTPUT_DIR")?.let { return ensureDir(expandHome(it)) }
         return ensureDir(appFolder(workspace).resolve(RUNS_FOLDER))
     }
+
+    /** The folder of the documents saved through the server in [workspace], created if it is missing. */
+    fun documentsDir(workspace: Path): Path = ensureDir(appFolder(workspace).resolve(DOCUMENTS_FOLDER))
 
     /** The MCP listen port: `KSL_MCP_PORT` > `server.mcpPort`. */
     fun mcpPort(): Int = System.getenv("KSL_MCP_PORT")?.toIntOrNull() ?: server.mcpPort
@@ -163,8 +152,12 @@ data class ServerConfig(
     fun usageEnabled(): Boolean =
         System.getenv("KSL_USAGE_ENABLED")?.toBooleanStrictOrNull() ?: usage.enabled
 
-    /** The directory holding the append-only usage log: `KSL_USAGE_DIR` > `usage.dir` > `<appFolder>/usage`. */
-    fun usageDir(): Path = resolveDir("KSL_USAGE_DIR", usage.dir, appFolder().resolve(USAGE_FOLDER))
+    /**
+     * The directory holding the append-only usage log in [workspace]: `KSL_USAGE_DIR` > `usage.dir` >
+     * `<appFolder>/usage`.
+     */
+    fun usageDir(workspace: Path): Path =
+        resolveDir("KSL_USAGE_DIR", usage.dir, appFolder(workspace).resolve(USAGE_FOLDER))
 
     /** The active study detail level: OFF when disabled, else `KSL_USAGE_DETAIL` > `usage.detail` > full. */
     fun usageDetail(): ksl.service.usage.UsageLevel =
@@ -175,11 +168,11 @@ data class ServerConfig(
         }
 
     /**
-     * The directory holding the server's logs: `<appFolder>/logs`. The suite writes its own log there, and the
+     * The directory holding the server's logs in [workspace]: `<appFolder>/logs`. The suite writes its own log there, and the
      * Server Manager sends the process's console output there, where the JVM reports a failure the log cannot
      * (running out of memory).
      */
-    fun logDir(): Path = ensureDir(appFolder().resolve(LOG_FOLDER))
+    fun logDir(workspace: Path): Path = ensureDir(appFolder(workspace).resolve(LOG_FOLDER))
 
     private fun resolveDir(env: String, fileValue: String?, default: Path): Path {
         val chosen = System.getenv(env)?.let { expandHome(it) } ?: fileValue?.let { expandHome(it) } ?: default
@@ -216,6 +209,9 @@ data class ServerConfig(
          *  (`KSLWork/KSLServer/result-cache/`) — kept in the workspace so `~/.ksl` stays settings-only. */
         const val RESULT_CACHE_FOLDER: String = "result-cache"
 
+        /** The server folder's subfolder of saved documents. */
+        const val DOCUMENTS_FOLDER: String = "documents"
+
         /** Subfolder of the app folder holding the append-only usage-study log (`usage/usage.jsonl`). */
         const val USAGE_FOLDER: String = "usage"
 
@@ -234,12 +230,15 @@ data class ServerConfig(
                                artifacts/  downloadable outputs (traces .atf, rendered PNGs, exports)
                                output/     KSL runtime output (kslOutput.txt, the SQLite database, reports)
               result-cache/  The server's memoization cache (regenerable).
+              logs/          The server's log and console output.
+              usage/         The local usage record, if it is on (see the server's admin console).
 
             Finding things: use the server's list_results / get_result / get_artifact tools — they map
             the cryptic result ids to what each run was. Every run folder also carries a meta.json.
 
-            Housekeeping: everything here is regenerable and safe to delete to reclaim space (deleting a
-            run just means it re-runs or re-caches next time). Server settings live separately in
+            Housekeeping: runs/, result-cache/ and logs/ are regenerable and safe to delete to reclaim
+            space (deleting a run just means it re-runs or re-caches next time). Keep documents/, which
+            is your own work, and usage/, which cannot be rebuilt. Server settings live separately in
             ~/.ksl/settings.toml.
         """.trimIndent()
 

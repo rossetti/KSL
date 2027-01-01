@@ -414,7 +414,7 @@ class ResultStore(
         const val DEFAULT_MAX_DISK_BYTES: Long = 128L * 1024 * 1024
 
         /** Standalone fallback for a bare `ResultStore()` (`~/.ksl/result-cache`). The server overrides this via
-         *  `ServerConfig.resultCacheDir()`, which places the cache in the KSLWork workspace so `~/.ksl` stays
+         *  `WorkspaceService.resultCacheDir()`, which places the cache in the KSLWork workspace so `~/.ksl` stays
          *  settings-only. */
         fun defaultDir(): Path =
             Path.of(System.getProperty("user.home")).resolve(".ksl").resolve("result-cache")

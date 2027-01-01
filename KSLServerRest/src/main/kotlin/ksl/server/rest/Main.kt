@@ -27,6 +27,7 @@ import kotlinx.coroutines.cancel
 import ksl.service.capability.run.BundleDirectoryWatcher
 import ksl.service.capability.run.BundleRegistry
 import ksl.service.config.ServerConfig
+import ksl.service.config.WorkspaceService
 import ksl.service.store.ArtifactStore
 import ksl.service.store.ArtifactUrls
 import ksl.service.store.ResultStore
@@ -42,15 +43,17 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 fun main() {
     val config = ServerConfig.load()
+    // The workspace the server works in, read once at start; the REST server has no way to move it.
+    val workspace = WorkspaceService(config)
     val registry = BundleRegistry.empty()
     val ready = AtomicBoolean(false) // flips true once the initial bundle scan is done (/ready)
-    val watcher = BundleDirectoryWatcher(registry, config.bundleDirs(), config.pollInterval())
+    val watcher = BundleDirectoryWatcher(registry, workspace.bundleDirs(), config.pollInterval())
     watcher.scanOnce()
     ready.set(true)
     val watcherScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     watcher.start(watcherScope)
 
-    val resultStore = ResultStore(config.resultCacheDir(), config.cache.maxMemoryBytes, config.cache.maxDiskEntries, config.cache.maxDiskBytes)
+    val resultStore = ResultStore(workspace.resultCacheDir(), config.cache.maxMemoryBytes, config.cache.maxDiskEntries, config.cache.maxDiskBytes)
     val port = config.restPort()
     val host = config.bindHost() // localhost by default (local-trust model); see ServerConfig
     // Run work (capture output, the KSL database, rendered reports/exports) lands in
@@ -60,7 +63,7 @@ fun main() {
     // /results/{id}/artifacts/{name} route, which has existed all along while the refs still
     // reported a bare filesystem path. Computed from the REST port, not the MCP one: the two
     // servers serve their own artifacts.
-    val artifactStore = ArtifactStore(config.outputRoot(), ArtifactUrls.baseUrl(host, port))
+    val artifactStore = ArtifactStore(workspace.outputRoot(), ArtifactUrls.baseUrl(host, port))
     val service = KslRestService(
         registry, config.server.maxConcurrentJobs, resultStore, artifactStore,
         runDeadline = config.runDeadline(),

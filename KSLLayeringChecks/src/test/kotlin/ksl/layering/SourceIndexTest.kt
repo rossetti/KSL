@@ -338,4 +338,25 @@ class SourceIndexTest {
             LayeringRules.staleLifecycleExceptions(SourceIndex(listOf(owner))),
         )
     }
+
+    @Test
+    @DisplayName("The settings rule fails a transport that names the settings store, and not one that only mentions it")
+    fun settingsRuleFailsATransportNamingTheStore() {
+        val named = SourceFile(
+            "KSLServerMcp", "KSLServerMcp/src/main/kotlin/a/Tool.kt",
+            "package a\nval s = ksl.app.settings.UserSettingsStore()\n",
+        )
+        val mentioned = SourceFile(
+            "KSLServerRest", "KSLServerRest/src/main/kotlin/b/Route.kt",
+            "package b\n// the UserSettingsStore is read by the service\nval t = \"sanitizeAnalysisName\"\n",
+        )
+        val service = SourceFile(
+            "KSLServiceCore", "KSLServiceCore/src/main/kotlin/c/Service.kt",
+            "package c\nval s = ksl.app.settings.UserSettingsStore()\n",
+        )
+        assertEquals(
+            listOf("KSLServerMcp  KSLServerMcp/src/main/kotlin/a/Tool.kt:2  UserSettingsStore"),
+            LayeringRules.transportsReachNoSettings(SourceIndex(listOf(named, mentioned, service))),
+        )
+    }
 }

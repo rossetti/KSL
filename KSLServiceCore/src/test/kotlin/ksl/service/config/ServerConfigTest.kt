@@ -19,6 +19,7 @@
 package ksl.service.config
 
 import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
@@ -36,9 +37,9 @@ class ServerConfigTest {
 
     @Test
     @DisplayName("outputRoot routes run work to the KSLWork app folder, not under ~/.ksl")
-    fun outputRootUsesWorkspaceNotKslHome() {
+    fun outputRootUsesWorkspaceNotKslHome(@TempDir workspace: Path) {
         // Default (no KSL_OUTPUT_DIR): <activeWorkspace>/KSLServer/runs.
-        val root = ServerConfig().outputRoot()
+        val root = ServerConfig().outputRoot(workspace)
         assertTrue(
             root.endsWith(Path.of(ServerConfig.SERVER_APP_FOLDER, ServerConfig.RUNS_FOLDER)),
             "run output should live under <workspace>/${ServerConfig.SERVER_APP_FOLDER}/${ServerConfig.RUNS_FOLDER}; was $root",
@@ -51,10 +52,10 @@ class ServerConfigTest {
 
     @Test
     @DisplayName("resultCacheDir routes the result cache to the KSLWork app folder, not under ~/.ksl")
-    fun resultCacheDirUsesWorkspaceNotKslHome() {
+    fun resultCacheDirUsesWorkspaceNotKslHome(@TempDir workspace: Path) {
         if (System.getenv("KSL_RESULT_CACHE_DIR") != null) return // an env override is in effect
         // Default (no env / config override): <activeWorkspace>/KSLServer/result-cache.
-        val dir = ServerConfig().resultCacheDir()
+        val dir = ServerConfig().resultCacheDir(workspace)
         assertTrue(
             dir.endsWith(Path.of(ServerConfig.SERVER_APP_FOLDER, ServerConfig.RESULT_CACHE_FOLDER)),
             "the result cache should live under <workspace>/${ServerConfig.SERVER_APP_FOLDER}/${ServerConfig.RESULT_CACHE_FOLDER}; was $dir",
@@ -66,12 +67,22 @@ class ServerConfigTest {
     }
 
     @Test
-    fun appFolderWritesAReadmeExplainingTheLayout() {
-        val dir = ServerConfig().appFolder()
+    fun appFolderWritesAReadmeExplainingTheLayout(@TempDir workspace: Path) {
+        val dir = ServerConfig().appFolder(workspace)
         val readme = dir.resolve("README.txt")
         assertTrue(Files.exists(readme), "the app folder should carry a README.txt")
         val text = Files.readString(readme)
         assertTrue("runs/" in text && "meta.json" in text, "the README should explain runs/ and meta.json")
+    }
+
+    @Test
+    @DisplayName("the app folder's README is replaced when it holds an older text")
+    fun appFolderReplacesAnOlderReadme(@TempDir workspace: Path) {
+        val readme = Files.createDirectories(workspace.resolve(ServerConfig.SERVER_APP_FOLDER)).resolve("README.txt")
+        Files.writeString(readme, "an older text that called everything safe to delete")
+        ServerConfig().appFolder(workspace)
+        val text = Files.readString(readme)
+        assertTrue("usage/" in text && "Keep documents/" in text, "the README should be the current text: $text")
     }
 
     @Test
@@ -113,14 +124,14 @@ class ServerConfigTest {
     }
 
     @Test
-    fun `env overrides the file value for ports and dirs`() {
+    fun `env overrides the file value for ports and dirs`(@TempDir workspace: Path) {
         // KSL_MCP_PORT / KSL_BUNDLES_DIR are not set in the test JVM, so the
         // resolver must fall through to the file value (then the default).
         if (System.getenv("KSL_MCP_PORT") == null) {
             assertEquals(7777, ServerConfig(server = ServerSettings(mcpPort = 7777)).mcpPort())
         }
         if (System.getenv("KSL_BUNDLES_DIR") == null) {
-            val dir = ServerConfig(bundles = BundlesConfig(dir = "~/ksl-test-bundles")).bundlesDir()
+            val dir = ServerConfig(bundles = BundlesConfig(dir = "~/ksl-test-bundles")).bundleDirs(workspace).first()
             assertTrue(dir.toString().endsWith("ksl-test-bundles"), "expected ~-expanded file value, got $dir")
             assertTrue(!dir.toString().startsWith("~"), "~ must be expanded to the home dir")
         }

@@ -24,7 +24,6 @@ import kotlinx.coroutines.launch
 import ksl.app.editor.BundleLibraryController
 import ksl.app.session.AppWorkspacePaths
 import ksl.app.session.RunResult
-import ksl.app.settings.UserSettingsStore
 import ksl.app.settings.WorkspaceLayout
 import ksl.app.swing.common.appearance.ThemeMenu
 import ksl.app.notification.NotificationSeverity
@@ -87,7 +86,8 @@ class AnimationAppFrame(private val controller: AnimationAppController) : JFrame
      */
     private val bundleLibrary: BundleLibraryController by lazy {
         controller.bundleLibrary ?: BundleLibraryController().also {
-            val activeWorkspace = UserSettingsStore().activeWorkspace()
+            // the app's own store, so a workspace chosen elsewhere since launch is not picked up here
+            val activeWorkspace = controller.settingsStore.activeWorkspace()
             // Use the app's working folder (APP_FOLDER = "KSLAnimation"), not the sanitized display appName — the
             // display name resolves to a different folder ("KSL_Animation_App"), so discovery missed the app's own
             // bundles dir (see AnimationApp.resolveController).

@@ -23,10 +23,6 @@
 2 | KSLServerMcp | ksl.app.animation.web.SelfContainedHtmlExporter | Animation work is done in the MCP server and the animation app | The HTML export tool runs the exporter itself.
 2 | KSLServerMcp | ksl.app.dist.runner.FittingRunner | Fitting and data analysis are computed outside a capability service | The bootstrap tool runs the fitting runner directly.
 2 | KSLServerMcp | ksl.app.dist.reporting.toDocument | Fitting and data analysis are computed outside a capability service | The fit report tool renders and writes the report itself.
-2 | KSLServerMcp | ksl.app.config.sanitizeAnalysisName | Workspace and settings are reached from the transports | Makes names safe for the file system.
-2 | KSLServerMcp | ksl.app.session.AppWorkspacePaths | Workspace and settings are reached from the transports | Resolves the server's workspace folder.
-2 | KSLServerMcp | ksl.app.settings.UserSettingsStore | Workspace and settings are reached from the transports | Reads the active workspace.
-2 | KSLMcpSuite | ksl.app.settings.UserSettingsStore | Workspace and settings are reached from the transports | Reads the active workspace.
 2 | KSLServerMcp | ksl.app.moda.toDTO | MODA results are encoded in both transports | Maps a MODA result to its transfer form.
 2 | KSLServerRest | ksl.app.moda.toDTO | MODA results are encoded in both transports | Maps a MODA result to its transfer form.
 

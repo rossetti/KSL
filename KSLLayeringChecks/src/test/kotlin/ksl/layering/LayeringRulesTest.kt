@@ -70,6 +70,17 @@ class LayeringRulesTest {
     }
 
     @Test
+    @DisplayName("No server transport reaches the settings but through the workspace service")
+    fun transportsReachNoSettings() {
+        LayeringRules.TRANSPORTS.forEach { requireSources(it) }
+        report(
+            LayeringRules.transportsReachNoSettings(index),
+            "No server transport reaches the settings but through the workspace service",
+            "Ask the server's WorkspaceService (KSLServiceCore) for the workspace, its folders or a safe name.",
+        )
+    }
+
+    @Test
     @DisplayName("Only the application layer ends submitted work")
     fun lifecyclesLiveInTheApplication() {
         requireSources(LayeringRules.APPLICATION)

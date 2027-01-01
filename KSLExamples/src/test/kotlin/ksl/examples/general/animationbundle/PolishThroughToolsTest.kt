@@ -66,7 +66,7 @@ class PolishThroughToolsTest {
         )
         tools = KslMcpTools(
             registry, ResultStore(root.resolve("results")), ArtifactStore(root.resolve("results")),
-            DocumentStore(root.resolve("documents")), settingsStore = settings,
+            DocumentStore(root.resolve("documents")), workspace = ksl.service.config.WorkspaceService(settings = settings),
         )
     }
 

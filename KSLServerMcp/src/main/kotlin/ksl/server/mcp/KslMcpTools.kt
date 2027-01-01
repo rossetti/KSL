@@ -26,7 +26,6 @@ import kotlinx.serialization.json.Json
 import ksl.service.capability.run.BundleRegistry
 import ksl.service.capability.run.RunApplicationService
 import ksl.service.capability.run.RunService
-import ksl.service.config.ServerConfig
 import ksl.service.job.JobManager
 import ksl.service.store.ArtifactStore
 import ksl.service.store.ResultStore
@@ -55,19 +54,13 @@ class KslMcpTools(
         encodeDefaults = true
         allowSpecialFloatingPointValues = true // ControlData bounds can be ±∞
     },
-    // The shared per-user settings store (~/.ksl/settings.toml). Resolves the
-    // active workspace the same way every other KSL app does, so MCP file
-    // output lands beside theirs. Injectable so tests stay off the real ~/.ksl.
-    internal val settingsStore: ksl.app.settings.UserSettingsStore = ksl.app.settings.UserSettingsStore(),
+    // The workspace the server works in, and its one way to the user's settings (~/.ksl/settings.toml, shared
+    // with the desktop apps). The server's stores and bundle watcher follow the same one, and set_workspace moves
+    // it. Injectable so tests stay off the real ~/.ksl.
+    internal val workspace: ksl.service.config.WorkspaceService = ksl.service.config.WorkspaceService(),
     maxConcurrentJobs: Int = Runtime.getRuntime().availableProcessors(),
     runDeadline: kotlin.time.Duration? = null,
-    // The workspace the server works in, when it is a server: the stores and the bundle watcher follow the same
-    // one, and set_workspace moves it. Without one (in-process use) the settings store's active workspace is used.
-    internal val workspace: ksl.service.config.ServerWorkspace? = null,
 ) : AutoCloseable {
-
-    /** The workspace now: the server's, else the user's active one. */
-    internal fun workspaceNow(): java.nio.file.Path = workspace?.current() ?: settingsStore.activeWorkspace()
 
     /** Hard cap on a single variate-generation request; guards against runaway samples. */
     internal val MAX_VARIATES = 10_000
@@ -77,16 +70,11 @@ class KslMcpTools(
     internal val INLINE_THRESHOLD = 1_000
 
     /**
-     * Resolves `<activeWorkspace>/KSLServer/<sub>/`, creating it on demand. Every file-writing tool routes
+     * Resolves `<workspace>/KSLServer/<sub>/` for the server's current workspace, creating it on demand. Every file-writing tool routes
      * through this so the server's artifacts (reports, data) land in the SAME app folder as its bundles and run
      * outputs (`ServerConfig.SERVER_APP_FOLDER`) — not a separate one. `~/.ksl/` stays settings-only.
      */
-    internal fun workspaceAppDir(sub: String): java.nio.file.Path {
-        val appDir = ksl.app.session.AppWorkspacePaths.appWorkspaceDir(workspaceNow(), ServerConfig.SERVER_APP_FOLDER)
-        val dir = appDir.resolve(sub)
-        java.nio.file.Files.createDirectories(dir)
-        return dir
-    }
+    internal fun workspaceAppDir(sub: String): java.nio.file.Path = workspace.appFolder(sub)
 
     // Scope for the JobManager's bookkeeping coroutines (collector / awaiter /
     // TTL). The RunService owns its own KSLAppSession scope (the simulation
@@ -122,7 +110,7 @@ class KslMcpTools(
         registry.listBundles()
 
     /** A model's working layouts, in the workspace folder the animation app opens them from, and their versions. */
-    internal val layoutBench = ksl.service.capability.layout.LayoutWorkbench({ workspaceNow() }, documentStore)
+    internal val layoutBench = ksl.service.capability.layout.LayoutWorkbench({ workspace.current() }, documentStore)
 
     /** One lock per run, so calls drawing frames of the same run take turns with its frames folder. */
     internal val frameLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()

@@ -668,7 +668,7 @@ fun KslMcpTools.generateVariates(arguments: JsonObject?): CallToolResult {
  * apps' artifacts under the shared workspace.
  */
 private fun KslMcpTools.writeVariatesCsv(name: String, values: DoubleArray): java.nio.file.Path {
-    val safe = ksl.app.config.sanitizeAnalysisName(name)
+    val safe = workspace.safeName(name)
     val file = workspaceAppDir("data").resolve("$safe.csv").toAbsolutePath()
     val text = buildString {
         appendLine(safe)

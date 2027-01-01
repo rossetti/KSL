@@ -29,7 +29,7 @@ import java.nio.file.Path
  * under [dirFor], both at `<root>/<resultId>/`.
  *
  * In the servers the root is the KSLWork workspace work folder
- * (`ServerConfig.outputRoot()` → `KSLWork/KSLServer/runs/`), the same layout
+ * (`WorkspaceService.outputRoot()` → `KSLWork/KSLServer/runs/`), the same layout
  * the desktop apps write into — **not** `~/.ksl`, which stays settings + the
  * `ResultStore` JSON cache only. Because this is now a separate root from
  * `ResultStore`, evicting a cached result JSON does not delete its workspace

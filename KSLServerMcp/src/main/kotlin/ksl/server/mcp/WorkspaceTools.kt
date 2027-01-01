@@ -28,7 +28,6 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import ksl.app.animation.io.load
 import ksl.app.animation.layout.validate
-import ksl.service.config.ServerConfig
 
 // The workspace and documents tools: their registration, their handlers and the helpers only they use.
 
@@ -99,18 +98,20 @@ internal fun McpToolAdder.registerWorkspaceTools(tools: KslMcpTools) {
 
     add(
         name = "get_workspace",
-        description = "Report the active KSL workspace and the directory where this server writes its " +
-            "reports and generated data. The workspace is shared with the other KSL apps (via " +
-            "~/.ksl/settings.toml); the server's artifacts go under <workspace>/KSLServer/. Returns " +
-            "structuredContent {workspace, appDir, isDefault}.",
+        description = "Report this server's KSL workspace and the directory where it writes its " +
+            "reports and generated data. The server starts in the workspace saved in ~/.ksl/settings.toml, " +
+            "which the other KSL apps share; the server's artifacts go under <workspace>/KSLServer/. isDefault " +
+            "is true when the server is in the default workspace. Returns structuredContent {workspace, appDir, " +
+            "isDefault}.",
         inputSchema = ToolSchema(properties = buildJsonObject {}, required = emptyList()),
         outputSchema = McpResultSchemas.workspace,
     ) { _ -> tools.getWorkspace() }
 
     add(
         name = "set_workspace",
-        description = "Set the active KSL working directory. Persists to ~/.ksl/settings.toml, the same " +
-            "setting the other KSL apps use. The directory must already exist (this does not create it). " +
+        description = "Set this server's KSL working directory and save it to ~/.ksl/settings.toml, the " +
+            "setting the other KSL apps start in (a running app keeps its own until it restarts). The " +
+            "directory must already exist (this does not create it). " +
             "Within a few seconds the server offers the bundles in the new workspace's bundles/ and " +
             "<appDir>/bundles/ folders instead of the old workspace's; new runs write their output, " +
             "reports and cached results under appDir, and list_results lists the new workspace's results " +
@@ -178,18 +179,18 @@ fun KslMcpTools.deleteDocument(arguments: JsonObject?): CallToolResult {
 }
 
 /**
- * `get_workspace` — reports the active KSL workspace (shared with the other KSL
- * apps via `~/.ksl/settings.toml`) and the MCP server's app subdirectory under it,
- * where reports and generated data are written.
+ * `get_workspace`: reports the server's workspace, the server's folder in it (where reports and generated data are
+ * written), whether it is the default, and the user's recent workspaces and configurations from
+ * `~/.ksl/settings.toml`.
  */
 fun KslMcpTools.getWorkspace(): CallToolResult {
-    val workspace = workspaceNow()
-    val appDir = ksl.app.session.AppWorkspacePaths.appWorkspaceDir(workspace, ServerConfig.SERVER_APP_FOLDER)
-    val settings = settingsStore.settings.value
-    val isDefault = settings.workspace.currentDirectory == null
+    val description = workspace.describe()
+    val workspace = description.workspace
+    val appDir = description.serverFolder
+    val isDefault = description.isDefault
     // Shared with the Swing apps via ~/.ksl/settings.toml (most-recent first).
-    val recentWorkspaces = settings.workspace.recent.directories
-    val recentConfigurations = settings.configurations.files
+    val recentWorkspaces = description.recentWorkspaces
+    val recentConfigurations = description.recentConfigurations
     val structured = buildJsonObject {
         put("workspace", workspace.toString())
         put("appDir", appDir.toString())
@@ -199,7 +200,7 @@ fun KslMcpTools.getWorkspace(): CallToolResult {
     }
     val summary = buildString {
         append("Active KSL workspace: $workspace")
-        if (isDefault) append(" (default — no override set)")
+        if (isDefault) append(" (the default; no workspace has been chosen)")
         appendLine()
         append("The MCP server writes reports and generated data under: $appDir")
         if (recentWorkspaces.isNotEmpty()) {
@@ -215,10 +216,9 @@ fun KslMcpTools.getWorkspace(): CallToolResult {
 }
 
 /**
- * `set_workspace` — points the active KSL workspace at `path` and persists it to
- * `~/.ksl/settings.toml` (the same file the Swing apps read, so the change is shared
- * across all KSL applications). The directory must already exist; this does not
- * create it (mirrors the Swing apps).
+ * `set_workspace`: moves the server to the workspace at `path` and saves it to `~/.ksl/settings.toml`, where the
+ * desktop apps find it when they next start. The directory must already exist; this does not create it (as in
+ * the desktop apps).
  */
 fun KslMcpTools.setWorkspace(arguments: JsonObject?): CallToolResult {
     val pathStr = arguments.string("path") ?: return toolError("missing required argument 'path'")
@@ -227,18 +227,16 @@ fun KslMcpTools.setWorkspace(arguments: JsonObject?): CallToolResult {
     } catch (e: Exception) {
         return toolError("invalid path '$pathStr': ${e.message}")
     }
-    if (!java.nio.file.Files.exists(path)) {
-        return toolError("path does not exist: '$pathStr' — create the directory first, then set it")
+    // The server moves with it: its bundle folders, run output, cached results and saved documents follow this.
+    val moved = when (val move = workspace.moveTo(path)) {
+        is ksl.service.config.WorkspaceMove.Missing ->
+            return toolError("path does not exist: '$pathStr'; create the directory first, then set it")
+        is ksl.service.config.WorkspaceMove.NotAFolder -> return toolError("path is not a directory: '$pathStr'")
+        is ksl.service.config.WorkspaceMove.Moved -> move
     }
-    if (!java.nio.file.Files.isDirectory(path)) {
-        return toolError("path is not a directory: '$pathStr'")
-    }
-    val previous = workspaceNow().toString()
-    settingsStore.setCurrentDirectory(path)
-    val workspace = settingsStore.activeWorkspace()
-    // The server moves with it: its bundle folders, run output and cached results follow this.
-    this.workspace?.moveTo(workspace)
-    val appDir = ksl.app.session.AppWorkspacePaths.appWorkspaceDir(workspace, ServerConfig.SERVER_APP_FOLDER)
+    val previous = moved.previous.toString()
+    val workspace = moved.current
+    val appDir = this.workspace.serverFolderOf(workspace)
     val structured = buildJsonObject {
         put("workspace", workspace.toString())
         put("appDir", appDir.toString())
@@ -250,6 +248,10 @@ fun KslMcpTools.setWorkspace(arguments: JsonObject?): CallToolResult {
         appendLine("New runs write their output, reports and cached results under: $appDir")
         appendLine("A run already cached is answered from where it was first run; useCache=false runs it again here.")
         append("(Previous workspace: $previous. Its results stay there, found by resultId until the server restarts.)")
+        if (!moved.saved) {
+            appendLine()
+            append("The choice could not be saved to ~/.ksl/settings.toml, so only this server moved; the other KSL apps keep their workspace.")
+        }
     }
     return result(summary, structured)
 }

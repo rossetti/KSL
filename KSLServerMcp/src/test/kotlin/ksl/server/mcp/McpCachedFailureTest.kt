@@ -58,7 +58,7 @@ class McpCachedFailureTest {
             userHome = Files.createTempDirectory("mcp-home"),
             defaultWorkspaceProvider = { Files.createTempDirectory("mcp-ws") },
         )
-        tools = KslMcpTools(registry, resultStore, settingsStore = settings)
+        tools = KslMcpTools(registry, resultStore, workspace = ksl.service.config.WorkspaceService(settings = settings))
     }
 
     @AfterTest
