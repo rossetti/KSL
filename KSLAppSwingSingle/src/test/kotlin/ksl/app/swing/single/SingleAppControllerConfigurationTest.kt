@@ -18,6 +18,8 @@
 
 package ksl.app.swing.single
 
+import java.nio.file.Path
+import java.nio.file.Files
 import ksl.app.config.ExperimentRunOverrides
 import ksl.app.config.ModelReference
 import ksl.app.config.OutputConfig
@@ -894,5 +896,32 @@ class SingleAppControllerConfigurationTest {
         val oc = c.outputConfig.value
         assertFalse(oc.enableResponseTrace)
         assertTrue(oc.traceResponses.isEmpty())
+    }
+
+    @Test
+    @DisplayName("a configuration file that does not read is unreadable, and the open document is kept")
+    fun openingAnUnreadableFileLeavesTheDocument(@TempDir dir: Path) {
+        val c = freshController()
+        val good = dir.resolve("good.toml").also { Files.writeString(it, RunConfigurationToml.encode(c.currentConfiguration())) }
+        assertTrue(c.openConfiguration(good) is SingleAppController.LoadResult.Loaded)
+        val before = c.currentConfiguration()
+        val path = dir.resolve("broken.toml").also { Files.writeString(it, "analysisName = [1, 2]\n") }
+        val outcome = c.openConfiguration(path)
+        assertTrue(outcome is SingleAppController.LoadResult.Unreadable, "outcome was $outcome")
+        assertTrue(outcome.validation.errors.isNotEmpty() && outcome.validation.errors.all { it.code.isNotBlank() })
+        assertEquals(good, c.currentFile.value, "the open document stays bound to its file")
+        assertEquals(before, c.currentConfiguration(), "the open document is unchanged")
+        assertFalse(c.isDirty.value)
+    }
+
+    @Test
+    @DisplayName("opening a configuration file binds the document to it")
+    fun openingAFileBindsTheDocument(@TempDir dir: Path) {
+        val c = freshController()
+        val path = dir.resolve("saved.toml").also { Files.writeString(it, RunConfigurationToml.encode(c.currentConfiguration())) }
+        val outcome = c.openConfiguration(path)
+        assertTrue(outcome is SingleAppController.LoadResult.Loaded, "outcome was $outcome")
+        assertEquals(path, c.currentFile.value)
+        assertFalse(c.isDirty.value)
     }
 }

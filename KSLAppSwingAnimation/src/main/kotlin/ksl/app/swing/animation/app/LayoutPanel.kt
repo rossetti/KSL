@@ -18,6 +18,7 @@
 
 package ksl.app.swing.animation.app
 
+import ksl.app.swing.common.validation.openFailureMessage
 import ksl.app.animation.layout.addToArea
 import ksl.app.animation.layout.addToLayer
 import ksl.app.animation.layout.memberRefOf
@@ -2107,7 +2108,14 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
             // so it is asynchronous, and a button defaults to enabled. Without this the control is briefly
             // clickable and inert on every open.
             isEnabled = controller.shippedLayout() != null
-            addActionListener { controller.useShippedLayout(); afterEdit() }
+            addActionListener {
+                when (val outcome = controller.useShippedLayout()) {
+                    AnimationAppController.ShippedLayout.Used -> afterEdit()
+                    AnimationAppController.ShippedLayout.None -> {}
+                    is AnimationAppController.ShippedLayout.Unreadable ->
+                        showError(openFailureMessage(outcome.path, outcome.validation))
+                }
+            }
         })
         add(JButton("Open…").apply { toolTipText = "Open a saved layout (.lay.toml / .lay.json)"; addActionListener { onOpen() } })
         add(JButton("Save").apply { toolTipText = "Save to the current layout file (or prompt if none yet)"; addActionListener { onSave() } })
@@ -2958,8 +2966,8 @@ class LayoutPanel(private val controller: AnimationAppController) : JPanel(Borde
 
     private fun onOpen() {
         val path = chooseLayoutFile(open = true) ?: return
-        runCatching { controller.loadLayout(path) }
-            .onFailure { showError("Failed to open layout: ${it.message}") }
+        val failure = controller.loadLayout(path)
+        if (!failure.isValid) showError(openFailureMessage(path, failure))
     }
 
     private fun onSave() {

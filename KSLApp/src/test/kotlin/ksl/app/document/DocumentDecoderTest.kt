@@ -201,4 +201,18 @@ class DocumentDecoderTest {
         assertEquals(DocumentDecoder.UNREADABLE, error.code)
         assertTrue("absent.json" in error.message, error.message)
     }
+
+    @Test
+    @DisplayName("a configuration file is read as TOML, and one in JSON or one that cannot be opened does not read")
+    fun configurationFileIsReadAsToml(@TempDir dir: Path) {
+        val config = RunConfiguration(scenarios = listOf(ScenarioSpec("s", ModelReference.ByProviderId("m"))))
+        val toml = dir.resolve("run.toml").also { java.nio.file.Files.writeString(it, RunConfigurationToml.encode(config)) }
+        assertEquals(config, RunConfigurationDocuments.readToml(toml).valueOrNull())
+        val json = dir.resolve("run.json").also { java.nio.file.Files.writeString(it, RunConfigurationJson.encode(config)) }
+        assertIs<Decoded.Invalid>(RunConfigurationDocuments.readToml(json), "a JSON file does not read as TOML")
+        val error = onlyError(RunConfigurationDocuments.readToml(dir.resolve("absent.toml")))
+        assertEquals(DocumentDecoder.UNREADABLE, error.code)
+        assertTrue("configuration file" in error.message && "absent.toml" in error.message, error.message)
+        assertTrue("no such file" in error.message, error.message)
+    }
 }

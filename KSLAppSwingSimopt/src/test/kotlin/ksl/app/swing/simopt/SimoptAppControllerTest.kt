@@ -18,6 +18,8 @@
 
 package ksl.app.swing.simopt
 
+import java.nio.file.Files
+import org.junit.jupiter.api.DisplayName
 import ksl.app.config.ModelReference
 import ksl.app.config.optimization.OptimizationInputSpec
 import ksl.app.config.optimization.OptimizationProblemSpec
@@ -416,6 +418,24 @@ class SimoptAppControllerTest {
                 ksl.app.config.optimization.RandomRestartSpec(maxNumRestarts = 4, concurrentRestarts = 3))
             flushEdt()
             assertEquals(1, prompted, "staying above 1 must not re-prompt")
+        }
+    }
+
+    @Test
+    @DisplayName("a configuration file that does not read is unreadable, and the open document is kept")
+    fun loadingAnUnreadableFileLeavesTheDocument(@TempDir dir: Path) {
+        controller().use { c ->
+            c.setModelReference(mm1Ref())
+            val good = dir.resolve("good.toml")
+            c.saveConfiguration(good)
+            val before = c.currentConfiguration()
+            val path = dir.resolve("broken.toml").also { Files.writeString(it, "problem = [1, 2]\n") }
+            val outcome = c.loadConfiguration(path)
+            assertTrue(outcome is SimoptAppController.LoadResult.Unreadable, "outcome was $outcome")
+            assertTrue(outcome.validation.errors.isNotEmpty() && outcome.validation.errors.all { it.code.isNotBlank() })
+            assertEquals(good, c.currentFile.value, "the open document stays bound to its file")
+            assertEquals(before, c.currentConfiguration(), "the open document is unchanged")
+            assertFalse(c.isDirty.value)
         }
     }
 }

@@ -18,6 +18,7 @@
 
 package ksl.app.swing.dist
 
+import ksl.app.swing.common.validation.openFailureMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -323,12 +324,18 @@ class DistributionAppFrame(private val controller: DistributionAppController) : 
         controller.edtScope.launch {
             runCatching { withContext(Dispatchers.Default) { controller.openDocument(path) } }
                 .onSuccess { result ->
-                    if (result.failures.isNotEmpty()) {
-                        JOptionPane.showMessageDialog(
-                            this@DistributionAppFrame,
-                            "Opened, but these datasets could not be re-materialized " +
-                                "(their source may have moved):\n  " + result.failures.joinToString("\n  "),
-                            "Open", JOptionPane.WARNING_MESSAGE
+                    when (result) {
+                        is DocumentOpenResult.Opened -> if (result.failures.isNotEmpty()) {
+                            JOptionPane.showMessageDialog(
+                                this@DistributionAppFrame,
+                                "Opened, but these datasets could not be re-materialized " +
+                                    "(their source may have moved):\n  " + result.failures.joinToString("\n  "),
+                                "Open", JOptionPane.WARNING_MESSAGE
+                            )
+                        }
+                        is DocumentOpenResult.Unreadable -> JOptionPane.showMessageDialog(
+                            this@DistributionAppFrame, openFailureMessage(path, result.validation), "Open",
+                            JOptionPane.ERROR_MESSAGE
                         )
                     }
                 }

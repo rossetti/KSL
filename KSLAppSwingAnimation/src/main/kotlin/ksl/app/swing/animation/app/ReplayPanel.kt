@@ -18,6 +18,9 @@
 
 package ksl.app.swing.animation.app
 
+import ksl.app.animation.layout.LayoutDocuments
+import ksl.app.document.Decoded
+import ksl.app.swing.common.validation.openFailureMessage
 import ksl.app.animation.layout.AnimationLayout
 import ksl.app.animation.layout.ViewProjection
 import ksl.app.animation.layout.LayoutDocument
@@ -394,8 +397,10 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
             LayoutChoice.AutoLayout -> app.buildAutoDocument()
             // may be null → behaves like the auto fallback
             LayoutChoice.Active -> app.layout.value?.let { LayoutDocument(it, app.presentation.value) }
-            is LayoutChoice.Saved -> runCatching { LayoutDocument.read(choice.path) }
-                .getOrElse { showError("Failed to open layout: ${it.message}"); return }
+            is LayoutChoice.Saved -> when (val read = LayoutDocuments.read(choice.path)) {
+                is Decoded.Invalid -> { showError(openFailureMessage(choice.path, read.validation)); return }
+                is Decoded.Document -> read.value
+            }
         }
         val layout = document?.layout
         appliedChoice = choice
@@ -447,7 +452,7 @@ class ReplayPanel(private val app: AnimationAppController) : JPanel(BorderLayout
                 if (now == appliedSavedStamp) return
                 appliedSavedStamp = now
                 // A file that does not read keeps the replay as it was; the next change is tried again.
-                runCatching { LayoutDocument.read(choice.path) }.getOrNull() ?: return
+                LayoutDocuments.read(choice.path).valueOrNull() ?: return
             }
             else -> return
         }

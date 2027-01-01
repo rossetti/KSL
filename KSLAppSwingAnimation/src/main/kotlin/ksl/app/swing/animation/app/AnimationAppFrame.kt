@@ -18,6 +18,7 @@
 
 package ksl.app.swing.animation.app
 
+import ksl.app.swing.common.validation.openFailureMessage
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import ksl.app.editor.BundleLibraryController
@@ -425,7 +426,7 @@ class AnimationAppFrame(private val controller: AnimationAppController) : JFrame
             // model can change under a long-lived window.
             val shipped = JMenuItem("Use Shipped Layout").apply {
                 toolTipText = "Open the polished layout that ships with this model, as a new unsaved document"
-                addActionListener { controller.useShippedLayout() }
+                addActionListener { reportShippedLayout(controller.useShippedLayout()) }
             }
             add(shipped)
             addMenuListener(object : javax.swing.event.MenuListener {
@@ -454,6 +455,14 @@ class AnimationAppFrame(private val controller: AnimationAppController) : JFrame
                 result.warning?.let { JOptionPane.showMessageDialog(this, it, "Loaded with a warning", JOptionPane.WARNING_MESSAGE) }
             is AnimationAppController.LoadResult.Rejected -> showError(result.reason)
             is AnimationAppController.LoadResult.WrongMode -> showError(result.reason)
+            is AnimationAppController.LoadResult.Unreadable -> showError(openFailureMessage(path, result.validation))
+        }
+    }
+
+    /** Tells the user when the shipped layout's file did not read; a used or absent layout needs no word. */
+    private fun reportShippedLayout(outcome: AnimationAppController.ShippedLayout) {
+        if (outcome is AnimationAppController.ShippedLayout.Unreadable) {
+            showError(openFailureMessage(outcome.path, outcome.validation))
         }
     }
 
@@ -565,9 +574,12 @@ class AnimationAppFrame(private val controller: AnimationAppController) : JFrame
                 }
             }
             if (reload) {
-                runCatching { controller.reloadLayout(); reloaded = true }.onFailure {
+                val failure = controller.reloadLayout()
+                if (failure.isValid) {
+                    reloaded = true
+                } else {
                     controller.acknowledgeLayoutOnDisk()
-                    showError("The layout file changed but could not be read: ${it.message}")
+                    showError("The layout file changed but could not be read. ${openFailureMessage(path, failure)}")
                 }
             } else {
                 controller.acknowledgeLayoutOnDisk()
@@ -586,7 +598,8 @@ class AnimationAppFrame(private val controller: AnimationAppController) : JFrame
 
     private fun handleOpenLayout() {
         val path = chooseFile(open = true, "Open layout", "Animation layout (*.toml, *.json)", "toml", "json") ?: return
-        runCatching { controller.loadLayout(path) }.onFailure { showError("Failed to open layout: ${it.message}") }
+        val failure = controller.loadLayout(path)
+        if (!failure.isValid) showError(openFailureMessage(path, failure))
     }
 
     private fun handleSaveLayout() {

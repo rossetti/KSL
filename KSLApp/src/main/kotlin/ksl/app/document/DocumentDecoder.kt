@@ -19,6 +19,10 @@
 
 package ksl.app.document
 
+import java.nio.file.Path
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
+import java.io.IOException
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.MissingFieldException
 import kotlinx.serialization.SerializationException
@@ -105,6 +109,24 @@ object DocumentDecoder {
         Decoded.Document(codec(text))
     } catch (e: Exception) {
         invalid(failureOf(e, format, descriptor, text))
+    }
+
+    /**
+     * The text of the file at [path], read by [decode]. A file that cannot be opened is [unreadable], its message
+     * naming the [kind] of document and the path.
+     */
+    fun <T> readFile(path: Path, kind: String, decode: (String) -> Decoded<T>): Decoded<T> {
+        val text = try {
+            Files.readString(path)
+        } catch (e: IOException) {
+            val reason = when {
+                e is NoSuchFileException -> "there is no such file"
+                e.message.isNullOrBlank() || e.message == path.toString() -> e::class.simpleName
+                else -> e.message
+            }
+            return unreadable("the $kind file $path could not be read: $reason")
+        }
+        return decode(text)
     }
 
     /** A decode that failed for a reason outside the reader, such as a file that cannot be opened. */

@@ -18,6 +18,7 @@
 
 package ksl.app.swing.dist
 
+import kotlin.test.assertIs
 import ksl.app.dist.config.AnalysisDatasetEntry
 import ksl.app.dist.config.AnalysisDocument
 import ksl.app.dist.config.AnalysisDocumentToml
@@ -56,7 +57,7 @@ class DistributionAppScoringDefaultsTest {
             )
             val path = Files.createTempDirectory("dist-ranking").resolve("in.toml")
             Files.writeString(path, AnalysisDocumentToml.encode(doc))
-            val opened = controller.openDocument(path)
+            val opened = assertIs<DocumentOpenResult.Opened>(controller.openDocument(path))
             assertTrue(opened.failures.isEmpty(), "open should not fail: ${opened.failures}")
             assertEquals(RankingMethod.COMPETITION, controller.settings.value.getValue("pasted").rankingMethod)
 

@@ -18,6 +18,10 @@
 
 package ksl.app.swing.experiment
 
+import java.nio.file.Path
+import java.nio.file.Files
+import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.api.DisplayName
 import ksl.app.config.DatabasePolicy
 import ksl.controls.experiments.ExecutionMode
 import ksl.app.config.ModelReference
@@ -595,4 +599,35 @@ class ExperimentAppControllerTest {
         ),
         snapshots = emptyList()
     )
+
+    @Test
+    @DisplayName("a configuration file that does not read is unreadable, and the open document is kept")
+    fun openingAnUnreadableFileLeavesTheDocument(@TempDir dir: Path) {
+        val c = fresh()
+        c.setModelReference(mm1)
+        c.addFactor(factor("A"))
+        val good = dir.resolve("good.toml").also { Files.writeString(it, ExperimentConfigurationToml.encode(c.currentConfiguration())) }
+        assertTrue(c.openConfiguration(good) is ExperimentAppController.LoadResult.Loaded)
+        val before = c.currentConfiguration()
+        val path = dir.resolve("broken.toml").also { Files.writeString(it, "analysisName = [1, 2]\n") }
+        val outcome = c.openConfiguration(path)
+        assertTrue(outcome is ExperimentAppController.LoadResult.Unreadable, "outcome was $outcome")
+        assertTrue(outcome.validation.errors.isNotEmpty() && outcome.validation.errors.all { it.code.isNotBlank() })
+        assertEquals(good, c.currentFile.value, "the open document stays bound to its file")
+        assertEquals(before, c.currentConfiguration(), "the open document is unchanged")
+        assertFalse(c.isDirty.value)
+    }
+
+    @Test
+    @DisplayName("opening a configuration file binds the document to it")
+    fun openingAFileBindsTheDocument(@TempDir dir: Path) {
+        val c = fresh()
+        c.setModelReference(mm1)
+        c.addFactor(factor("A"))
+        val path = dir.resolve("saved.toml").also { Files.writeString(it, ExperimentConfigurationToml.encode(c.currentConfiguration())) }
+        val outcome = c.openConfiguration(path)
+        assertTrue(outcome is ExperimentAppController.LoadResult.Loaded, "outcome was $outcome")
+        assertEquals(path, c.currentFile.value)
+        assertFalse(c.isDirty.value)
+    }
 }

@@ -18,6 +18,8 @@
 
 package ksl.app.swing.dist
 
+import ksl.app.document.Decoded
+import ksl.app.dist.config.AnalysisDocuments
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -104,8 +106,14 @@ data class DatasetEntry(
     override fun hashCode(): Int = name.hashCode()
 }
 
-/** Result of opening an analysis document: names of datasets whose source could not be re-materialized. */
-data class DocumentOpenResult(val failures: List<String>)
+/** Result of opening an analysis document. */
+sealed class DocumentOpenResult {
+    /** The document is open; [failures] names the datasets whose source could not be re-materialized. */
+    data class Opened(val failures: List<String>) : DocumentOpenResult()
+
+    /** The file did not read as an analysis document, for the reasons in [validation]; the state is unchanged. */
+    data class Unreadable(val validation: ValidationResult) : DocumentOpenResult()
+}
 
 /**
  * Per-dataset fitting settings. Each dataset in a batch is fit with its own
@@ -417,10 +425,14 @@ class DistributionAppController(val appName: String) {
     /**
      * Opens a reference-based analysis document from [path]: decodes the TOML and
      * re-materializes each dataset via the importer (the same path imports use).
-     * Datasets whose source can no longer be read are reported in the result.
+     * Datasets whose source can no longer be read are reported in the result, and a file that does not read as an
+     * analysis document is [DocumentOpenResult.Unreadable].
      */
     fun openDocument(path: Path): DocumentOpenResult {
-        val doc = AnalysisDocumentToml.decode(Files.readString(path))
+        val doc = when (val read = AnalysisDocuments.read(path)) {
+            is Decoded.Invalid -> return DocumentOpenResult.Unreadable(read.validation)
+            is Decoded.Document -> read.value
+        }
         val newCollection = mutableListOf<DatasetEntry>()
         val newSettings = LinkedHashMap<String, DatasetFitSettings>()
         val failures = mutableListOf<String>()
@@ -453,7 +465,7 @@ class DistributionAppController(val appName: String) {
         documentLifecycle.bindFile(path)
         documentLifecycle.clearDirty()
         myValidation.value = computeValidation()
-        return DocumentOpenResult(failures)
+        return DocumentOpenResult.Opened(failures)
     }
 
     private fun originOf(ref: DataSourceReference): String = when (ref) {

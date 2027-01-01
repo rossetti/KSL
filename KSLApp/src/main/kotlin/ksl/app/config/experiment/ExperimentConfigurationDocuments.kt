@@ -19,13 +19,25 @@
 
 package ksl.app.config.experiment
 
+import java.nio.file.Path
 import ksl.app.document.Decoded
 import ksl.app.document.DocumentDecoder
+import ksl.app.document.DocumentFormat
 import ksl.app.validation.ExperimentConfigurationValidator
 import ksl.simulation.ModelDescriptor
 
 /** Reads an [ExperimentConfiguration] from JSON or TOML text, as [DocumentDecoder] describes. */
 object ExperimentConfigurationDocuments {
+
+    /**
+     * The document in the file at [path], read as TOML, the format the desktop apps write; or why it does not read,
+     * a file that cannot be opened among the reasons. A file in JSON does not read, so a file the apps save over is
+     * always one they read as TOML.
+     */
+    fun readToml(path: Path): Decoded<ExperimentConfiguration> =
+        DocumentDecoder.readFile(path, "experiment") {
+            DocumentDecoder.decodeIn(DocumentFormat.TOML, it, ExperimentConfiguration.serializer().descriptor, ExperimentConfigurationToml::decode)
+        }
 
     /** The document in [text], or why it does not read. A document that breaks its own structure does not read. */
     fun decode(text: String): Decoded<ExperimentConfiguration> =

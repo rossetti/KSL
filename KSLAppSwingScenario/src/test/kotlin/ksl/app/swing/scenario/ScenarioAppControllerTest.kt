@@ -18,6 +18,7 @@
 
 package ksl.app.swing.scenario
 
+import java.nio.file.Files
 import ksl.controls.experiments.ExecutionMode
 import ksl.app.config.ModelReference
 import ksl.app.config.OutputConfig
@@ -858,5 +859,32 @@ class ScenarioAppControllerTest {
         } finally {
             c2.close()
         }
+    }
+
+    @Test
+    @DisplayName("a configuration file that does not read is unreadable, and the open document is kept")
+    fun openingAnUnreadableFileLeavesTheDocument(@TempDir dir: Path) {
+        val c = fresh()
+        val good = dir.resolve("good.toml").also { Files.writeString(it, RunConfigurationToml.encode(c.currentConfiguration())) }
+        assertTrue(c.openConfiguration(good) is ScenarioAppController.LoadResult.Loaded)
+        val before = c.currentConfiguration()
+        val path = dir.resolve("broken.toml").also { Files.writeString(it, "analysisName = [1, 2]\n") }
+        val outcome = c.openConfiguration(path)
+        assertTrue(outcome is ScenarioAppController.LoadResult.Unreadable, "outcome was $outcome")
+        assertTrue(outcome.validation.errors.isNotEmpty() && outcome.validation.errors.all { it.code.isNotBlank() })
+        assertEquals(good, c.currentFile.value, "the open document stays bound to its file")
+        assertEquals(before, c.currentConfiguration(), "the open document is unchanged")
+        assertFalse(c.isDirty.value)
+    }
+
+    @Test
+    @DisplayName("opening a configuration file binds the document to it")
+    fun openingAFileBindsTheDocument(@TempDir dir: Path) {
+        val c = fresh()
+        val path = dir.resolve("saved.toml").also { Files.writeString(it, RunConfigurationToml.encode(c.currentConfiguration())) }
+        val outcome = c.openConfiguration(path)
+        assertTrue(outcome is ScenarioAppController.LoadResult.Loaded, "outcome was $outcome")
+        assertEquals(path, c.currentFile.value)
+        assertFalse(c.isDirty.value)
     }
 }
