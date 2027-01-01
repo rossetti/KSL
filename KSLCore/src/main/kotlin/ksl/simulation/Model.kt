@@ -169,7 +169,7 @@ class Model @JvmOverloads constructor(
      *  `if (animationSink.isActive) animationSink.emit(...)`, and with the null sink the
      *  guarded event is never even constructed. [ksl.animation.AnimationCapture] installs a real
      *  sink before a run and restores the null sink afterward; capturing a trace needs only KSLCore
-     *  (the app-tier `AnimationTraceAttachment` is a thin adapter over it).
+     *  (the application layer's trace attachment is a thin adapter over it).
      */
     var animationSink: AnimationSink = NullAnimationSink
 

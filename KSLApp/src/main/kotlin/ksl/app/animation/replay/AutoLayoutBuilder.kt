@@ -57,8 +57,8 @@ enum class AutoLayoutSource { AUTO, MODEL }
  * model class — process / station / conveyor (no movers) and agent models (their declared space frames them) —
  * renders from the richer trace, even without planar coordinates.
  *
- * Headless (no Swing). The desktop app's `AnimationAppController.buildAutoLayout` and the MCP `auto_layout`
- * tool both delegate here, so the two produce identical layouts.
+ * Headless (no Swing). The desktop animation app and the MCP server's automatic-layout tool both delegate here,
+ * so the two produce identical layouts.
  */
 fun Model.buildAutoLayout(
     trace: AnimationSource? = null,
@@ -144,7 +144,7 @@ private fun traceAutoLayout(trace: AnimationSource, inventory: AnimationInventor
         .withModelConveyorRoutes(inventory)
 }
 
-// ── Model-derived overlays (moved verbatim from AnimationAppController; keyed off the inventory) ─────────────
+// ── Model-derived overlays (keyed off the inventory) ─────────────────────────────────────────────────────────
 
 /** Stamps the model's faithful space geometry (obstacle maps / grid-graph costs) from the inventory — the
  *  static source a trace can't carry. Shared by the scaffold and trace paths. */

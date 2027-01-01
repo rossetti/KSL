@@ -46,11 +46,10 @@ data class ValidationResult(
  *  experiments-first workflow.
  *
  *  The host owns one of these and uses it for the *Experiments*
- *  column only.  Response and analysis selection have moved into
- *  the per-analysis dialogs (`BoxPlotAnalysisDialog`,
- *  `MultipleComparisonAnalysisDialog`, `ConfidenceIntervalsAnalysisDialog`)
- *  — each dialog reads experiments from this model when it opens and
- *  asks the user for a response inside its own configuration UI.
+ *  column only.  Response and analysis selection belong to each
+ *  analysis's own dialog (box plot, multiple comparison, confidence
+ *  intervals): each reads experiments from this model when it opens
+ *  and asks the user for a response inside its own configuration.
  *
  *  Multi-source ready: takes a list of [ComparisonDataSourceIfc].
  *  v1 hosts construct with a single-element list.  When the analyzer

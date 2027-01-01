@@ -17,8 +17,9 @@ import kotlinx.serialization.encoding.Encoder
  * value is `+∞`. Over the MCP wire, a document's `structuredContent` sanitizes every non-finite
  * double to `null` (the transport's serializer cannot carry `±∞` — it would hang). Because
  * `ControlData.value`/`lowerBound`/`upperBound` are non-nullable `Double`, a re-ingested `null`
- * would otherwise fail to decode, so `run_template`'s output was not accepted by `run_config`. This
- * serializer accepts that `null` as the field's canonical non-finite value, restoring the round-trip.
+ * would otherwise fail to decode, so a template the server produced was not accepted back by the
+ * server's run tool. This serializer accepts that `null` as the field's canonical non-finite value,
+ * restoring the round-trip.
  *
  * Encoding is deliberately unchanged: the finite-or-non-finite double is written as-is (JSON
  * `Infinity`/`-Infinity` under `allowSpecialFloatingPointValues`, TOML's native `inf`), so no output

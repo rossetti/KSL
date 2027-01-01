@@ -34,10 +34,10 @@ import ksl.simulation.ModelProviderIfc
  * Resolution sites used to test `provider is BundleModelProvider` — a concrete
  * class. That made the *implementation* the contract, so a provider that could
  * perfectly well answer a two-key lookup was rejected for having the wrong type.
- * The server's `RegistryModelProvider` was exactly that case: it builds a
+ * The server's model provider was exactly that case: it builds a
  * [BundleModelProvider] internally on every call, yet a configuration saved by the
- * Scenario or Single app — which writes `byBundleAndModelId` — was refused with
- * "requires a BundleModelProvider; got RegistryModelProvider". One document could
+ * Scenario or Single app, which writes `byBundleAndModelId`, was refused because
+ * the provider was not a `BundleModelProvider`. One document could
  * therefore run in the desktop apps or on the server, but never both, which
  * undercut the portable-configuration promise.
  *

@@ -82,11 +82,10 @@ class SelfContainedHtmlExporter private constructor(private val player: String) 
         /**
          * How long the whole run should take to watch when no speed is given.
          *
-         * Must stay equal to `PlaybackController.DEFAULT_TARGET_SECONDS`, so a run opens at the same speed
-         * wherever it is watched. It is restated rather than referenced because that constant lives in the
-         * Swing module, which sits above this one — but it is stated *once*, here, so the callers in this
-         * module cannot each pick their own. One of them had, and exported pages ran at a different speed
-         * from the app's.
+         * Must stay equal to the desktop animation app's default watching time, so a run opens at the same
+         * speed wherever it is watched. It is restated rather than referenced because that constant lives in
+         * the desktop module, which sits above this one, but it is stated *once*, here, so the callers in this
+         * module cannot each pick their own.
          */
         const val DEFAULT_FIT_SECONDS: Double = 25.0
 

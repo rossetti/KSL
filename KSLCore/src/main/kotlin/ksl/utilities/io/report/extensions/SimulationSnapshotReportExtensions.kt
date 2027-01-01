@@ -35,8 +35,8 @@ import ksl.utilities.statistic.Statistic
  * DSL extension functions on [ReportBuilder] for rendering immutable simulation
  * lifecycle snapshots.
  *
- * The completed-experiment snapshot is the in-memory result returned by
- * `ksl.app.session.RunResult.Completed`. These functions make that result reportable
+ * The completed-experiment snapshot is the in-memory result an application keeps when an
+ * experiment completes. These functions make that result reportable
  * without requiring a live [ksl.simulation.Model] reference or a [ksl.utilities.io.dbutil.KSLDatabase].
  *
  * The snapshot stores database DTO rows directly. For data that is already aggregated
