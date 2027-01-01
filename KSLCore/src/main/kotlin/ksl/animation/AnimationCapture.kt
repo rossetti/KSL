@@ -47,7 +47,7 @@ import java.nio.file.Path
  *  It self-wires against a [Model] and depends only on the simulation core, so it is usable directly
  *  from the published KSLCore library — no application layer required. Construct it just before a run
  *  (its `init` installs the sink and observers) and [close] it after the run (releases the sink and
- *  closes the writer); the app-tier `RunAttachmentIfc` adapter does exactly this around a run's
+ *  closes the writer); the application layer's run attachment does exactly this around a run's
  *  lifecycle.
  *
  *  Sink composition (outside-in): an optional [ReplicationSelectingSink] (to capture only chosen

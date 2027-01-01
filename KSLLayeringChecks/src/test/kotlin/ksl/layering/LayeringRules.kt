@@ -168,6 +168,63 @@ object LayeringRules {
         return byName + byGraph
     }
 
+    /**
+     * The comments and KDoc of KSLCore and KSLApp name no type declared only in a module above them. Someone reading
+     * such a comment sees that module and the ones below it, so a higher layer is described by its role (the
+     * desktop scenario app, the server's model provider), not by a class they cannot open. Reads, in the comments,
+     * each qualified `ksl` name, each compound capitalized word (such as `RunConfiguration`), each capitalized name
+     * written in backticks or brackets (such as `Notifications`), and each module name. A qualified name offends
+     * when it resolves to a higher module, a word or quoted name when only higher modules declare a type of that
+     * simple name, and a module name when the module is higher. The example and test-model modules sit outside the layers: sample code in KDoc may build a
+     * model the book teaches, and no code depends on those modules. Returns one line per offence, the first in each
+     * file to each name.
+     */
+    fun commentsNameNoHigherType(index: SourceIndex): List<String> {
+        val allowed = mapOf("KSLCore" to setOf("KSLCore"), APPLICATION to setOf("KSLCore", APPLICATION))
+        val typeModules = mutableMapOf<String, MutableSet<String>>()
+        for ((name, decls) in index.declarations) {
+            for (d in decls) {
+                if (d.kind == DeclarationKind.FUNCTION || d.kind == DeclarationKind.PROPERTY) continue
+                if (d.module in OUTSIDE_THE_LAYERS) continue
+                typeModules.getOrPut(name.substringAfterLast('.')) { mutableSetOf() } += d.module
+            }
+        }
+        val modules = index.files.map { it.module }.toSet() - OUTSIDE_THE_LAYERS
+        val offences = mutableListOf<String>()
+        for ((module, may) in allowed) {
+            for (file in index.filesOf(module)) {
+                val comments = SourceIndex.commentsOnly(file.text)
+                fun lineAt(offset: Int) = comments.substring(0, offset).count { it == '\n' } + 1
+                val seen = mutableSetOf<String>()
+                fun offend(name: String, offset: Int, where: Set<String>) {
+                    if (seen.add(name)) {
+                        offences += "$module  ${file.path}:${lineAt(offset)}  $name (declared in ${where.sorted().joinToString()})"
+                    }
+                }
+                for (m in qualifiedInComment.findAll(comments)) {
+                    val d = index.resolve(m.value, module) ?: continue
+                    if (d.module !in may && d.module !in OUTSIDE_THE_LAYERS) offend(m.value, m.range.first, setOf(d.module))
+                }
+                for (m in compoundWord.findAll(comments) + quotedName.findAll(comments)) {
+                    val where = typeModules[m.value] ?: continue
+                    if (where.none { it in may }) offend(m.value, m.range.first, where)
+                }
+                for (m in moduleName.findAll(comments)) {
+                    if (m.value in modules && m.value !in may) offend(m.value, m.range.first, setOf("the module graph"))
+                }
+            }
+        }
+        return offences
+    }
+
+    /** The modules that teach and test with models rather than forming a layer: examples and test fixtures. */
+    val OUTSIDE_THE_LAYERS = setOf("KSLExamples", "KSLTestModels")
+
+    private val qualifiedInComment = Regex("""(?<![\w.])ksl(?:\.[a-z]\w*)+(?:\.[A-Z]\w*)+""")
+    private val quotedName = Regex("""(?<=[`\[])[A-Z]\w*(?=[`\].<(])""")
+    private val moduleName = Regex("""(?<![\w.])KSL[A-Z]\w*(?!\w)""")
+    private val compoundWord = Regex("""(?<![\w.])[A-Z][A-Za-z0-9]*[a-z][A-Z][A-Za-z0-9]*(?!\w)""")
+
     /** The entries of [departures] that no rule used: departures the code no longer has. */
     fun staleDepartures(departures: List<ListEntry>, vararg results: RuleResult): List<ListEntry> {
         val used = results.flatMap { it.usedEntries }.toSet()

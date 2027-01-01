@@ -29,10 +29,10 @@ import kotlinx.coroutines.flow.asStateFlow
  * a new result, and hands the bus to widgets that decorate
  * themselves from it.
  *
- * Lives in `KSLCore` because the routing helpers
+ * Lives in the application layer because the routing helpers
  * ([issuesAtPath], [issuesAtOrBelow]) are pure logic; non-Swing
- * consumers (tests, CLI surfaces) can use them too.  Widgets in
- * `KSLAppSwingCommon` subscribe to [result] and re-render on emission.
+ * consumers (tests, CLI surfaces) can use them too.  Widgets in the
+ * desktop apps subscribe to [result] and re-render on emission.
  *
  * Thread-safety is inherited from [MutableStateFlow] — concurrent
  * [publish] calls are safe but publish ordering follows the JVM's
@@ -55,15 +55,15 @@ class ValidationFeedbackBus(initial: ValidationResult = ValidationResult()) {
     /**
      * Returns every issue ([ValidationResult.errors] +
      * [ValidationResult.warnings]) whose path exactly matches [path].
-     * Used by per-field decorators such as `FieldErrorMarker`.
+     * Used by per-field decorators, such as a desktop field's error marker.
      */
     fun issuesAtPath(path: String): List<FieldError> =
         myResult.value.allIssues.filter { it.path == path }
 
     /**
      * Returns every issue whose path is at or below [prefix] under the
-     * dotted-bracket path tree.  Used by per-row aggregators such as
-     * `RowStatusIcon`.  Passing an empty prefix returns every issue.
+     * dotted-bracket path tree.  Used by per-row aggregators, such as a
+     * table row's status icon.  Passing an empty prefix returns every issue.
      */
     fun issuesAtOrBelow(prefix: String): List<FieldError> =
         myResult.value.allIssues.filter { PathParser.isAtOrBelow(prefix, it.path) }

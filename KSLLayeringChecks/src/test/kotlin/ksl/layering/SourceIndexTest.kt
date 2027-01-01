@@ -90,6 +90,51 @@ class SourceIndexTest {
     }
 
     @Test
+    @DisplayName("Comments of the lower layers name no type declared only above them")
+    fun lowerCommentsNameNoHigherType() {
+        val swing = SourceFile(
+            "KSLAppSwingCommon", "KSLAppSwingCommon/src/main/kotlin/ksl/app/swing/Panel.kt",
+            "package ksl.app.swing\n\nclass ParameterPanel\nclass RunConfiguration\nclass StringOnlyPanel\n" +
+                "object Notifications\nfun HelperFunction() = 1\n",
+        )
+        val core = SourceFile(
+            "KSLCore", "KSLCore/src/main/kotlin/ksl/core/Thing.kt",
+            """
+            package ksl.core
+
+            /** Shown by the ParameterPanel, see also ksl.app.things.Builder and ksl.core.Thing. */
+            class Thing
+            // A RunConfiguration is also declared here, so naming it is fine; HelperFunction is no type.
+            // Sample code may build a DriveThroughPharmacy from ksl.examples.DriveThroughPharmacy.
+            // Shown through `Notifications.show` by KSLAppSwingCommon; KSLExamples teaches.
+            class RunConfiguration
+            val text = "StringOnlyPanel in a string"
+            """.trimIndent(),
+        )
+        val example = SourceFile(
+            "KSLExamples", "KSLExamples/src/main/kotlin/ksl/examples/Pharmacy.kt",
+            "package ksl.examples\n\nclass DriveThroughPharmacy\n",
+        )
+        val application = SourceFile(
+            "KSLApp", "KSLApp/src/main/kotlin/ksl/app/Editor.kt",
+            "package ksl.app\n\n// Hosts a ParameterPanel; a RunConfiguration and KSLCore are below.\nclass Editor\n",
+        )
+        val offences = LayeringRules.commentsNameNoHigherType(
+            SourceIndex(listOf(app, swing, core, example, application)),
+        )
+        assertEquals(
+            listOf(
+                "KSLCore  KSLCore/src/main/kotlin/ksl/core/Thing.kt:3  ksl.app.things.Builder (declared in KSLApp)",
+                "KSLCore  KSLCore/src/main/kotlin/ksl/core/Thing.kt:3  ParameterPanel (declared in KSLAppSwingCommon)",
+                "KSLCore  KSLCore/src/main/kotlin/ksl/core/Thing.kt:7  Notifications (declared in KSLAppSwingCommon)",
+                "KSLCore  KSLCore/src/main/kotlin/ksl/core/Thing.kt:7  KSLAppSwingCommon (declared in the module graph)",
+                "KSLApp  KSLApp/src/main/kotlin/ksl/app/Editor.kt:3  ParameterPanel (declared in KSLAppSwingCommon)",
+            ),
+            offences,
+        )
+    }
+
+    @Test
     @DisplayName("A reference resolves to its declaring module, and a module's own declaration wins")
     fun referencesResolveToTheirModule() {
         val core = SourceFile("KSLCore", "KSLCore/src/main/kotlin/ksl/app/things/Copy.kt", "package ksl.app.things\nclass Builder")

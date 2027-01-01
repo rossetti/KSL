@@ -94,6 +94,19 @@ class LayeringRulesTest {
     }
 
     @Test
+    @DisplayName("Library and application comments name no higher type")
+    fun libraryAndApplicationCommentsNameNoHigherType() {
+        requireSources("KSLCore")
+        requireSources(LayeringRules.APPLICATION)
+        report(
+            LayeringRules.commentsNameNoHigherType(index),
+            "Library and application comments name no higher type",
+            "A reader of KSLCore or KSLApp cannot open a class of the desktop apps, the service layer or the " +
+                "servers. Describe it by its role instead (the scenario app, the server's model provider).",
+        )
+    }
+
+    @Test
     @DisplayName("Every listed departure and vocabulary entry is still in the code")
     fun everyListedDepartureIsStillThere() {
         val stale = LayeringRules.staleDepartures(departures, rule2, rule3).map { "departure: $it" } +

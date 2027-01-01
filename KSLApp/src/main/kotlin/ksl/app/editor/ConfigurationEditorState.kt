@@ -29,9 +29,9 @@ import ksl.simulation.ModelCatalog
 import ksl.utilities.random.rvariable.parameters.RVParameterData
 
 /**
- *  Host contract for the reusable configuration-editor panels
- *  (`ParameterPanel`, `ControlOverridesPanel`, `RVOverridesPanel`,
- *  and the composite `ConfigurationEditorPanel`).
+ *  Host contract for the reusable configuration-editor panels of the
+ *  desktop apps: the run parameters, the control overrides and the
+ *  random-variable overrides, alone or combined in one panel.
  *
  *  The interface decouples those panels from any specific
  *  controller so they can be re-mounted in other GUI surfaces — the
@@ -68,21 +68,21 @@ import ksl.utilities.random.rvariable.parameters.RVParameterData
  *
  *  ## Implementations
  *
- *  - `ksl.app.swing.single.SingleAppController` — owns single-app
- *    state directly.
- *  - `ksl.app.swing.scenario.ScenarioEditBuffer` — adapts a
+ *  - The single-model app's controller, which owns its state
+ *    directly.
+ *  - The scenario app's per-scenario edit buffer, which adapts a
  *    `ScenarioSpec`-shaped buffer to this contract for the
  *    per-scenario editor window.
  */
 interface ConfigurationEditorState {
 
-    /** Probe-time model defaults; drives placeholder text in `ParameterPanel`. */
+    /** Probe-time model defaults; drives placeholder text in the run-parameters panel. */
     val modelDefaults: ExperimentRunDefaults
 
-    /** Probe-time controls snapshot; drives the rows of `ControlOverridesPanel`. */
+    /** Probe-time controls snapshot; drives the rows of the control-overrides panel. */
     val controlsSnapshot: ModelControlsExport
 
-    /** Probe-time RV snapshot; drives the rows of `RVOverridesPanel`. */
+    /** Probe-time RV snapshot; drives the rows of the random-variable overrides panel. */
     val rvSnapshot: List<RVParameterData>
 
     /**

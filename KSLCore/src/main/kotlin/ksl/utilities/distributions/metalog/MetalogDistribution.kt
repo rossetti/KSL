@@ -57,8 +57,9 @@ import kotlin.math.sqrt
  *  behind the model descriptor, the fitting documents, and the servers all handle infinities,
  *  the last because they already had to for control bounds. Two places do not, and neither is
  *  reachable from a running model. A configuration file cannot author an infinite bound through
- *  `RVParameterOverride`, which requires a finite value — no matter, since the bound comes from
- *  the random variable itself and an override need only name what is changing. And the general
+ *  an application's random-variable parameter override, which requires a finite value. That is
+ *  no loss, since the bound comes from the random variable itself and an override need only
+ *  name what is changing. And the general
  *  purpose `RVData.toJson` builds its own encoder without the special floating point option, so
  *  it rejects an unbounded metalog; write such a specification as TOML, whose format admits
  *  infinities natively.

@@ -711,15 +711,9 @@ class ParallelDesignedExperiment @JvmOverloads constructor(
                                 .filterIsInstance<SimulationSnapshot.ExperimentCompleted>()
                                 .firstOrNull()
                             // Also extract the per-replication snapshots
-                            // so downstream consumers (e.g. the
-                            // ComparisonAnalyzer panel via
-                            // BatchCompletedComparisonSource) can key
-                            // them by experiment name.  Previously these
-                            // were committed to the database but dropped
-                            // on the way to the orchestrator's
-                            // replicationsByItem map, which is why the
-                            // Experiment app's Comparison Analyzer tab
-                            // always rendered the empty-state card.
+                            // so downstream consumers, such as the
+                            // comparison analyzer, can key them by
+                            // experiment name.
                             replications = snapshots
                                 .filterIsInstance<SimulationSnapshot.ReplicationCompleted>()
                             if (snapshots.isNotEmpty()) writer?.write(snapshots)

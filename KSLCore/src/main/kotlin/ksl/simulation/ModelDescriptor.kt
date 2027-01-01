@@ -29,10 +29,8 @@ import ksl.utilities.random.rvariable.parameters.RVParameterSetter
  *  versions of this class have been removed as stored fields:
  *  - `description` was an auto-generated string embedding a wall-clock construction
  *    marker and had no consumers other than its own passthrough.  Descriptive text for
- *    a bundled model lives on the bundle SPI instead (see
- *    `ksl.app.bundle.KSLModelBundle.description`,
- *    `ksl.app.bundle.KSLBundledModel.description`, and the optional
- *    `META-INF/ksl/bundle.toml` file).
+ *    a model that an application packages lives with that application's packaging,
+ *    not here.
  *  - [inputNames] is now a computed property derived from [controls] and [rvParameterData]
  *    (it contained no independent information).
  *  - `outputDirectory` was runtime filesystem state rather than model configuration and had

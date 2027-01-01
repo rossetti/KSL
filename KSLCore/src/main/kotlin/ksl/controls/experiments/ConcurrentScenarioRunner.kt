@@ -173,8 +173,8 @@ class ConcurrentScenarioRunner @JvmOverloads constructor(
      *  finished, or hasn't started yet.
      *
      *  Cancelled scenarios produce a `null` snapshot in the commit phase,
-     *  so `RunEvent.ScenarioCompleted` is emitted for them with
-     *  `snapshot == null`.  Sibling scenarios continue to run because
+     *  so `onScenarioComplete` is called for them with a null
+     *  snapshot.  Sibling scenarios continue to run because
      *  [simulate] wraps each scenario's `async` in a `supervisorScope`,
      *  preventing one child's cancellation from propagating to the others.
      *

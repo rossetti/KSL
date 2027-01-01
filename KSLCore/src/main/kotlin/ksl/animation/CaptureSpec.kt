@@ -75,9 +75,10 @@ data class CaptureWindow(val startTime: Double, val endTime: Double) {
  *    `null` = whole run.
  *
  * Defaults reproduce current behavior exactly (capture-all, no window), so embedding this in
- * `TracingConfig` is additive. The selectors are *not* matched against a model here — that author-time
- * validation is done separately, when the capture is authored; the attachment consumes this spec to
- * register emitters selectively and to compose the windowed sink + opening-frame snapshot.
+ * the application layer's tracing configuration is additive. The selectors are *not* matched
+ * against a model here: that author-time validation is done separately, when the capture is
+ * authored; the attachment consumes this spec to register emitters selectively and to compose
+ * the windowed sink + opening-frame snapshot.
  */
 @Serializable
 data class CaptureSpec(

@@ -21,8 +21,8 @@ package ksl.controls.experiments
 import kotlinx.serialization.Serializable
 
 /**
- * Whether the scenarios in a `ksl.app.config.RunConfiguration` run
- * one at a time or in parallel:
+ * Whether the scenarios of a run document run one at a time or in
+ * parallel:
  *
  *  - [SEQUENTIAL]  — scenarios run one
  *    at a time in the user-authored order.  Predictable progress
@@ -32,8 +32,8 @@ import kotlinx.serialization.Serializable
  *    `ConcurrentScenarioRunner`.  Parallelism is sized so each
  *    scenario has at least one core.
  *
- * The mode is a property of the document so opening a saved
- * `RunConfiguration` runs it the same way it last ran.
+ * The mode is a property of the document, so a saved document runs
+ * the same way it last ran.
  *
  */
 @Serializable

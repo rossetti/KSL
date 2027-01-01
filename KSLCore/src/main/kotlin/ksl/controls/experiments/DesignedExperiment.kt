@@ -518,9 +518,8 @@ class DesignedExperiment @JvmOverloads constructor(
             // Collector is attached whenever EITHER callback is set.
             // Mirrors PDE: the same collector feeds both onDesignPointComplete
             // (drains the ExperimentCompleted) and onDesignPointReplications
-            // (drains the per-replication snapshots so consumers like
-            // BatchCompletedComparisonSource can key them by experiment
-            // name).
+            // (drains the per-replication snapshots so consumers can key
+            // them by experiment name).
             val needsCollector = onDesignPointComplete != null || onDesignPointReplications != null
             val collector: InMemorySnapshotCollector? = if (needsCollector) {
                 InMemorySnapshotCollector(model.lifeCycleEmitters)

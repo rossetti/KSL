@@ -222,11 +222,23 @@ class SourceIndex(val files: List<SourceFile>) {
          * quote inside a template can end the string early: at worst a name later on that line is missed, or a
          * string inside the template is read as code.
          */
-        fun codeOnly(text: String): String {
+        fun codeOnly(text: String): String = scan(text, keepCode = true)
+
+        /**
+         * [text] with only its comments and KDoc kept: code and string or character literals are replaced by
+         * spaces, keeping line breaks, so line numbers still match the file. Read the same way as [codeOnly].
+         */
+        fun commentsOnly(text: String): String = scan(text, keepCode = false)
+
+        /** [text] with either its code or its comments kept, and everything else, literals always, blanked. */
+        private fun scan(text: String, keepCode: Boolean): String {
             val n = text.length
             val out = StringBuilder(n)
             fun blank(from: Int, to: Int) {
                 for (k in from until to) out.append(if (text[k] == '\n') '\n' else ' ')
+            }
+            fun comment(from: Int, to: Int) {
+                if (keepCode) blank(from, to) else out.append(text, from, to)
             }
             var i = 0
             while (i < n) {
@@ -234,7 +246,7 @@ class SourceIndex(val files: List<SourceFile>) {
                 when {
                     text.startsWith("//", i) -> {
                         val j = text.indexOf('\n', i).let { if (it < 0) n else it }
-                        blank(i, j); i = j
+                        comment(i, j); i = j
                     }
                     text.startsWith("/*", i) -> {
                         var depth = 1
@@ -246,7 +258,7 @@ class SourceIndex(val files: List<SourceFile>) {
                                 else -> j++
                             }
                         }
-                        j = minOf(j, n); blank(i, j); i = j
+                        j = minOf(j, n); comment(i, j); i = j
                     }
                     text.startsWith("\"\"\"", i) -> {
                         val end = text.indexOf("\"\"\"", i + 3)
@@ -259,7 +271,7 @@ class SourceIndex(val files: List<SourceFile>) {
                         while (j < n && text[j] != c && text[j] != '\n') j += if (text[j] == '\\') 2 else 1
                         j = minOf(j + 1, n); blank(i, j); i = j
                     }
-                    else -> { out.append(c); i++ }
+                    else -> { if (keepCode || c == '\n') out.append(c) else out.append(' '); i++ }
                 }
             }
             return out.toString()
