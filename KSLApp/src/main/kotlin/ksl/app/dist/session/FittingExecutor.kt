@@ -56,7 +56,7 @@ internal object FittingExecutor {
         scope: CoroutineScope
     ): FitHandle {
         val fitId = "fit-" + UUID.randomUUID().toString().take(8)
-        val lifecycle = FitLifecycle(fitId, replay = 4, extraBufferCapacity = 16)
+        val lifecycle = fitLifecycle(fitId, replay = 4, extraBufferCapacity = 16)
 
         val job = scope.launch {
             if (!lifecycle.tryStart()) {

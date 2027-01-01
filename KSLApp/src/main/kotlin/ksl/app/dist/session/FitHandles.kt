@@ -18,13 +18,8 @@
 
 package ksl.app.dist.session
 
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlin.time.Clock
+import ksl.app.session.finishedJob
+import ksl.app.session.settledLifecycle
 
 /**
  * Builds a pre-failed handle that resolves immediately with the supplied
@@ -34,21 +29,6 @@ import kotlin.time.Clock
  * any coroutine work.
  */
 internal fun failedFitHandle(fitId: String, error: FittingError): FitHandle {
-    val replay = 1
-    val events = MutableSharedFlow<FitEvent>(
-        replay = replay,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST
-    )
-    val now = Clock.System.now()
-    events.tryEmit(FitEvent.FitFailed(fitId, error, now))
-    val deferred = CompletableDeferred<FitResult>().apply { complete(FitResult.Failed(error)) }
-    return PreResolvedFitHandle(fitId, events.asSharedFlow(), deferred)
-}
-
-private class PreResolvedFitHandle(
-    override val fitId: String,
-    override val events: SharedFlow<FitEvent>,
-    override val result: Deferred<FitResult>
-) : FitHandle {
-    override fun cancel(reason: String) { /* already resolved; no-op */ }
+    val (result, event) = FitLifecycleKind.failed(fitId, error)
+    return FitHandleImpl(settledLifecycle(fitId, FitLifecycleKind, result, event), finishedJob())
 }

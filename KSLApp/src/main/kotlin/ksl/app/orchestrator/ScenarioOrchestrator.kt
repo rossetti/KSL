@@ -88,7 +88,7 @@ class ScenarioOrchestrator {
         }
 
         val runId = KSL.randomUUIDString()
-        val lifecycle = RunLifecycle(runId, replay = 128, extraBufferCapacity = 64)
+        val lifecycle = runLifecycle(runId, replay = 128, extraBufferCapacity = 64)
         // Published from inside the launch block once the runner is
         // constructed; the RunHandleImpl's per-scenario cancel
         // callback reads it lazily so the handle can be returned

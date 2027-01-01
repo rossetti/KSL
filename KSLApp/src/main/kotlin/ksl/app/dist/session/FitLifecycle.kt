@@ -18,164 +18,51 @@
 
 package ksl.app.dist.session
 
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import ksl.app.session.LifecycleKind
+import ksl.app.session.SessionLifecycle
 import kotlin.time.Clock
 
-private const val DEFAULT_CANCEL_REASON = "Cancelled by user"
+/** A fit's lifecycle: the shared [SessionLifecycle] with a fit's events, results and failures. */
+internal typealias FitLifecycle = SessionLifecycle<FitEvent, FitResult, FittingError>
 
-/**
- * Internal owner of a submitted fit's user-visible lifecycle, parallel to
- * `ksl.app.session.RunLifecycle`.
- *
- * The worker coroutine drives the fit and resource cleanup, but terminal
- * event/result ownership lives here so `FitHandle.cancel` can resolve the
- * public result deterministically without depending on the worker reaching
- * a particular finally block. All terminal paths are idempotent: the first
- * caller wins; later attempts are ignored.
- */
-internal class FitLifecycle(
-    val fitId: String,
-    replay: Int,
-    extraBufferCapacity: Int
-) {
+/** A new fit lifecycle for the fit [fitId], keeping [replay] recent events and buffering [extraBufferCapacity] more. */
+internal fun fitLifecycle(fitId: String, replay: Int, extraBufferCapacity: Int): FitLifecycle =
+    SessionLifecycle(fitId, FitLifecycleKind, replay, extraBufferCapacity)
 
-    private enum class State { Pending, Running, Terminal }
+/** Ends the fit with its completed [result] and the matching event. */
+internal fun FitLifecycle.completeWithReport(result: FitResult.Completed): Boolean =
+    complete(result, FitEvent.FitCompleted(id, result.report, Clock.System.now()))
 
-    private val lock = Any()
-    private var state = State.Pending
+/** Ends the batch fit with its completed [result] and the matching event. */
+internal fun FitLifecycle.completeWithBatch(result: FitResult.BatchCompleted): Boolean =
+    complete(result, FitEvent.BatchFitCompleted(id, result.report, Clock.System.now()))
 
-    private val mutableEvents = MutableSharedFlow<FitEvent>(
-        replay = replay,
-        extraBufferCapacity = extraBufferCapacity,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST
-    )
-    private val resultDeferred = CompletableDeferred<FitResult>()
+/** What a fit supplies to the shared lifecycle. */
+internal object FitLifecycleKind : LifecycleKind<FitEvent, FitResult, FittingError> {
 
-    val events: SharedFlow<FitEvent> = mutableEvents.asSharedFlow()
-    val result: Deferred<FitResult> = resultDeferred
+    override fun isTerminal(event: FitEvent): Boolean =
+        event is FitEvent.FitCompleted ||
+            event is FitEvent.BatchFitCompleted ||
+            event is FitEvent.FitCancelled ||
+            event is FitEvent.FitFailed
 
-    /**
-     * Claims the fit for the worker coroutine. A cancellation that wins
-     * before this method is called moves the lifecycle directly to
-     * Terminal, and the worker should return without doing any further
-     * work or emitting any further events.
-     */
-    fun tryStart(): Boolean = synchronized(lock) {
-        if (state == State.Pending) {
-            state = State.Running
-            true
+    override fun matches(result: FitResult, terminal: FitEvent): Boolean = when (result) {
+        is FitResult.Cancelled -> terminal is FitEvent.FitCancelled
+        is FitResult.Failed -> terminal is FitEvent.FitFailed
+        is FitResult.Completed -> terminal is FitEvent.FitCompleted
+        is FitResult.BatchCompleted -> terminal is FitEvent.BatchFitCompleted
+    }
+
+    override fun cancelled(id: String, reason: String): Pair<FitResult, FitEvent> =
+        FitResult.Cancelled(reason) to FitEvent.FitCancelled(id, reason, Clock.System.now())
+
+    override fun failed(id: String, error: FittingError): Pair<FitResult, FitEvent> =
+        FitResult.Failed(error) to FitEvent.FitFailed(id, error, Clock.System.now())
+
+    override fun failureOf(cause: Throwable?): FittingError =
+        if (cause == null) {
+            FittingError.RuntimeError(message = "Fit job completed without a terminal result", cause = null)
         } else {
-            false
+            FittingError.RuntimeError(message = cause.message ?: (cause::class.simpleName ?: "unknown error"), cause = cause)
         }
-    }
-
-    /**
-     * Emits a non-terminal event unless a terminal result has already been
-     * claimed. Prevents late progress events from appearing after a
-     * cancellation has resolved the public lifecycle.
-     */
-    fun emitProgress(event: FitEvent): Boolean {
-        require(!event.isTerminal) {
-            "Terminal FitEvents must be emitted through FitLifecycle.complete(...)."
-        }
-        return synchronized(lock) {
-            if (state == State.Terminal) false else mutableEvents.tryEmit(event)
-        }
-    }
-
-    fun completeCancelled(reason: String = DEFAULT_CANCEL_REASON): Boolean =
-        complete(
-            FitResult.Cancelled(reason),
-            FitEvent.FitCancelled(fitId, reason, Clock.System.now())
-        )
-
-    fun completeFailed(error: FittingError): Boolean =
-        complete(
-            FitResult.Failed(error),
-            FitEvent.FitFailed(fitId, error, Clock.System.now())
-        )
-
-    fun completeWithReport(result: FitResult.Completed): Boolean =
-        complete(result, FitEvent.FitCompleted(fitId, result.report, Clock.System.now()))
-
-    fun completeWithBatch(result: FitResult.BatchCompleted): Boolean =
-        complete(result, FitEvent.BatchFitCompleted(fitId, result.report, Clock.System.now()))
-
-    /**
-     * Atomically claims the terminal state, emits the terminal event, and
-     * resolves the public result.
-     */
-    fun complete(result: FitResult, terminalEvent: FitEvent): Boolean {
-        requireCompatible(result, terminalEvent)
-
-        val wonTerminal = synchronized(lock) {
-            if (state == State.Terminal) {
-                false
-            } else {
-                state = State.Terminal
-                mutableEvents.tryEmit(terminalEvent)
-                true
-            }
-        }
-
-        if (wonTerminal) {
-            resultDeferred.complete(result)
-        }
-        return wonTerminal
-    }
-
-    /**
-     * Fallback for cancellations or worker failures that escape the normal
-     * terminal paths. Mirrors `RunLifecycle.attachJobFallback`.
-     */
-    fun attachJobFallback(job: Job) {
-        job.invokeOnCompletion { cause ->
-            when {
-                cause is CancellationException -> {
-                    completeCancelled(cause.message ?: DEFAULT_CANCEL_REASON)
-                }
-                cause != null -> {
-                    completeFailed(
-                        FittingError.RuntimeError(
-                            message = cause.message ?: (cause::class.simpleName ?: "unknown error"),
-                            cause = cause
-                        )
-                    )
-                }
-                !resultDeferred.isCompleted -> {
-                    completeFailed(
-                        FittingError.RuntimeError(
-                            message = "Fit job completed without a terminal result",
-                            cause = null
-                        )
-                    )
-                }
-            }
-        }
-    }
-
-    private fun requireCompatible(result: FitResult, terminalEvent: FitEvent) {
-        val compatible = when (result) {
-            is FitResult.Cancelled -> terminalEvent is FitEvent.FitCancelled
-            is FitResult.Failed -> terminalEvent is FitEvent.FitFailed
-            is FitResult.Completed -> terminalEvent is FitEvent.FitCompleted
-            is FitResult.BatchCompleted -> terminalEvent is FitEvent.BatchFitCompleted
-        }
-        require(compatible) {
-            "FitResult ${result::class.simpleName} is not compatible with FitEvent ${terminalEvent::class.simpleName}."
-        }
-    }
-
-    private val FitEvent.isTerminal: Boolean
-        get() = this is FitEvent.FitCompleted ||
-            this is FitEvent.BatchFitCompleted ||
-            this is FitEvent.FitCancelled ||
-            this is FitEvent.FitFailed
 }

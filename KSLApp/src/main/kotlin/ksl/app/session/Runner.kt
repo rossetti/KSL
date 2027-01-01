@@ -154,7 +154,7 @@ class Runner {
         preRunWarnings: List<RunWarningType> = emptyList()
     ): RunHandle {
         val runId = KSL.randomUUIDString()
-        val lifecycle = RunLifecycle(runId, replay = RUN_EVENT_REPLAY, extraBufferCapacity = 64)
+        val lifecycle = runLifecycle(runId, replay = RUN_EVENT_REPLAY, extraBufferCapacity = 64)
 
         val job = scope.launch(SimulationDispatcher.default, CoroutineStart.ATOMIC) {
             if (!lifecycle.tryStart()) return@launch

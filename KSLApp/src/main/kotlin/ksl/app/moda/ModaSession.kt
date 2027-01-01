@@ -18,24 +18,26 @@
 
 package ksl.app.moda
 
+import ksl.app.session.LifecycleKind
+import ksl.app.session.SessionHandle
+import ksl.app.session.SessionHandleImpl
+import ksl.app.session.SessionLifecycle
+import ksl.app.session.finishedJob
+import ksl.app.session.settledLifecycle
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 import kotlin.time.Instant
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  *  Something that happened while a study was being run, reported as it happens.
@@ -138,102 +140,79 @@ sealed interface ModaStudyOutcome {
 /**
  *  A submitted study, to watch or to wait for.
  */
-interface ModaHandle {
+interface ModaHandle : SessionHandle<ModaEvent, ModaStudyOutcome> {
 
     val studyId: String
 
+    /** The same as [studyId]. */
+    override val id: String get() = studyId
+
     /** What has happened so far, and what happens next. */
-    val events: SharedFlow<ModaEvent>
+    override val events: SharedFlow<ModaEvent>
 
     /** How it ended. Resolves rather than raising, whatever the outcome. */
-    val result: Deferred<ModaStudyOutcome>
+    override val result: Deferred<ModaStudyOutcome>
 
     /** Asks the study to stop. Has no effect once it has finished. */
-    fun cancel(reason: String = DEFAULT_CANCEL_REASON)
-
-    /** Waits for the study to end, for callers that are not themselves suspending. */
-    fun awaitResultBlocking(): ModaStudyOutcome = runBlocking { result.await() }
+    override fun cancel(reason: String)
 
     companion object {
-        const val DEFAULT_CANCEL_REASON: String = "Cancelled by user"
+        const val DEFAULT_CANCEL_REASON: String = SessionHandle.DEFAULT_CANCEL_REASON
     }
 }
 
+/** Why a study failed: a [message] for the user and the [cause], when there is one. */
+internal data class ModaFailure(val message: String, val cause: Throwable? = null)
+
+/** A study's lifecycle: the shared [SessionLifecycle] with a study's events, outcomes and failures. */
+internal typealias ModaLifecycle = SessionLifecycle<ModaEvent, ModaStudyOutcome, ModaFailure>
+
 /**
- *  Holds one study's events and outcome, and makes sure it ends exactly once.
- *
- *  Ending once matters because a study can be cancelled at the moment it finishes, and a caller
- *  that saw it complete must not then see it cancelled, nor wait forever because two endings raced
- *  and neither settled the outcome.
+ *  Enough replay that a caller attaching just after submitting still sees the whole story. A study emits a handful
+ *  of events, so keeping them all costs nothing.
  */
-internal class ModaLifecycle(
-    val studyId: String,
-    replay: Int = DEFAULT_REPLAY
-) {
+private const val MODA_EVENT_REPLAY: Int = 16
+private const val MODA_EVENT_BUFFER: Int = 16
 
-    private val mutableEvents = MutableSharedFlow<ModaEvent>(
-        replay = replay,
-        extraBufferCapacity = EXTRA_BUFFER
-    )
+/** A new lifecycle for the study [studyId]. */
+internal fun modaLifecycle(studyId: String): ModaLifecycle =
+    SessionLifecycle(studyId, ModaLifecycleKind, MODA_EVENT_REPLAY, MODA_EVENT_BUFFER)
 
-    private val resultDeferred = CompletableDeferred<ModaStudyOutcome>()
+/** What a MODA study supplies to the shared lifecycle. */
+internal object ModaLifecycleKind : LifecycleKind<ModaEvent, ModaStudyOutcome, ModaFailure> {
 
-    private val terminated = AtomicBoolean(false)
+    override fun isTerminal(event: ModaEvent): Boolean =
+        event is ModaEvent.Completed || event is ModaEvent.Refused ||
+            event is ModaEvent.Failed || event is ModaEvent.Cancelled
 
-    val events: SharedFlow<ModaEvent> get() = mutableEvents
-    val result: Deferred<ModaStudyOutcome> get() = resultDeferred
-
-    /** True while the study has not yet ended. */
-    val isActive: Boolean get() = !terminated.get()
-
-    fun emit(event: ModaEvent): Boolean {
-        if (terminated.get()) return false
-        return mutableEvents.tryEmit(event)
+    override fun matches(result: ModaStudyOutcome, terminal: ModaEvent): Boolean = when (result) {
+        is ModaStudyOutcome.Finished -> terminal is ModaEvent.Completed || terminal is ModaEvent.Refused
+        is ModaStudyOutcome.Failed -> terminal is ModaEvent.Failed
+        is ModaStudyOutcome.Cancelled -> terminal is ModaEvent.Cancelled
     }
 
-    fun complete(outcome: ModaStudyOutcome, terminalEvent: ModaEvent): Boolean {
-        // Whoever gets here first decides the outcome; everyone else is too late.
-        if (!terminated.compareAndSet(false, true)) return false
-        mutableEvents.tryEmit(terminalEvent)
-        return resultDeferred.complete(outcome)
-    }
+    override fun cancelled(id: String, reason: String): Pair<ModaStudyOutcome, ModaEvent> =
+        ModaStudyOutcome.Cancelled(id, reason) to ModaEvent.Cancelled(id, reason, Clock.System.now())
 
-    fun completeCancelled(reason: String): Boolean = complete(
-        ModaStudyOutcome.Cancelled(studyId, reason),
-        ModaEvent.Cancelled(studyId, reason, Clock.System.now())
-    )
+    override fun failed(id: String, error: ModaFailure): Pair<ModaStudyOutcome, ModaEvent> =
+        ModaStudyOutcome.Failed(id, error.message, error.cause) to ModaEvent.Failed(id, error.message, Clock.System.now())
 
-    fun completeFailed(message: String, cause: Throwable? = null): Boolean = complete(
-        ModaStudyOutcome.Failed(studyId, message, cause),
-        ModaEvent.Failed(studyId, message, Clock.System.now())
-    )
-
-    companion object {
-        /**
-         *  Enough replay that a caller attaching just after submitting still sees the whole story.
-         *  A study emits a handful of events, so keeping them all costs nothing.
-         */
-        const val DEFAULT_REPLAY: Int = 16
-        const val EXTRA_BUFFER: Int = 16
-    }
+    override fun failureOf(cause: Throwable?): ModaFailure =
+        if (cause == null) {
+            ModaFailure("The study ended without an outcome.")
+        } else {
+            ModaFailure(cause.message ?: "The study stopped: ${cause::class.simpleName}.", cause)
+        }
 }
 
 internal class ModaHandleImpl(
-    private val lifecycle: ModaLifecycle,
-    private val job: Job
-) : ModaHandle {
+    lifecycle: ModaLifecycle,
+    job: Job
+) : SessionHandleImpl<ModaEvent, ModaStudyOutcome, ModaFailure>(lifecycle, job), ModaHandle {
 
-    override val studyId: String get() = lifecycle.studyId
-    override val events: SharedFlow<ModaEvent> get() = lifecycle.events
-    override val result: Deferred<ModaStudyOutcome> get() = lifecycle.result
+    override val id: String get() = lifecycle.id
 
-    override fun cancel(reason: String) {
-        // Settle the outcome first, so a caller awaiting the result is never left waiting on a
-        // coroutine that has already been torn down.
-        if (lifecycle.completeCancelled(reason)) {
-            job.cancel(CancellationException(reason))
-        }
-    }
+    override val studyId: String get() = lifecycle.id
 }
 
 /**
@@ -292,12 +271,13 @@ class ModaSession(
                 ModaEvent.Failed(studyId, "The MODA session is closed.", Clock.System.now())
             )
         }
-        val lifecycle = ModaLifecycle(studyId)
+        val lifecycle = modaLifecycle(studyId)
         val effectiveResolver = sourceResolver ?: resolver
 
         val job = scope.launch {
+            if (!lifecycle.tryStart()) return@launch
             try {
-                lifecycle.emit(ModaEvent.Started(studyId, document.name, Clock.System.now()))
+                lifecycle.emitProgress(ModaEvent.Started(studyId, document.name, Clock.System.now()))
                 // Running a study is arithmetic over data already in hand rather than waiting on
                 // anything, so it belongs on a thread meant for work.
                 val outcome = withContext(Dispatchers.Default) {
@@ -311,8 +291,7 @@ class ModaSession(
                 throw cancellation
             } catch (failure: Throwable) {
                 lifecycle.completeFailed(
-                    failure.message ?: "The study stopped: ${failure::class.simpleName}.",
-                    failure
+                    ModaFailure(failure.message ?: "The study stopped: ${failure::class.simpleName}.", failure)
                 )
             }
         }
@@ -343,13 +322,13 @@ class ModaSession(
         val now = Clock.System.now()
         return when (run) {
             is ModaRunResult.Invalid -> {
-                lifecycle.emit(ModaEvent.Checked(studyId, run.errors.size, run.validation.warnings.size))
+                lifecycle.emitProgress(ModaEvent.Checked(studyId, run.errors.size, run.validation.warnings.size))
                 ModaStudyOutcome.Finished(studyId, run) to
                         ModaEvent.Refused(studyId, run.errors.size, now)
             }
             is ModaRunResult.Completed -> {
-                lifecycle.emit(ModaEvent.Checked(studyId, 0, run.validation.warnings.size))
-                lifecycle.emit(
+                lifecycle.emitProgress(ModaEvent.Checked(studyId, 0, run.validation.warnings.size))
+                lifecycle.emitProgress(
                     ModaEvent.ScoresRead(studyId, run.snapshot.alternatives.size, run.missing.size)
                 )
                 ModaStudyOutcome.Finished(studyId, run) to
@@ -383,14 +362,8 @@ class ModaSession(
         outcome: ModaStudyOutcome,
         terminalEvent: ModaEvent
     ): ModaHandle {
-        val lifecycle = ModaLifecycle(studyId)
-        lifecycle.complete(outcome, terminalEvent)
-        return object : ModaHandle {
-            override val studyId: String get() = lifecycle.studyId
-            override val events: SharedFlow<ModaEvent> get() = lifecycle.events
-            override val result: Deferred<ModaStudyOutcome> get() = lifecycle.result
-            override fun cancel(reason: String) = Unit
-        }
+        val lifecycle = settledLifecycle(studyId, ModaLifecycleKind, outcome, terminalEvent, replay = MODA_EVENT_REPLAY)
+        return ModaHandleImpl(lifecycle, finishedJob())
     }
 
     companion object {

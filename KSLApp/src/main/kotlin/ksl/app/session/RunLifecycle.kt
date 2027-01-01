@@ -18,153 +18,37 @@
 
 package ksl.app.session
 
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+/** A run's lifecycle: the shared [SessionLifecycle] with a run's events, results and failures. */
+internal typealias RunLifecycle = SessionLifecycle<RunEvent, RunResult, KSLRuntimeError>
 
-private const val DEFAULT_CANCEL_REASON = "Cancelled by user"
+/** A new run lifecycle for the run [runId], keeping [replay] recent events and buffering [extraBufferCapacity] more. */
+internal fun runLifecycle(runId: String, replay: Int, extraBufferCapacity: Int): RunLifecycle =
+    SessionLifecycle(runId, RunLifecycleKind, replay, extraBufferCapacity)
 
-/**
- * Internal owner of a submitted run's user-visible lifecycle.
- *
- * The worker coroutine still performs the simulation work and resource cleanup,
- * but terminal event/result ownership lives here so [RunHandle.cancel] can
- * resolve the public [RunHandle.result] without depending on the worker reaching
- * a particular `finally` block.  All terminal paths are idempotent: the first
- * caller wins and later attempts are ignored.
- */
-internal class RunLifecycle(
-    val runId: String,
-    replay: Int,
-    extraBufferCapacity: Int
-) {
+/** What a run supplies to the shared lifecycle. */
+internal object RunLifecycleKind : LifecycleKind<RunEvent, RunResult, KSLRuntimeError> {
 
-    private enum class State { Pending, Running, Terminal }
+    override fun isTerminal(event: RunEvent): Boolean =
+        event is RunEvent.RunCompleted || event is RunEvent.RunCancelled || event is RunEvent.RunFailed
 
-    private val lock = Any()
-    private var state = State.Pending
-
-    private val mutableEvents = MutableSharedFlow<RunEvent>(
-        replay = replay,
-        extraBufferCapacity = extraBufferCapacity,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST
-    )
-    private val resultDeferred = CompletableDeferred<RunResult>()
-
-    val events: SharedFlow<RunEvent> = mutableEvents.asSharedFlow()
-    val result: Deferred<RunResult> = resultDeferred
-
-    /**
-     * Claims the run for the worker coroutine.
-     *
-     * A cancellation that wins before this method is called moves the lifecycle
-     * directly to Terminal, and the worker should return without attaching
-     * observers, creating collectors, or initializing a model.
-     */
-    fun tryStart(): Boolean = synchronized(lock) {
-        if (state == State.Pending) {
-            state = State.Running
-            true
-        } else {
-            false
-        }
+    override fun matches(result: RunResult, terminal: RunEvent): Boolean = when (result) {
+        is RunResult.Cancelled -> terminal is RunEvent.RunCancelled
+        is RunResult.Failed -> terminal is RunEvent.RunFailed
+        is RunResult.Completed,
+        is RunResult.BatchCompleted,
+        is RunResult.OptimizationCompleted -> terminal is RunEvent.RunCompleted
     }
 
-    /**
-     * Emits a non-terminal event unless a terminal result has already been
-     * claimed.  This prevents late progress events from appearing after a
-     * handle-side cancellation has completed the public lifecycle.
-     */
-    fun emitProgress(event: RunEvent): Boolean {
-        require(!event.isTerminal) {
-            "Terminal RunEvents must be emitted through RunLifecycle.complete(...)."
-        }
-        return synchronized(lock) {
-            if (state == State.Terminal) false else mutableEvents.tryEmit(event)
-        }
-    }
+    override fun cancelled(id: String, reason: String): Pair<RunResult, RunEvent> =
+        RunResult.Cancelled(reason) to RunEvent.RunCancelled(reason)
 
-    fun completeCancelled(reason: String = DEFAULT_CANCEL_REASON): Boolean =
-        complete(RunResult.Cancelled(reason), RunEvent.RunCancelled(reason))
+    override fun failed(id: String, error: KSLRuntimeError): Pair<RunResult, RunEvent> =
+        RunResult.Failed(error) to RunEvent.RunFailed(error)
 
-    fun completeFailed(error: KSLRuntimeError): Boolean =
-        complete(RunResult.Failed(error), RunEvent.RunFailed(error))
-
-    /**
-     * Atomically claims the terminal lifecycle state, emits the terminal event,
-     * and resolves the public result.
-     */
-    fun complete(result: RunResult, terminalEvent: RunEvent): Boolean {
-        requireCompatible(result, terminalEvent)
-
-        val wonTerminal = synchronized(lock) {
-            if (state == State.Terminal) {
-                false
-            } else {
-                state = State.Terminal
-                mutableEvents.tryEmit(terminalEvent)
-                true
-            }
-        }
-
-        if (wonTerminal) {
-            resultDeferred.complete(result)
-        }
-        return wonTerminal
-    }
-
-    /**
-     * Fallback for cancellations or failures that occur outside the normal
-     * worker-owned terminal paths, including future launch/cancellation races.
-     */
-    fun attachJobFallback(job: Job) {
-        job.invokeOnCompletion { cause ->
-            when {
-                cause is CancellationException -> {
-                    completeCancelled(cause.message ?: DEFAULT_CANCEL_REASON)
-                }
-                cause != null -> {
-                    completeFailed(
-                        KSLRuntimeError.ExecutiveError(
-                            simTime = 0.0,
-                            replicationNumber = 0,
-                            cause = cause
-                        )
-                    )
-                }
-                !resultDeferred.isCompleted -> {
-                    completeFailed(
-                        KSLRuntimeError.ExecutiveError(
-                            simTime = 0.0,
-                            replicationNumber = 0,
-                            cause = IllegalStateException("Run job completed without a terminal result")
-                        )
-                    )
-                }
-            }
-        }
-    }
-
-    private fun requireCompatible(result: RunResult, terminalEvent: RunEvent) {
-        val compatible = when (result) {
-            is RunResult.Cancelled -> terminalEvent is RunEvent.RunCancelled
-            is RunResult.Failed -> terminalEvent is RunEvent.RunFailed
-            is RunResult.Completed,
-            is RunResult.BatchCompleted,
-            is RunResult.OptimizationCompleted -> terminalEvent is RunEvent.RunCompleted
-        }
-        require(compatible) {
-            "RunResult ${result::class.simpleName} is not compatible with RunEvent ${terminalEvent::class.simpleName}."
-        }
-    }
-
-    private val RunEvent.isTerminal: Boolean
-        get() = this is RunEvent.RunCompleted ||
-            this is RunEvent.RunCancelled ||
-            this is RunEvent.RunFailed
+    override fun failureOf(cause: Throwable?): KSLRuntimeError =
+        KSLRuntimeError.ExecutiveError(
+            simTime = 0.0,
+            replicationNumber = 0,
+            cause = cause ?: IllegalStateException("Run job completed without a terminal result"),
+        )
 }
