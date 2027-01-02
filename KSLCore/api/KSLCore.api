@@ -34375,6 +34375,7 @@ public final class ksl/utilities/distributions/fitting/mixture/MixtureModelingRe
 	public final fun isSearchUnfinished (Ljava/util/List;)Z
 	public static synthetic fun isSearchUnfinished$default (Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/util/List;ILjava/lang/Object;)Z
 	public final fun rejectionSummary ()Ljava/util/Map;
+	public final fun reportedCriteria ()Ljava/util/List;
 	public final fun showAllResultsInBrowser ([D)V
 	public static synthetic fun showAllResultsInBrowser$default (Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;[DILjava/lang/Object;)V
 	public final fun summary ([D)Ljava/lang/String;
@@ -34767,6 +34768,7 @@ public final class ksl/utilities/distributions/fitting/mixture/scoring/HeldOutLo
 	public fun <init> ([DD)V
 	public synthetic fun <init> ([DDILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun evaluate (Lksl/utilities/distributions/fitting/mixture/MixtureCandidate;[D)Lksl/utilities/distributions/fitting/mixture/scoring/MixtureCriterionValue;
+	public fun getMinimumObservations ()I
 	public fun getName ()Ljava/lang/String;
 	public fun getScoresFittedData ()Z
 	public fun getSmallerIsBetter ()Z
@@ -34780,6 +34782,7 @@ public abstract class ksl/utilities/distributions/fitting/mixture/scoring/LogLik
 	public synthetic fun <init> (Ljava/lang/String;DILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	protected abstract fun compute (Lksl/utilities/distributions/fitting/mixture/MixtureCandidate;[DD)D
 	public final fun evaluate (Lksl/utilities/distributions/fitting/mixture/MixtureCandidate;[D)Lksl/utilities/distributions/fitting/mixture/scoring/MixtureCriterionValue;
+	public fun getMinimumObservations ()I
 	public fun getName ()Ljava/lang/String;
 	public fun getScoresFittedData ()Z
 	public final fun getSmallerIsBetter ()Z
@@ -34808,6 +34811,7 @@ public final class ksl/utilities/distributions/fitting/mixture/scoring/MixtureBI
 
 public abstract interface class ksl/utilities/distributions/fitting/mixture/scoring/MixtureCriterionIfc {
 	public abstract fun evaluate (Lksl/utilities/distributions/fitting/mixture/MixtureCandidate;[D)Lksl/utilities/distributions/fitting/mixture/scoring/MixtureCriterionValue;
+	public fun getMinimumObservations ()I
 	public abstract fun getName ()Ljava/lang/String;
 	public fun getScoresFittedData ()Z
 	public fun getSmallerIsBetter ()Z
@@ -34815,6 +34819,7 @@ public abstract interface class ksl/utilities/distributions/fitting/mixture/scor
 }
 
 public final class ksl/utilities/distributions/fitting/mixture/scoring/MixtureCriterionIfc$DefaultImpls {
+	public static fun getMinimumObservations (Lksl/utilities/distributions/fitting/mixture/scoring/MixtureCriterionIfc;)I
 	public static fun getScoresFittedData (Lksl/utilities/distributions/fitting/mixture/scoring/MixtureCriterionIfc;)Z
 	public static fun getSmallerIsBetter (Lksl/utilities/distributions/fitting/mixture/scoring/MixtureCriterionIfc;)Z
 }
@@ -34855,6 +34860,7 @@ public final class ksl/utilities/distributions/fitting/mixture/scoring/MixtureHa
 	public fun <init> ()V
 	public fun <init> (D)V
 	public synthetic fun <init> (DILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getMinimumObservations ()I
 	public final fun newInstance ()Lksl/utilities/distributions/fitting/mixture/scoring/MixtureHannanQuinnCriterion;
 }
 
@@ -38987,10 +38993,10 @@ public final class ksl/utilities/io/report/extensions/McaReportExtensionsKt {
 }
 
 public final class ksl/utilities/io/report/extensions/MixtureModelerReportExtensionsKt {
-	public static final fun asHTML (Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;[DLjava/lang/String;Lksl/utilities/distributions/fitting/mixture/MixtureBootstrapResults;ZLksl/utilities/distributions/fitting/mixture/MixtureDataDescription;ZLksl/utilities/distributions/fitting/mixture/PartitionStability;Lksl/utilities/distributions/fitting/mixture/FitAdequacy;Ljava/lang/String;)Ljava/lang/String;
-	public static synthetic fun asHTML$default (Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;[DLjava/lang/String;Lksl/utilities/distributions/fitting/mixture/MixtureBootstrapResults;ZLksl/utilities/distributions/fitting/mixture/MixtureDataDescription;ZLksl/utilities/distributions/fitting/mixture/PartitionStability;Lksl/utilities/distributions/fitting/mixture/FitAdequacy;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
-	public static final fun asMarkdown (Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;[DLjava/lang/String;Lksl/utilities/distributions/fitting/mixture/MixtureBootstrapResults;ZLksl/utilities/distributions/fitting/mixture/MixtureDataDescription;ZLksl/utilities/distributions/fitting/mixture/PartitionStability;Lksl/utilities/distributions/fitting/mixture/FitAdequacy;Ljava/lang/String;)Ljava/lang/String;
-	public static synthetic fun asMarkdown$default (Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;[DLjava/lang/String;Lksl/utilities/distributions/fitting/mixture/MixtureBootstrapResults;ZLksl/utilities/distributions/fitting/mixture/MixtureDataDescription;ZLksl/utilities/distributions/fitting/mixture/PartitionStability;Lksl/utilities/distributions/fitting/mixture/FitAdequacy;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
+	public static final fun asHTML (Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;[DLjava/lang/String;Lksl/utilities/distributions/fitting/mixture/MixtureBootstrapResults;ZLksl/utilities/distributions/fitting/mixture/MixtureDataDescription;ZLksl/utilities/distributions/fitting/mixture/PartitionStability;Lksl/utilities/distributions/fitting/mixture/FitAdequacy;Ljava/lang/String;Lksl/utilities/distributions/fitting/mixture/ComponentCountTest;Lksl/utilities/distributions/fitting/mixture/PlausibleComponentCounts;)Ljava/lang/String;
+	public static synthetic fun asHTML$default (Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;[DLjava/lang/String;Lksl/utilities/distributions/fitting/mixture/MixtureBootstrapResults;ZLksl/utilities/distributions/fitting/mixture/MixtureDataDescription;ZLksl/utilities/distributions/fitting/mixture/PartitionStability;Lksl/utilities/distributions/fitting/mixture/FitAdequacy;Ljava/lang/String;Lksl/utilities/distributions/fitting/mixture/ComponentCountTest;Lksl/utilities/distributions/fitting/mixture/PlausibleComponentCounts;ILjava/lang/Object;)Ljava/lang/String;
+	public static final fun asMarkdown (Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;[DLjava/lang/String;Lksl/utilities/distributions/fitting/mixture/MixtureBootstrapResults;ZLksl/utilities/distributions/fitting/mixture/MixtureDataDescription;ZLksl/utilities/distributions/fitting/mixture/PartitionStability;Lksl/utilities/distributions/fitting/mixture/FitAdequacy;Ljava/lang/String;Lksl/utilities/distributions/fitting/mixture/ComponentCountTest;Lksl/utilities/distributions/fitting/mixture/PlausibleComponentCounts;)Ljava/lang/String;
+	public static synthetic fun asMarkdown$default (Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;[DLjava/lang/String;Lksl/utilities/distributions/fitting/mixture/MixtureBootstrapResults;ZLksl/utilities/distributions/fitting/mixture/MixtureDataDescription;ZLksl/utilities/distributions/fitting/mixture/PartitionStability;Lksl/utilities/distributions/fitting/mixture/FitAdequacy;Ljava/lang/String;Lksl/utilities/distributions/fitting/mixture/ComponentCountTest;Lksl/utilities/distributions/fitting/mixture/PlausibleComponentCounts;ILjava/lang/Object;)Ljava/lang/String;
 	public static final fun mixtureAdequacy (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/lang/String;)V
 	public static synthetic fun mixtureAdequacy$default (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/lang/String;ILjava/lang/Object;)V
 	public static final fun mixtureBeforeFitting (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/MixtureDataDescription;ZLjava/lang/String;D)V
@@ -38999,6 +39005,8 @@ public final class ksl/utilities/io/report/extensions/MixtureModelerReportExtens
 	public static synthetic fun mixtureComponents$default (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/lang/String;ILjava/lang/Object;)V
 	public static final fun mixtureCountEvidence (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/lang/String;Z)V
 	public static synthetic fun mixtureCountEvidence$default (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/lang/String;ZILjava/lang/Object;)V
+	public static final fun mixtureCountTest (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/ComponentCountTest;Ljava/lang/String;)V
+	public static synthetic fun mixtureCountTest$default (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/ComponentCountTest;Ljava/lang/String;ILjava/lang/Object;)V
 	public static final fun mixtureCriterionProfile (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/lang/String;Z)V
 	public static synthetic fun mixtureCriterionProfile$default (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/lang/String;ZILjava/lang/Object;)V
 	public static final fun mixtureCutDependence (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/PartitionStability;Ljava/lang/String;Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/lang/String;)V
@@ -39013,16 +39021,18 @@ public final class ksl/utilities/io/report/extensions/MixtureModelerReportExtens
 	public static synthetic fun mixtureFitAdequacy$default (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/FitAdequacy;Ljava/lang/String;ILjava/lang/Object;)V
 	public static final fun mixtureGoodnessOfFit (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/lang/String;)V
 	public static synthetic fun mixtureGoodnessOfFit$default (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/lang/String;ILjava/lang/Object;)V
+	public static final fun mixturePlausibleCounts (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/PlausibleComponentCounts;Ljava/lang/String;)V
+	public static synthetic fun mixturePlausibleCounts$default (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/PlausibleComponentCounts;Ljava/lang/String;ILjava/lang/Object;)V
 	public static final fun mixtureProcedure (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/lang/String;)V
 	public static synthetic fun mixtureProcedure$default (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/lang/String;ILjava/lang/Object;)V
 	public static final fun mixtureReliability (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/MixtureBootstrapResults;Ljava/lang/String;)V
 	public static synthetic fun mixtureReliability$default (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/MixtureBootstrapResults;Ljava/lang/String;ILjava/lang/Object;)V
 	public static final fun mixtureWorthIt (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/lang/String;)V
 	public static synthetic fun mixtureWorthIt$default (Lksl/utilities/io/report/dsl/ReportBuilder;Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/lang/String;ILjava/lang/Object;)V
-	public static final fun showHTMLInBrowser (Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;[DLjava/lang/String;Lksl/utilities/distributions/fitting/mixture/MixtureBootstrapResults;ZLksl/utilities/distributions/fitting/mixture/MixtureDataDescription;ZLksl/utilities/distributions/fitting/mixture/PartitionStability;Lksl/utilities/distributions/fitting/mixture/FitAdequacy;Ljava/lang/String;)Ljava/io/File;
-	public static synthetic fun showHTMLInBrowser$default (Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;[DLjava/lang/String;Lksl/utilities/distributions/fitting/mixture/MixtureBootstrapResults;ZLksl/utilities/distributions/fitting/mixture/MixtureDataDescription;ZLksl/utilities/distributions/fitting/mixture/PartitionStability;Lksl/utilities/distributions/fitting/mixture/FitAdequacy;Ljava/lang/String;ILjava/lang/Object;)Ljava/io/File;
-	public static final fun toReport (Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/lang/String;[DDLksl/utilities/distributions/fitting/mixture/MixtureBootstrapResults;ZLksl/utilities/distributions/fitting/mixture/MixtureDataDescription;ZLksl/utilities/distributions/fitting/mixture/PartitionStability;Lksl/utilities/distributions/fitting/mixture/FitAdequacy;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lksl/utilities/io/report/ast/ReportNode$Document;
-	public static synthetic fun toReport$default (Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/lang/String;[DDLksl/utilities/distributions/fitting/mixture/MixtureBootstrapResults;ZLksl/utilities/distributions/fitting/mixture/MixtureDataDescription;ZLksl/utilities/distributions/fitting/mixture/PartitionStability;Lksl/utilities/distributions/fitting/mixture/FitAdequacy;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lksl/utilities/io/report/ast/ReportNode$Document;
+	public static final fun showHTMLInBrowser (Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;[DLjava/lang/String;Lksl/utilities/distributions/fitting/mixture/MixtureBootstrapResults;ZLksl/utilities/distributions/fitting/mixture/MixtureDataDescription;ZLksl/utilities/distributions/fitting/mixture/PartitionStability;Lksl/utilities/distributions/fitting/mixture/FitAdequacy;Ljava/lang/String;Lksl/utilities/distributions/fitting/mixture/ComponentCountTest;Lksl/utilities/distributions/fitting/mixture/PlausibleComponentCounts;)Ljava/io/File;
+	public static synthetic fun showHTMLInBrowser$default (Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;[DLjava/lang/String;Lksl/utilities/distributions/fitting/mixture/MixtureBootstrapResults;ZLksl/utilities/distributions/fitting/mixture/MixtureDataDescription;ZLksl/utilities/distributions/fitting/mixture/PartitionStability;Lksl/utilities/distributions/fitting/mixture/FitAdequacy;Ljava/lang/String;Lksl/utilities/distributions/fitting/mixture/ComponentCountTest;Lksl/utilities/distributions/fitting/mixture/PlausibleComponentCounts;ILjava/lang/Object;)Ljava/io/File;
+	public static final fun toReport (Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/lang/String;[DDLksl/utilities/distributions/fitting/mixture/MixtureBootstrapResults;ZLksl/utilities/distributions/fitting/mixture/MixtureDataDescription;ZLksl/utilities/distributions/fitting/mixture/PartitionStability;Lksl/utilities/distributions/fitting/mixture/FitAdequacy;Ljava/lang/String;Lksl/utilities/distributions/fitting/mixture/ComponentCountTest;Lksl/utilities/distributions/fitting/mixture/PlausibleComponentCounts;Lkotlin/jvm/functions/Function1;)Lksl/utilities/io/report/ast/ReportNode$Document;
+	public static synthetic fun toReport$default (Lksl/utilities/distributions/fitting/mixture/MixtureModelingResults;Ljava/lang/String;[DDLksl/utilities/distributions/fitting/mixture/MixtureBootstrapResults;ZLksl/utilities/distributions/fitting/mixture/MixtureDataDescription;ZLksl/utilities/distributions/fitting/mixture/PartitionStability;Lksl/utilities/distributions/fitting/mixture/FitAdequacy;Ljava/lang/String;Lksl/utilities/distributions/fitting/mixture/ComponentCountTest;Lksl/utilities/distributions/fitting/mixture/PlausibleComponentCounts;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lksl/utilities/io/report/ast/ReportNode$Document;
 }
 
 public final class ksl/utilities/io/report/extensions/MultiBoxPlotReportExtensionsKt {

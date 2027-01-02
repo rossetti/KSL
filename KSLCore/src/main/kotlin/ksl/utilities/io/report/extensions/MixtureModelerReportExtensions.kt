@@ -30,6 +30,8 @@ import ksl.utilities.distributions.fitting.mixture.SampleDotPlot
 import ksl.utilities.distributions.fitting.mixture.EntryGuidance
 import ksl.utilities.distributions.fitting.mixture.GainVersusPenaltyPlot
 import ksl.utilities.distributions.fitting.mixture.BootstrapFailure
+import ksl.utilities.distributions.fitting.mixture.ComponentCountTest
+import ksl.utilities.distributions.fitting.mixture.PlausibleComponentCounts
 import ksl.utilities.distributions.fitting.mixture.MixtureBootstrapResults
 import ksl.utilities.distributions.fitting.mixture.MixtureDataDescription
 import ksl.utilities.distributions.fitting.mixture.MixtureModelingResults
@@ -1060,6 +1062,98 @@ fun ReportBuilder.mixtureProcedure(
     }
 }
 
+/**
+ *  Whether the sample contradicts a proposed component count, tested against one more.
+ *
+ *  The test refits the whole procedure on samples drawn from the fitted mixture at the proposed
+ *  count, so this section only formats a test the caller has already run, for the reason
+ *  `mixtureFitAdequacy` gives. The caveats are always shown: "not contradicted" is easily read as
+ *  support, and a test that could not reach its level is easily read as a result.
+ *
+ *  @param test the test, from `MixtureModeler.testComponentCount`
+ *  @param title the section title
+ */
+fun ReportBuilder.mixtureCountTest(
+    test: ComponentCountTest,
+    title: String = "Is the proposed number of components contradicted?"
+) {
+    section(title) {
+        dataTable(
+            listOf("Property", "Value"),
+            listOf(
+                listOf(
+                    "Hypothesis",
+                    "${test.hypothesisedNumComponents} " +
+                            (if (test.hypothesisedNumComponents == 1) "component" else "components") +
+                            ", against ${test.alternativeNumComponents}"
+                ),
+                listOf("Observations", "${test.numObservations}"),
+                listOf(
+                    "Improvement statistic",
+                    test.improvementStatistic?.let { "%.4f".format(it) } ?: "not measurable"
+                ),
+                listOf("p-value", test.pValue?.let { "%.4f".format(it) } ?: "not available"),
+                listOf("Smallest attainable p-value", "%.4f".format(test.smallestAttainablePValue)),
+                listOf("Level", "${test.level}"),
+                listOf("Usable replicates", "${test.numUsable} of ${test.numReplicates}"),
+                listOf("Verdict", test.verdict.name)
+            ),
+            "The proposed count against a null built by refitting samples drawn from it"
+        )
+        paragraph(test.explain())
+        for (caveat in test.caveats()) paragraph(caveat)
+    }
+}
+
+/**
+ *  The component counts the sample does not rule out, each tested against one more.
+ *
+ *  A set rather than an answer: it lists what survives, which counts could not be decided or
+ *  fitted, and whether the survivors form an unbroken run. Like `mixtureCountTest` it formats
+ *  tests the caller has already run.
+ *
+ *  @param counts the tests, from `MixtureModeler.plausibleComponentCounts`
+ *  @param title the section title
+ */
+fun ReportBuilder.mixturePlausibleCounts(
+    counts: PlausibleComponentCounts,
+    title: String = "Which component counts does the sample rule out?"
+) {
+    section(title) {
+        dataTable(
+            listOf("Components", "Statistic", "p-value", "Usable replicates", "Verdict"),
+            counts.numComponentsConsidered.map { k ->
+                val t = counts.tests[k]
+                if (t == null) {
+                    listOf("$k", "not assessable", "not available", "none", "not assessable")
+                } else {
+                    listOf(
+                        "$k",
+                        t.improvementStatistic?.let { "%.4f".format(it) } ?: "not measurable",
+                        t.pValue?.let { "%.4f".format(it) } ?: "not available",
+                        "${t.numUsable} of ${t.numReplicates}",
+                        t.verdict.name
+                    )
+                }
+            },
+            "Each count against one more, at a level of ${counts.level}"
+        )
+        fun listed(set: Set<Int>) = if (set.isEmpty()) "none" else set.joinToString(", ")
+        val rows = mutableListOf(
+            listOf("Not ruled out", listed(counts.notRejected)),
+            listOf("Ruled out", listed(counts.rejected)),
+            listOf("Could not be decided", listed(counts.inconclusiveAt)),
+            listOf("Cannot be fitted to a sample this size", listed(counts.notAssessable))
+        )
+        if (counts.notRejected.isNotEmpty()) {
+            rows.add(listOf("Counts not ruled out form an unbroken run", if (counts.isContiguous) "yes" else "no"))
+        }
+        dataTable(listOf("Reading", "Counts"), rows, "What the tests leave standing")
+        paragraph(counts.explain())
+        for (caveat in counts.caveats()) paragraph(caveat)
+    }
+}
+
 // -------------------------------------------------------------------------------- assembly
 
 /**
@@ -1086,6 +1180,12 @@ fun ReportBuilder.mixtureProcedure(
  *  `MixtureModeler.assessFitAdequacy`. Supplied rather than computed for the same reason
  *  `bootstrap` is: it refits the model on every replicate, and a call that looks like formatting
  *  should not start that. Its section is omitted when absent.
+ *  @param variableName what one observation is, for the axis labels
+ *  @param countTest a test of a proposed component count, from `MixtureModeler.testComponentCount`,
+ *  supplied for the same reason. Its section follows the count evidence, and is omitted when absent.
+ *  @param plausibleCounts the counts the sample does not rule out, from
+ *  `MixtureModeler.plausibleComponentCounts`. Its section follows the count test's, and is omitted
+ *  when absent.
  *  @param content extra sections, appended to the standard ones
  */
 fun MixtureModelingResults.toReport(
@@ -1099,6 +1199,8 @@ fun MixtureModelingResults.toReport(
     stability: PartitionStability? = null,
     adequacy: FitAdequacy? = null,
     variableName: String = "observed value",
+    countTest: ComponentCountTest? = null,
+    plausibleCounts: PlausibleComponentCounts? = null,
     content: ReportBuilder.() -> Unit = {}
 ): ReportNode.Document = report(title) {
     // An inadequate sample is said first and in the open, before the sample statistics and long
@@ -1152,6 +1254,10 @@ fun MixtureModelingResults.toReport(
     // criteria across candidate counts, and splitting them made a reader compare two tables to
     // answer one question.
     mixtureCountEvidence(this@toReport, includePlot = includePlots)
+    // Beside the count evidence, since both read the count: the evidence says how firmly the
+    // criteria hold their choice, these say what a test calibrated to the procedure rules out.
+    countTest?.let { mixtureCountTest(it) }
+    plausibleCounts?.let { mixturePlausibleCounts(it) }
     mixtureGoodnessOfFit(this@toReport)
     mixtureDoubts(this@toReport, heldOut)
     // After the doubts rather than before them. With its calibration figures gone this section is
@@ -1187,6 +1293,9 @@ fun MixtureModelingResults.toReport(
  *  @param stability the cut-displacement measurement, when the caller has run it
  *  @param adequacy whether the fitted density reproduces its sample, when the caller has
  *  assessed it. Omitted from the document when absent.
+ *  @param variableName what one observation is, for the axis labels
+ *  @param countTest a test of a proposed component count, when the caller has run it
+ *  @param plausibleCounts the counts the sample does not rule out, when the caller has found them
  */
 fun MixtureModelingResults.asHTML(
     heldOut: DoubleArray? = null,
@@ -1197,11 +1306,14 @@ fun MixtureModelingResults.asHTML(
     hasMechanism: Boolean = false,
     stability: PartitionStability? = null,
     adequacy: FitAdequacy? = null,
-    variableName: String = "observed value"
+    variableName: String = "observed value",
+    countTest: ComponentCountTest? = null,
+    plausibleCounts: PlausibleComponentCounts? = null
 ): String = toReport(
     title, heldOut, bootstrap = bootstrap, includePlots = includePlots,
     description = description, hasMechanism = hasMechanism, stability = stability,
-    adequacy = adequacy, variableName = variableName
+    adequacy = adequacy, variableName = variableName, countTest = countTest,
+    plausibleCounts = plausibleCounts
 )
     .toHtml(RenderContext())
 
@@ -1220,6 +1332,9 @@ fun MixtureModelingResults.asHTML(
  *  @param stability the cut-displacement measurement, when the caller has run it
  *  @param adequacy whether the fitted density reproduces its sample, when the caller has
  *  assessed it. Omitted from the document when absent.
+ *  @param variableName what one observation is, for the axis labels
+ *  @param countTest a test of a proposed component count, when the caller has run it
+ *  @param plausibleCounts the counts the sample does not rule out, when the caller has found them
  */
 fun MixtureModelingResults.asMarkdown(
     heldOut: DoubleArray? = null,
@@ -1230,11 +1345,14 @@ fun MixtureModelingResults.asMarkdown(
     hasMechanism: Boolean = false,
     stability: PartitionStability? = null,
     adequacy: FitAdequacy? = null,
-    variableName: String = "observed value"
+    variableName: String = "observed value",
+    countTest: ComponentCountTest? = null,
+    plausibleCounts: PlausibleComponentCounts? = null
 ): String = toReport(
     title, heldOut, bootstrap = bootstrap, includePlots = includePlots,
     description = description, hasMechanism = hasMechanism, stability = stability,
-    adequacy = adequacy, variableName = variableName
+    adequacy = adequacy, variableName = variableName, countTest = countTest,
+    plausibleCounts = plausibleCounts
 )
     .toMarkdown(RenderContext())
 
@@ -1250,6 +1368,9 @@ fun MixtureModelingResults.asMarkdown(
  *  @param stability the cut-displacement measurement, when the caller has run it
  *  @param adequacy whether the fitted density reproduces its sample, when the caller has
  *  assessed it. Omitted from the document when absent.
+ *  @param variableName what one observation is, for the axis labels
+ *  @param countTest a test of a proposed component count, when the caller has run it
+ *  @param plausibleCounts the counts the sample does not rule out, when the caller has found them
  */
 fun MixtureModelingResults.showHTMLInBrowser(
     heldOut: DoubleArray? = null,
@@ -1260,10 +1381,13 @@ fun MixtureModelingResults.showHTMLInBrowser(
     hasMechanism: Boolean = false,
     stability: PartitionStability? = null,
     adequacy: FitAdequacy? = null,
-    variableName: String = "observed value"
+    variableName: String = "observed value",
+    countTest: ComponentCountTest? = null,
+    plausibleCounts: PlausibleComponentCounts? = null
 ): File = toReport(
     title, heldOut, bootstrap = bootstrap, includePlots = includePlots,
     description = description, hasMechanism = hasMechanism, stability = stability,
-    adequacy = adequacy, variableName = variableName
+    adequacy = adequacy, variableName = variableName, countTest = countTest,
+    plausibleCounts = plausibleCounts
 )
     .showInBrowser(RenderContext())

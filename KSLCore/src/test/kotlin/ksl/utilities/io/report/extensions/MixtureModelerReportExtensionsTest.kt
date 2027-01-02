@@ -4,6 +4,8 @@ import ksl.utilities.distributions.fitting.mixture.receptionDeskData
 import ksl.utilities.distributions.fitting.mixture.receptionDeskHoldOut
 import ksl.utilities.distributions.fitting.mixture.AdequacyVerdict
 import ksl.utilities.distributions.fitting.mixture.BootstrapFailure
+import ksl.utilities.distributions.fitting.mixture.ComponentCountTest
+import ksl.utilities.distributions.fitting.mixture.PlausibleComponentCounts
 import ksl.utilities.distributions.fitting.mixture.FitAdequacy
 import ksl.utilities.distributions.fitting.mixture.FitVerdict
 import ksl.utilities.distributions.fitting.mixture.GainVersusPenaltyPlot
@@ -807,5 +809,111 @@ class MixtureModelerReportExtensionsTest {
                     text.contains("adjust for", ignoreCase = true),
             "the report must say the three shown tests do not adjust for estimated parameters"
         )
+    }
+
+    // -------------------------------------------------------------- count test and plausible counts
+
+    /** A count test and plausible counts on the small two-normal sample, with few replicates. */
+    private val countDiagnostics by lazy {
+        val (modeler, _) = inadequate
+        val provider = RNStreamProvider(name = "report-test-count-diagnostics")
+        val test = assertNotNull(
+            modeler.testComponentCount(1, numReplicates = 19, streamNum = 1, streamProvider = provider)
+        )
+        val plausible = modeler.plausibleComponentCounts(
+            1..2, numReplicates = 19, streamNum = 2, streamProvider = provider
+        )
+        test to plausible
+    }
+
+    @Test
+    @DisplayName("The count test and plausible counts follow the count evidence, in that order")
+    fun countTestAndPlausibleCountsFollowTheCountEvidence() {
+        val (test, plausible) = countDiagnostics
+        val (_, results) = inadequate
+        val titles = results.toReport(
+            includePlots = false, countTest = test, plausibleCounts = plausible
+        ).sections().map { it.title.orEmpty() }
+        val evidence = titles.indexOfFirst { it.contains("Evidence about the number of components") }
+        val tested = titles.indexOfFirst { it.contains("proposed number of components") }
+        val ruledOut = titles.indexOfFirst { it.contains("component counts does the sample rule out") }
+        assertTrue(evidence >= 0 && tested == evidence + 1 && ruledOut == tested + 1, titles.toString())
+    }
+
+    @Test
+    @DisplayName("The count test section shows the hypothesis, statistic, p-values, verdict and caveats")
+    fun countTestSectionShowsItsReading() {
+        val (test, _) = countDiagnostics
+        val doc = report("t") { mixtureCountTest(test) }
+        val rows = assertNotNull(doc.tableWithCaption("refitting samples drawn")).rows.associate { it[0] to it[1] }
+        assertEquals("1 component, against 2", rows["Hypothesis"])
+        assertEquals("%.4f".format(test.smallestAttainablePValue), rows["Smallest attainable p-value"])
+        assertEquals(test.verdict.name, rows["Verdict"])
+        assertEquals("${test.numUsable} of 19", rows["Usable replicates"])
+        val text = doc.paragraphs()
+        assertTrue(test.explain() in text)
+        assertTrue(text.containsAll(test.caveats()))
+    }
+
+    @Test
+    @DisplayName("The plausible counts section shows each count's verdict, the survivors and the caveats")
+    fun plausibleCountsSectionShowsItsReading() {
+        val (_, plausible) = countDiagnostics
+        val doc = report("t") { mixturePlausibleCounts(plausible) }
+        val perCount = assertNotNull(doc.tableWithCaption("Each count against one more"))
+        assertEquals(listOf("1", "2"), perCount.rows.map { it[0] })
+        for (row in perCount.rows) {
+            val t = plausible.tests[row[0].toInt()]
+            assertEquals(t?.verdict?.name ?: "not assessable", row[4])
+        }
+        val readings = assertNotNull(doc.tableWithCaption("leave standing")).rows.associate { it[0] to it[1] }
+        val survivors = plausible.notRejected
+        assertEquals(if (survivors.isEmpty()) "none" else survivors.joinToString(", "), readings["Not ruled out"])
+        if (survivors.isNotEmpty()) {
+            assertEquals(if (plausible.isContiguous) "yes" else "no",
+                readings["Counts not ruled out form an unbroken run"])
+        }
+        val text = doc.paragraphs()
+        assertTrue(plausible.explain() in text)
+        assertTrue(text.containsAll(plausible.caveats()))
+    }
+
+    @Test
+    @DisplayName("A count left untested is shown as not assessable")
+    fun untestedCountIsShownAsNotAssessable() {
+        val (test, _) = countDiagnostics
+        val partial = PlausibleComponentCounts(listOf(1, 2), mapOf(1 to test), test.level)
+        val doc = report("t") { mixturePlausibleCounts(partial) }
+        val row = assertNotNull(doc.tableWithCaption("Each count against one more")).rows.single { it[0] == "2" }
+        assertEquals(listOf("2", "not assessable", "not available", "none", "not assessable"), row)
+        val readings = assertNotNull(doc.tableWithCaption("leave standing")).rows.associate { it[0] to it[1] }
+        assertEquals("2", readings["Cannot be fitted to a sample this size"])
+    }
+
+    @Test
+    @DisplayName("The count test's explanation names the extra component without a wrong ordinal")
+    fun countTestExplanationReadsCorrectly() {
+        for (k in 1..3) {
+            for (observed in listOf(0.0, 100.0)) {
+                val test = ComponentCountTest(k, k + 1, 50, observed, DoubleArray(39) { it * 0.1 }, 39)
+                val text = test.explain()
+                assertFalse(Regex("\\b\\d+th component").containsMatchIn(text), text)
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Without a count test or plausible counts the report has neither section, and a trailing block still compiles")
+    fun reportWithoutCountDiagnosticsHasNeitherSection() {
+        val plain = searched.toReport(includePlots = false).sections().map { it.title }
+        assertFalse(plain.any { it?.contains("proposed number of components") == true })
+        assertFalse(plain.any { it?.contains("component counts does the sample rule out") == true })
+        val extended = searched.toReport(includePlots = false) { section("Mine") { paragraph("own") } }
+        assertEquals("Mine", extended.sections().last().title)
+        val (test, plausible) = countDiagnostics
+        val (_, results) = inadequate
+        val markdown = results.asMarkdown(countTest = test, plausibleCounts = plausible)
+        assertTrue(markdown.contains("Is the proposed number of components contradicted?"))
+        assertTrue(markdown.contains("Which component counts does the sample rule out?"))
     }
 }

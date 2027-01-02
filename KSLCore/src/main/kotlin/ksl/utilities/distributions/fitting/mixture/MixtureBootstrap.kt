@@ -17,6 +17,7 @@
  */
 package ksl.utilities.distributions.fitting.mixture
 
+import ksl.utilities.distributions.fitting.mixture.scoring.requireEnoughObservations
 import ksl.utilities.distributions.ContinuousDistributionIfc
 import ksl.utilities.distributions.fitting.mixture.partition.PartitionGeneratorIfc
 import ksl.utilities.distributions.fitting.mixture.refine.PartitionRefinerIfc
@@ -246,6 +247,7 @@ object MixtureBootstrap {
     ): MixtureBootstrapResults {
         require(data.size >= 2) { "There must be at least two observations" }
         requireSearch(procedure)
+        requireEnoughObservations(procedure.criterion, data.size)
         val population = DPopulation(data, streamNum, streamProvider)
         return tabulate(
             procedure, numBootstrapSamples, isParametric = false, originalDistinctValues = data.distinct().size,
@@ -316,6 +318,7 @@ object MixtureBootstrap {
     ): MixtureBootstrapResults {
         require(sampleSize >= 2) { "The sample size must be at least two" }
         requireSearch(procedure)
+        requireEnoughObservations(procedure.criterion, sampleSize)
         require(procedure.canRepeatOnSimulatedData) {
             "The criterion ${procedure.criterion.name} does not score the fitted data, so the fit cannot be " +
                     "repeated on simulated data"

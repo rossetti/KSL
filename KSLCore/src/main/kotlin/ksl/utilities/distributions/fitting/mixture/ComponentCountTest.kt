@@ -232,13 +232,13 @@ class ComponentCountTest(
     fun explain(): String = when (verdict) {
         CountEvidence.CONTRADICTED ->
             "A sample of $numObservations contradicts $hypothesisedNumComponents components: " +
-                    "a ${alternativeNumComponents}th component improves the fit by more than it " +
+                    "one more component ($alternativeNumComponents in all) improves the fit by more than it " +
                     "does on data that genuinely has $hypothesisedNumComponents " +
                     "(p = ${formatP()}). Something in these data is not accounted for by " +
                     "$hypothesisedNumComponents components."
         CountEvidence.NOT_CONTRADICTED ->
             "A sample of $numObservations does not contradict $hypothesisedNumComponents " +
-                    "components: a ${alternativeNumComponents}th component buys no more than it " +
+                    "components: one more component ($alternativeNumComponents in all) buys no more than it " +
                     "does on data that genuinely has $hypothesisedNumComponents " +
                     "(p = ${formatP()}). That is not evidence the count is right, only that " +
                     "these data do not rule it out."
