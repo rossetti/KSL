@@ -23,6 +23,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import ksl.app.config.RunConfiguration
 import ksl.app.config.optimization.OptimizationSolverFactory
+import ksl.app.config.optimization.attachTo
+import ksl.app.optimization.paths.OptimizationPaths
+import ksl.app.optimization.results.OptimizationRunFiles
 import ksl.app.orchestrator.ExperimentOrchestrator
 import ksl.app.orchestrator.OptimizationOrchestrator
 import ksl.app.orchestrator.ScenarioOrchestrator
@@ -78,8 +81,9 @@ import java.util.concurrent.CopyOnWriteArrayList
  * - [RunSpec.Optimization] → validated by
  *   [OptimizationConfigurationValidator]; on success a `Solver` is built by
  *   [OptimizationSolverFactory] from the spec's
- *   [ksl.app.config.optimization.OptimizationRunConfiguration] and handed to
- *   [OptimizationOrchestrator].  Programmatic users who already hold a
+ *   [ksl.app.config.optimization.OptimizationRunConfiguration], given the
+ *   document's trackers when the spec has a run folder, and handed to
+ *   [OptimizationOrchestrator] with the run's files.  Programmatic users who already hold a
  *   built solver can call `OptimizationOrchestrator().submit(solver, …)`
  *   directly and bypass the session.
  *
@@ -189,14 +193,7 @@ class KSLAppSession(
                     preRunWarnings = preRunWarnings
                 )
 
-                is RunSpec.Optimization -> {
-                    val solver = OptimizationSolverFactory(provider).build(spec.config)
-                    OptimizationOrchestrator().submit(
-                        solver = solver,
-                        scope = scope,
-                        preRunWarnings = preRunWarnings
-                    )
-                }
+                is RunSpec.Optimization -> submitOptimization(spec, preRunWarnings)
             }
         }.getOrElse { e ->
             failedRunHandle(
@@ -210,6 +207,46 @@ class KSLAppSession(
 
         handles.add(handle)
         return handle
+    }
+
+    /**
+     * Builds the optimization's solver, attaches the trackers of the document's
+     * tracking section when the spec has a run folder, and submits it with the
+     * run's files. A solver that cannot be built gives a failed handle whose
+     * configuration error carries KSLCore's message.
+     */
+    private fun submitOptimization(
+        spec: RunSpec.Optimization,
+        preRunWarnings: List<RunWarningType>
+    ): RunHandle {
+        val solver = try {
+            OptimizationSolverFactory(provider).build(spec.config)
+        } catch (e: Exception) {
+            return failedRunHandle(
+                KSLRuntimeError.ConfigurationError(
+                    message = "The solver could not be built: ${e.message ?: e::class.simpleName}",
+                    validationResult = null,
+                    cause = e
+                )
+            )
+        }
+        val folder = spec.runDirectory
+        val runFiles = folder?.let {
+            val trackers = spec.config.tracking.attachTo(solver, it) {
+                OptimizationPaths.defaultTraceStem(spec.config.solver)
+            }
+            val trackerWarnings = trackers.warnings
+                .takeIf { warnings -> warnings.isNotEmpty() }
+                ?.let { warnings -> listOf(RunWarningType.RunFileProblems(warnings)) }
+                ?: emptyList()
+            OptimizationRunFiles(spec.config, it, trackers) to trackerWarnings
+        }
+        return OptimizationOrchestrator().submit(
+            solver = solver,
+            runFiles = runFiles?.first,
+            scope = scope,
+            preRunWarnings = preRunWarnings + (runFiles?.second ?: emptyList())
+        )
     }
 
     /**

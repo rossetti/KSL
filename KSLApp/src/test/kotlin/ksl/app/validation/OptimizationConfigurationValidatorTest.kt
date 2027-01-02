@@ -26,9 +26,8 @@ import kotlin.test.assertTrue
 
 /**
  * Cross-reference and model-dependent validation in
- * [OptimizationConfigurationValidator].  Single-field
- * invariants are enforced in `init` blocks and are not
- * exercised here.
+ * [OptimizationConfigurationValidator].  The solver section's range
+ * checks are exercised in `SolverSpecChecksTest`.
  */
 class OptimizationConfigurationValidatorTest {
 
@@ -108,7 +107,7 @@ class OptimizationConfigurationValidatorTest {
         )
         val result = OptimizationConfigurationValidator.validate(config)
         assertFalse(result.isValid)
-        assertTrue(result.hasError("problem.inputs", "RSPLINE_REQUIRES_INTEGER_ORDERED"))
+        assertTrue(result.hasError("problem.inputs", "ALGORITHM_REQUIRES_INTEGER_ORDERED"))
     }
 
     @Test
@@ -134,7 +133,7 @@ class OptimizationConfigurationValidatorTest {
         )
         val result = OptimizationConfigurationValidator.validate(config)
         assertTrue(result.isValid, "Expected valid; errors: ${result.errors}")
-        assertFalse(result.hasError("problem.inputs", "RSPLINE_REQUIRES_INTEGER_ORDERED"))
+        assertFalse(result.hasError("problem.inputs", "ALGORITHM_REQUIRES_INTEGER_ORDERED"))
     }
 
     // ── Document-only negative cases ─────────────────────────────────────────

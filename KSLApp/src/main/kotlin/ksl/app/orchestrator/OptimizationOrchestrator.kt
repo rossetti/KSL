@@ -19,7 +19,11 @@
 package ksl.app.orchestrator
 
 import ksl.app.KSLAppSession
+import ksl.app.optimization.results.LatestBestSnapshot
+import ksl.app.optimization.results.OptimizationRunFiles
+import ksl.app.optimization.results.ResultsStatus
 import ksl.app.session.*
+import io.github.oshai.kotlinlogging.KotlinLogging
 import ksl.simopt.solvers.Solver
 import ksl.simopt.solvers.SolverStateSnapshot
 import ksl.simulation.SimulationDispatcher
@@ -38,18 +42,31 @@ import ksl.simulation.IterativeProcessIfc.EndingStatus
  * tests and advanced integrations can exercise optimization execution directly.
  *
  * Hooks [Solver.iterationEmitter] to emit one [RunEvent.IterationCompleted] per
- * solver iteration, carrying the best inputs and estimated objective value found so far.
- * The full per-iteration [SolverStateSnapshot] history is collected and returned in
+ * solver iteration, carrying the best inputs and estimated objective value found
+ * so far and the solver's own state. The full per-iteration [SolverStateSnapshot]
+ * history is collected and returned in
  * [RunResult.OptimizationCompleted.iterationHistory] for convergence analysis.
  *
  * The returned [RunHandle] emits:
  * - one [RunEvent.IterationCompleted] after each solver iteration
- * - a terminal [RunEvent.RunCompleted] (or [RunEvent.RunFailed])
+ * - a terminal [RunEvent.RunCompleted] (or [RunEvent.RunFailed] or
+ *   [RunEvent.RunCancelled])
  *
  * The resolved [RunResult] is [RunResult.OptimizationCompleted] carrying the
  * [OrchestratorSummary], the best [SolverStateSnapshot], and the full
- * iteration history. Per-oracle-call simulation snapshots are not surfaced
- * (the evaluator abstraction makes them non-trivial to intercept).
+ * iteration history.
+ *
+ * **The run's files.** When an [OptimizationRunFiles] is given, they are written
+ * in this order:
+ * - a completed run: after the solver stops and before the terminal event, so
+ *   the files are in the folder when the result settles. A file that cannot be
+ *   written is a [RunWarningType.RunFileProblems] warning, emitted before the
+ *   terminal event, and the run still completes;
+ * - a failed run: the same, with the summary of an incomplete run;
+ * - a cancelled run: the cancellation settles first, as every capability's does,
+ *   and the summary is written after it, once the solver has stopped. A file
+ *   that cannot be written then is logged, since no event may follow the
+ *   terminal one.
  *
  * **Thread note:** [Solver.runAllIterations] is synchronous and runs on the coroutine's thread.
  * Since [SimulationDispatcher.default] is IO-backed, blocking one thread while the solver runs
@@ -62,12 +79,15 @@ class OptimizationOrchestrator {
      *
      * @param solver  the pre-configured solver (problem, model builder, and initial point
      *                already set)
+     * @param runFiles the run's files, written as the run ends; null writes none
      * @param scope   coroutine scope that owns the orchestrator coroutine
+     * @param preRunWarnings warnings emitted before the run starts
      * @return a [RunHandle] for observing progress and obtaining the result
      */
     @OptIn(DelicateCoroutinesApi::class)
     fun submit(
         solver: Solver,
+        runFiles: OptimizationRunFiles? = null,
         scope: CoroutineScope = CoroutineScope(SimulationDispatcher.default + SupervisorJob()),
         preRunWarnings: List<RunWarningType> = emptyList()
     ): RunHandle {
@@ -75,11 +95,16 @@ class OptimizationOrchestrator {
         val lifecycle = runLifecycle(runId, replay = 128, extraBufferCapacity = 64)
 
         val job = scope.launch(SimulationDispatcher.default, CoroutineStart.ATOMIC) {
-            if (!lifecycle.tryStart()) return@launch
+            if (!lifecycle.tryStart()) {
+                // Cancelled before it started: nothing ran, so nothing is written.
+                runFiles?.stopTrackers()
+                return@launch
+            }
 
             val beginTime = Clock.System.now()
             var iterConnection: Emitter.Connection? = null
             val iterationHistory = mutableListOf<SolverStateSnapshot>()
+            var latestBest: LatestBestSnapshot? = null
             try {
                 ensureActive()
 
@@ -97,12 +122,22 @@ class OptimizationOrchestrator {
                 )
 
                 iterConnection = solver.iterationEmitter.attach { snapshot: SolverStateSnapshot ->
+                    // A cancel just before the solver initialized is cleared by that initialization; the
+                    // solver's first snapshot comes after it, so the stop is asked again here.
+                    if (!lifecycle.isActive) solver.stopIterations("the run was cancelled")
                     iterationHistory.add(snapshot)
+                    val bestInputs = HashMap(snapshot.bestSolutionSoFar.inputMap)
+                    latestBest = LatestBestSnapshot(
+                        iteration = snapshot.iterationNumber,
+                        estimatedObjective = snapshot.estimatedObjFncValue,
+                        bestInputs = bestInputs
+                    )
                     lifecycle.emitProgress(
                         RunEvent.IterationCompleted(
                             iteration = snapshot.iterationNumber,
-                            bestInputs = HashMap(snapshot.bestSolutionSoFar.inputMap),
-                            estimatedObjectiveValue = snapshot.estimatedObjFncValue
+                            bestInputs = bestInputs,
+                            estimatedObjectiveValue = snapshot.estimatedObjFncValue,
+                            solverSpecificState = snapshot.solverSpecificState
                         )
                     )
                 }
@@ -140,24 +175,52 @@ class OptimizationOrchestrator {
                     )
                 val bestSnapshot = iterationHistory.lastOrNull()
                     ?: error("Solver completed but emitted no iteration snapshots")
-                lifecycle.complete(
-                    RunResult.OptimizationCompleted(summary, bestSnapshot, iterationHistory),
-                    completedEvent
-                )
+                val result = RunResult.OptimizationCompleted(summary, bestSnapshot, iterationHistory)
+                runFiles?.let { files ->
+                    emitFileProblems(lifecycle, files.writeCompleted(solver, result))
+                }
+                if (!lifecycle.complete(result, completedEvent)) {
+                    // A cancel settled the run while its files were written: the folder says so too.
+                    withContext(NonCancellable) {
+                        val cancelled = lifecycle.result.await() as? RunResult.Cancelled
+                        if (cancelled != null) {
+                            runFiles?.writeIncomplete(
+                                solver, ResultsStatus.CANCELLED, cancelled.reason, runId,
+                                beginTime, Clock.System.now(), latestBest
+                            )?.forEach { logger.warn { it } }
+                        }
+                    }
+                }
 
             } catch (e: CancellationException) {
                 withContext(NonCancellable) {
                     val reason = e.message ?: "Cancelled by user"
                     lifecycle.completeCancelled(reason)
+                    // The solver has returned from its run, so it has stopped.
+                    runFiles?.let { files ->
+                        val problems = files.writeIncomplete(
+                            solver, ResultsStatus.CANCELLED, reason, runId,
+                            beginTime, Clock.System.now(), latestBest
+                        )
+                        problems.forEach { logger.warn { it } }
+                    }
                 }
                 throw e
             } catch (e: Exception) {
                 withContext(NonCancellable) {
+                    runFiles?.let { files ->
+                        val problems = files.writeIncomplete(
+                            solver, ResultsStatus.FAILED, e.message ?: e::class.simpleName, runId,
+                            beginTime, Clock.System.now(), latestBest
+                        )
+                        emitFileProblems(lifecycle, problems)
+                    }
                     val error = KSLRuntimeError.ExecutiveError(0.0, 0, e)
                     lifecycle.completeFailed(error)
                 }
             } finally {
                 iterConnection?.let { solver.iterationEmitter.detach(it) }
+                runFiles?.stopTrackers()
             }
         }
 
@@ -165,5 +228,15 @@ class OptimizationOrchestrator {
             lifecycle, job,
             onCancelHook = { reason -> runCatching { solver.stopIterations(reason) } }
         )
+    }
+
+    private fun emitFileProblems(lifecycle: RunLifecycle, problems: List<String>) {
+        if (problems.isNotEmpty()) {
+            lifecycle.emitProgress(RunEvent.RunWarning(RunWarningType.RunFileProblems(problems)))
+        }
+    }
+
+    private companion object {
+        val logger = KotlinLogging.logger {}
     }
 }

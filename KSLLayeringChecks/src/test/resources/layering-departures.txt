@@ -25,6 +25,3 @@
 2 | KSLServerMcp | ksl.app.dist.reporting.toDocument | Fitting and data analysis are computed outside a capability service | The fit report tool renders and writes the report itself.
 2 | KSLServerMcp | ksl.app.moda.toDTO | MODA results are encoded in both transports | Maps a MODA result to its transfer form.
 2 | KSLServerRest | ksl.app.moda.toDTO | MODA results are encoded in both transports | Maps a MODA result to its transfer form.
-
-# Rule 3: desktop apps drive sessions, not orchestrators.
-3 | KSLAppSwingSimopt/SimoptAppController.kt | ksl.app.orchestrator | The simopt app submits below its session | Submits an interactively built solver, with its trackers attached, to the orchestrator.

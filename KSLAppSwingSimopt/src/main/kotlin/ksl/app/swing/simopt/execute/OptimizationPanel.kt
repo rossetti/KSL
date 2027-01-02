@@ -24,6 +24,7 @@ import ksl.app.config.optimization.SolverSpec
 import ksl.app.config.optimization.SolverTrackingSpec
 import ksl.app.swing.simopt.SimoptAppController
 import ksl.app.optimization.paths.OptimizationPaths
+import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Component
 import java.awt.FlowLayout
@@ -62,6 +63,12 @@ class OptimizationPanel(
     private val cancelButton = JButton("Cancel")
     private val statusLabel = JLabel(" ").apply {
         font = font.deriveFont(Font.PLAIN, 13f)
+    }
+
+    private val failureLabel = JLabel().apply {
+        foreground = Color(0xB5, 0x40, 0x40)
+        border = BorderFactory.createEmptyBorder(2, 8, 2, 4)
+        isVisible = false
     }
 
     private val validationPill = JLabel(" ").apply {
@@ -136,11 +143,16 @@ class OptimizationPanel(
 
     // ── Row builders ──────────────────────────────────────────────────────
 
-    private fun buttonRow(): Component = JPanel(FlowLayout(FlowLayout.LEFT, 6, 0)).apply {
+    /** The buttons and status, with the last run's failure on its own line below, where it can wrap. */
+    private fun buttonRow(): Component = JPanel(BorderLayout()).apply {
         isOpaque = false
-        add(optimizeButton)
-        add(cancelButton)
-        add(statusLabel)
+        add(JPanel(FlowLayout(FlowLayout.LEFT, 6, 0)).apply {
+            isOpaque = false
+            add(optimizeButton)
+            add(cancelButton)
+            add(statusLabel)
+        }, BorderLayout.NORTH)
+        add(failureLabel, BorderLayout.CENTER)
     }
 
     private fun validationRow(): Component = JPanel(FlowLayout(FlowLayout.LEFT, 6, 0)).apply {
@@ -177,6 +189,7 @@ class OptimizationPanel(
         controller.modelAwareStale.onEach { refresh() }.launchIn(controller.edtScope)
         controller.editedSinceLastRun.onEach { refresh() }.launchIn(controller.edtScope)
         controller.lastResult.onEach { refresh() }.launchIn(controller.edtScope)
+        controller.lastRunFailure.onEach { refresh() }.launchIn(controller.edtScope)
         controller.runOutputDir.onEach { refresh() }.launchIn(controller.edtScope)
         controller.trackingSpec.onEach { refresh() }.launchIn(controller.edtScope)
         controller.solverSpec.onEach { refresh() }.launchIn(controller.edtScope)
@@ -202,10 +215,16 @@ class OptimizationPanel(
         // Status line.
         statusLabel.text = when {
             running -> "<html><i>Running…</i></html>"
+            controller.lastRunFailure.value != null -> "<html><i>The last run failed.</i></html>"
             hasErrors -> "<html><i>Fix validation errors to enable Optimize.</i></html>"
             controller.lastResult.value != null -> "<html><i>Last run completed.</i></html>"
             else -> "<html><i>Ready.</i></html>"
         }
+
+        // The last run's failure. A set width makes the HTML label wrap.
+        val failure = controller.lastRunFailure.value
+        failureLabel.isVisible = failure != null && !running
+        failureLabel.text = failure?.let { "<html><body style='width: 460px'>${it.escapeHtml()}</body></html>" }
 
         // Validation pill.
         if (errorCount == 0 && warnCount == 0) {
@@ -283,3 +302,6 @@ class OptimizationPanel(
         this.insets = insets
     }
 }
+
+private fun String.escapeHtml(): String =
+    replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

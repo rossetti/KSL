@@ -59,7 +59,7 @@ class SimoptAppFrameSmokeTest {
         var frame: SimoptAppFrame? = null
         try {
             SwingUtilities.invokeAndWait {
-                controller = SimoptAppController("SmokeTestApp")
+                controller = SimoptAppController("SmokeTestApp", settingsStore = testSettingsStore())
                 frame = SimoptAppFrame(controller!!)
             }
             assertNotNull(frame)
@@ -73,7 +73,7 @@ class SimoptAppFrameSmokeTest {
 
     @Test
     fun `controller starts at the Model step with only Model unlocked`() {
-        val controller = SimoptAppController("SmokeTestApp")
+        val controller = SimoptAppController("SmokeTestApp", settingsStore = testSettingsStore())
         try {
             assertEquals(Step.MODEL, controller.activeStep.value)
             assertTrue(controller.canAdvanceTo(Step.MODEL))
@@ -90,7 +90,7 @@ class SimoptAppFrameSmokeTest {
 
     @Test
     fun `jumpToStep is a no-op for unreachable steps`() {
-        val controller = SimoptAppController("SmokeTestApp")
+        val controller = SimoptAppController("SmokeTestApp", settingsStore = testSettingsStore())
         try {
             controller.jumpToStep(Step.PROBLEM)
             // Problem is locked at startup (no model) — active step
@@ -107,7 +107,7 @@ class SimoptAppFrameSmokeTest {
         var frame: SimoptAppFrame? = null
         try {
             SwingUtilities.invokeAndWait {
-                controller = SimoptAppController("SmokeTestApp")
+                controller = SimoptAppController("SmokeTestApp", settingsStore = testSettingsStore())
                 frame = SimoptAppFrame(controller!!)
             }
             SwingUtilities.invokeAndWait {
@@ -153,7 +153,7 @@ class SimoptAppFrameSmokeTest {
 
     @Test
     fun `controller advances through gating as specs are set`() {
-        val controller = SimoptAppController("SmokeTestApp")
+        val controller = SimoptAppController("SmokeTestApp", settingsStore = testSettingsStore())
         try {
             // Setting just the model template unlocks PROBLEM but not later steps.
             val model = ksl.app.config.ModelRunTemplate(
@@ -197,7 +197,7 @@ class SimoptAppFrameSmokeTest {
 
     @Test
     fun `setting a structural spec marks the document dirty`() {
-        val controller = SimoptAppController("SmokeTestApp")
+        val controller = SimoptAppController("SmokeTestApp", settingsStore = testSettingsStore())
         try {
             assertFalse(controller.isDirty.value, "new document should start clean")
             val problem = ksl.app.config.optimization.OptimizationProblemSpec(

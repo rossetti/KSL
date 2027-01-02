@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
-import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
@@ -29,7 +28,7 @@ import java.nio.file.Path
 /**
  * Acceptance tests for concurrent random restarts across the app layer:
  * spec TOML round-trip (including legacy documents without the new field),
- * validator rules (unsupported algorithms, parallel-evaluation conflict),
+ * validator rules (every algorithm accepted, the parallel-evaluation conflict),
  * factory pass-through, per-restart trace files, and orchestrator
  * cancellation of a concurrent run.
  */
@@ -135,18 +134,15 @@ class ConcurrentRestartsConfigTest {
     }
 
     @Test
-    @DisplayName("Validator rejects concurrent restarts for unsupported algorithms")
-    fun validatorRejectsUnsupportedAlgorithm() {
+    @DisplayName("Validator accepts concurrent cross-entropy restarts")
+    fun validatorAcceptsConcurrentCrossEntropyRestarts() {
         val ce = SolverSpec.CrossEntropy(
             maxIterations = 5,
             replicationsPerEvaluation = 1,
             randomRestart = RandomRestartSpec(maxNumRestarts = 4, concurrentRestarts = 2)
         )
         val result = OptimizationConfigurationValidator.validate(config(ce))
-        assertFalse(result.isValid)
-        assertTrue(result.errors.any { it.code == "CONCURRENT_RESTARTS_UNSUPPORTED_ALGORITHM" }) {
-            "expected the unsupported-algorithm error; got ${result.errors}"
-        }
+        assertTrue(result.isValid) { "expected no errors; got ${result.errors}" }
     }
 
     @Test
@@ -180,14 +176,17 @@ class ConcurrentRestartsConfigTest {
     }
 
     @Test
-    @DisplayName("Factory backstop rejects concurrent restarts for unsupported algorithms")
-    fun factoryRejectsUnsupportedAlgorithm() {
+    @DisplayName("Factory builds concurrent cross-entropy restarts that run")
+    fun factoryBuildsConcurrentCrossEntropyRestarts() {
         val ce = SolverSpec.CrossEntropy(
-            maxIterations = 5,
+            maxIterations = 3,
             replicationsPerEvaluation = 1,
-            randomRestart = RandomRestartSpec(maxNumRestarts = 4, concurrentRestarts = 2)
+            randomRestart = RandomRestartSpec(maxNumRestarts = 2, concurrentRestarts = 2)
         )
-        assertThrows<IllegalArgumentException> { factory().build(config(ce)) }
+        val solver = factory().build(config(ce)) as RandomRestartSolver
+        assertTrue(solver.isConcurrentMode)
+        solver.runAllIterations()
+        assertTrue(solver.iterationCounter >= 1)
     }
 
     // ── 4. Per-restart trace files ────────────────────────────────────────────
@@ -243,6 +242,56 @@ class ConcurrentRestartsConfigTest {
             }
         } finally {
             ksl.simopt.solvers.algorithms.StochasticHillClimber.defaultNoImproveThresholdForSHC = savedThreshold
+        }
+    }
+
+    // ── 6. Each restart's solver is prepared ─────────────────────────────────
+
+    private val preparedEvaluation = EvaluationSpec(
+        snapshotFrequency = 3,
+        maxFeasibleSamplingIterations = 77,
+        solutionPrecision = 0.01
+    )
+
+    @Test
+    @DisplayName("Sequential restarts' restarting solver has the evaluation settings")
+    fun sequentialRestartsGetTheEvaluationSettings() {
+        val solver = factory().build(
+            config(shcSpec(RandomRestartSpec(maxNumRestarts = 2)), evaluation = preparedEvaluation)
+        ) as RandomRestartSolver
+        for (running in listOf(solver, solver.restartingSolver)) {
+            assertEquals(3, running.snapShotFrequency)
+            assertEquals(77, running.maxFeasibleSamplingIterations)
+            assertEquals(0.01, running.solutionPrecision)
+        }
+    }
+
+    @Test
+    @DisplayName("Concurrent cross-entropy restarts each run with the document's settings and write their own trace")
+    fun concurrentRestartsAreEachConfiguredAndTraced(@TempDir dir: Path) {
+        val ce = SolverSpec.CrossEntropy(
+            maxIterations = 2,
+            replicationsPerEvaluation = 1,
+            elitePct = 0.25,
+            ceSampleSize = 12,
+            randomRestart = RandomRestartSpec(maxNumRestarts = 2, concurrentRestarts = 2)
+        )
+        val solver = factory().build(config(ce, evaluation = preparedEvaluation)) as RandomRestartSolver
+        val handles = SolverTrackingSpec(enableCsvTrace = true, csvFileName = "trace").attachTo(solver, dir) { "x" }
+        // Seen after the factory's and the attacher's decorators, as the restart starts to run.
+        val seen = java.util.concurrent.ConcurrentLinkedQueue<String>()
+        val attached = solver.innerSolverDecorator
+        solver.innerSolverDecorator = { restart, index ->
+            attached?.invoke(restart, index)
+            val ceRestart = restart as ksl.simopt.solvers.algorithms.CrossEntropySolver
+            seen.add("${ceRestart.elitePct}/${ceRestart.ceSampleSize}/${restart.snapShotFrequency}/${restart.solutionPrecision}")
+        }
+        solver.runAllIterations()
+        handles.stopAll()
+
+        assertEquals(listOf("0.25/12/3/0.01", "0.25/12/3/0.01"), seen.toList())
+        for (name in listOf("trace_restart_00.csv", "trace_restart_01.csv")) {
+            assertTrue(Files.size(dir.resolve(name)) > 0) { "$name must hold rows" }
         }
     }
 

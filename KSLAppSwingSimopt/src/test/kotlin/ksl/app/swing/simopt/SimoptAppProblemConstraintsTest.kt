@@ -52,7 +52,7 @@ class SimoptAppProblemConstraintsTest {
     /** A fresh controller backed by an injected library holding the MM1 bundle.
      *  Each call builds its own library; the controller closes it on `use {}` exit. */
     private fun controller() =
-        SimoptAppController("Test", injectedBundleLibrary = SimoptBundleFixtures.library(mm1Jar))
+        SimoptAppController("Test", settingsStore = testSettingsStore(), injectedBundleLibrary = SimoptBundleFixtures.library(mm1Jar))
 
     private val mm1BundleId = SimoptBundleFixtures.MM1_BUNDLE_ID
     private val mm1ModelId = SimoptBundleFixtures.MM1_MODEL_ID

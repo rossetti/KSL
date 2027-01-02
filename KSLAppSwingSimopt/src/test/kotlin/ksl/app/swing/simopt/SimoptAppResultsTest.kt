@@ -18,12 +18,13 @@
 
 package ksl.app.swing.simopt
 
+import ksl.app.config.optimization.SolverSpec
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import ksl.app.config.ModelReference
 import ksl.app.config.optimization.OptimizationInputSpec
-import ksl.app.config.optimization.AlgorithmKind
+import ksl.simopt.solvers.SolverAlgorithm
 import ksl.app.optimization.results.ArtifactNames
 import ksl.app.optimization.results.BestSolutionCsvWriter
 import ksl.app.optimization.results.IterationHistoryCsvWriter
@@ -75,7 +76,7 @@ class SimoptAppResultsTest {
     /** A fresh controller backed by an injected library holding the SimOpt bundle.
      *  Each call builds its own library; the controller closes it on `use {}` exit. */
     private fun controller() =
-        SimoptAppController("Test", injectedBundleLibrary = SimoptBundleFixtures.library(simoptJar))
+        SimoptAppController("Test", settingsStore = testSettingsStore(), injectedBundleLibrary = SimoptBundleFixtures.library(simoptJar))
 
     private val lkBundleId = SimoptBundleFixtures.SIMOPT_BUNDLE_ID
     private val lkModelId = SimoptBundleFixtures.LK_OPT_MODEL_ID
@@ -98,9 +99,9 @@ class SimoptAppResultsTest {
             upperBound = 8.0,
             granularity = 1.0
         ))
-        c.setAlgorithmKind(AlgorithmKind.STOCHASTIC_HILL_CLIMBING)
+        c.setAlgorithmKind(SolverAlgorithm.STOCHASTIC_HILL_CLIMBING)
         c.setCommonMaxIterations(2)
-        c.setCommonReplicationsPerEvaluation(1)
+        c.setDraft((c.solverSpec.value as SolverSpec.StochasticHillClimbing).copy(replicationsPerEvaluation = 1))
     }
 
     private fun awaitNotRunning(c: SimoptAppController) {

@@ -22,12 +22,15 @@ import ksl.app.config.ModelReference
 import ksl.app.config.optimization.CESamplerSpec
 import ksl.app.config.optimization.CoolingScheduleSpec
 import ksl.app.config.optimization.OptimizationInputSpec
-import ksl.app.config.optimization.AlgorithmKind
+import ksl.simopt.solvers.SolverAlgorithm
 import ksl.app.config.optimization.OptimizationRunConfigurationToml
 import ksl.app.config.optimization.RandomRestartSpec
+import ksl.app.config.optimization.SolverRegistry
 import ksl.app.config.optimization.SolverSpec
 import ksl.app.config.optimization.TemperatureSpec
+import ksl.app.swing.simopt.algorithm.AlgorithmCards
 import ksl.app.swing.simopt.stepper.Step
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
@@ -39,9 +42,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- *  Controller-level tests for the decomposed solver-spec
- *  state and the per-piece mutators.  Pure JVM tests — no Swing
- *  constructed.
+ *  Controller-level tests for the solver state: the shared settings,
+ *  one draft per algorithm, and the card for each algorithm.  No
+ *  Swing component is constructed.
  */
 class SimoptAppAlgorithmTest {
 
@@ -54,7 +57,7 @@ class SimoptAppAlgorithmTest {
     /** A fresh controller backed by an injected library holding the MM1 bundle.
      *  Each call builds its own library; the controller closes it on `use {}` exit. */
     private fun controller() =
-        SimoptAppController("Test", injectedBundleLibrary = SimoptBundleFixtures.library(mm1Jar))
+        SimoptAppController("Test", settingsStore = testSettingsStore(), injectedBundleLibrary = SimoptBundleFixtures.library(mm1Jar))
 
     private val mm1BundleId = SimoptBundleFixtures.MM1_BUNDLE_ID
     private val mm1ModelId = SimoptBundleFixtures.MM1_MODEL_ID
@@ -79,145 +82,128 @@ class SimoptAppAlgorithmTest {
     }
 
     @Test
-    fun `defaults pre-populate every algorithm-specific flow`() {
+    @DisplayName("A new draft is the registry's default with the app's shared settings and replications")
+    fun aNewDraftIsTheRegistryDefault() {
         controller().use { c ->
-            // Common
             assertEquals(100, c.commonMaxIterations.value)
             assertEquals(0, c.commonStreamNum.value)
             assertNull(c.commonSolverName.value)
-            assertEquals(30, c.commonReplicationsPerEvaluation.value)
-            // SA
-            assertTrue(c.saTemperature.value is TemperatureSpec.AutoCalibrate)
-            assertTrue(c.saCoolingSchedule.value is CoolingScheduleSpec.Exponential)
-            assertEquals(0.001, c.saStoppingTemperature.value)
-            // CE
-            assertTrue(c.ceSampler.value is CESamplerSpec.Normal)
-            assertEquals(0.1, c.ceElitePct.value)
-            assertEquals(50, c.ceSampleSize.value)
-            // RSpline
-            assertEquals(2, c.rsplineInitialNumReps.value)
-            assertEquals(1.5, c.rsplineGrowthRate.value)
-            assertEquals(30, c.rsplineMaxNumReplications.value)
-            // Restart
             assertNull(c.randomRestart.value)
+            assertTrue(c.drafts.value.isEmpty())
+            for (entry in SolverRegistry.entries) {
+                val draft = c.draftFor(entry.algorithm)
+                val expected = entry.defaultSpec(100, SimoptAppController.DEFAULT_REPLICATIONS_PER_EVALUATION)
+                assertEquals(expected.withCommonSettings(100, 0, draft.name, null, null), draft, entry.label)
+            }
         }
     }
 
     // ── Algorithm kind ─────────────────────────────────────────────────
 
     @Test
-    fun `setAlgorithmKind(SHC) publishes a StochasticHillClimbing spec`() {
+    @DisplayName("Choosing an algorithm publishes its default draft as the specification")
+    fun choosingAnAlgorithmPublishesItsDraft() {
         controller().use { c ->
-            c.setAlgorithmKind(AlgorithmKind.STOCHASTIC_HILL_CLIMBING)
-            val spec = c.solverSpec.value
-            assertTrue(spec is SolverSpec.StochasticHillClimbing,
-                "Expected StochasticHillClimbing; got ${spec?.let { it::class.simpleName }}")
-            assertEquals(100, spec.maxIterations)
-            assertEquals(30, spec.replicationsPerEvaluation)
-        }
-    }
-
-    @Test
-    fun `setAlgorithmKind(SA) publishes a SimulatedAnnealing spec with defaulted nested editors`() {
-        controller().use { c ->
-            c.setAlgorithmKind(AlgorithmKind.SIMULATED_ANNEALING)
-            val spec = c.solverSpec.value
-            assertTrue(spec is SolverSpec.SimulatedAnnealing)
-            assertTrue(spec.temperature is TemperatureSpec.AutoCalibrate)
-            assertTrue(spec.coolingSchedule is CoolingScheduleSpec.Exponential)
-        }
-    }
-
-    @Test
-    fun `setAlgorithmKind(CE) publishes a CrossEntropy spec with elitePct and ceSampleSize set`() {
-        controller().use { c ->
-            c.setAlgorithmKind(AlgorithmKind.CROSS_ENTROPY)
-            val spec = c.solverSpec.value
-            assertTrue(spec is SolverSpec.CrossEntropy)
-            assertEquals(0.1, spec.elitePct)
-            assertEquals(50, spec.ceSampleSize)
-            assertTrue(spec.sampler is CESamplerSpec.Normal)
-        }
-    }
-
-    @Test
-    fun `setAlgorithmKind(RSpline) publishes an RSpline spec with growth-schedule defaults`() {
-        controller().use { c ->
-            c.setAlgorithmKind(AlgorithmKind.R_SPLINE)
-            val spec = c.solverSpec.value
-            assertTrue(spec is SolverSpec.RSpline)
-            assertEquals(2, spec.initialNumReps)
-            assertEquals(1.5, spec.sampleSizeGrowthRate)
-            assertEquals(30, spec.maxNumReplications)
+            for (algorithm in SolverRegistry.algorithms) {
+                c.setAlgorithmKind(algorithm)
+                val spec = assertNotNull(c.solverSpec.value)
+                assertEquals(algorithm, spec.algorithm)
+                assertEquals(c.draftFor(algorithm), spec)
+            }
+            val ce = c.draftFor(SolverAlgorithm.CROSS_ENTROPY) as SolverSpec.CrossEntropy
+            assertNull(ce.elitePct, "a new cross-entropy draft leaves the elite fraction to KSLCore")
+            assertNull(ce.ceSampleSize, "a new cross-entropy draft leaves the sample size to KSLCore")
         }
     }
 
     @Test
     fun `setAlgorithmKind(null) clears solverSpec`() {
         controller().use { c ->
-            c.setAlgorithmKind(AlgorithmKind.STOCHASTIC_HILL_CLIMBING)
+            c.setAlgorithmKind(SolverAlgorithm.STOCHASTIC_HILL_CLIMBING)
             assertNotNull(c.solverSpec.value)
             c.setAlgorithmKind(null)
             assertNull(c.solverSpec.value)
         }
     }
 
-    // ── Common parameters preserved across algorithm switches ──────────
+    // ── Shared settings and drafts across algorithm switches ───────────
 
     @Test
-    fun `switching algorithm kind preserves common parameters`() {
+    @DisplayName("Switching algorithms keeps the shared settings, and each algorithm keeps its own replications")
+    fun switchingKeepsSharedSettingsAndOwnReplications() {
         controller().use { c ->
-            c.setAlgorithmKind(AlgorithmKind.STOCHASTIC_HILL_CLIMBING)
+            c.setAlgorithmKind(SolverAlgorithm.STOCHASTIC_HILL_CLIMBING)
             c.setCommonMaxIterations(250)
             c.setCommonStreamNum(7)
             c.setCommonSolverName("solver-A")
-            c.setCommonReplicationsPerEvaluation(8)
+            c.setDraft((c.solverSpec.value as SolverSpec.StochasticHillClimbing).copy(replicationsPerEvaluation = 8))
 
-            c.setAlgorithmKind(AlgorithmKind.SIMULATED_ANNEALING)
+            c.setAlgorithmKind(SolverAlgorithm.SIMULATED_ANNEALING)
             val sa = c.solverSpec.value as SolverSpec.SimulatedAnnealing
             assertEquals(250, sa.maxIterations)
             assertEquals(7, sa.streamNum)
             assertEquals("solver-A", sa.name)
-            assertEquals(8, sa.replicationsPerEvaluation)
+            assertEquals(SimoptAppController.DEFAULT_REPLICATIONS_PER_EVALUATION, sa.replicationsPerEvaluation)
+
+            c.setAlgorithmKind(SolverAlgorithm.STOCHASTIC_HILL_CLIMBING)
+            assertEquals(8, (c.solverSpec.value as SolverSpec.StochasticHillClimbing).replicationsPerEvaluation)
         }
     }
 
     @Test
-    fun `switching to SA and back preserves SA-specific parameters`() {
+    @DisplayName("Switching to simulated annealing and back keeps its draft")
+    fun switchingBackKeepsTheDraft() {
         controller().use { c ->
-            c.setAlgorithmKind(AlgorithmKind.SIMULATED_ANNEALING)
-            c.setSaTemperature(TemperatureSpec.Fixed(50.0))
-            c.setSaCoolingSchedule(CoolingScheduleSpec.Linear(50.0, 0.5, 200))
-            c.setSaStoppingTemperature(0.5)
-
-            c.setAlgorithmKind(AlgorithmKind.STOCHASTIC_HILL_CLIMBING)
+            c.setAlgorithmKind(SolverAlgorithm.SIMULATED_ANNEALING)
+            c.setDraft(
+                (c.solverSpec.value as SolverSpec.SimulatedAnnealing).copy(
+                    temperature = TemperatureSpec.Fixed(50.0),
+                    coolingSchedule = CoolingScheduleSpec.Linear(50.0, 0.5, 200),
+                    stoppingTemperature = 0.5
+                )
+            )
+            c.setAlgorithmKind(SolverAlgorithm.STOCHASTIC_HILL_CLIMBING)
             assertTrue(c.solverSpec.value is SolverSpec.StochasticHillClimbing)
 
-            c.setAlgorithmKind(AlgorithmKind.SIMULATED_ANNEALING)
+            c.setAlgorithmKind(SolverAlgorithm.SIMULATED_ANNEALING)
             val sa = c.solverSpec.value as SolverSpec.SimulatedAnnealing
-            assertTrue(sa.temperature is TemperatureSpec.Fixed)
-            assertEquals(50.0, (sa.temperature as TemperatureSpec.Fixed).temperature)
+            assertEquals(TemperatureSpec.Fixed(50.0), sa.temperature)
             assertTrue(sa.coolingSchedule is CoolingScheduleSpec.Linear)
             assertEquals(0.5, sa.stoppingTemperature)
         }
     }
 
     @Test
+    @DisplayName("Editing a draft that is not chosen leaves the document alone")
+    fun editingAnotherDraftLeavesTheDocument() {
+        controller().use { c ->
+            seedMinimumProblem(c)
+            c.setAlgorithmKind(SolverAlgorithm.STOCHASTIC_HILL_CLIMBING)
+            c.markSaved(Path.of("/tmp/dummy"))
+            val before = c.solverSpec.value
+            c.setDraft((c.draftFor(SolverAlgorithm.R_SPLINE) as SolverSpec.RSpline).copy(initialNumReps = 12))
+            assertEquals(before, c.solverSpec.value)
+            assertFalse(c.isDirty.value)
+            assertEquals(12, (c.draftFor(SolverAlgorithm.R_SPLINE) as SolverSpec.RSpline).initialNumReps)
+        }
+    }
+
+    @Test
     fun `random restart preserves across algorithm switches`() {
         controller().use { c ->
-            c.setAlgorithmKind(AlgorithmKind.STOCHASTIC_HILL_CLIMBING)
+            c.setAlgorithmKind(SolverAlgorithm.STOCHASTIC_HILL_CLIMBING)
             c.setRandomRestart(RandomRestartSpec(maxNumRestarts = 5))
             assertEquals(5, (c.solverSpec.value as SolverSpec.StochasticHillClimbing).randomRestart?.maxNumRestarts)
 
-            c.setAlgorithmKind(AlgorithmKind.CROSS_ENTROPY)
+            c.setAlgorithmKind(SolverAlgorithm.CROSS_ENTROPY)
             assertEquals(5, (c.solverSpec.value as SolverSpec.CrossEntropy).randomRestart?.maxNumRestarts)
 
-            c.setAlgorithmKind(AlgorithmKind.R_SPLINE)
+            c.setAlgorithmKind(SolverAlgorithm.R_SPLINE)
             assertEquals(5, (c.solverSpec.value as SolverSpec.RSpline).randomRestart?.maxNumRestarts)
         }
     }
 
-    // ── Validation on mutators ─────────────────────────────────────────
+    // ── Validation ─────────────────────────────────────────────────────
 
     @Test
     fun `setCommonMaxIterations rejects non-positive values`() {
@@ -228,111 +214,53 @@ class SimoptAppAlgorithmTest {
     }
 
     @Test
-    fun `setCeElitePct rejects values outside (0,1)`() {
+    @DisplayName("A draft out of range is kept, and the document's validation names its field")
+    fun anOutOfRangeDraftIsReportedByTheValidator() {
         controller().use { c ->
-            assertThrows<IllegalArgumentException> { c.setCeElitePct(0.0) }
-            assertThrows<IllegalArgumentException> { c.setCeElitePct(1.0) }
-            assertThrows<IllegalArgumentException> { c.setCeElitePct(-0.1) }
+            seedMinimumProblem(c)
+            c.setAlgorithmKind(SolverAlgorithm.CROSS_ENTROPY)
+            c.setDraft((c.solverSpec.value as SolverSpec.CrossEntropy).copy(elitePct = 1.5))
+            assertEquals(1.5, (c.solverSpec.value as SolverSpec.CrossEntropy).elitePct)
+            val paths = c.documentValidation.value.errors.map { it.path }
+            assertTrue("solver.elitePct" in paths, "errors: $paths")
         }
     }
 
-    @Test
-    fun `setSaStoppingTemperature rejects non-positive or non-finite values`() {
-        controller().use { c ->
-            assertThrows<IllegalArgumentException> { c.setSaStoppingTemperature(0.0) }
-            assertThrows<IllegalArgumentException> { c.setSaStoppingTemperature(-1.0) }
-            assertThrows<IllegalArgumentException> { c.setSaStoppingTemperature(Double.NaN) }
-        }
-    }
-
-    // ── setSolverSpec fan-out ──────────────────────────────────────────
+    // ── setSolverSpec ──────────────────────────────────────────────────
 
     @Test
-    fun `setSolverSpec(SHC) fans out into common flows`() {
+    @DisplayName("Setting a specification makes it its algorithm's draft and fills the shared settings")
+    fun setSolverSpecFillsTheDraftAndSharedSettings() {
         controller().use { c ->
-            val spec = SolverSpec.StochasticHillClimbing(
-                maxIterations = 7,
-                replicationsPerEvaluation = 4,
-                streamNum = 9,
-                name = "shc-test"
+            val specs = listOf(
+                SolverSpec.StochasticHillClimbing(maxIterations = 7, replicationsPerEvaluation = 4, streamNum = 9, name = "shc-test"),
+                SolverSpec.SimulatedAnnealing(
+                    maxIterations = 100, replicationsPerEvaluation = 5, name = "sa-test",
+                    temperature = TemperatureSpec.Fixed(50.0),
+                    coolingSchedule = CoolingScheduleSpec.Logarithmic(50.0),
+                    stoppingTemperature = 0.5
+                ),
+                SolverSpec.CrossEntropy(maxIterations = 200, replicationsPerEvaluation = 30, name = "ce-test", elitePct = 0.05, ceSampleSize = 80),
+                SolverSpec.RSpline(
+                    maxIterations = 50, name = "rspline-test",
+                    initialNumReps = 4, sampleSizeGrowthRate = 2.0, maxNumReplications = 64
+                )
             )
-            c.setSolverSpec(spec)
-            assertEquals(AlgorithmKind.STOCHASTIC_HILL_CLIMBING, c.algorithmKind.value)
-            assertEquals(7, c.commonMaxIterations.value)
-            assertEquals(4, c.commonReplicationsPerEvaluation.value)
-            assertEquals(9, c.commonStreamNum.value)
-            assertEquals("shc-test", c.commonSolverName.value)
-            assertEquals(spec, c.solverSpec.value)
+            for (spec in specs) {
+                c.setSolverSpec(spec)
+                assertEquals(spec.algorithm, c.algorithmKind.value)
+                assertEquals(spec.maxIterations, c.commonMaxIterations.value)
+                assertEquals(spec.streamNum, c.commonStreamNum.value)
+                assertEquals(spec.name, c.commonSolverName.value)
+                assertEquals(spec, c.drafts.value[spec.algorithm])
+                assertEquals(spec, c.solverSpec.value)
+            }
         }
     }
 
     @Test
-    fun `setSolverSpec(SA) fans out into SA-specific flows`() {
-        controller().use { c ->
-            val spec = SolverSpec.SimulatedAnnealing(
-                maxIterations = 100,
-                replicationsPerEvaluation = 5,
-                // Explicit name overrides the controller's auto-derived
-                // default (which would otherwise be the algorithm's
-                // displayName).  Round-trip equality needs an exact
-                // match — we're testing fan-out semantics, not the
-                // name-derivation logic (that has its own tests in
-                // SimoptAppResultsTest).
-                name = "sa-test",
-                temperature = TemperatureSpec.Fixed(50.0),
-                coolingSchedule = CoolingScheduleSpec.Logarithmic(50.0),
-                stoppingTemperature = 0.5
-            )
-            c.setSolverSpec(spec)
-            assertEquals(AlgorithmKind.SIMULATED_ANNEALING, c.algorithmKind.value)
-            assertTrue(c.saTemperature.value is TemperatureSpec.Fixed)
-            assertTrue(c.saCoolingSchedule.value is CoolingScheduleSpec.Logarithmic)
-            assertEquals(0.5, c.saStoppingTemperature.value)
-            assertEquals(spec, c.solverSpec.value)
-        }
-    }
-
-    @Test
-    fun `setSolverSpec(CE) fans out and preserves elitePct override`() {
-        controller().use { c ->
-            val spec = SolverSpec.CrossEntropy(
-                maxIterations = 200,
-                replicationsPerEvaluation = 30,
-                // See companion comment in the SA fan-out test.
-                name = "ce-test",
-                elitePct = 0.05,
-                ceSampleSize = 80
-            )
-            c.setSolverSpec(spec)
-            assertEquals(AlgorithmKind.CROSS_ENTROPY, c.algorithmKind.value)
-            assertEquals(0.05, c.ceElitePct.value)
-            assertEquals(80, c.ceSampleSize.value)
-            assertEquals(spec, c.solverSpec.value)
-        }
-    }
-
-    @Test
-    fun `setSolverSpec(RSpline) fans out into RSpline-specific flows`() {
-        controller().use { c ->
-            val spec = SolverSpec.RSpline(
-                maxIterations = 50,
-                // See companion comment in the SA fan-out test.
-                name = "rspline-test",
-                initialNumReps = 4,
-                sampleSizeGrowthRate = 2.0,
-                maxNumReplications = 64
-            )
-            c.setSolverSpec(spec)
-            assertEquals(AlgorithmKind.R_SPLINE, c.algorithmKind.value)
-            assertEquals(4, c.rsplineInitialNumReps.value)
-            assertEquals(2.0, c.rsplineGrowthRate.value)
-            assertEquals(64, c.rsplineMaxNumReplications.value)
-            assertEquals(spec, c.solverSpec.value)
-        }
-    }
-
-    @Test
-    fun `setSolverSpec(null) resets every piece to defaults`() {
+    @DisplayName("Setting no specification resets the drafts and the shared settings")
+    fun setSolverSpecNullResetsEverything() {
         controller().use { c ->
             c.setSolverSpec(SolverSpec.RSpline(
                 maxIterations = 50, initialNumReps = 5,
@@ -343,8 +271,35 @@ class SimoptAppAlgorithmTest {
             assertNull(c.algorithmKind.value)
             assertNull(c.solverSpec.value)
             assertNull(c.randomRestart.value)
-            assertEquals(2, c.rsplineInitialNumReps.value)   // back to default
+            assertTrue(c.drafts.value.isEmpty())
+            assertEquals(100, c.commonMaxIterations.value)
         }
+    }
+
+    @Test
+    @DisplayName("A saved document whose name is the algorithm's own takes the new algorithm's name on a switch")
+    fun aDerivedNameFollowsTheAlgorithm(@TempDir tempDir: Path) {
+        val target = tempDir.resolve("derived.toml")
+        controller().use { writer ->
+            seedMinimumProblem(writer)
+            writer.setAlgorithmKind(SolverAlgorithm.STOCHASTIC_HILL_CLIMBING)
+            assertEquals(SolverAlgorithm.STOCHASTIC_HILL_CLIMBING.displayName, writer.solverSpec.value?.name)
+            writer.saveConfiguration(target)
+        }
+        controller().use { reader ->
+            reader.loadConfiguration(target)
+            assertNull(reader.commonSolverName.value, "a name equal to the algorithm's is not an explicit name")
+            reader.setAlgorithmKind(SolverAlgorithm.SIMULATED_ANNEALING)
+            assertEquals(SolverAlgorithm.SIMULATED_ANNEALING.displayName, reader.solverSpec.value?.name)
+        }
+    }
+
+    // ── Cards ──────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("Every algorithm the registry offers has a card")
+    fun everyRegistryAlgorithmHasACard() {
+        assertEquals(SolverRegistry.algorithms.toSet(), AlgorithmCards.algorithms)
     }
 
     // ── Step gating ────────────────────────────────────────────────────
@@ -355,7 +310,7 @@ class SimoptAppAlgorithmTest {
             seedMinimumProblem(c)
             assertFalse(c.canAdvanceTo(Step.RUN_SETUP),
                 "Locked until algorithm is committed")
-            c.setAlgorithmKind(AlgorithmKind.STOCHASTIC_HILL_CLIMBING)
+            c.setAlgorithmKind(SolverAlgorithm.STOCHASTIC_HILL_CLIMBING)
             assertTrue(c.canAdvanceTo(Step.RUN_SETUP))
         }
     }
@@ -368,7 +323,7 @@ class SimoptAppAlgorithmTest {
             seedMinimumProblem(c)
             c.markSaved(Path.of("/tmp/dummy"))
             assertFalse(c.isDirty.value)
-            c.setAlgorithmKind(AlgorithmKind.STOCHASTIC_HILL_CLIMBING)
+            c.setAlgorithmKind(SolverAlgorithm.STOCHASTIC_HILL_CLIMBING)
             assertTrue(c.isDirty.value)
         }
     }

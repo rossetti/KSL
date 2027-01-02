@@ -18,31 +18,32 @@
 
 package ksl.app.validation
 
-import ksl.app.config.optimization.CoolingScheduleSpec
 import ksl.app.config.optimization.EvaluationSpec
 import ksl.app.config.optimization.LinearConstraintSpec
 import ksl.app.config.optimization.OptimizationInputSpec
 import ksl.app.config.optimization.OptimizationProblemSpec
 import ksl.app.config.optimization.OptimizationRunConfiguration
+import ksl.app.config.optimization.OptimizationSolverFactory
 import ksl.app.config.optimization.ResponseConstraintSpec
+import ksl.app.config.optimization.SolverRegistry
 import ksl.app.config.optimization.SolverSpec
-import ksl.app.config.optimization.TemperatureSpec
+import ksl.app.config.optimization.toProblemDefinition
 import ksl.simulation.Model
 import ksl.simulation.ModelProviderIfc
-import ksl.utilities.math.KSLMath
 
 /**
  * Pre-run validator for [OptimizationRunConfiguration].
  *
- * Companion to [RunConfigurationValidator].  Where the type system already
- * enforces single-field and same-class invariants in the spec data classes
- * (via `init` blocks on the `@Serializable` types), this validator focuses
- * exclusively on **cross-reference and model-dependent** checks that the
- * type system cannot express:
+ * Companion to [RunConfigurationValidator].  The problem and evaluation
+ * sections check their own single fields when they are constructed; the
+ * solver section does not, so this validator checks it:
  *
+ * - every solver field's range, each reported at its path, through the
+ *   algorithm's [SolverRegistry] entry,
+ * - what the algorithm requires of the problem, asked of KSLCore,
+ * - concurrent restarts against parallel evaluation, by KSLCore's rule,
  * - decision-variable references in starting points and constraints,
  * - response-name references in response constraints,
- * - simulated-annealing temperature relationships across nested specs,
  * - model-resolution and key-existence checks against a built probe model,
  * - control-vs-decision-variable name conflicts on the model.
  *
@@ -70,7 +71,7 @@ object OptimizationConfigurationValidator {
      * In-progress draft documents (where
      * [OptimizationRunConfiguration.problem] or
      * [OptimizationRunConfiguration.solver] is `null`) are rejected
-     * here with `MISSING_SECTION` errors — the cross-reference checks
+     * here with `MISSING_SECTION` errors; the cross-reference checks
      * downstream are vacuous for a missing section and would otherwise
      * mask the real issue.
      */
@@ -107,9 +108,7 @@ object OptimizationConfigurationValidator {
             declaredResponseNames,
             builder
         )
-        validateSimulatedAnnealing(solver, builder)
-        validateRSpline(solver, problem.inputs, builder)
-        validateConcurrentRestarts(solver, config.evaluation, builder)
+        validateSolver(solver, problem, config.evaluation, builder)
         return builder.build()
     }
 
@@ -145,7 +144,7 @@ object OptimizationConfigurationValidator {
             builder
         )
         // Cross-reference checks against the model.  Skip silently when
-        // the problem section is missing — the document-only pass above
+        // the problem section is missing; the document-only pass above
         // has already recorded a MISSING_SECTION error for that case.
         val problem = config.problem
         if (problem != null) {
@@ -224,67 +223,55 @@ object OptimizationConfigurationValidator {
         }
     }
 
-    private fun validateSimulatedAnnealing(
-        solver: SolverSpec,
-        builder: RunConfigurationValidator.ValidationResultBuilder
-    ) {
-        if (solver !is SolverSpec.SimulatedAnnealing) return
-        val fixed = solver.temperature as? TemperatureSpec.Fixed ?: return
-
-        if (solver.stoppingTemperature >= fixed.temperature) {
-            builder.error(
-                path = "solver.stoppingTemperature",
-                code = "SA_STOPPING_NOT_BELOW_INITIAL",
-                message = "stoppingTemperature (${solver.stoppingTemperature}) must be strictly less than the fixed initial temperature (${fixed.temperature})."
-            )
-        }
-
-        val coolingInitialTemperature: Double? = when (val schedule = solver.coolingSchedule) {
-            is CoolingScheduleSpec.Linear -> schedule.initialTemperature
-            is CoolingScheduleSpec.Exponential -> schedule.initialTemperature
-            is CoolingScheduleSpec.Logarithmic -> schedule.initialTemperature
-        }
-        if (coolingInitialTemperature != null && coolingInitialTemperature != fixed.temperature) {
-            builder.warning(
-                path = "solver.coolingSchedule.initialTemperature",
-                code = "SA_COOLING_INITIAL_TEMP_MISMATCH",
-                message = "Cooling-schedule initialTemperature ($coolingInitialTemperature) does not match the fixed initial temperature (${fixed.temperature}); the engine will overwrite the schedule's value at runtime."
-            )
-        }
-    }
-
     /**
-     * R-SPLINE operates on an integer-ordered feasible region, so every decision variable must have a
-     * granularity of 1.0 (matching `InputDefinition.isIntegerOrdered`). The engine's RSplineSolver
-     * enforces this with a hard `require`; this document-level check surfaces it as a graceful
-     * validation error before the run is launched. Also covers random-restart R-SPLINE, since
-     * `randomRestart` is a field on the [SolverSpec.RSpline] variant.
+     * The solver section's checks: the fields every specification has, the algorithm's own checks from its
+     * registry entry, what KSLCore's algorithm requires of the problem, and KSLCore's rule for concurrent
+     * restarts. Each value out of range is its own `OUT_OF_RANGE` error at its path, so a document with
+     * several faults reports every one.
      */
-    private fun validateRSpline(
+    private fun validateSolver(
         solver: SolverSpec,
-        declaredInputs: List<OptimizationInputSpec>,
+        problem: OptimizationProblemSpec,
+        evaluation: EvaluationSpec,
         builder: RunConfigurationValidator.ValidationResultBuilder
     ) {
-        if (solver !is SolverSpec.RSpline) return
-        val nonIntegerOrdered = declaredInputs.filterNot { KSLMath.equal(it.granularity, 1.0) }
-        if (nonIntegerOrdered.isNotEmpty()) {
-            val offenders = nonIntegerOrdered.joinToString(", ") { "${it.name} (granularity ${it.granularity})" }
-            builder.error(
-                path = "problem.inputs",
-                code = "RSPLINE_REQUIRES_INTEGER_ORDERED",
-                message = "R-SPLINE requires an integer-ordered problem: every decision variable must " +
-                    "have granularity = 1.0.  The following do not: $offenders."
-            )
+        val context = OptimizationCheckContext(problem, evaluation, builder)
+        context.atLeastOne(solver.maxIterations, "maxIterations")
+        context.range(
+            solver.streamNum >= 0, "streamNum",
+            "streamNum must be at least 0; it is ${solver.streamNum}."
+        )
+        solver.randomRestart?.let { restart ->
+            context.atLeastOne(restart.maxNumRestarts, "randomRestart.maxNumRestarts")
+            context.atLeastOne(restart.concurrentRestarts, "randomRestart.concurrentRestarts")
         }
+        SolverRegistry.entryFor(solver).check(solver, context)
+        validateAlgorithmRequirement(solver, problem, builder)
+        validateConcurrentRestarts(solver, evaluation, builder)
     }
 
     /**
-     * Concurrent restarts (randomRestart.concurrentRestarts greater than 1) are only
-     * wired for the two point-per-iteration algorithms whose inner solvers have
-     * instance-private collaborators, and are mutually exclusive with parallel
-     * evaluation (the concurrency budget is spent at the restart level). The engine
-     * factories enforce both rules with hard requires; these document-level checks
-     * surface them as graceful validation errors before a run is launched.
+     * Asks KSLCore whether the algorithm can solve the problem, against the problem definition the solver
+     * factory would build. When the problem section cannot be built its own errors are reported elsewhere,
+     * and this check is skipped.
+     */
+    private fun validateAlgorithmRequirement(
+        solver: SolverSpec,
+        problem: OptimizationProblemSpec,
+        builder: RunConfigurationValidator.ValidationResultBuilder
+    ) {
+        val definition = runCatching { problem.toProblemDefinition() }.getOrNull() ?: return
+        val message = solver.algorithm.problemRequirementMessage(definition) ?: return
+        builder.error(
+            path = "problem.inputs",
+            code = "ALGORITHM_REQUIRES_INTEGER_ORDERED",
+            message = message
+        )
+    }
+
+    /**
+     * Concurrent restarts spend the cores at the restart level, so KSLCore refuses them together with
+     * parallel evaluation; `ParallelEvaluationOptions.canCombineWithConcurrentRestarts` gives its rule.
      */
     private fun validateConcurrentRestarts(
         solver: SolverSpec,
@@ -292,32 +279,17 @@ object OptimizationConfigurationValidator {
         builder: RunConfigurationValidator.ValidationResultBuilder
     ) {
         val restart = solver.randomRestart ?: return
-        if (restart.concurrentRestarts <= 1) return
-
-        val supported = solver is SolverSpec.StochasticHillClimbing ||
-                solver is SolverSpec.SimulatedAnnealing
-        if (!supported) {
-            builder.error(
-                path = "solver.randomRestart.concurrentRestarts",
-                code = "CONCURRENT_RESTARTS_UNSUPPORTED_ALGORITHM",
-                message = "Concurrent restarts are only available for Stochastic Hill Climbing and " +
-                    "Simulated Annealing — set Concurrent restarts to 1 (Algorithm step, Random " +
-                    "restart panel; TOML key solver.randomRestart.concurrentRestarts) or switch " +
-                    "the algorithm.  Population algorithms already parallelize within each " +
-                    "iteration via parallel evaluation, so their restarts run sequentially."
-            )
-        }
-        if (evaluation.parallelEvaluation) {
+        val options = OptimizationSolverFactory.makeParallelOptions(evaluation)
+        if (!options.canCombineWithConcurrentRestarts(restart.concurrentRestarts)) {
             builder.error(
                 path = "solver.randomRestart.concurrentRestarts",
                 code = "CONCURRENT_RESTARTS_PARALLEL_EVALUATION_CONFLICT",
-                message = "Concurrent restarts and parallel evaluation cannot both be enabled — " +
+                message = "Concurrent restarts and parallel evaluation cannot both be enabled; " +
                     "disable one: set Concurrent restarts to 1 (Algorithm step, Random restart " +
-                    "panel), or untick 'Run evaluations in parallel' (Run Setup step, Evaluation " +
-                    "settings; TOML key evaluation.parallelEvaluation).  Hill climbing and " +
-                    "simulated annealing evaluate one design point at a time, so parallel " +
-                    "evaluation has nothing to parallelize for them — running the restarts " +
-                    "concurrently is how these algorithms use multiple cores."
+                    "panel; TOML key solver.randomRestart.concurrentRestarts), or untick 'Run " +
+                    "evaluations in parallel' (Run Setup step, Evaluation settings; TOML key " +
+                    "evaluation.parallelEvaluation).  Running the restarts concurrently is itself " +
+                    "a way to use several cores."
             )
         }
     }
