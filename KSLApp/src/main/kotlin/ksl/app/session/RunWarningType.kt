@@ -53,4 +53,12 @@ sealed class RunWarningType {
      * @param warnings field-addressable validation warnings
      */
     data class ConfigurationWarnings(val warnings: List<FieldError>) : RunWarningType()
+
+    /**
+     * Files of the run that could not be written, such as a trace file or an
+     * optimization's result files. The run goes on without them.
+     *
+     * @property messages one message for each file, naming it and the reason
+     */
+    data class RunFileProblems(val messages: List<String>) : RunWarningType()
 }

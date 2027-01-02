@@ -20,6 +20,7 @@ package ksl.app.config.optimization
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import ksl.simopt.solvers.SolverAlgorithm
 import net.peanuuutz.tomlkt.TomlComment
 
 /**
@@ -39,10 +40,10 @@ import net.peanuuutz.tomlkt.TomlComment
  *           validated
  * @property concurrentRestarts number of restarts allowed to run at the same
  *           time, each on its own worker with private evaluation resources;
- *           1 (the default) preserves the sequential behavior. Only supported
- *           for the stochastic-hill-climbing and simulated-annealing
- *           algorithms, and mutually exclusive with parallel evaluation —
- *           both rules are enforced by the configuration validator.
+ *           1 (the default) runs them one at a time. Every algorithm can run
+ *           its restarts concurrently, but not together with parallel
+ *           evaluation; the configuration validator checks both counts and
+ *           that rule.
  */
 @Serializable
 data class RandomRestartSpec(
@@ -55,21 +56,11 @@ data class RandomRestartSpec(
         "Integer, default 1. Number of restarts allowed to run at the same time,\n" +
         "each on its own worker with private evaluation resources (own model,\n" +
         "cache, and random-number block; results are reproducible and do not\n" +
-        "depend on the worker count).  1 = sequential (the historical behavior).\n" +
-        "Only supported for stochasticHillClimbing and simulatedAnnealing, and\n" +
-        "mutually exclusive with evaluation.parallelEvaluation."
+        "depend on the worker count).  1 = one at a time.  Must be >= 1, and\n" +
+        "more than 1 cannot be combined with evaluation.parallelEvaluation."
     )
     val concurrentRestarts: Int = 1
-) {
-    init {
-        require(maxNumRestarts > 0) {
-            "maxNumRestarts must be > 0; was $maxNumRestarts"
-        }
-        require(concurrentRestarts >= 1) {
-            "concurrentRestarts must be >= 1; was $concurrentRestarts"
-        }
-    }
-}
+)
 
 /**
  * Strategy for choosing the initial temperature of a simulated-annealing
@@ -96,13 +87,7 @@ sealed class TemperatureSpec {
             "Number. Starting temperature.  Must be > 0 and finite."
         )
         val temperature: Double
-    ) : TemperatureSpec() {
-        init {
-            require(temperature > 0.0 && temperature.isFinite()) {
-                "temperature must be > 0 and finite; was $temperature"
-            }
-        }
-    }
+    ) : TemperatureSpec()
 
     /**
      * Estimate the initial temperature by random-walk calibration.
@@ -129,16 +114,7 @@ sealed class TemperatureSpec {
             "Default: 100."
         )
         val sampleSize: Int = 100
-    ) : TemperatureSpec() {
-        init {
-            require(targetProbability > 0.0 && targetProbability < 1.0) {
-                "targetProbability must be strictly in (0, 1); was $targetProbability"
-            }
-            require(sampleSize > 0) {
-                "sampleSize must be > 0; was $sampleSize"
-            }
-        }
-    }
+    ) : TemperatureSpec()
 }
 
 /**
@@ -176,22 +152,7 @@ sealed class CoolingScheduleSpec {
             "Must be > 0."
         )
         val maxIterations: Int
-    ) : CoolingScheduleSpec() {
-        init {
-            require(initialTemperature > 0.0 && initialTemperature.isFinite()) {
-                "initialTemperature must be > 0 and finite; was $initialTemperature"
-            }
-            require(stoppingTemperature > 0.0 && stoppingTemperature.isFinite()) {
-                "stoppingTemperature must be > 0 and finite; was $stoppingTemperature"
-            }
-            require(stoppingTemperature < initialTemperature) {
-                "stoppingTemperature ($stoppingTemperature) must be strictly less than initialTemperature ($initialTemperature)"
-            }
-            require(maxIterations > 0) {
-                "maxIterations must be > 0; was $maxIterations"
-            }
-        }
-    }
+    ) : CoolingScheduleSpec()
 
     /** Geometric cooling: temperature at iteration `i` is
      *  `initialTemperature * coolingRate^i`. */
@@ -209,16 +170,7 @@ sealed class CoolingScheduleSpec {
             "(0, 1).  Default: 0.95."
         )
         val coolingRate: Double = 0.95
-    ) : CoolingScheduleSpec() {
-        init {
-            require(initialTemperature > 0.0 && initialTemperature.isFinite()) {
-                "initialTemperature must be > 0 and finite; was $initialTemperature"
-            }
-            require(coolingRate > 0.0 && coolingRate < 1.0) {
-                "coolingRate must be strictly in (0, 1); was $coolingRate"
-            }
-        }
-    }
+    ) : CoolingScheduleSpec()
 
     /** Logarithmic cooling; very slow but with theoretical convergence
      *  guarantees. */
@@ -231,13 +183,7 @@ sealed class CoolingScheduleSpec {
             "theoretical."
         )
         val initialTemperature: Double
-    ) : CoolingScheduleSpec() {
-        init {
-            require(initialTemperature > 0.0 && initialTemperature.isFinite()) {
-                "initialTemperature must be > 0 and finite; was $initialTemperature"
-            }
-        }
-    }
+    ) : CoolingScheduleSpec()
 }
 
 /**
@@ -285,19 +231,7 @@ sealed class CESamplerSpec {
             "Default: 0.03."
         )
         val coefficientOfVariationThreshold: Double = 0.03
-    ) : CESamplerSpec() {
-        init {
-            require(meanSmoother > 0.0 && meanSmoother <= 1.0) {
-                "meanSmoother must be in (0, 1]; was $meanSmoother"
-            }
-            require(sdSmoother > 0.0 && sdSmoother <= 1.0) {
-                "sdSmoother must be in (0, 1]; was $sdSmoother"
-            }
-            require(coefficientOfVariationThreshold > 0.0 && coefficientOfVariationThreshold.isFinite()) {
-                "coefficientOfVariationThreshold must be > 0 and finite; was $coefficientOfVariationThreshold"
-            }
-        }
-    }
+    ) : CESamplerSpec()
 }
 
 /**
@@ -342,6 +276,27 @@ sealed class SolverSpec {
 
     /** Optional human-readable solver instance name. */
     abstract val name: String?
+
+    /** The KSLCore algorithm this specification builds; computed, not saved. */
+    abstract val algorithm: SolverAlgorithm
+
+    /**
+     * This specification with the settings every algorithm shares replaced, and its algorithm's own settings kept.
+     *
+     * @param maxIterations the maximum number of main-loop iterations
+     * @param streamNum the random-number stream number
+     * @param name the solver instance name, or null
+     * @param startingPoint the starting point, or null
+     * @param randomRestart the random-restart wrapper, or null
+     * @return a specification of the same algorithm
+     */
+    abstract fun withCommonSettings(
+        maxIterations: Int,
+        streamNum: Int,
+        name: String?,
+        startingPoint: Map<String, Double>?,
+        randomRestart: RandomRestartSpec?
+    ): SolverSpec
 
     /** Stochastic Hill Climbing.  Mirrors
      *  [ksl.simopt.solvers.algorithms.StochasticHillClimber]. */
@@ -388,13 +343,19 @@ sealed class SolverSpec {
         )
         val replicationsPerEvaluation: Int
     ) : SolverSpec() {
-        init {
-            require(maxIterations > 0) { "maxIterations must be > 0; was $maxIterations" }
-            require(streamNum >= 0) { "streamNum must be >= 0; was $streamNum" }
-            require(replicationsPerEvaluation > 0) {
-                "replicationsPerEvaluation must be > 0; was $replicationsPerEvaluation"
-            }
-        }
+        override val algorithm: SolverAlgorithm
+            get() = SolverAlgorithm.STOCHASTIC_HILL_CLIMBING
+
+        override fun withCommonSettings(
+            maxIterations: Int,
+            streamNum: Int,
+            name: String?,
+            startingPoint: Map<String, Double>?,
+            randomRestart: RandomRestartSpec?
+        ) = copy(
+            maxIterations = maxIterations, streamNum = streamNum, name = name,
+            startingPoint = startingPoint, randomRestart = randomRestart
+        )
     }
 
     /** Simulated Annealing.  Mirrors
@@ -460,16 +421,19 @@ sealed class SolverSpec {
         )
         val stoppingTemperature: Double
     ) : SolverSpec() {
-        init {
-            require(maxIterations > 0) { "maxIterations must be > 0; was $maxIterations" }
-            require(streamNum >= 0) { "streamNum must be >= 0; was $streamNum" }
-            require(replicationsPerEvaluation > 0) {
-                "replicationsPerEvaluation must be > 0; was $replicationsPerEvaluation"
-            }
-            require(stoppingTemperature > 0.0 && stoppingTemperature.isFinite()) {
-                "stoppingTemperature must be > 0 and finite; was $stoppingTemperature"
-            }
-        }
+        override val algorithm: SolverAlgorithm
+            get() = SolverAlgorithm.SIMULATED_ANNEALING
+
+        override fun withCommonSettings(
+            maxIterations: Int,
+            streamNum: Int,
+            name: String?,
+            startingPoint: Map<String, Double>?,
+            randomRestart: RandomRestartSpec?
+        ) = copy(
+            maxIterations = maxIterations, streamNum = streamNum, name = name,
+            startingPoint = startingPoint, randomRestart = randomRestart
+        )
     }
 
     /** Cross-Entropy.  Mirrors
@@ -538,23 +502,23 @@ sealed class SolverSpec {
         @TomlComment(
             "Integer or omitted. Number of candidates sampled per CE\n" +
             "iteration.  Omit to use the solver's built-in default.\n" +
-            "Must be >= 1 when present."
+            "Must be at least KSLCore's minimum (10) when present."
         )
         val ceSampleSize: Int? = null
     ) : SolverSpec() {
-        init {
-            require(maxIterations > 0) { "maxIterations must be > 0; was $maxIterations" }
-            require(streamNum >= 0) { "streamNum must be >= 0; was $streamNum" }
-            require(replicationsPerEvaluation > 0) {
-                "replicationsPerEvaluation must be > 0; was $replicationsPerEvaluation"
-            }
-            require(elitePct == null || (elitePct > 0.0 && elitePct < 1.0)) {
-                "elitePct must be strictly in (0, 1) when non-null; was $elitePct"
-            }
-            require(ceSampleSize == null || ceSampleSize >= 1) {
-                "ceSampleSize must be >= 1 when non-null; was $ceSampleSize"
-            }
-        }
+        override val algorithm: SolverAlgorithm
+            get() = SolverAlgorithm.CROSS_ENTROPY
+
+        override fun withCommonSettings(
+            maxIterations: Int,
+            streamNum: Int,
+            name: String?,
+            startingPoint: Map<String, Double>?,
+            randomRestart: RandomRestartSpec?
+        ) = copy(
+            maxIterations = maxIterations, streamNum = streamNum, name = name,
+            startingPoint = startingPoint, randomRestart = randomRestart
+        )
     }
 
     /** R-SPLINE.  Mirrors
@@ -616,18 +580,18 @@ sealed class SolverSpec {
         )
         val maxNumReplications: Int
     ) : SolverSpec() {
-        init {
-            require(maxIterations > 0) { "maxIterations must be > 0; was $maxIterations" }
-            require(streamNum >= 0) { "streamNum must be >= 0; was $streamNum" }
-            require(initialNumReps > 0) {
-                "initialNumReps must be > 0; was $initialNumReps"
-            }
-            require(sampleSizeGrowthRate > 0.0 && sampleSizeGrowthRate.isFinite()) {
-                "sampleSizeGrowthRate must be > 0 and finite; was $sampleSizeGrowthRate"
-            }
-            require(maxNumReplications >= initialNumReps) {
-                "maxNumReplications ($maxNumReplications) must be >= initialNumReps ($initialNumReps)"
-            }
-        }
+        override val algorithm: SolverAlgorithm
+            get() = SolverAlgorithm.R_SPLINE
+
+        override fun withCommonSettings(
+            maxIterations: Int,
+            streamNum: Int,
+            name: String?,
+            startingPoint: Map<String, Double>?,
+            randomRestart: RandomRestartSpec?
+        ) = copy(
+            maxIterations = maxIterations, streamNum = streamNum, name = name,
+            startingPoint = startingPoint, randomRestart = randomRestart
+        )
     }
 }

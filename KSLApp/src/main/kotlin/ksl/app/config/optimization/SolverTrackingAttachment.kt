@@ -24,7 +24,9 @@ import ksl.simopt.solvers.trackers.AbstractNestedSolverStateTracker
 import ksl.simopt.solvers.trackers.AbstractSolverStateTracker
 import ksl.simopt.solvers.trackers.ConsoleSolverStateTracker
 import ksl.simopt.solvers.trackers.CsvSolverStateTracker
+import ksl.simopt.solvers.trackers.NestedConsoleSolverStateTracker
 import ksl.simopt.solvers.trackers.NestedCsvSolverStateTracker
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Queue
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -33,17 +35,14 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * Handle to every tracker attached to a single solver run.
  *
  * Returned by `SolverTrackingSpec.attachTo`.  The caller retains the
- * handle for the lifetime of the run and invokes [stopAll] from a
- * terminal-event handler (`RunCompleted` / `RunFailed` /
- * `RunCancelled`) so the trackers release their file locks and detach
- * their emitter connections.
+ * handle for the lifetime of the run and invokes [stopAll] once the run
+ * has ended, so the trackers release their files and detach from the
+ * solver.
  *
- * Two internal lists are kept because the substrate's tracker base
- * classes — `ksl.simopt.solvers.trackers.AbstractSolverStateTracker`
- * and `ksl.simopt.solvers.trackers.AbstractNestedSolverStateTracker`
- * — do not share a common ancestor.  Both classes expose an
- * independent `stopTracking()` method which [stopAll] invokes
- * uniformly.
+ * Two lists are kept because KSLCore's tracker base classes,
+ * `ksl.simopt.solvers.trackers.AbstractSolverStateTracker` and
+ * `ksl.simopt.solvers.trackers.AbstractNestedSolverStateTracker`, do not
+ * share an ancestor; both have a `stopTracking()` that [stopAll] calls.
  *
  * @property size total number of attached trackers; useful for tests
  *           and diagnostics
@@ -51,12 +50,12 @@ import java.util.concurrent.ConcurrentLinkedQueue
 class SolverTrackerHandles internal constructor(
     private val singleTrackers: List<AbstractSolverStateTracker>,
     private val nestedTrackers: List<AbstractNestedSolverStateTracker>,
-    private val lateTrackers: Queue<AbstractSolverStateTracker> = ConcurrentLinkedQueue()
+    private val lateTrackers: Queue<AbstractSolverStateTracker> = ConcurrentLinkedQueue(),
+    private val problems: Queue<String> = ConcurrentLinkedQueue()
 ) {
     /**
-     *  Detach every attached tracker.  Idempotent — calling [stopAll]
-     *  on a tracker that has already been stopped is a safe no-op
-     *  (handled by the substrate's own `stopTracking()` implementation).
+     *  Detach every attached tracker.  Safe to call more than once:
+     *  KSLCore's `stopTracking()` ignores a tracker already stopped.
      *
      *  Includes trackers attached lazily during the run (the per-restart
      *  trackers of a concurrent random-restart run, created on worker
@@ -70,116 +69,142 @@ class SolverTrackerHandles internal constructor(
 
     /** Total count of attached trackers (including lazily attached ones). */
     val size: Int get() = singleTrackers.size + nestedTrackers.size + lateTrackers.size
+
+    /**
+     *  One message for each tracker that could not be attached, in the order
+     *  the failures happened. A failure before the run is known when
+     *  `attachTo` returns; a concurrent restart's failure is added as the
+     *  restart starts.
+     */
+    val warnings: List<String> get() = problems.toList()
 }
 
 /**
  * Attach every tracker requested by this [SolverTrackingSpec] to
  * [solver].
  *
- * Dispatch summary:
+ * | Solver | CSV trace | Console trace |
+ * |---|---|---|
+ * | plain | one [CsvSolverStateTracker] | [ConsoleSolverStateTracker] |
+ * | restarts, one at a time | one [NestedCsvSolverStateTracker] over the outer and the restarting solver | [NestedConsoleSolverStateTracker] |
+ * | restarts, concurrent | a [CsvSolverStateTracker] on the outer solver, plus `<stem>_restart_NN.csv` per restart | [ConsoleSolverStateTracker] on the outer solver |
  *
- * - When [SolverTrackingSpec.enableCsvTrace] is `true`, CSV
- *   tracking is attached:
- *   - a [CsvSolverStateTracker] when [solver] is a plain
- *     [ksl.simopt.solvers.Solver];
- *   - a [NestedCsvSolverStateTracker] when [solver] is a *sequential*
- *     [RandomRestartSolver] — its `restartingSolver` becomes the
- *     micro solver so the CSV interleaves MACRO + MICRO rows;
- *   - for a *concurrent* [RandomRestartSolver] (restarts run on worker
- *     threads, so there is no single reusable inner instance), a plain
- *     [CsvSolverStateTracker] records the outer per-restart rows in the
- *     main trace file, and each restart's freshly created inner solver
- *     receives its own tracker writing to a per-restart file named
- *     `<stem>_restart_NN.csv` (attached via the solver's
- *     `innerSolverDecorator` hook, on the restart's worker thread).
- *   The choice is made at attachment time and is **not** persisted in
- *   the spec.
- * - When [SolverTrackingSpec.enableConsoleTrace] is `true`, a
- *   [ConsoleSolverStateTracker] is additionally attached.  The
- *   substrate has no nested-console variant, so the console tracker
- *   listens to the outer (macro) solver in the restart case — its
- *   per-iteration output is still useful as a heartbeat, just less
- *   granular than the CSV.
+ * Concurrent restarts run solvers that KSLCore makes on worker threads, so
+ * each restart's tracker is attached through
+ * `RandomRestartSolver.innerSolverDecorator`. The attacher chains onto the
+ * decorator it finds, calling that one first: the solver factory's
+ * decorator configures each restart's solver, and then it is traced. Each
+ * call touches only its own restart's solver and opens only its own file.
  *
  * Every attached tracker has its `experimentName` set to
- * [SolverTrackingSpec.experimentLabel] before `startTracking()` is
- * called, so the value is stamped on every emitted row in the
- * tracker's `ExperimentName` column.
+ * [SolverTrackingSpec.experimentLabel] before `startTracking()` is called,
+ * so the value is stamped on every row in its `ExperimentName` column.
  *
- * The CSV file name is `<stem>.csv` under [optimizationDir], where
- * `stem` is [SolverTrackingSpec.csvFileName] when non-null and the
- * result of [defaultFileName] otherwise.  Typical callers pass
- * `{ "${solver.name}_trace" }` for the fallback.
+ * The CSV file is `<stem>.csv` in [runDirectory], where `stem` is
+ * [SolverTrackingSpec.csvFileName] when set and [defaultFileName]
+ * otherwise, as `ksl.app.optimization.paths.OptimizationPaths.traceFilePath`
+ * gives it. The run folder is created when a CSV trace is asked for and it
+ * does not exist.
  *
- * [optimizationDir] must exist when this function is called; the
- * caller is responsible for `Files.createDirectories(...)` upstream.
+ * Attaching is best effort: a tracker that cannot be attached, or whose
+ * file cannot be created, is reported in [SolverTrackerHandles.warnings],
+ * and the others are still attached. Each trace file is created as its
+ * tracker is attached.
  *
  * @param solver the live solver instance to attach trackers to
- * @param optimizationDir directory under which the CSV trace file
- *        is written (must exist)
+ * @param runDirectory the folder the CSV trace files are written in
  * @param defaultFileName invoked only when
  *        [SolverTrackingSpec.csvFileName] is `null`; should return a
  *        bare file stem (no extension, no path)
- * @return a [SolverTrackerHandles] holding references to every
- *         attached tracker so the caller can detach them via
- *         [SolverTrackerHandles.stopAll] at the end of the run
+ * @return a [SolverTrackerHandles] holding every attached tracker, so the
+ *         caller can detach them with [SolverTrackerHandles.stopAll] at the
+ *         end of the run, and the warnings of those that failed
  */
 fun SolverTrackingSpec.attachTo(
     solver: Solver,
-    optimizationDir: Path,
+    runDirectory: Path,
     defaultFileName: () -> String
 ): SolverTrackerHandles {
     val single = mutableListOf<AbstractSolverStateTracker>()
     val nested = mutableListOf<AbstractNestedSolverStateTracker>()
     val late = ConcurrentLinkedQueue<AbstractSolverStateTracker>()
+    val problems = ConcurrentLinkedQueue<String>()
+    val restarts = solver as? RandomRestartSolver
+    val label = experimentLabel
 
     if (enableCsvTrace) {
         val stem = csvFileName ?: defaultFileName()
-        val file = optimizationDir.resolve("$stem.csv").toFile()
-        if (solver is RandomRestartSolver && !solver.isConcurrentMode) {
-            val tracker = NestedCsvSolverStateTracker(
-                macroSolver = solver,
-                microSolver = solver.restartingSolver,
-                outputFile = file
-            )
-            tracker.experimentName = experimentLabel
-            tracker.startTracking()
-            nested += tracker
-        } else {
-            val tracker = CsvSolverStateTracker(
-                solver = solver,
-                outputFile = file
-            )
-            tracker.experimentName = experimentLabel
-            tracker.startTracking()
-            single += tracker
-        }
-        if (solver is RandomRestartSolver && solver.isConcurrentMode) {
-            // Restart instances are created per restart on worker threads; give each
-            // its own tracker and per-restart file as it comes into existence. The
-            // trackers are collected thread-safely and stopped with the rest.
-            val label = experimentLabel
-            solver.innerSolverDecorator = { innerSolver, restartIndex ->
-                val innerFile = optimizationDir
-                    .resolve("${stem}_restart_%02d.csv".format(restartIndex))
-                    .toFile()
-                val tracker = CsvSolverStateTracker(
-                    solver = innerSolver,
-                    outputFile = innerFile
+        val file = runDirectory.resolve("$stem.csv")
+        try {
+            Files.createDirectories(runDirectory)
+            createTraceFile(file)
+            if (restarts != null && !restarts.isConcurrentMode) {
+                val tracker = NestedCsvSolverStateTracker(
+                    macroSolver = restarts,
+                    microSolver = restarts.restartingSolver,
+                    outputFile = file.toFile()
                 )
                 tracker.experimentName = label
                 tracker.startTracking()
-                late.add(tracker)
+                nested += tracker
+            } else {
+                val tracker = CsvSolverStateTracker(solver = solver, outputFile = file.toFile())
+                tracker.experimentName = label
+                tracker.startTracking()
+                single += tracker
             }
+            if (restarts != null && restarts.isConcurrentMode) {
+                val earlier = restarts.innerSolverDecorator
+                restarts.innerSolverDecorator = { innerSolver, restartIndex ->
+                    earlier?.invoke(innerSolver, restartIndex)
+                    val innerFile = runDirectory.resolve("${stem}_restart_%02d.csv".format(restartIndex))
+                    try {
+                        createTraceFile(innerFile)
+                        val tracker = CsvSolverStateTracker(solver = innerSolver, outputFile = innerFile.toFile())
+                        tracker.experimentName = label
+                        tracker.startTracking()
+                        late.add(tracker)
+                    } catch (e: Exception) {
+                        problems.add(traceProblem(innerFile, e))
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            problems.add(traceProblem(file, e))
         }
     }
 
     if (enableConsoleTrace) {
-        val tracker = ConsoleSolverStateTracker(solver)
-        tracker.experimentName = experimentLabel
-        tracker.startTracking()
-        single += tracker
+        try {
+            if (restarts != null && !restarts.isConcurrentMode) {
+                val tracker = NestedConsoleSolverStateTracker(
+                    macroSolver = restarts,
+                    microSolver = restarts.restartingSolver
+                )
+                tracker.experimentName = label
+                tracker.startTracking()
+                nested += tracker
+            } else {
+                val tracker = ConsoleSolverStateTracker(solver)
+                tracker.experimentName = label
+                tracker.startTracking()
+                single += tracker
+            }
+        } catch (e: Exception) {
+            problems.add("The console trace could not be attached: ${e.message ?: e::class.simpleName}")
+        }
     }
 
-    return SolverTrackerHandles(single, nested, late)
+    return SolverTrackerHandles(single, nested, late, problems)
 }
+
+/**
+ * Creates [file] empty, or empties it, so a trace that cannot be written is found when it is attached: a CSV
+ * tracker opens its file only when the solver starts, and a failure there would end the run.
+ */
+private fun createTraceFile(file: Path) {
+    Files.newOutputStream(file).close()
+}
+
+private fun traceProblem(file: Path, e: Exception): String =
+    "The trace file $file could not be written: ${e.message ?: e::class.simpleName}"

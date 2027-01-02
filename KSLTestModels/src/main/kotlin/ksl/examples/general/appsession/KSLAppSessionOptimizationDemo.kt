@@ -252,6 +252,8 @@ private class ConsoleOptimizationRenderer(
                 writeLine(
                     "Configuration warning: ${warning.modelIdentifier} has no finite horizon or timeout"
                 )
+            is RunWarningType.RunFileProblems ->
+                warning.messages.forEach { writeLine("File warning: $it") }
         }
     }
 }

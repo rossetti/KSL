@@ -37,7 +37,7 @@ import ksl.app.config.experiment.ExperimentConfiguration
 import ksl.app.config.experiment.materializeDesign
 import ksl.app.config.optimization.OptimizationRunConfiguration
 import ksl.app.config.optimization.OptimizationRunConfigurationJson
-import ksl.app.config.optimization.SolverSpec
+import ksl.app.config.optimization.SolverRegistry
 import ksl.app.dist.config.DataSourceReference
 import ksl.app.dist.config.FitConfiguration
 import ksl.service.capability.fit.FitDocuments
@@ -88,7 +88,7 @@ object DocumentPreview {
     fun forOptimization(config: OptimizationRunConfiguration): JsonObject {
         val solver = config.solver
         val maxIterations = solver?.maxIterations
-        val repsPerEval = (solver as? SolverSpec.StochasticHillClimbing)?.replicationsPerEvaluation
+        val repsPerEval = solver?.let { SolverRegistry.entryFor(it).replicationsPerEvaluation(it) }
         val estimated = if (maxIterations != null && repsPerEval != null) maxIterations.toLong() * repsPerEval else null
         val workload = buildJsonObject {
             put("solver", solver?.let { it::class.simpleName } ?: "unspecified")

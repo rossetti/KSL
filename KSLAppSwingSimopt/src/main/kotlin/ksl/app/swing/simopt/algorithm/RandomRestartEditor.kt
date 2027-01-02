@@ -64,9 +64,9 @@ class RandomRestartEditor(
         val concurrentTip = "<html>Number of restarts allowed to run at the same time, each on its own<br>" +
                 "worker with private evaluation resources.  1 = sequential (the classic<br>" +
                 "behavior).  Results are reproducible and do not depend on the worker<br>" +
-                "count.  Only supported for Stochastic Hill Climbing and Simulated<br>" +
-                "Annealing, and mutually exclusive with parallel evaluation (Run Setup ><br>" +
-                "Evaluation).  Live progress arrives in bursts: restarts are reported in<br>" +
+                "count.  Every algorithm can restart concurrently, but not together<br>" +
+                "with parallel evaluation (Run Setup > Evaluation).  Live progress<br>" +
+                "arrives in bursts: restarts are reported in<br>" +
                 "order as each completes.</html>"
         concurrentLabel.toolTipText = concurrentTip
         concurrentField.toolTipText = concurrentTip

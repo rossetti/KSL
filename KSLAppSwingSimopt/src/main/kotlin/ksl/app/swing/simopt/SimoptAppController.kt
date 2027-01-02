@@ -39,9 +39,7 @@ import ksl.app.config.ModelReference
 import ksl.app.config.ModelRunTemplate
 import ksl.app.config.RVParameterOverride
 import ksl.app.config.analysisNameFromFileStem
-import ksl.app.config.optimization.AlgorithmKind
-import ksl.app.config.optimization.CESamplerSpec
-import ksl.app.config.optimization.CoolingScheduleSpec
+import ksl.simopt.solvers.SolverAlgorithm
 import ksl.app.config.optimization.EvaluationSpec
 import ksl.app.config.optimization.LinearConstraintSpec
 import ksl.app.config.optimization.OptimizationInputSpec
@@ -49,29 +47,27 @@ import ksl.app.config.optimization.OptimizationOutputConfig
 import ksl.app.config.optimization.OptimizationProblemSpec
 import ksl.app.config.optimization.OptimizationRunConfiguration
 import ksl.app.config.optimization.OptimizationRunConfigurationToml
-import ksl.app.config.optimization.OptimizationSolverFactory
 import ksl.app.config.optimization.OptimizationType
 import ksl.app.config.optimization.RandomRestartSpec
-import ksl.app.config.optimization.TemperatureSpec
 import ksl.app.config.optimization.PenaltyFunctionSpec
 import ksl.app.config.optimization.ResponseConstraintSpec
+import ksl.app.config.optimization.SolverRegistry
 import ksl.app.config.optimization.SolverSpec
 import ksl.app.config.optimization.SolverTrackingSpec
 import ksl.app.config.sanitizeAnalysisName
-import ksl.app.orchestrator.OptimizationOrchestrator
 import ksl.app.editor.BundleLibraryController
 import ksl.app.editor.IgnoredBundleCopy
 import ksl.app.editor.DocumentLifecycleController
 import ksl.app.editor.RunLifecycleController
 import ksl.app.session.AppWorkspacePaths
+import ksl.app.KSLAppSession
+import ksl.app.RunSpec
+import ksl.app.session.KSLRuntimeError
 import ksl.app.session.RunEvent
 import ksl.app.session.RunHandle
 import ksl.app.session.RunResult
 import ksl.app.settings.UserSettingsStore
 import ksl.app.settings.WorkspaceLayout
-import ksl.app.optimization.results.LatestBestSnapshot
-import ksl.app.optimization.results.ResultsArtifactWriter
-import ksl.app.optimization.results.ResultsStatus
 import ksl.app.optimization.paths.OptimizationPaths
 import ksl.app.swing.simopt.stepper.Step
 import ksl.app.validation.FieldError
@@ -80,7 +76,6 @@ import ksl.app.validation.ValidationResult
 import ksl.app.validation.ValidationSeverity
 import ksl.controls.ModelControlsExport
 import ksl.controls.experiments.ExperimentRunParameters
-import ksl.simopt.solvers.Solver
 import ksl.simulation.ModelDescriptor
 import java.nio.file.Files
 import java.nio.file.Path
@@ -95,22 +90,22 @@ import kotlin.time.Duration.Companion.minutes
  * dirty only), the same identity-coupling to the loaded document.
  *
  * Every mutator marks dirty appropriately; [submit] hands the run to
- * an `OptimizationOrchestrator` and [cancel] stops it.
+ * a `KSLAppSession` and [cancel] stops it.
  *
  * @property appName user-facing application name; surfaces in the
  *           frame title and in the workspace subdirectory layout
+ * @property settingsStore user-wide settings (workspace, recent list); the
+ *           active workspace decides where runs are written
  */
 class SimoptAppController(
     val appName: String,
     injectedBundleLibrary: BundleLibraryController? = null,
+    val settingsStore: UserSettingsStore = UserSettingsStore(),
 ) : AutoCloseable {
 
     /** Scope for EDT-confined coroutine work — collectors driving
      *  Swing updates, save/load tasks, event-flow forwarders. */
     val edtScope: CoroutineScope = CoroutineScope(Dispatchers.Swing + SupervisorJob())
-
-    /** User-wide settings (workspace, recent list). */
-    val settingsStore: UserSettingsStore = UserSettingsStore()
 
     /** Sanitised [appName] for filesystem-segment use.  Mirrors the
      *  other apps' convention (spaces → underscores).  Delegates to
@@ -128,6 +123,12 @@ class SimoptAppController(
         /** This app's stable working-folder name — used for BOTH artifacts and bundle discovery so they never
          *  diverge (deriving it from the display appName would sanitize spaces to a different folder). */
         const val APP_FOLDER: String = "KSLSimopt"
+
+        /** The iteration limit of a new document. */
+        const val DEFAULT_MAX_ITERATIONS: Int = 100
+
+        /** The replications per evaluation of a new algorithm draft. */
+        const val DEFAULT_REPLICATIONS_PER_EVALUATION: Int = 30
     }
 
     // ── Document state ─────────────────────────────────────────────────────
@@ -238,25 +239,17 @@ class SimoptAppController(
 
     // ── Solver-spec pieces ─────────────────────────────────────────────────
     //
-    // SolverSpec is a sealed type with four variants (SHC / SA / CE /
-    // RSpline) sharing a common header (maxIterations, streamNum,
-    // randomRestart, etc.) plus algorithm-specific fields.  The
-    // controller decomposes the spec into a selector ([algorithmKind])
-    // plus per-piece StateFlows so the GUI can edit fields
-    // incrementally and so switching algorithms preserves the
-    // sibling-algorithm's state.
-    //
-    // [solverSpec] is published as a derived view built from the
-    // pieces by [recomputeSolverSpec].  All algorithm-specific fields
-    // carry concrete substrate-aligned defaults so the user always
-    // sees a populated form when they pick an algorithm.
+    // The controller keeps one draft specification per algorithm, so switching algorithms keeps each draft, and
+    // the settings every algorithm shares (the iteration limit, the stream, the name, the starting point and the
+    // restarts) in flows of their own. [solverSpec] is the chosen algorithm's draft with the shared settings
+    // applied, rebuilt by [recomputeSolverSpec]. A draft the user has not opened yet is the registry's default.
 
-    private val myAlgorithmKind = MutableStateFlow<AlgorithmKind?>(null)
+    private val myAlgorithmKind = MutableStateFlow<SolverAlgorithm?>(null)
     /** Which algorithm is in effect.  `null` until the user commits
      *  one (programmatically via [setAlgorithmKind] or via TOML load). */
-    val algorithmKind: StateFlow<AlgorithmKind?> = myAlgorithmKind.asStateFlow()
+    val algorithmKind: StateFlow<SolverAlgorithm?> = myAlgorithmKind.asStateFlow()
 
-    private val myCommonMaxIterations = MutableStateFlow(100)
+    private val myCommonMaxIterations = MutableStateFlow(DEFAULT_MAX_ITERATIONS)
     /** Shared across all algorithms.  Default 100. */
     val commonMaxIterations: StateFlow<Int> = myCommonMaxIterations.asStateFlow()
 
@@ -273,49 +266,10 @@ class SimoptAppController(
      *  in the GUI; round-trips through TOML untouched.  `null` = "use solver default". */
     val commonStartingPoint: StateFlow<Map<String, Double>?> = myCommonStartingPoint.asStateFlow()
 
-    private val myCommonReplicationsPerEvaluation = MutableStateFlow(30)
-    /** Used by SHC / SA / CE.  RSpline drives replications through a
-     *  growth schedule and ignores this field.  Default 30 — a
-     *  sensible standalone value the user can adjust. */
-    val commonReplicationsPerEvaluation: StateFlow<Int> = myCommonReplicationsPerEvaluation.asStateFlow()
-
-    // SA-specific pieces
-    private val mySaTemperature = MutableStateFlow<TemperatureSpec>(TemperatureSpec.AutoCalibrate())
-    val saTemperature: StateFlow<TemperatureSpec> = mySaTemperature.asStateFlow()
-
-    private val mySaCoolingSchedule = MutableStateFlow<CoolingScheduleSpec>(
-        CoolingScheduleSpec.Exponential(initialTemperature = 100.0)
-    )
-    val saCoolingSchedule: StateFlow<CoolingScheduleSpec> = mySaCoolingSchedule.asStateFlow()
-
-    private val mySaStoppingTemperature = MutableStateFlow(0.001)
-    val saStoppingTemperature: StateFlow<Double> = mySaStoppingTemperature.asStateFlow()
-
-    // CE-specific pieces
-    private val myCeSampler = MutableStateFlow<CESamplerSpec>(CESamplerSpec.Normal())
-    val ceSampler: StateFlow<CESamplerSpec> = myCeSampler.asStateFlow()
-
-    private val myCeElitePct = MutableStateFlow(0.1)
-    /** Substrate `CrossEntropySolver.defaultElitePct` is 0.1; we seed
-     *  the same value as the GUI default so the user sees an explicit
-     *  number and commits an explicit number in the document. */
-    val ceElitePct: StateFlow<Double> = myCeElitePct.asStateFlow()
-
-    private val myCeSampleSize = MutableStateFlow(50)
-    /** Substrate's `recommendCESampleSize()` formula yields ~35 at
-     *  the default elitePct + half-width; we seed a round 50 as the
-     *  GUI default. */
-    val ceSampleSize: StateFlow<Int> = myCeSampleSize.asStateFlow()
-
-    // RSpline-specific pieces
-    private val myRsplineInitialNumReps = MutableStateFlow(2)
-    val rsplineInitialNumReps: StateFlow<Int> = myRsplineInitialNumReps.asStateFlow()
-
-    private val myRsplineGrowthRate = MutableStateFlow(1.5)
-    val rsplineGrowthRate: StateFlow<Double> = myRsplineGrowthRate.asStateFlow()
-
-    private val myRsplineMaxNumReplications = MutableStateFlow(30)
-    val rsplineMaxNumReplications: StateFlow<Int> = myRsplineMaxNumReplications.asStateFlow()
+    private val myDrafts = MutableStateFlow<Map<SolverAlgorithm, SolverSpec>>(emptyMap())
+    /** The draft of each algorithm the user has opened or loaded, with its own settings. Their shared settings are
+     *  not kept current; read [solverSpec] for the chosen algorithm's specification. */
+    val drafts: StateFlow<Map<SolverAlgorithm, SolverSpec>> = myDrafts.asStateFlow()
 
     // Random-restart wrapper (lives on every variant)
     private val myRandomRestart = MutableStateFlow<RandomRestartSpec?>(null)
@@ -479,15 +433,21 @@ class SimoptAppController(
     val latestIteration: StateFlow<RunEvent.IterationCompleted?> =
         myLatestIteration.asStateFlow()
 
-    private val myActiveSolver = MutableStateFlow<Solver?>(null)
+    private val myMaxIterations = MutableStateFlow<Int?>(null)
     /**
-     *  Reference to the [ksl.simopt.solvers.Solver] currently
-     *  executing (or last built; cleared when the run terminates).
-     *  Lets the Execute step query solver-side state that isn't
-     *  surfaced through [RunEvent] (e.g. `maximumNumberIterations`).
-     *  `null` whenever no run is in flight.
+     *  The iteration limit of the latest run, from its
+     *  [RunEvent.OptimizationRunStarted].  `null` until a run has
+     *  started; reset on each new [submit].
      */
-    val activeSolver: StateFlow<Solver?> = myActiveSolver.asStateFlow()
+    val maxIterations: StateFlow<Int?> = myMaxIterations.asStateFlow()
+
+    private val myLastRunFailure = MutableStateFlow<String?>(null)
+    /**
+     *  The message of the latest run when it failed, including a
+     *  solver that could not be built; `null` when it did not fail.
+     *  Reset on each new [submit].
+     */
+    val lastRunFailure: StateFlow<String?> = myLastRunFailure.asStateFlow()
 
     // ── Validation (hoisted from PreRunValidationPanel) ───────────────────
     //
@@ -548,10 +508,9 @@ class SimoptAppController(
     /**
      *  Directory where the most recent run's artifacts were
      *  written.  Populated when [submit] resolves to any terminal
-     *  state (completed, cancelled, or failed) — the
-     *  [ResultsArtifactWriter] writes at least a summary TOML for
-     *  every terminal state.  `null` until the first terminal
-     *  resolution.
+     *  state (completed, cancelled, or failed): every run that
+     *  started writes at least a summary there.  `null` until the
+     *  first terminal resolution.
      *
      *  Drives the Results step's artifact-list "Open" buttons,
      *  which need to point at the run directory that just produced
@@ -568,18 +527,9 @@ class SimoptAppController(
      *  collector doesn't outlive the run. */
     private var currentRunJob: Job? = null
 
-    /** Snapshot of the in-flight run's metadata captured at submit
-     *  time so the terminal observer can write a useful partial
-     *  summary even when the run cancels / fails before producing
-     *  a completed result.  `null` whenever no run is active. */
-    private var currentRunSnapshot: RunStartSnapshot? = null
-
-    private data class RunStartSnapshot(
-        val runId: String,
-        val startTimeIso: String,
-        val config: OptimizationRunConfiguration,
-        val runDir: Path
-    )
+    /** The session of the latest run, replaced at each [submit] and
+     *  closed with the controller. */
+    private var session: KSLAppSession? = null
 
     init {
         // The default (production) library auto-discovers bundles from the app-specific
@@ -782,7 +732,7 @@ class SimoptAppController(
     }
 
     /** Update the baseline replication length on the current model
-     *  template.  No-op when no model is set.  Structural — drops
+     *  template.  No-op when no model is set.  Structural: drops
      *  [lastResult].  The solver-step `replicationsPerEvaluation`
      *  is independent of this value; this field controls the
      *  baseline run-parameter setting saved on
@@ -801,7 +751,7 @@ class SimoptAppController(
     }
 
     /** Update the baseline warm-up length.  No-op when no model is
-     *  set.  Structural — drops [lastResult]. */
+     *  set.  Structural: drops [lastResult]. */
     fun setLengthOfReplicationWarmUp(value: Double) {
         require(value >= 0.0 && value.isFinite()) {
             "lengthOfReplicationWarmUp must be >= 0 and finite; was $value"
@@ -816,7 +766,7 @@ class SimoptAppController(
     }
 
     /** Update the baseline replication count.  No-op when no model
-     *  is set.  Structural — drops [lastResult].  This value is the
+     *  is set.  Structural: drops [lastResult].  This value is the
      *  baseline `numberOfReplications` saved on
      *  `ModelRunTemplate.runParameters`; the algorithm step's
      *  `replicationsPerEvaluation` is independent of it. */
@@ -834,7 +784,7 @@ class SimoptAppController(
     }
 
     /** Replace the baseline controls.  No-op when no model is set.
-     *  Structural — drops [lastResult]. */
+     *  Structural: drops [lastResult]. */
     fun setBaselineControls(controls: ModelControlsExport) {
         val template = myModelTemplate.value ?: return
         if (template.controls == controls) return
@@ -844,7 +794,7 @@ class SimoptAppController(
     }
 
     /** Replace the baseline RV-parameter overrides.  No-op when no
-     *  model is set.  Structural — drops [lastResult]. */
+     *  model is set.  Structural: drops [lastResult]. */
     fun setBaselineRvOverrides(overrides: List<RVParameterOverride>) {
         val template = myModelTemplate.value ?: return
         if (template.rvOverrides == overrides) return
@@ -857,7 +807,7 @@ class SimoptAppController(
      *  the per-piece StateFlows ([objectiveResponseName], [inputs],
      *  [responseNames], etc.).  Used by TOML load and by tests /
      *  programmatic callers that want to commit a complete spec in
-     *  one call.  Structural — drops [lastResult].
+     *  one call.  Structural: drops [lastResult].
      *
      *  Passing `null` clears every piece back to defaults (the
      *  consolidated [problemSpec] then publishes null on the next
@@ -897,7 +847,7 @@ class SimoptAppController(
     }
 
     /** Set the objective response name.  Pass `null` to clear it.
-     *  Structural — drops [lastResult]. */
+     *  Structural: drops [lastResult]. */
     fun setObjectiveResponseName(name: String?) {
         val coerced = name?.takeIf { it.isNotBlank() }
         if (myObjectiveResponseName.value == coerced) return
@@ -1050,7 +1000,7 @@ class SimoptAppController(
         if (mySelectedInputIndex.value != clamped) mySelectedInputIndex.value = clamped
     }
 
-    /** Replace the declared response-names list.  Structural — drops
+    /** Replace the declared response-names list.  Structural: drops
      *  [lastResult]. */
     fun setResponseNames(names: List<String>) {
         if (myResponseNames.value == names) return
@@ -1264,7 +1214,7 @@ class SimoptAppController(
     // ── Penalty defaults ──────────────────────────────────────────────────
 
     /** Set the problem-level default penalty function for linear
-     *  constraints.  Structural — drops [lastResult]. */
+     *  constraints.  Structural: drops [lastResult]. */
     fun setDefaultLinearPenalty(spec: PenaltyFunctionSpec) {
         if (myDefaultLinearPenalty.value == spec) return
         myDefaultLinearPenalty.value = spec
@@ -1273,7 +1223,7 @@ class SimoptAppController(
     }
 
     /** Set the problem-level default penalty function for response
-     *  constraints.  Structural — drops [lastResult]. */
+     *  constraints.  Structural: drops [lastResult]. */
     fun setDefaultResponsePenalty(spec: PenaltyFunctionSpec) {
         if (myDefaultResponsePenalty.value == spec) return
         myDefaultResponsePenalty.value = spec
@@ -1363,86 +1313,19 @@ class SimoptAppController(
     private fun effectiveSolverName(): String? =
         ksl.app.optimization.naming.deriveSolverName(
             explicitSolverName = myCommonSolverName.value,
-            algorithmKind = myAlgorithmKind.value
+            algorithm = myAlgorithmKind.value
         )
 
-    /** Replace the solver specification by fanning out [spec] into
-     *  the per-piece StateFlows ([algorithmKind], [commonMaxIterations],
-     *  algorithm-specific flows, etc.).  Used by TOML load and by
-     *  tests / programmatic callers that commit a complete spec in
-     *  one call.  Structural — drops [lastResult].
+    /** Replace the solver specification: [spec] becomes its algorithm's
+     *  draft and the chosen algorithm, and its shared settings fill the
+     *  shared flows.  Used by TOML load and by tests / programmatic
+     *  callers that commit a complete spec in one call.  Structural:
+     *  drops [lastResult].
      *
-     *  Passing `null` resets every piece to defaults and clears the
-     *  algorithm-kind selector. */
+     *  Passing `null` resets every draft and shared setting to its
+     *  default and clears the algorithm-kind selector. */
     fun setSolverSpec(spec: SolverSpec?) {
-        when (spec) {
-            null -> {
-                myAlgorithmKind.value = null
-                myCommonMaxIterations.value = 100
-                myCommonStreamNum.value = 0
-                myCommonSolverName.value = null
-                myCommonStartingPoint.value = null
-                myCommonReplicationsPerEvaluation.value = 30
-                mySaTemperature.value = TemperatureSpec.AutoCalibrate()
-                mySaCoolingSchedule.value = CoolingScheduleSpec.Exponential(initialTemperature = 100.0)
-                mySaStoppingTemperature.value = 0.001
-                myCeSampler.value = CESamplerSpec.Normal()
-                myCeElitePct.value = 0.1
-                myCeSampleSize.value = 50
-                myRsplineInitialNumReps.value = 2
-                myRsplineGrowthRate.value = 1.5
-                myRsplineMaxNumReplications.value = 30
-                myRandomRestart.value = null
-            }
-            is SolverSpec.StochasticHillClimbing -> {
-                myAlgorithmKind.value = AlgorithmKind.STOCHASTIC_HILL_CLIMBING
-                myCommonMaxIterations.value = spec.maxIterations
-                myCommonStreamNum.value = spec.streamNum
-                myCommonSolverName.value = spec.name
-                myCommonStartingPoint.value = spec.startingPoint
-                myCommonReplicationsPerEvaluation.value = spec.replicationsPerEvaluation
-                myRandomRestart.value = spec.randomRestart
-            }
-            is SolverSpec.SimulatedAnnealing -> {
-                myAlgorithmKind.value = AlgorithmKind.SIMULATED_ANNEALING
-                myCommonMaxIterations.value = spec.maxIterations
-                myCommonStreamNum.value = spec.streamNum
-                myCommonSolverName.value = spec.name
-                myCommonStartingPoint.value = spec.startingPoint
-                myCommonReplicationsPerEvaluation.value = spec.replicationsPerEvaluation
-                mySaTemperature.value = spec.temperature
-                mySaCoolingSchedule.value = spec.coolingSchedule
-                mySaStoppingTemperature.value = spec.stoppingTemperature
-                myRandomRestart.value = spec.randomRestart
-            }
-            is SolverSpec.CrossEntropy -> {
-                myAlgorithmKind.value = AlgorithmKind.CROSS_ENTROPY
-                myCommonMaxIterations.value = spec.maxIterations
-                myCommonStreamNum.value = spec.streamNum
-                myCommonSolverName.value = spec.name
-                myCommonStartingPoint.value = spec.startingPoint
-                myCommonReplicationsPerEvaluation.value = spec.replicationsPerEvaluation
-                myCeSampler.value = spec.sampler
-                // Substrate field is nullable ("use built-in default"); the
-                // GUI surfaces concrete defaults so the user always sees a
-                // value.  Pre-load the user's prior explicit value when
-                // present; otherwise keep the GUI's seeded default.
-                spec.elitePct?.let { myCeElitePct.value = it }
-                spec.ceSampleSize?.let { myCeSampleSize.value = it }
-                myRandomRestart.value = spec.randomRestart
-            }
-            is SolverSpec.RSpline -> {
-                myAlgorithmKind.value = AlgorithmKind.R_SPLINE
-                myCommonMaxIterations.value = spec.maxIterations
-                myCommonStreamNum.value = spec.streamNum
-                myCommonSolverName.value = spec.name
-                myCommonStartingPoint.value = spec.startingPoint
-                myRsplineInitialNumReps.value = spec.initialNumReps
-                myRsplineGrowthRate.value = spec.sampleSizeGrowthRate
-                myRsplineMaxNumReplications.value = spec.maxNumReplications
-                myRandomRestart.value = spec.randomRestart
-            }
-        }
+        installSolverPieces(spec)
         recomputeSolverSpec()
         markDirtyStructural()
     }
@@ -1452,7 +1335,7 @@ class SimoptAppController(
     /** Set the active algorithm.  Pre-populates the spec by triggering
      *  a recompute with the current per-piece values; the user
      *  immediately sees a fully-defaulted form. */
-    fun setAlgorithmKind(kind: AlgorithmKind?) {
+    fun setAlgorithmKind(kind: SolverAlgorithm?) {
         if (myAlgorithmKind.value == kind) return
         myAlgorithmKind.value = kind
         recomputeSolverSpec()
@@ -1490,87 +1373,39 @@ class SimoptAppController(
         markDirtyStructural()
     }
 
-    fun setCommonReplicationsPerEvaluation(value: Int) {
-        require(value > 0) { "replicationsPerEvaluation must be > 0; was $value" }
-        if (myCommonReplicationsPerEvaluation.value == value) return
-        myCommonReplicationsPerEvaluation.value = value
-        recomputeSolverSpec()
-        markDirtyStructural()
-    }
-
-    fun setSaTemperature(spec: TemperatureSpec) {
-        if (mySaTemperature.value == spec) return
-        mySaTemperature.value = spec
-        recomputeSolverSpec()
-        markDirtyStructural()
-    }
-
-    fun setSaCoolingSchedule(spec: CoolingScheduleSpec) {
-        if (mySaCoolingSchedule.value == spec) return
-        mySaCoolingSchedule.value = spec
-        recomputeSolverSpec()
-        markDirtyStructural()
-    }
-
-    fun setSaStoppingTemperature(value: Double) {
-        require(value > 0.0 && value.isFinite()) {
-            "stoppingTemperature must be > 0 and finite; was $value"
+    /**
+     *  The draft of [algorithm]: the one the user edited, or the
+     *  registry's default.  Its shared settings are those of the
+     *  current document.
+     *
+     *  @param algorithm an algorithm the registry offers
+     */
+    fun draftFor(algorithm: SolverAlgorithm): SolverSpec {
+        val entry = requireNotNull(SolverRegistry.entryFor(algorithm)) {
+            "${algorithm.displayName} is not offered by the simulation optimization app."
         }
-        if (mySaStoppingTemperature.value == value) return
-        mySaStoppingTemperature.value = value
-        recomputeSolverSpec()
-        markDirtyStructural()
+        val draft = myDrafts.value[algorithm]
+            ?: entry.defaultSpec(myCommonMaxIterations.value, DEFAULT_REPLICATIONS_PER_EVALUATION)
+        return withSharedSettings(draft)
     }
 
-    fun setCeSampler(spec: CESamplerSpec) {
-        if (myCeSampler.value == spec) return
-        myCeSampler.value = spec
-        recomputeSolverSpec()
-        markDirtyStructural()
-    }
-
-    fun setCeElitePct(value: Double) {
-        require(value > 0.0 && value < 1.0) {
-            "elitePct must be strictly in (0, 1); was $value"
+    /**
+     *  Replace the draft of [spec]'s algorithm with [spec]'s own
+     *  settings; its shared settings are ignored.  When that
+     *  algorithm is the chosen one the document changes.
+     *
+     *  @param spec a specification of an algorithm the registry offers
+     */
+    fun setDraft(spec: SolverSpec) {
+        require(SolverRegistry.entryFor(spec.algorithm) != null) {
+            "${spec.algorithm.displayName} is not offered by the simulation optimization app."
         }
-        if (myCeElitePct.value == value) return
-        myCeElitePct.value = value
-        recomputeSolverSpec()
-        markDirtyStructural()
-    }
-
-    fun setCeSampleSize(value: Int) {
-        require(value >= 1) { "ceSampleSize must be >= 1; was $value" }
-        if (myCeSampleSize.value == value) return
-        myCeSampleSize.value = value
-        recomputeSolverSpec()
-        markDirtyStructural()
-    }
-
-    fun setRsplineInitialNumReps(value: Int) {
-        require(value > 0) { "initialNumReps must be > 0; was $value" }
-        if (myRsplineInitialNumReps.value == value) return
-        myRsplineInitialNumReps.value = value
-        recomputeSolverSpec()
-        markDirtyStructural()
-    }
-
-    fun setRsplineGrowthRate(value: Double) {
-        require(value > 0.0 && value.isFinite()) {
-            "sampleSizeGrowthRate must be > 0 and finite; was $value"
+        if (myDrafts.value[spec.algorithm] == spec) return
+        myDrafts.value = myDrafts.value + (spec.algorithm to spec)
+        if (spec.algorithm == myAlgorithmKind.value) {
+            recomputeSolverSpec()
+            markDirtyStructural()
         }
-        if (myRsplineGrowthRate.value == value) return
-        myRsplineGrowthRate.value = value
-        recomputeSolverSpec()
-        markDirtyStructural()
-    }
-
-    fun setRsplineMaxNumReplications(value: Int) {
-        require(value > 0) { "maxNumReplications must be > 0; was $value" }
-        if (myRsplineMaxNumReplications.value == value) return
-        myRsplineMaxNumReplications.value = value
-        recomputeSolverSpec()
-        markDirtyStructural()
     }
 
     /** Set the random-restart wrapper.  `null` = no restart. */
@@ -1670,61 +1505,21 @@ class SimoptAppController(
         }
     }
 
-    /** Recompute [solverSpec] from the per-piece flows.  Publishes
-     *  `null` when [algorithmKind] is null or the assembled spec
-     *  fails the substrate's `init {}` invariant (defensive — the
-     *  per-piece mutators above enforce most invariants directly). */
+    /** Recompute [solverSpec]: the chosen algorithm's draft with the
+     *  shared settings applied, or `null` when no algorithm is chosen. */
     private fun recomputeSolverSpec() {
-        val kind = myAlgorithmKind.value
-        val next: SolverSpec? = if (kind == null) null else try {
-            when (kind) {
-                AlgorithmKind.STOCHASTIC_HILL_CLIMBING -> SolverSpec.StochasticHillClimbing(
-                    startingPoint = myCommonStartingPoint.value,
-                    maxIterations = myCommonMaxIterations.value,
-                    randomRestart = myRandomRestart.value,
-                    streamNum = myCommonStreamNum.value,
-                    name = effectiveSolverName(),
-                    replicationsPerEvaluation = myCommonReplicationsPerEvaluation.value
-                )
-                AlgorithmKind.SIMULATED_ANNEALING -> SolverSpec.SimulatedAnnealing(
-                    startingPoint = myCommonStartingPoint.value,
-                    maxIterations = myCommonMaxIterations.value,
-                    randomRestart = myRandomRestart.value,
-                    streamNum = myCommonStreamNum.value,
-                    name = effectiveSolverName(),
-                    replicationsPerEvaluation = myCommonReplicationsPerEvaluation.value,
-                    temperature = mySaTemperature.value,
-                    coolingSchedule = mySaCoolingSchedule.value,
-                    stoppingTemperature = mySaStoppingTemperature.value
-                )
-                AlgorithmKind.CROSS_ENTROPY -> SolverSpec.CrossEntropy(
-                    startingPoint = myCommonStartingPoint.value,
-                    maxIterations = myCommonMaxIterations.value,
-                    randomRestart = myRandomRestart.value,
-                    streamNum = myCommonStreamNum.value,
-                    name = effectiveSolverName(),
-                    replicationsPerEvaluation = myCommonReplicationsPerEvaluation.value,
-                    sampler = myCeSampler.value,
-                    elitePct = myCeElitePct.value,
-                    ceSampleSize = myCeSampleSize.value
-                )
-                AlgorithmKind.R_SPLINE -> SolverSpec.RSpline(
-                    startingPoint = myCommonStartingPoint.value,
-                    maxIterations = myCommonMaxIterations.value,
-                    randomRestart = myRandomRestart.value,
-                    streamNum = myCommonStreamNum.value,
-                    name = effectiveSolverName(),
-                    initialNumReps = myRsplineInitialNumReps.value,
-                    sampleSizeGrowthRate = myRsplineGrowthRate.value,
-                    maxNumReplications = myRsplineMaxNumReplications.value
-                )
-            }
-        } catch (_: IllegalArgumentException) {
-            null
-        }
+        val next = myAlgorithmKind.value?.let { draftFor(it) }
         if (mySolverSpec.value != next) mySolverSpec.value = next
         refreshStepCompletion()
     }
+
+    private fun withSharedSettings(spec: SolverSpec): SolverSpec = spec.withCommonSettings(
+        maxIterations = myCommonMaxIterations.value,
+        streamNum = myCommonStreamNum.value,
+        name = effectiveSolverName(),
+        startingPoint = myCommonStartingPoint.value,
+        randomRestart = myRandomRestart.value
+    )
 
     /** Replace the evaluation settings.  Preference — does not drop
      *  [lastResult]. */
@@ -1782,7 +1577,7 @@ class SimoptAppController(
         myOutput.value = OptimizationOutputConfig()
         myModelTemplate.value = null
         // Clear problem-spec pieces directly (avoid the fan-out shim's
-        // markDirtyStructural — we want the document to land clean).
+        // markDirtyStructural: we want the document to land clean).
         myObjectiveResponseName.value = null
         myOptimizationType.value = OptimizationType.MINIMIZE
         myProblemName.value = null
@@ -1797,22 +1592,13 @@ class SimoptAppController(
         myDefaultResponsePenalty.value = PenaltyFunctionSpec.WithMemory()
         myProblemSpec.value = null
         // Clear solver-spec pieces directly (avoid the fan-out shim's
-        // markDirtyStructural — same reason as problem-spec above).
+        // markDirtyStructural: same reason as problem-spec above).
         myAlgorithmKind.value = null
-        myCommonMaxIterations.value = 100
+        myCommonMaxIterations.value = DEFAULT_MAX_ITERATIONS
         myCommonStreamNum.value = 0
         myCommonSolverName.value = null
         myCommonStartingPoint.value = null
-        myCommonReplicationsPerEvaluation.value = 30
-        mySaTemperature.value = TemperatureSpec.AutoCalibrate()
-        mySaCoolingSchedule.value = CoolingScheduleSpec.Exponential(initialTemperature = 100.0)
-        mySaStoppingTemperature.value = 0.001
-        myCeSampler.value = CESamplerSpec.Normal()
-        myCeElitePct.value = 0.1
-        myCeSampleSize.value = 50
-        myRsplineInitialNumReps.value = 2
-        myRsplineGrowthRate.value = 1.5
-        myRsplineMaxNumReplications.value = 30
+        myDrafts.value = emptyMap()
         myRandomRestart.value = null
         mySolverSpec.value = null
         myEvaluationSpec.value = defaultEvaluationSpec()
@@ -1820,6 +1606,8 @@ class SimoptAppController(
         documentLifecycle.reset()
         runLifecycle.reset()
         myLatestIteration.value = null
+        myMaxIterations.value = null
+        myLastRunFailure.value = null
         myActiveStep.value = Step.initial
         // Validation cache resets: empty document fails the live
         // MISSING_MODEL check, and the model-aware cache is stale.
@@ -1849,6 +1637,8 @@ class SimoptAppController(
         documentLifecycle.markSaved(path)
         runLifecycle.reset()
         myLatestIteration.value = null
+        myMaxIterations.value = null
+        myLastRunFailure.value = null
         myActiveStep.value = Step.initial
         // Loaded doc fully replaces the prior validation snapshot.
         myModelAwareValidation.value = null
@@ -1918,75 +1708,28 @@ class SimoptAppController(
         myTrackingSpec.value = config.tracking
     }
 
-    /** Internal helper called only by [installLoaded]: pushes a loaded
-     *  [SolverSpec] (or null) into the per-piece flows without going
-     *  through the public mutator (which would mark the document
-     *  dirty).  Mirrors the problem-spec fan-out pattern. */
+    /** Pushes a specification (or null) into the drafts and shared
+     *  flows without marking the document dirty; [installLoaded] and
+     *  [setSolverSpec] share it. */
     private fun installSolverPieces(spec: SolverSpec?) {
-        when (spec) {
-            null -> {
-                myAlgorithmKind.value = null
-                myCommonMaxIterations.value = 100
-                myCommonStreamNum.value = 0
-                myCommonSolverName.value = null
-                myCommonStartingPoint.value = null
-                myCommonReplicationsPerEvaluation.value = 30
-                mySaTemperature.value = TemperatureSpec.AutoCalibrate()
-                mySaCoolingSchedule.value = CoolingScheduleSpec.Exponential(initialTemperature = 100.0)
-                mySaStoppingTemperature.value = 0.001
-                myCeSampler.value = CESamplerSpec.Normal()
-                myCeElitePct.value = 0.1
-                myCeSampleSize.value = 50
-                myRsplineInitialNumReps.value = 2
-                myRsplineGrowthRate.value = 1.5
-                myRsplineMaxNumReplications.value = 30
-                myRandomRestart.value = null
-            }
-            is SolverSpec.StochasticHillClimbing -> {
-                myAlgorithmKind.value = AlgorithmKind.STOCHASTIC_HILL_CLIMBING
-                myCommonMaxIterations.value = spec.maxIterations
-                myCommonStreamNum.value = spec.streamNum
-                myCommonSolverName.value = spec.name
-                myCommonStartingPoint.value = spec.startingPoint
-                myCommonReplicationsPerEvaluation.value = spec.replicationsPerEvaluation
-                myRandomRestart.value = spec.randomRestart
-            }
-            is SolverSpec.SimulatedAnnealing -> {
-                myAlgorithmKind.value = AlgorithmKind.SIMULATED_ANNEALING
-                myCommonMaxIterations.value = spec.maxIterations
-                myCommonStreamNum.value = spec.streamNum
-                myCommonSolverName.value = spec.name
-                myCommonStartingPoint.value = spec.startingPoint
-                myCommonReplicationsPerEvaluation.value = spec.replicationsPerEvaluation
-                mySaTemperature.value = spec.temperature
-                mySaCoolingSchedule.value = spec.coolingSchedule
-                mySaStoppingTemperature.value = spec.stoppingTemperature
-                myRandomRestart.value = spec.randomRestart
-            }
-            is SolverSpec.CrossEntropy -> {
-                myAlgorithmKind.value = AlgorithmKind.CROSS_ENTROPY
-                myCommonMaxIterations.value = spec.maxIterations
-                myCommonStreamNum.value = spec.streamNum
-                myCommonSolverName.value = spec.name
-                myCommonStartingPoint.value = spec.startingPoint
-                myCommonReplicationsPerEvaluation.value = spec.replicationsPerEvaluation
-                myCeSampler.value = spec.sampler
-                spec.elitePct?.let { myCeElitePct.value = it }
-                spec.ceSampleSize?.let { myCeSampleSize.value = it }
-                myRandomRestart.value = spec.randomRestart
-            }
-            is SolverSpec.RSpline -> {
-                myAlgorithmKind.value = AlgorithmKind.R_SPLINE
-                myCommonMaxIterations.value = spec.maxIterations
-                myCommonStreamNum.value = spec.streamNum
-                myCommonSolverName.value = spec.name
-                myCommonStartingPoint.value = spec.startingPoint
-                myRsplineInitialNumReps.value = spec.initialNumReps
-                myRsplineGrowthRate.value = spec.sampleSizeGrowthRate
-                myRsplineMaxNumReplications.value = spec.maxNumReplications
-                myRandomRestart.value = spec.randomRestart
-            }
+        if (spec == null) {
+            myAlgorithmKind.value = null
+            myCommonMaxIterations.value = DEFAULT_MAX_ITERATIONS
+            myCommonStreamNum.value = 0
+            myCommonSolverName.value = null
+            myCommonStartingPoint.value = null
+            myDrafts.value = emptyMap()
+            myRandomRestart.value = null
+            return
         }
+        myAlgorithmKind.value = spec.algorithm
+        myCommonMaxIterations.value = spec.maxIterations
+        myCommonStreamNum.value = spec.streamNum
+        // A name equal to the algorithm's own was derived, not chosen: it follows the algorithm.
+        myCommonSolverName.value = spec.name?.takeUnless { it == spec.algorithm.displayName }
+        myCommonStartingPoint.value = spec.startingPoint
+        myRandomRestart.value = spec.randomRestart
+        myDrafts.value = mapOf(spec.algorithm to spec)
     }
 
     /** Encode the current document to TOML and write it to [path].
@@ -2040,64 +1783,35 @@ class SimoptAppController(
     /**
      *  Submit the document for execution.
      *
-     *  Builds a [ksl.simopt.solvers.Solver] via
-     *  [OptimizationSolverFactory], attaches CSV / console trackers
-     *  per [trackingSpec], and hands the solver to
-     *  [OptimizationOrchestrator].  Events are forwarded onto
-     *  [eventFlow]; [latestIteration] is overwritten on each
-     *  `IterationCompleted`; [lastResult] is populated when the run
-     *  terminates with [RunResult.OptimizationCompleted].
+     *  Hands the document and the run folder ([runOutputDir]) to a
+     *  [KSLAppSession], which validates it, builds the solver,
+     *  attaches the trackers and writes the result files into the
+     *  folder.  Events are forwarded onto [eventFlow];
+     *  [latestIteration] is overwritten on each `IterationCompleted`;
+     *  [lastResult] is populated when the run terminates with
+     *  [RunResult.OptimizationCompleted], and [lastRunFailure] when
+     *  it fails, a solver that cannot be built included.
      *
      *  No-op when:
      *  - a run is already in flight,
      *  - [currentConfiguration] returns `null` (no model selected),
-     *  - the document carries a `null` problem or solver section
-     *    (the factory rejects in-progress drafts).
-     *
-     *  Build / factory failures (e.g. an unknown decision-variable
-     *  name) flow back as [RunResult.Failed]; the controller keeps
-     *  [lastResult] = `null`.
+     *  - the document carries a `null` problem or solver section.
      */
     fun submit() {
         if (myRunning.value) return
         val config = currentConfiguration() ?: return
         if (config.problem == null || config.solver == null) return
 
-        val provider = bundleLibrary.bundleProvider.value
-        val solver: Solver = try {
-            OptimizationSolverFactory(provider).build(config)
-        } catch (t: Throwable) {
-            // Treat factory failures as a terminal "failed" run so the
-            // UI can show the message.  We don't have a real
-            // RunHandle to emit on, so we set running=false and leave
-            // lastResult null.  The notification surface in the
-            // Execute step handles the user-visible toast.
-            return
-        }
-
-        // Snapshot the run output directory now so any subsequent
-        // edits or `refreshAutoRunOutputDir()` calls don't move the
-        // target out from under the active run.  We do NOT create
-        // the directory here — each writer (tracker attach,
-        // future HTML report, etc.) creates its own parents
-        // lazily, so a run with no enabled artifacts leaves no
-        // empty directory behind.
+        // Fix the folder now so later edits do not move it under the run.
         val runDir = myRunOutputDir.value
-
-        attachTrackers(solver, config, runDir)
-
-        val handle: RunHandle = OptimizationOrchestrator().submit(solver = solver)
-
-        val startMillis = System.currentTimeMillis()
-        currentRunSnapshot = RunStartSnapshot(
-            runId = handle.runId,
-            startTimeIso = java.time.Instant.ofEpochMilli(startMillis).toString(),
-            config = config,
-            runDir = runDir
-        )
+        val newSession = KSLAppSession(provider = bundleLibrary.bundleProvider.value)
+        session?.close()
+        session = newSession
+        val handle: RunHandle = newSession.submit(RunSpec.Optimization(config, runDir))
 
         currentRunHandle = handle
-        myActiveSolver.value = solver
+        myMaxIterations.value = null
+        myLastRunFailure.value = null
         myLatestIteration.value = null
         runLifecycle.setLastResult(null)
         myRunning.value = true
@@ -2107,8 +1821,10 @@ class SimoptAppController(
         currentRunJob = edtScope.launch {
             handle.events.collect { event ->
                 myEventFlow.emit(event)
-                if (event is RunEvent.IterationCompleted) {
-                    myLatestIteration.value = event
+                when (event) {
+                    is RunEvent.OptimizationRunStarted -> myMaxIterations.value = event.maxIterations
+                    is RunEvent.IterationCompleted -> myLatestIteration.value = event
+                    else -> {}
                 }
             }
         }
@@ -2117,102 +1833,45 @@ class SimoptAppController(
         edtScope.launch {
             val result = try {
                 handle.result.await()
-            } catch (_: Throwable) {
-                null
+            } catch (e: Exception) {
+                RunResult.Failed(KSLRuntimeError.ExecutiveError(0.0, 0, e))
             }
-            val snapshot = currentRunSnapshot
-            if (result is RunResult.OptimizationCompleted) {
-                // A successful completion means the result matches
-                // the document — bind the result AND clear the stale
-                // flag in one atomic substrate call.
-                runLifecycle.markRunCompleted(result)
-                if (snapshot != null) {
-                    // Capture the live Solver and its SolverResult
-                    // *before* we null myActiveSolver below — both
-                    // are only meaningful while the Solver instance
-                    // is reachable.  The Solver reference itself
-                    // drives `Solver.configurationProperties` (read
-                    // by the report's "Solver configuration" section
-                    // and by summary.toml's [solverConfiguration]
-                    // block); the SolverResult drives the
-                    // run-summary / evaluator-metrics / best-solution
-                    // tables via the framework's `solverResult(...)`
-                    // DSL extension.
-                    val capturedSolver = myActiveSolver.value
-                    val capturedSolverResult = capturedSolver?.solverResult
-                    runCatching {
-                        if (capturedSolver != null && capturedSolverResult != null) {
-                            ResultsArtifactWriter.writeCompleted(
-                                config = snapshot.config,
-                                result = result,
-                                solverResult = capturedSolverResult,
-                                solverInstance = capturedSolver,
-                                runDir = snapshot.runDir
-                            )
-                        }
-                    }
-                }
-            } else if (snapshot != null) {
-                // Partial summary for cancelled / failed runs —
-                // the run output directory carries a TOML record
-                // of what happened, with the best-so-far snapshot
-                // (if any iteration fired) and the reason.
-                val (status, reason) = when (result) {
-                    is RunResult.Cancelled -> ResultsStatus.CANCELLED to result.reason
-                    is RunResult.Failed -> ResultsStatus.FAILED to
-                        (result.error::class.simpleName ?: "Failed")
-                    null -> ResultsStatus.FAILED to "Terminal observer caught an exception"
-                    else -> ResultsStatus.FAILED to "Unexpected terminal result ${result::class.simpleName}"
-                }
-                val endMillis = System.currentTimeMillis()
-                val startMillis = java.time.Instant.parse(snapshot.startTimeIso).toEpochMilli()
-                val latestBest = myLatestIteration.value?.let {
-                    LatestBestSnapshot(
-                        iteration = it.iteration,
-                        estimatedObjective = it.estimatedObjectiveValue,
-                        bestInputs = HashMap(it.bestInputs)
-                    )
-                }
-                // Same capture-before-clear principle as the
-                // completed branch — the partial summary records the
-                // solver configuration so the user can correlate a
-                // cancelled run with the parameters it was using.
-                val capturedSolver = myActiveSolver.value
-                runCatching {
-                    ResultsArtifactWriter.writeIncomplete(
-                        config = snapshot.config,
-                        status = status,
-                        runId = snapshot.runId,
-                        startTimeIso = snapshot.startTimeIso,
-                        endTimeIso = java.time.Instant.ofEpochMilli(endMillis).toString(),
-                        elapsedMillis = endMillis - startMillis,
-                        latestBest = latestBest,
-                        statusReason = reason,
-                        runDir = snapshot.runDir,
-                        solverInstance = capturedSolver
-                    )
-                }
+            when (result) {
+                // A successful completion means the result matches the document: bind the
+                // result and clear the stale flag in one substrate call.
+                is RunResult.OptimizationCompleted -> runLifecycle.markRunCompleted(result)
+                is RunResult.Failed -> myLastRunFailure.value = failureMessage(result.error)
+                else -> {}
             }
-            // Expose the just-written directory so the Results
-            // step's artifact list points at it (the next `runOutputDir`
-            // refresh below will advance to a fresh run-NNN that has
-            // no artifacts yet).
-            if (snapshot != null) {
-                myLastCompletedRunDir.value = snapshot.runDir
+            // A run refused before it started (it did not validate, or its solver could not be
+            // built) wrote nothing, so the Results step keeps the last run that did.
+            val started = !(result is RunResult.Failed && result.error is KSLRuntimeError.ConfigurationError)
+            if (started) {
+                // A cancelled run's summary follows once its solver stops: reserve its folder now,
+                // so the next run-NNN below is a new one.
+                runCatching { Files.createDirectories(runDir) }
+                myLastCompletedRunDir.value = runDir
             }
             currentRunJob?.cancel()
             currentRunJob = null
             currentRunHandle = null
-            currentRunSnapshot = null
-            myActiveSolver.value = null
-            myRunning.value = false
-            // Advance to the next auto run-NNN slot so a follow-up
-            // submit doesn't reuse the directory we just wrote.  This
-            // also overrides any one-shot `setRunOutputDir` the user
-            // may have set for this completed run.
+            // Advance to the next auto run-NNN slot, before the run is reported ended, so a
+            // follow-up submit doesn't reuse the directory just written. This also overrides
+            // any one-shot `setRunOutputDir` the user may have set for this run.
             refreshAutoRunOutputDir()
+            myRunning.value = false
             refreshStepCompletion()
         }
+    }
+
+    private fun failureMessage(error: KSLRuntimeError): String = when (error) {
+        is KSLRuntimeError.ConfigurationError -> {
+            val firstError = error.validationResult?.errors?.firstOrNull()
+            if (firstError != null) "${error.message} ${firstError.path}: ${firstError.message}" else error.message
+        }
+        is KSLRuntimeError.ModelBuildError -> error.message
+        is KSLRuntimeError.JarLoadError -> error.message
+        is KSLRuntimeError.ExecutiveError -> error.cause.message ?: error.cause::class.simpleName ?: "The run failed."
     }
 
     /**
@@ -2318,25 +1977,6 @@ class SimoptAppController(
         }
     }
 
-    /** Delegate to the substrate's
-     *  [ksl.app.optimization.tracking.OptimizationTrackerAttacher].
-     *  This wrapper exists so the call site at submit() can stay
-     *  short and the substrate version remains the single source
-     *  of truth for tracker-variant selection (plain vs. nested
-     *  for `RandomRestartSolver`). */
-    private fun attachTrackers(
-        solver: Solver,
-        config: OptimizationRunConfiguration,
-        runDir: Path
-    ) {
-        ksl.app.optimization.tracking.OptimizationTrackerAttacher.attach(
-            solver = solver,
-            trackingSpec = config.tracking,
-            runDir = runDir,
-            solverSpec = config.solver
-        )
-    }
-
     // ── Step completion derivation ─────────────────────────────────────────
 
     /** Recompute [stepCompletion] from the document StateFlows.
@@ -2379,6 +2019,8 @@ class SimoptAppController(
         currentRunHandle = null
         currentRunJob?.cancel()
         currentRunJob = null
+        session?.close()
+        session = null
         // Close loaded bundles via the substrate, which gives the
         // same bundle-classloader cleanup as the other apps.
         bundleLibrary.close()

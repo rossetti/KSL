@@ -18,15 +18,17 @@
 
 package ksl.app.swing.simopt
 
+import ksl.app.config.optimization.SolverSpec
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import ksl.app.config.ModelReference
 import ksl.app.config.optimization.OptimizationInputSpec
-import ksl.app.config.optimization.AlgorithmKind
+import ksl.simopt.solvers.SolverAlgorithm
 import ksl.controls.ControlType
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -61,7 +63,7 @@ class SimoptAppExecuteTest {
     /** A fresh controller backed by an injected library holding the SimOpt bundle.
      *  Each call builds its own library; the controller closes it on `use {}` exit. */
     private fun controller() =
-        SimoptAppController("Test", injectedBundleLibrary = SimoptBundleFixtures.library(simoptJar))
+        SimoptAppController("Test", settingsStore = testSettingsStore(), injectedBundleLibrary = SimoptBundleFixtures.library(simoptJar))
 
     private val lkBundleId = SimoptBundleFixtures.SIMOPT_BUNDLE_ID
     private val lkModelId = SimoptBundleFixtures.LK_OPT_MODEL_ID
@@ -90,9 +92,9 @@ class SimoptAppExecuteTest {
             upperBound = 8.0,
             granularity = 1.0
         ))
-        c.setAlgorithmKind(AlgorithmKind.STOCHASTIC_HILL_CLIMBING)
+        c.setAlgorithmKind(SolverAlgorithm.STOCHASTIC_HILL_CLIMBING)
         c.setCommonMaxIterations(2)
-        c.setCommonReplicationsPerEvaluation(1)
+        c.setDraft((c.solverSpec.value as SolverSpec.StochasticHillClimbing).copy(replicationsPerEvaluation = 1))
     }
 
     /** Block the test thread until the controller's runningFlow
@@ -196,6 +198,57 @@ class SimoptAppExecuteTest {
     }
 
     @Test
+    @DisplayName("A test controller's run folders are outside the user's home folder")
+    fun runFoldersStayOutOfTheUsersWorkspace() {
+        controller().use { c ->
+            val home = java.nio.file.Path.of(System.getProperty("user.home")).toRealPath()
+            assertFalse(c.runOutputDir.value.startsWith(home), "${c.runOutputDir.value}")
+        }
+    }
+
+    @Test
+    @DisplayName("A run the session refuses ends with its message, no result and nothing written")
+    fun aRefusedRunKeepsItsMessage(@TempDir runs: Path) {
+        controller().use { c ->
+            seedRunnableProblem(c)
+            c.setAlgorithmKind(SolverAlgorithm.CROSS_ENTROPY)
+            c.setDraft((c.solverSpec.value as SolverSpec.CrossEntropy).copy(ceSampleSize = 5))
+            val folder = runs.resolve("refused")
+            c.setRunOutputDir(folder)
+            c.submit()
+            awaitNotRunning(c)
+            val failure = assertNotNull(c.lastRunFailure.value)
+            assertTrue(failure.contains("solver.ceSampleSize"), failure)
+            assertNull(c.lastResult.value)
+            assertFalse(java.nio.file.Files.exists(folder), "a run that never started writes nothing")
+        }
+    }
+
+    @Test
+    @DisplayName("A completed run clears the last failure and its folder holds the result files")
+    fun aCompletedRunClearsTheFailure(@TempDir runs: Path) {
+        controller().use { c ->
+            seedRunnableProblem(c)
+            c.setAlgorithmKind(SolverAlgorithm.CROSS_ENTROPY)
+            c.setDraft((c.solverSpec.value as SolverSpec.CrossEntropy).copy(ceSampleSize = 5))
+            c.setRunOutputDir(runs.resolve("refused"))
+            c.submit()
+            awaitNotRunning(c)
+            assertNotNull(c.lastRunFailure.value)
+            c.setAlgorithmKind(SolverAlgorithm.STOCHASTIC_HILL_CLIMBING)
+            val folder = runs.resolve("completed")
+            c.setRunOutputDir(folder)
+            c.submit()
+            awaitNotRunning(c)
+            assertNull(c.lastRunFailure.value)
+            assertNotNull(c.lastResult.value)
+            assertEquals(folder, c.lastCompletedRunDir.value)
+            assertTrue(java.nio.file.Files.exists(folder.resolve("summary.toml")))
+            assertEquals(2, c.maxIterations.value)
+        }
+    }
+
+    @Test
     fun `cancel resolves to non-running with null lastResult`() {
         controller().use { c ->
             seedRunnableProblem(c)
@@ -212,6 +265,80 @@ class SimoptAppExecuteTest {
                 c.lastResult.value,
                 "A cancelled run must not populate lastResult"
             )
+        }
+    }
+
+    @Test
+    @DisplayName("A cancelled run's summary lands in its own folder, and the next run gets a new one")
+    fun aCancelledRunKeepsItsFolder(@TempDir runs: Path) {
+        controller().use { c ->
+            seedRunnableProblem(c)
+            c.setCommonMaxIterations(100_000)
+            val folder = runs.resolve("run-001")
+            c.setRunOutputDir(folder)
+            c.submit()
+            runBlocking { withTimeout(60_000) { c.latestIteration.first { it != null } } }
+            c.cancel()
+            awaitNotRunning(c)
+            assertEquals(folder, c.lastCompletedRunDir.value)
+            assertTrue(c.runOutputDir.value != folder, "the next run must not reuse ${folder.fileName}")
+            val summary = folder.resolve("summary.toml")
+            val deadline = System.currentTimeMillis() + 30_000
+            while (!java.nio.file.Files.exists(summary) && System.currentTimeMillis() < deadline) Thread.sleep(50)
+            assertTrue(java.nio.file.Files.readString(summary).contains("CANCELLED"))
+        }
+    }
+
+    @Test
+    @DisplayName("A refused run leaves the results pointing at the last run that started")
+    fun aRefusedRunKeepsTheLastResultsFolder(@TempDir runs: Path) {
+        controller().use { c ->
+            seedRunnableProblem(c)
+            val completed = runs.resolve("completed")
+            c.setRunOutputDir(completed)
+            c.submit()
+            awaitNotRunning(c)
+            assertEquals(completed, c.lastCompletedRunDir.value)
+            c.setAlgorithmKind(SolverAlgorithm.CROSS_ENTROPY)
+            c.setDraft((c.solverSpec.value as SolverSpec.CrossEntropy).copy(ceSampleSize = 5))
+            c.setRunOutputDir(runs.resolve("refused"))
+            c.submit()
+            awaitNotRunning(c)
+            assertNotNull(c.lastRunFailure.value)
+            assertEquals(completed, c.lastCompletedRunDir.value)
+        }
+    }
+
+    @Test
+    @DisplayName("A new or opened document clears the last run's failure and iteration limit")
+    fun aNewDocumentClearsTheLastFailure(@TempDir runs: Path) {
+        controller().use { c ->
+            seedRunnableProblem(c)
+            c.setRunOutputDir(runs.resolve("ok"))
+            c.submit()
+            awaitNotRunning(c)
+            assertNotNull(c.maxIterations.value)
+            c.setAlgorithmKind(SolverAlgorithm.CROSS_ENTROPY)
+            c.setDraft((c.solverSpec.value as SolverSpec.CrossEntropy).copy(ceSampleSize = 5))
+            val saved = runs.resolve("doc.toml")
+            c.saveConfiguration(saved)
+            c.setRunOutputDir(runs.resolve("refused"))
+            c.submit()
+            awaitNotRunning(c)
+            assertNotNull(c.lastRunFailure.value)
+            c.newDocument()
+            assertNull(c.lastRunFailure.value)
+            assertNull(c.maxIterations.value)
+
+            seedRunnableProblem(c)
+            c.setAlgorithmKind(SolverAlgorithm.CROSS_ENTROPY)
+            c.setDraft((c.solverSpec.value as SolverSpec.CrossEntropy).copy(ceSampleSize = 5))
+            c.setRunOutputDir(runs.resolve("refused-2"))
+            c.submit()
+            awaitNotRunning(c)
+            assertNotNull(c.lastRunFailure.value)
+            c.loadConfiguration(saved)
+            assertNull(c.lastRunFailure.value)
         }
     }
 

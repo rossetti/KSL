@@ -21,6 +21,7 @@ package ksl.app
 import ksl.app.config.RunConfiguration
 import ksl.app.config.optimization.OptimizationRunConfiguration
 import ksl.controls.experiments.DesignedExperimentIfc
+import java.nio.file.Path
 
 /**
  * Public run request shape consumed by [KSLAppSession].
@@ -90,15 +91,21 @@ sealed class RunSpec {
      * [KSLAppSession.submit] validates the configuration via
      * [ksl.app.validation.OptimizationConfigurationValidator], builds a
      * [ksl.simopt.solvers.Solver] via
-     * [ksl.app.config.optimization.OptimizationSolverFactory], and then
-     * delegates to the existing
+     * [ksl.app.config.optimization.OptimizationSolverFactory], attaches the
+     * trackers of the document's tracking section when [runDirectory] is
+     * given, and then delegates to
      * [ksl.app.orchestrator.OptimizationOrchestrator] for asynchronous
      * execution.
      *
      * Programmatic users who already hold a built `Solver` should use the
      * orchestrator directly: `OptimizationOrchestrator().submit(solver, ...)`.
+     *
+     * @property config the optimization document
+     * @property runDirectory where the trace and the result files are written;
+     *           null writes neither
      */
     data class Optimization(
-        val config: OptimizationRunConfiguration
+        val config: OptimizationRunConfiguration,
+        val runDirectory: Path? = null
     ) : RunSpec()
 }

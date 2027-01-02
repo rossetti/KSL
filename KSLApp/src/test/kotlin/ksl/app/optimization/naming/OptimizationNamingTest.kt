@@ -1,7 +1,7 @@
 package ksl.app.optimization.naming
 
 import ksl.app.config.ModelReference
-import ksl.app.config.optimization.AlgorithmKind
+import ksl.simopt.solvers.SolverAlgorithm
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -81,7 +81,7 @@ class OptimizationNamingTest {
     fun `deriveSolverName uses explicit name when non-blank`() {
         val name = deriveSolverName(
             explicitSolverName = "shc-baseline",
-            algorithmKind = AlgorithmKind.STOCHASTIC_HILL_CLIMBING
+            algorithm = SolverAlgorithm.STOCHASTIC_HILL_CLIMBING
         )
         assertEquals("shc-baseline", name)
     }
@@ -90,7 +90,7 @@ class OptimizationNamingTest {
     fun `deriveSolverName falls back to algorithm displayName when explicit is blank`() {
         val name = deriveSolverName(
             explicitSolverName = "  ",
-            algorithmKind = AlgorithmKind.SIMULATED_ANNEALING
+            algorithm = SolverAlgorithm.SIMULATED_ANNEALING
         )
         assertEquals("Simulated Annealing", name)
     }
@@ -99,7 +99,7 @@ class OptimizationNamingTest {
     fun `deriveSolverName returns null when no algorithm picked`() {
         val name = deriveSolverName(
             explicitSolverName = null,
-            algorithmKind = null
+            algorithm = null
         )
         assertNull(name)
     }

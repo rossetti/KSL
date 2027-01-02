@@ -10,6 +10,7 @@ import ksl.simulation.MapModelProvider
 import ksl.simulation.Model
 import ksl.simulation.ModelBuilderIfc
 import ksl.simulation.ModelProviderIfc
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
@@ -272,6 +273,56 @@ class SolverTrackingAttachmentTest {
             rowsAfterSecondEmission,
             "no new rows should be written after stopAll() detaches the tracker"
         )
+    }
+
+    // ── The run folder, the decorator chain and failures ────────────────────
+
+    @Test
+    @DisplayName("Attaching creates the run folder when it does not exist")
+    fun attachCreatesTheRunFolder(@TempDir dir: Path) {
+        val runFolder = dir.resolve("runs").resolve("run-001")
+        val solver = factory().build(config(shcSpec()))
+        val handles = SolverTrackingSpec(enableCsvTrace = true, csvFileName = "trace").attachTo(solver, runFolder) { "x" }
+        solver.runAllIterations()
+        handles.stopAll()
+        assertTrue(Files.size(runFolder.resolve("trace.csv")) > 0)
+        assertTrue(handles.warnings.isEmpty(), "${handles.warnings}")
+    }
+
+    @Test
+    @DisplayName("Attaching to concurrent restarts keeps the decorator already set, and each restart is traced")
+    fun attachChainsOntoAnEarlierDecorator(@TempDir dir: Path) {
+        val solver = factory().build(config(
+            shcSpec(randomRestart = RandomRestartSpec(maxNumRestarts = 2, concurrentRestarts = 2))
+        )) as RandomRestartSolver
+        val earlier = java.util.concurrent.ConcurrentLinkedQueue<Int>()
+        val factoryDecorator = solver.innerSolverDecorator
+        solver.innerSolverDecorator = { restart, index ->
+            factoryDecorator?.invoke(restart, index)
+            earlier.add(index)
+        }
+        val handles = SolverTrackingSpec(enableCsvTrace = true, csvFileName = "trace").attachTo(solver, dir) { "x" }
+        solver.runAllIterations()
+        handles.stopAll()
+        assertEquals(setOf(0, 1), earlier.toSet())
+        assertEquals(3, handles.size, "the outer tracker and one per restart")
+        for (name in listOf("trace_restart_00.csv", "trace_restart_01.csv")) {
+            assertTrue(Files.size(dir.resolve(name)) > 0, "$name must hold rows")
+        }
+    }
+
+    @Test
+    @DisplayName("A tracker that cannot be attached is a warning, and the solver still runs")
+    fun aTrackerThatCannotBeAttachedIsAWarning(@TempDir dir: Path) {
+        val notAFolder = Files.writeString(dir.resolve("occupied"), "a file, not a folder")
+        val solver = factory().build(config(shcSpec()))
+        val handles = SolverTrackingSpec(enableCsvTrace = true, enableConsoleTrace = true)
+            .attachTo(solver, notAFolder) { "trace" }
+        assertEquals(1, handles.warnings.size, "${handles.warnings}")
+        assertTrue(handles.warnings.single().contains("trace"), handles.warnings.single())
+        assertEquals(1, handles.size, "the console tracker is still attached")
+        solver.runAllIterations()
+        handles.stopAll()
     }
 
     private companion object {

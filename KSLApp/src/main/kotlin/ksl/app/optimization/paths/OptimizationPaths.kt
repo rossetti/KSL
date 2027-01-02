@@ -18,6 +18,7 @@
 
 package ksl.app.optimization.paths
 
+import ksl.app.config.optimization.SolverRegistry
 import ksl.app.config.optimization.SolverSpec
 import ksl.app.config.optimization.SolverTrackingSpec
 import ksl.app.session.AppWorkspacePaths
@@ -114,18 +115,12 @@ object OptimizationPaths {
 
     /** Default CSV-trace file stem when the user hasn't set one.
      *  Format: `<solverName>_trace` when the solver has a name;
-     *  `<kindLabel>_trace` otherwise. */
+     *  `<label>_trace` otherwise, the label being the specification's
+     *  serial name from its [SolverRegistry] entry. */
     fun defaultTraceStem(solverSpec: SolverSpec?): String {
         val nameOrKind = solverSpec?.name?.takeIf { it.isNotBlank() }
-            ?: solverSpec?.kindLabel()
+            ?: solverSpec?.let { SolverRegistry.entryFor(it).label }
             ?: "solver"
         return "${nameOrKind}_trace"
-    }
-
-    private fun SolverSpec.kindLabel(): String = when (this) {
-        is SolverSpec.StochasticHillClimbing -> "stochasticHillClimbing"
-        is SolverSpec.SimulatedAnnealing -> "simulatedAnnealing"
-        is SolverSpec.CrossEntropy -> "crossEntropy"
-        is SolverSpec.RSpline -> "rSpline"
     }
 }

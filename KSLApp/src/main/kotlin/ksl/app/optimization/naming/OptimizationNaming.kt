@@ -19,8 +19,8 @@
 package ksl.app.optimization.naming
 
 import ksl.app.config.ModelReference
-import ksl.app.config.optimization.AlgorithmKind
 import ksl.simulation.ModelDescriptor
+import ksl.simopt.solvers.SolverAlgorithm
 
 /**
  *  Pure derivation helpers for the human-readable identifiers an
@@ -100,16 +100,15 @@ fun deriveProblemName(
  *
  *  Order of preference:
  *  1. user-supplied [explicitSolverName],
- *  2. `algorithmKind.displayName` (e.g. `"Stochastic Hill Climbing"`).
+ *  2. `algorithm.displayName` (e.g. `"Stochastic Hill Climbing"`).
  *
- *  Returns `null` only when [algorithmKind] is also `null` — in
- *  that case the host hasn't picked an algorithm yet and the
- *  question of a solver name is moot.
+ *  Returns `null` only when [algorithm] is also `null`: the host has
+ *  not picked an algorithm yet, so there is no solver to name.
  */
 fun deriveSolverName(
     explicitSolverName: String?,
-    algorithmKind: AlgorithmKind?
+    algorithm: SolverAlgorithm?
 ): String? {
     explicitSolverName?.takeIf { it.isNotBlank() }?.let { return it }
-    return algorithmKind?.displayName
+    return algorithm?.displayName
 }

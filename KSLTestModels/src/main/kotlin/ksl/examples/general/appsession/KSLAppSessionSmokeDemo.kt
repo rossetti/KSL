@@ -381,6 +381,8 @@ private class ConsoleRunRenderer(
                 warning.warnings.forEach { writeLine("Configuration warning: ${it.path}: ${it.message}") }
             is RunWarningType.InfiniteHorizonNoTimeout ->
                 writeLine("Configuration warning: ${warning.modelIdentifier} has no finite horizon or timeout")
+            is RunWarningType.RunFileProblems ->
+                warning.messages.forEach { writeLine("File warning: $it") }
         }
     }
 

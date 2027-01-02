@@ -97,6 +97,9 @@ object LayeringRules {
     /** The orchestrator package, which desktop apps reach only through a session. */
     const val ORCHESTRATORS = "ksl.app.orchestrator"
 
+    /** What builds an optimization's solver below the session. */
+    const val SOLVER_FACTORY = "ksl.app.config.optimization.OptimizationSolverFactory"
+
     /** True for a desktop application module, KSLAppSwingCommon included. */
     fun isDesktop(module: String): Boolean = module.startsWith("KSLAppSwing")
 
@@ -137,12 +140,15 @@ object LayeringRules {
         return RuleResult(violations, used)
     }
 
-    /** Desktop apps drive sessions, not orchestrators: no desktop source names the orchestrator package unlisted. */
+    /**
+     * Desktop apps drive sessions, not orchestrators: no desktop source names the orchestrator package, or builds a
+     * solver with [SOLVER_FACTORY], unlisted.
+     */
     fun desktopAppsUseNoOrchestrator(index: SourceIndex, departures: List<ListEntry>): RuleResult {
         val listed = departures.filter { it.rule == 3 }
         val used = mutableSetOf<ListEntry>()
         val violations = index.references
-            .filter { isDesktop(it.module) && it.names(ORCHESTRATORS) }
+            .filter { isDesktop(it.module) && (it.names(ORCHESTRATORS) || it.names(SOLVER_FACTORY)) }
             .filter { ref ->
                 val entry = listed.firstOrNull { it.allows(ref) } ?: return@filter true
                 used += entry

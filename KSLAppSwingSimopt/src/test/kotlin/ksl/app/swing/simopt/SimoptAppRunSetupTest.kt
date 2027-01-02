@@ -21,7 +21,7 @@ package ksl.app.swing.simopt
 import ksl.app.config.ModelReference
 import ksl.app.config.optimization.EvaluationSpec
 import ksl.app.config.optimization.OptimizationInputSpec
-import ksl.app.config.optimization.AlgorithmKind
+import ksl.simopt.solvers.SolverAlgorithm
 import ksl.app.config.optimization.SolverTrackingSpec
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -52,7 +52,7 @@ class SimoptAppRunSetupTest {
     /** A fresh controller backed by an injected library holding the MM1 bundle.
      *  Each call builds its own library; the controller closes it on `use {}` exit. */
     private fun controller() =
-        SimoptAppController("Test", injectedBundleLibrary = SimoptBundleFixtures.library(mm1Jar))
+        SimoptAppController("Test", settingsStore = testSettingsStore(), injectedBundleLibrary = SimoptBundleFixtures.library(mm1Jar))
 
     private val mm1BundleId = SimoptBundleFixtures.MM1_BUNDLE_ID
     private val mm1ModelId = SimoptBundleFixtures.MM1_MODEL_ID
@@ -64,7 +64,7 @@ class SimoptAppRunSetupTest {
         assertNotNull(descriptor)
         c.setObjectiveResponseName(descriptor.responseNames.first())
         c.addInput(OptimizationInputSpec("x", 0.0, 10.0))
-        c.setAlgorithmKind(AlgorithmKind.STOCHASTIC_HILL_CLIMBING)
+        c.setAlgorithmKind(SolverAlgorithm.STOCHASTIC_HILL_CLIMBING)
     }
 
     // ── Evaluation: preference semantics ───────────────────────────────

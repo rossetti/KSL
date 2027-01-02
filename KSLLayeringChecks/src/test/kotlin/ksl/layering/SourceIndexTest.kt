@@ -219,6 +219,20 @@ class SourceIndexTest {
     }
 
     @Test
+    @DisplayName("The orchestrator rule finds a desktop app that builds a solver")
+    fun orchestratorRuleFindsTheSolverFactory() {
+        val factory = SourceFile(
+            "KSLApp", "KSLApp/src/main/kotlin/ksl/app/config/optimization/F.kt",
+            "package ksl.app.config.optimization\nclass OptimizationSolverFactory\nclass SolverSpec",
+        )
+        fun desktop(file: String, name: String) =
+            SourceFile("KSLAppSwingSimopt", "KSLAppSwingSimopt/src/main/kotlin/ksl/app/swing/$file", "import ksl.app.config.optimization.$name\n")
+        val index = SourceIndex(listOf(factory, desktop("Controller.kt", "OptimizationSolverFactory"), desktop("Panel.kt", "SolverSpec")))
+        val result = LayeringRules.desktopAppsUseNoOrchestrator(index, emptyList())
+        assertEquals(listOf("Controller.kt"), result.violations.map { it.file.fileName })
+    }
+
+    @Test
     @DisplayName("The graph rules find a desktop app on another and the application layer on a server module")
     fun graphRulesFindForbiddenEdges() {
         val graph = ModuleGraph.parse(

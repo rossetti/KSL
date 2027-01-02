@@ -101,13 +101,13 @@ class OptimizationProgressPanel(
             refresh()
         }.launchIn(controller.edtScope)
         controller.latestIteration.onEach { refresh() }.launchIn(controller.edtScope)
-        controller.activeSolver.onEach { refresh() }.launchIn(controller.edtScope)
+        controller.maxIterations.onEach { refresh() }.launchIn(controller.edtScope)
         controller.lastResult.onEach { refresh() }.launchIn(controller.edtScope)
     }
 
     private fun refresh() {
         val latest = controller.latestIteration.value
-        val maxIter = controller.activeSolver.value?.maximumNumberIterations
+        val maxIter = controller.maxIterations.value
         val terminalResult = controller.lastResult.value
         val terminalSnapshot = terminalResult?.bestSolution
 

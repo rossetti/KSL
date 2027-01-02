@@ -55,7 +55,7 @@ class SimoptAppControllerTest {
     /** A fresh controller backed by an injected library holding the MM1 + LK bundles.
      *  Each call builds its own library; the controller closes it on `use {}` exit. */
     private fun controller() =
-        SimoptAppController("Test", injectedBundleLibrary = SimoptBundleFixtures.library(mm1Jar, lkJar))
+        SimoptAppController("Test", settingsStore = testSettingsStore(), injectedBundleLibrary = SimoptBundleFixtures.library(mm1Jar, lkJar))
 
     private val mm1BundleId = SimoptBundleFixtures.MM1_BUNDLE_ID
     private val mm1ModelId = SimoptBundleFixtures.MM1_MODEL_ID
