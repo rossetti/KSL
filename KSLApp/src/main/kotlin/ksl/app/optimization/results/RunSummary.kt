@@ -82,9 +82,9 @@ data class RunSummary(
     val runDirectory: String? = null,
 
     @TomlComment(
-        "Algorithm class name (e.g. \"StochasticHillClimbing\",\n" +
-        "\"SimulatedAnnealing\", \"CrossEntropySolver\", \"RSplineSolver\",\n" +
-        "\"RandomRestartSolver\")."
+        "The solver specification's class name: \"StochasticHillClimbing\",\n" +
+        "\"SimulatedAnnealing\", \"CrossEntropy\", \"RSpline\", \"GeneticAlgorithm\",\n" +
+        "\"ParticleSwarm\", \"BayesianOptimization\" or \"Isc\"."
     )
     val algorithm: String,
 
@@ -165,6 +165,25 @@ data class RunSummary(
     val bestInputs: Map<String, Double> = emptyMap(),
 
     @TomlComment(
+        "The solver's recommended answer: ISC's clean-up winner, a\n" +
+        "confirmed restart winner, or otherwise the best observed.\n" +
+        "Omitted on cancelled and failed runs."
+    )
+    val recommendedEstimatedObjective: Double? = null,
+
+    @TomlComment("Penalized objective of the recommended answer.")
+    val recommendedPenalizedObjective: Double? = null,
+
+    @TomlComment("Lower bound of the recommended objective's confidence interval, when the solver gives one.")
+    val recommendedIntervalLower: Double? = null,
+
+    @TomlComment("Upper bound of the recommended objective's confidence interval, when the solver gives one.")
+    val recommendedIntervalUpper: Double? = null,
+
+    @TomlComment("Decision-variable assignment of the recommended answer.")
+    val recommendedInputs: Map<String, Double> = emptyMap(),
+
+    @TomlComment(
         "Configuration the solver was running with: every field that\n" +
         "Solver.configurationProperties exposes, in declaration order\n" +
         "(base-class fields first, then subclass-specific fields).\n" +
@@ -241,6 +260,11 @@ object RunSummaryWriter {
             bestFoundAtIteration = bestIter,
             runId = summary.runId,
             bestInputs = HashMap(result.bestSolution.bestSolutionSoFar.inputMap),
+            recommendedEstimatedObjective = result.recommendedSolution.estimatedObjFncValue,
+            recommendedPenalizedObjective = result.recommendedSolution.penalizedObjFncValue,
+            recommendedIntervalLower = result.recommendedSolutionInterval?.lowerLimit,
+            recommendedIntervalUpper = result.recommendedSolutionInterval?.upperLimit,
+            recommendedInputs = HashMap(result.recommendedSolution.inputMap),
             solverConfiguration = solverInstance?.configurationProperties ?: emptyMap()
         )
     }

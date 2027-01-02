@@ -747,9 +747,69 @@ class KslMcpToolsTest {
         val sc = structured(result)
         assertEquals("optimization", sc["type"]!!.jsonPrimitive.content)
         assertTrue(sc["iterations"]!!.jsonArray.isNotEmpty(), "expected solver iterations")
+        assertTrue(sc["recommended"] is JsonObject, "expected the recommended solution; got ${sc.keys}")
+        assertEquals("STOCHASTIC_HILL_CLIMBING", sc["algorithm"]!!.jsonPrimitive.content)
+        assertTrue(firstText(result).contains("Recommended solution:"), firstText(result))
         val resultId = sc["resultId"]!!.jsonPrimitive.content
         val full = structured(tools.getResult(buildJsonObject { put("resultId", resultId) }))
         assertTrue(full["iterations"]!!.jsonArray.isNotEmpty(), "full iteration history retrievable by id")
+    }
+
+    @Test
+    @DisplayName("optimization_template writes every setting of the algorithm it names, and refuses an unknown one")
+    fun optimizationTemplateWritesTheNamedAlgorithm() = runBlocking {
+        val template = tools.optimizationTemplate(buildJsonObject {
+            put("bundleId", "ksl.examples.mm1"); put("modelId", "MM1"); put("algorithm", "geneticAlgorithm")
+        })
+        assertEquals(false, template.isError ?: false, firstText(template))
+        val solver = Json.parseToJsonElement(firstText(template)).jsonObject["solver"]!!.jsonObject
+        assertEquals("geneticAlgorithm", solver["type"]!!.jsonPrimitive.content)
+        for (key in listOf("populationSize", "selection", "crossover", "mutation", "crossoverRate", "eliteCount")) {
+            assertTrue(key in solver, "expected $key in the template's solver; got ${solver.keys}")
+        }
+        val unknown = tools.optimizationTemplate(buildJsonObject {
+            put("bundleId", "ksl.examples.mm1"); put("modelId", "MM1"); put("algorithm", "simplex")
+        })
+        assertEquals(true, unknown.isError)
+        assertTrue(firstText(unknown).contains("isc"), firstText(unknown))
+    }
+
+    @Test
+    @DisplayName("The preview of each algorithm's template reports its label and, where it has them, its replications")
+    fun previewReportsEveryAlgorithm() = runBlocking {
+        for (entry in ksl.app.config.optimization.SolverRegistry.entries) {
+            val template = tools.optimizationTemplate(buildJsonObject {
+                put("bundleId", "ksl.examples.mm1"); put("modelId", "MM1"); put("algorithm", entry.label)
+            })
+            val doc = Json.parseToJsonElement(firstText(template)).jsonObject
+            val workload = structured(tools.previewOptimization(buildJsonObject { put("config", doc) }))["workload"]!!.jsonObject
+            assertEquals(entry.label, workload["algorithm"]!!.jsonPrimitive.content)
+            val reps = workload["replicationsPerEvaluation"]?.jsonPrimitive?.contentOrNull
+            if (entry.label == "rSpline") assertEquals(null, reps, entry.label) else assertEquals("20", reps, entry.label)
+        }
+    }
+
+    @Test
+    @DisplayName("run_optimization with R-SPLINE over inputs that are not integer-ordered gets the validator's error")
+    fun runOptimizationRefusesRSplineOnContinuousInputs() = runBlocking {
+        val descriptor = registry.describeModel("ksl.examples.mm1", "MM1")!!
+        val args = buildJsonObject {
+            put("bundleId", "ksl.examples.mm1")
+            put("modelId", "MM1")
+            put("objectiveResponse", descriptor.responseNames.first())
+            put("algorithm", "rSpline")
+            putJsonArray("inputs") {
+                add(buildJsonObject {
+                    put("name", descriptor.controls.numericControls.first().keyName)
+                    put("lowerBound", 1.0); put("upperBound", 3.0); put("granularity", 0.5)
+                })
+            }
+            put("maxIterations", 2)
+        }
+        val text = firstText(tools.runOptimization(args))
+        assertTrue(text.contains("status: failed"), text)
+        assertTrue(text.contains("failed validation"), text)
+        assertTrue(text.contains("problem.inputs"), "the validator's error names the input: $text")
     }
 
     @Test
@@ -1164,6 +1224,19 @@ class KslMcpToolsTest {
         check("describe_model", tools.describeModel(buildJsonObject { put("bundleId", "ksl.examples.mm1"); put("modelId", "MM1") }))
         check("run_template", tools.runTemplate(buildJsonObject { put("bundleId", "ksl.examples.mm1"); put("modelId", "MM1") }))
         check("fit_template", tools.fitTemplate(buildJsonObject { put("kind", "CONTINUOUS") }))
+        // A hill-climbing optimization has no interval on its recommendation.
+        val mm1 = registry.describeModel("ksl.examples.mm1", "MM1")!!
+        check("run_optimization", tools.runOptimization(buildJsonObject {
+            put("bundleId", "ksl.examples.mm1"); put("modelId", "MM1")
+            put("objectiveResponse", mm1.responseNames.first())
+            putJsonArray("inputs") {
+                add(buildJsonObject {
+                    put("name", mm1.controls.numericControls.first().keyName)
+                    put("lowerBound", 1.0); put("upperBound", 3.0); put("granularity", 1.0)
+                })
+            }
+            put("maxIterations", 2); put("replicationsPerEvaluation", 2)
+        }))
 
         // Validation + preview (Groups B, C).
         val badRun = Json.parseToJsonElement(

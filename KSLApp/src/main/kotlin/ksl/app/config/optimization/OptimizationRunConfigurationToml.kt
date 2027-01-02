@@ -105,8 +105,10 @@ object OptimizationRunConfigurationToml {
         #    [problem.defaultResponsePenalty] (per-constraint overrides on each entry).
         #    [solver]           Algorithm choice and its parameters.  type = one of
         #                       'stochasticHillClimbing', 'simulatedAnnealing',
-        #                       'crossEntropy', or 'rSpline'.  Set [solver.randomRestart]
-        #                       to wrap the chosen algorithm in random-restart.
+        #                       'crossEntropy', 'rSpline', 'geneticAlgorithm',
+        #                       'particleSwarm', 'bayesianOptimization', or 'isc'.
+        #                       Set [solver.randomRestart] to wrap the chosen
+        #                       algorithm in random-restart.
         #
         #  In-progress drafts: the [problem] and [solver] sections may be omitted
         #  entirely.  Saving from the GUI editor before all sections are authored

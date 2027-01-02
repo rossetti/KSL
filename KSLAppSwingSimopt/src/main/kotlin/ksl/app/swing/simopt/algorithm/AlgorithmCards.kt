@@ -31,7 +31,11 @@ object AlgorithmCards {
             SolverAlgorithm.STOCHASTIC_HILL_CLIMBING to ::HillClimbingEditor,
             SolverAlgorithm.SIMULATED_ANNEALING to ::AnnealingEditor,
             SolverAlgorithm.CROSS_ENTROPY to ::CrossEntropyEditor,
-            SolverAlgorithm.R_SPLINE to ::RSplineEditor
+            SolverAlgorithm.R_SPLINE to ::RSplineEditor,
+            SolverAlgorithm.GENETIC_ALGORITHM to ::GeneticAlgorithmEditor,
+            SolverAlgorithm.PARTICLE_SWARM to ::ParticleSwarmEditor,
+            SolverAlgorithm.BAYESIAN_OPTIMIZATION to ::BayesianOptimizationEditor,
+            SolverAlgorithm.ISC to ::IscEditor
         )
 
     /** The algorithms that have a card. */

@@ -66,6 +66,12 @@ sealed class RunResultDto {
         val iterations: List<IterationDto>,
         val artifacts: List<ArtifactRef> = emptyList(),
         override val version: DtoVersion = DtoVersion(),
+        /** The algorithm that ran (the restarted one for a restart run), as `SolverAlgorithm`'s name. */
+        val algorithm: String? = null,
+        /** The solver's recommended answer; null on a record stored before it was kept, read then from [best]. */
+        val recommended: SolutionDto? = null,
+        /** A confidence interval on the recommended objective, when the solver gives one. */
+        val recommendedInterval: IntervalDto? = null,
     ) : RunResultDto()
 
     /** Projection of `RunResult.Failed`. */
@@ -138,6 +144,13 @@ data class SolutionDto(
     val estimatedObjFncValue: Double,
     val penalizedObjFncValue: Double,
     val isValid: Boolean,
+)
+
+/** A confidence interval's bounds. */
+@Serializable
+data class IntervalDto(
+    val lower: Double,
+    val upper: Double,
 )
 
 /** Projection of one `SolverStateSnapshot` for convergence inspection. */

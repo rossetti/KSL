@@ -135,7 +135,11 @@ object SolverRegistry {
         stochasticHillClimbing(),
         simulatedAnnealing(),
         crossEntropy(),
-        rSpline()
+        rSpline(),
+        geneticAlgorithmEntry(),
+        particleSwarmEntry(),
+        bayesianOptimizationEntry(),
+        iscEntry()
     )
 
     /** The algorithms the suite offers, in `SolverAlgorithm` order. */
@@ -193,7 +197,8 @@ object SolverRegistry {
                     streamNum                 = spec.streamNum,
                     name                      = spec.name,
                     parallelOptions           = c.parallelOptions,
-                    concurrentRestarts        = restart.concurrentRestarts
+                    concurrentRestarts        = restart.concurrentRestarts,
+                    concurrentOptions         = restart.toConcurrentOptions()
                 )
         },
         configurer = { _, _ -> },
@@ -254,7 +259,8 @@ object SolverRegistry {
                     streamNum                 = spec.streamNum,
                     name                      = spec.name,
                     parallelOptions           = c.parallelOptions,
-                    concurrentRestarts        = restart.concurrentRestarts
+                    concurrentRestarts        = restart.concurrentRestarts,
+                    concurrentOptions         = restart.toConcurrentOptions()
                 )
         },
         configurer = { _, _ -> },
@@ -379,6 +385,7 @@ object SolverRegistry {
                     name                      = spec.name,
                     parallelOptions           = c.parallelOptions,
                     concurrentRestarts        = restart.concurrentRestarts,
+                    concurrentOptions         = restart.toConcurrentOptions(),
                     ceSamplerFactory          = { problem -> spec.sampler.toEngine(problem) }
                 )
         },
@@ -474,7 +481,8 @@ object SolverRegistry {
                     streamNum                 = spec.streamNum,
                     name                      = spec.name,
                     parallelOptions           = c.parallelOptions,
-                    concurrentRestarts        = restart.concurrentRestarts
+                    concurrentRestarts        = restart.concurrentRestarts,
+                    concurrentOptions         = restart.toConcurrentOptions()
                 )
         },
         configurer = { _, _ -> },

@@ -69,6 +69,15 @@ abstract class SolverSpecEditor<S : SolverSpec>(
     private var loading = false
     private var listener: (S) -> Unit = {}
 
+    private val unreadableNote = JLabel("A field does not read as a value; changes wait until it does.").apply {
+        foreground = Color(0xB0, 0x30, 0x30)
+        font = font.deriveFont(Font.PLAIN, 11f)
+        isVisible = false
+    }
+
+    /** True while a field's text does not read as a value, so the card's later changes are not applied. */
+    val hasUnreadableField: Boolean get() = unreadableNote.isVisible
+
     /** True once a specification has been loaded. */
     val isLoaded: Boolean get() = current != null
 
@@ -83,6 +92,7 @@ abstract class SolverSpecEditor<S : SolverSpec>(
         loading = true
         try {
             showSpec(spec)
+            unreadableNote.isVisible = false
         } finally {
             loading = false
         }
@@ -106,7 +116,7 @@ abstract class SolverSpecEditor<S : SolverSpec>(
     /** The specification as edited. Call [load] first; [isLoaded] says whether it has been. */
     fun spec(): S = checkNotNull(current) { "The ${algorithm.displayName} card has no specification; load one first." }
 
-    /** One line describing the edited settings, for the step's summary. */
+    /** One line describing the edited specification, for the step's summary; it reads [spec], not the fields. */
     abstract fun summary(): String
 
     /** Fills the card's fields from [spec]. */
@@ -119,7 +129,9 @@ abstract class SolverSpecEditor<S : SolverSpec>(
     protected fun fieldsChanged() {
         if (loading) return
         val base = current ?: return
-        val next = readSpec(base) ?: return
+        val next = readSpec(base)
+        unreadableNote.isVisible = next == null
+        if (next == null) return
         if (next != base) {
             current = next
             listener(next)
@@ -138,6 +150,8 @@ abstract class SolverSpecEditor<S : SolverSpec>(
             isOpaque = false
             shown.alignmentX = LEFT_ALIGNMENT
             add(shown)
+            unreadableNote.alignmentX = LEFT_ALIGNMENT
+            add(unreadableNote)
             if (advanced != null) {
                 add(Box.createVerticalStrut(6))
                 val body = JPanel(BorderLayout()).apply {

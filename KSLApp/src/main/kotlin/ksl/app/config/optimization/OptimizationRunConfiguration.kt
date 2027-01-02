@@ -115,7 +115,9 @@ data class OptimizationRunConfiguration(
     @TomlComment(
         "Solver algorithm and its parameters.  type discriminates between\n" +
         "'stochasticHillClimbing', 'simulatedAnnealing', 'crossEntropy',\n" +
-        "and 'rSpline'.  Set [solver.randomRestart] to wrap the chosen\n" +
+        "'rSpline', 'geneticAlgorithm', 'particleSwarm',\n" +
+        "'bayesianOptimization', and 'isc'.  Set [solver.randomRestart]\n" +
+        "to wrap the chosen\n" +
         "algorithm in random-restart.  Omit (or set to null) for\n" +
         "in-progress drafts where the algorithm has not yet been chosen;\n" +
         "the solver factory rejects null at submit-time."

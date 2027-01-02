@@ -88,6 +88,40 @@ object HtmlReportWriter {
         val doc = report("SimOpt results — $analysisName") {
             paragraph("Run output directory: ${path.parent}")
 
+            // The solver's answer first; the best observed follows when it is not the same solution.
+            section("Recommended solution") {
+                val recommended = runResult.recommendedSolution
+                val interval = runResult.recommendedSolutionInterval
+                val best = runResult.bestSolution
+                val names = config.problem?.inputs?.map { it.name } ?: recommended.inputMap.keys.toList()
+                val rows = mutableListOf(
+                    listOf("Recommended") + names.map { recommended.inputMap[it]?.toString() ?: "" } + listOf(
+                        formatObjective(recommended.estimatedObjFncValue),
+                        formatObjective(recommended.penalizedObjFncValue),
+                        interval?.let { "[${formatObjective(it.lowerLimit)}, ${formatObjective(it.upperLimit)}]" } ?: ""
+                    )
+                )
+                if (runResult.recommendationDiffers) {
+                    rows += listOf("Best observed") +
+                        names.map { best.bestSolutionSoFar.inputMap[it]?.toString() ?: "" } + listOf(
+                            formatObjective(best.estimatedObjFncValue),
+                            formatObjective(best.penalizedObjFncValue),
+                            ""
+                        )
+                }
+                if (runResult.recommendationDiffers) {
+                    paragraph(
+                        "The solver recommends a solution other than the best it observed during the search; " +
+                            "both are shown."
+                    )
+                }
+                dataTable(
+                    headers = listOf("solution") + names + listOf("est obj", "pen obj", "interval"),
+                    rows = rows,
+                    caption = "Recommended solution"
+                )
+            }
+
             // Convergence — interactive lets-plot fragment.  We
             // wrap it in its own section so the HTML renderer's
             // per-section plot cap doesn't suppress anything else.

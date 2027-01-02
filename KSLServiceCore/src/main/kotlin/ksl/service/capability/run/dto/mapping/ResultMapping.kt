@@ -22,6 +22,7 @@ import ksl.app.session.KSLRuntimeError
 import ksl.app.session.OrchestratorSummary
 import ksl.app.session.RunResult
 import ksl.app.session.RunSummary
+import ksl.service.capability.run.dto.IntervalDto
 import ksl.service.capability.run.dto.ArtifactRef
 import ksl.service.capability.run.dto.BatchItemDto
 import ksl.service.capability.run.dto.IterationDto
@@ -69,6 +70,9 @@ fun RunResult.toDto(artifacts: List<ArtifactRef> = emptyList()): RunResultDto = 
         best = bestSolution.bestSolutionSoFar.toDto(),
         iterations = iterationHistory.map { it.toDto() },
         artifacts = artifacts,
+        algorithm = algorithm?.name,
+        recommended = recommendedSolution.toDto(),
+        recommendedInterval = recommendedSolutionInterval?.let { IntervalDto(it.lowerLimit, it.upperLimit) },
     )
 
     is RunResult.Failed -> RunResultDto.Failed(
@@ -175,7 +179,9 @@ internal fun SolverStateSnapshot.toDto(): IterationDto = IterationDto(
 internal fun KSLRuntimeError.describe(): String = when (this) {
     is KSLRuntimeError.ModelBuildError -> message
     is KSLRuntimeError.JarLoadError -> message
-    is KSLRuntimeError.ConfigurationError -> message
+    // A refused document names each field at fault, as the validator reported it.
+    is KSLRuntimeError.ConfigurationError -> (listOf(message) +
+        (validationResult?.errors ?: emptyList()).map { "${it.path}: ${it.message}" }).joinToString(" ")
     is KSLRuntimeError.ExecutiveError ->
         "Executive error at simulated time $simTime (replication $replicationNumber): ${cause.message}"
 }

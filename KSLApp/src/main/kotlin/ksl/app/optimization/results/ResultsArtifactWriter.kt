@@ -34,6 +34,7 @@ object ArtifactNames {
     const val SUMMARY_TOML = "summary.toml"
     const val ITERATION_HISTORY_CSV = "iteration_history.csv"
     const val BEST_SOLUTION_CSV = "best_solution.csv"
+    const val RECOMMENDED_SOLUTION_CSV = "recommended_solution.csv"
     const val CONVERGENCE_PNG = "convergence.png"
     const val REPORT_HTML = "report.html"
 }
@@ -48,14 +49,15 @@ data class ArtifactWriteResult(
     val iterationHistoryCsvWritten: Boolean,
     val bestSolutionCsvWritten: Boolean,
     val convergencePngWritten: Boolean,
-    val reportHtmlWritten: Boolean
+    val reportHtmlWritten: Boolean,
+    val recommendedSolutionCsvWritten: Boolean = false
 ) {
     val allWritten: Boolean get() =
-        summaryTomlWritten && iterationHistoryCsvWritten &&
-            bestSolutionCsvWritten && convergencePngWritten && reportHtmlWritten
+        summaryTomlWritten && iterationHistoryCsvWritten && bestSolutionCsvWritten &&
+            recommendedSolutionCsvWritten && convergencePngWritten && reportHtmlWritten
     val anyWritten: Boolean get() =
-        summaryTomlWritten || iterationHistoryCsvWritten ||
-            bestSolutionCsvWritten || convergencePngWritten || reportHtmlWritten
+        summaryTomlWritten || iterationHistoryCsvWritten || bestSolutionCsvWritten ||
+            recommendedSolutionCsvWritten || convergencePngWritten || reportHtmlWritten
 }
 
 /**
@@ -111,6 +113,10 @@ object ResultsArtifactWriter {
         val bestOk = BestSolutionCsvWriter.write(
             result.bestSolution, problem, runDir.resolve(ArtifactNames.BEST_SOLUTION_CSV)
         )
+        val recommendedOk = RecommendedSolutionCsvWriter.write(
+            result.recommendedSolution, result.recommendedSolutionInterval, problem,
+            runDir.resolve(ArtifactNames.RECOMMENDED_SOLUTION_CSV)
+        )
         val pngOk = ConvergencePlotBuilder.write(
             result.iterationHistory, runDir.resolve(ArtifactNames.CONVERGENCE_PNG)
         )
@@ -127,7 +133,8 @@ object ResultsArtifactWriter {
             iterationHistoryCsvWritten = historyOk,
             bestSolutionCsvWritten = bestOk,
             convergencePngWritten = pngOk,
-            reportHtmlWritten = htmlOk
+            reportHtmlWritten = htmlOk,
+            recommendedSolutionCsvWritten = recommendedOk
         )
     }
 
