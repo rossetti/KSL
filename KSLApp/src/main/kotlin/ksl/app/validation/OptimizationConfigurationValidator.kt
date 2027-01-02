@@ -18,6 +18,7 @@
 
 package ksl.app.validation
 
+import ksl.app.config.optimization.ConfirmationSpec
 import ksl.app.config.optimization.EvaluationSpec
 import ksl.app.config.optimization.LinearConstraintSpec
 import ksl.app.config.optimization.OptimizationInputSpec
@@ -30,6 +31,7 @@ import ksl.app.config.optimization.SolverSpec
 import ksl.app.config.optimization.toProblemDefinition
 import ksl.simulation.Model
 import ksl.simulation.ModelProviderIfc
+import ksl.simopt.solvers.concurrent.ConcurrentRunOptions
 
 /**
  * Pre-run validator for [OptimizationRunConfiguration].
@@ -244,6 +246,25 @@ object OptimizationConfigurationValidator {
         solver.randomRestart?.let { restart ->
             context.atLeastOne(restart.maxNumRestarts, "randomRestart.maxNumRestarts")
             context.atLeastOne(restart.concurrentRestarts, "randomRestart.concurrentRestarts")
+            context.atLeastOne(restart.substreamBlockSize, "randomRestart.substreamBlockSize")
+            restart.confirmation?.let { checkConfirmation(it, context) }
+            // KSLCore reads these options only when restarts run concurrently.
+            if (restart.concurrentRestarts == 1) {
+                if (restart.substreamBlockSize != ConcurrentRunOptions.DEFAULT_SUBSTREAM_BLOCK_SIZE) {
+                    context.error(
+                        "randomRestart.substreamBlockSize", "CONCURRENT_OPTIONS_REQUIRE_CONCURRENT_RESTARTS",
+                        "The substream block size applies only to concurrent restarts; set concurrentRestarts " +
+                            "above 1 or remove it."
+                    )
+                }
+                if (restart.confirmation != null) {
+                    context.error(
+                        "randomRestart.confirmation", "CONCURRENT_OPTIONS_REQUIRE_CONCURRENT_RESTARTS",
+                        "Confirmation applies only to concurrent restarts; set concurrentRestarts above 1 or " +
+                            "remove it."
+                    )
+                }
+            }
         }
         SolverRegistry.entryFor(solver).check(solver, context)
         validateAlgorithmRequirement(solver, problem, builder)
@@ -380,5 +401,37 @@ object OptimizationConfigurationValidator {
         controls.stringControls.forEach { result.add(it.keyName) }
         controls.jsonControls.forEach { result.add(it.keyName) }
         return result
+    }
+
+    private fun checkConfirmation(confirmation: ConfirmationSpec, context: OptimizationCheckContext) {
+        val path = "randomRestart.confirmation"
+        context.atLeastOne(confirmation.topK, "$path.topK")
+        context.atLeastOne(confirmation.replicationsPerCandidate, "$path.replicationsPerCandidate")
+        context.range(
+            confirmation.recommendationCILevel > 0.0 && confirmation.recommendationCILevel < 1.0,
+            "$path.recommendationCILevel",
+            "recommendationCILevel must lie between 0 and 1; it is ${confirmation.recommendationCILevel}."
+        )
+        val screenK = confirmation.screenK
+        val screeningReplications = confirmation.screeningReplications
+        if ((screenK == null) != (screeningReplications == null)) {
+            context.error(
+                "$path.screenK", "CONFIRMATION_SCREENING_INCOMPLETE",
+                "screenK and screeningReplications are set together or not at all; screenK is $screenK and " +
+                    "screeningReplications is $screeningReplications."
+            )
+        }
+        if (screenK != null) {
+            context.range(
+                screenK >= confirmation.topK, "$path.screenK",
+                "screenK ($screenK) must be at least topK (${confirmation.topK})."
+            )
+        }
+        if (screeningReplications != null) {
+            context.range(
+                screeningReplications >= 2, "$path.screeningReplications",
+                "screeningReplications must be at least 2; it is $screeningReplications."
+            )
+        }
     }
 }

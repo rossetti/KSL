@@ -79,13 +79,34 @@ internal object McpResultSchemas {
             }
             putJsonObject("best") {
                 put("type", "object")
-                put("description", "Best solution found (present when type=optimization).")
+                put("description", "Best solution observed during the search (present when type=optimization).")
+                putJsonObject("properties") { solutionProperties() }
+            }
+            putJsonObject("recommended") {
+                put("type", "object")
+                put(
+                    "description",
+                    "The solver's recommended answer, the one to report (present when type=optimization): ISC's " +
+                        "clean-up winner, a confirmed restart winner, or otherwise the best observed. Absent on " +
+                        "a result stored before it was kept; report best then."
+                )
+                putJsonObject("properties") { solutionProperties() }
+            }
+            putJsonObject("recommendedInterval") {
+                putJsonArray("type") { add("object"); add("null") }
+                put("description", "Confidence interval on the recommended objective, when the solver gives one (ISC).")
                 putJsonObject("properties") {
-                    putJsonObject("inputs") { put("type", "object"); put("description", "Decision-variable name → value.") }
-                    putJsonObject("estimatedObjFncValue") { put("type", "number") }
-                    putJsonObject("penalizedObjFncValue") { put("type", "number") }
-                    putJsonObject("isValid") { put("type", "boolean") }
+                    putJsonObject("lower") { put("type", "number") }
+                    putJsonObject("upper") { put("type", "number") }
                 }
+            }
+            putJsonObject("algorithm") {
+                putJsonArray("type") { add("string"); add("null") }
+                put(
+                    "description",
+                    "The algorithm that ran, the restarted one for a restart run (present when type=optimization; " +
+                        "null when KSLCore does not name it)."
+                )
             }
             putJsonObject("iterations") {
                 put("type", "array")
@@ -906,4 +927,11 @@ private fun JsonObjectBuilder.responseStatProperties() {
     nullableNumber("max")
     nullableNumber("sum", "Sum of the per-replication values (Sx); with count and deviationSumOfSquares, pools disjoint runs exactly.")
     nullableNumber("deviationSumOfSquares", "Deviation sum of squares of the per-replication values.")
+}
+
+private fun kotlinx.serialization.json.JsonObjectBuilder.solutionProperties() {
+    putJsonObject("inputs") { put("type", "object"); put("description", "Decision-variable name → value.") }
+    putJsonObject("estimatedObjFncValue") { put("type", "number") }
+    putJsonObject("penalizedObjFncValue") { put("type", "number") }
+    putJsonObject("isValid") { put("type", "boolean") }
 }

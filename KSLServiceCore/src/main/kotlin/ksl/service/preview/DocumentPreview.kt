@@ -92,6 +92,7 @@ object DocumentPreview {
         val estimated = if (maxIterations != null && repsPerEval != null) maxIterations.toLong() * repsPerEval else null
         val workload = buildJsonObject {
             put("solver", solver?.let { it::class.simpleName } ?: "unspecified")
+            put("algorithm", solver?.let { SolverRegistry.entryFor(it).label } ?: "unspecified")
             put("maxIterations", maxIterations)
             put("replicationsPerEvaluation", repsPerEval)
             put("decisionVariables", config.problem?.inputs?.size ?: 0)

@@ -329,7 +329,8 @@ internal fun outlineSummary(
                     "get_response(resultId, name), or rank the scenarios with db_compare."
             )
         } else if (p["iterations"] is JsonArray) {
-            p["best"]?.let { appendLine("Best solution: $it") }
+            val recommended = p["recommended"]?.takeIf { it !is JsonNull } ?: p["best"]
+            recommended?.let { appendLine("Recommended solution: $it") }
             appendLine("${(p["iterations"] as JsonArray).size} iteration(s); inspect the search with get_design_point / get_run_events.")
         } else {
             appendLine("${(p["responses"] as? JsonArray)?.size ?: 0} response(s); fetch one with get_response(resultId, name).")
@@ -419,7 +420,22 @@ internal fun runSummary(
                 }
             }
             "optimization" -> {
-                p["best"]?.let { appendLine("Best solution: $it") }
+                p["algorithm"]?.jsonPrimitive?.contentOrNull?.let { appendLine("Algorithm: $it") }
+                val recommended = p["recommended"]?.takeIf { it !is JsonNull }
+                val interval = p["recommendedInterval"]?.takeIf { it !is JsonNull }?.jsonObject
+                if (recommended == null) {
+                    // A result stored before the recommended answer was kept: its best observed is the answer.
+                    p["best"]?.let { appendLine("Recommended solution: $it") }
+                } else {
+                    appendLine("Recommended solution: $recommended")
+                    interval?.let { appendLine("Confidence interval on its objective: [${it.str("lower")}, ${it.str("upper")}]") }
+                    val best = p["best"]
+                    val differs = recommended.jsonObject["inputs"] != best?.jsonObject?.get("inputs")
+                    if (differs && best != null) {
+                        appendLine("The solver recommends a solution other than the best it observed during the search.")
+                        appendLine("Best observed: $best")
+                    }
+                }
                 appendLine("Iterations evaluated: ${p["iterations"]?.jsonArray?.size ?: 0}")
             }
             "failed" -> appendLine("Error: ${p.str("message")}")
@@ -441,7 +457,7 @@ internal fun nextSteps(type: String?): String = when (type) {
         "report with db_compare_report / db_summary_report. Reports and experiment_regression need " +
         "the run's database — set enableKSLDatabase on the run."
     "optimization" -> "Next steps: refine by tightening the decision-variable bounds or raising " +
-        "replicationsPerEvaluation · inspect the search with get_design_point / get_run_events."
+        "replicationsPerEvaluation (for R-SPLINE, its growth schedule) · inspect the search with get_design_point / get_run_events."
     else -> ""
 }
 

@@ -23,6 +23,7 @@ import ksl.app.config.optimization.OptimizationInputSpec
 import ksl.service.capability.run.RunWork
 import ksl.service.job.JobManager
 import ksl.service.preview.DocumentPreview
+import ksl.simopt.solvers.SolverAlgorithm
 
 // The optimization operations of the REST service, with the helpers only they use.
 
@@ -46,9 +47,10 @@ fun KslRestService.submitOptimization(
     maxIterations: Int,
     replicationsPerEvaluation: Int,
     maximize: Boolean,
+    algorithm: SolverAlgorithm = SolverAlgorithm.STOCHASTIC_HILL_CLIMBING,
 ): RunSubmission {
     val config = runService.optimizationRunConfig(
-        modelId, objectiveResponse, inputs, maxIterations, replicationsPerEvaluation, maximize,
+        modelId, objectiveResponse, inputs, maxIterations, replicationsPerEvaluation, maximize, algorithm,
     )
     return accept(RunWork.Optimization(config))
 }

@@ -34,6 +34,10 @@ import ksl.app.config.optimization.OptimizationRunConfiguration
 import ksl.app.config.optimization.OptimizationRunConfigurationJson
 import ksl.service.capability.run.RunWork
 import ksl.service.preview.DocumentPreview
+import ksl.service.capability.run.OptimizationAlgorithms
+import ksl.simopt.solvers.SolverAlgorithm
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.putJsonArray
 
 // The optimization tools: their registration, their handlers and the helpers only they use.
 
@@ -44,10 +48,14 @@ import ksl.service.preview.DocumentPreview
 internal fun McpToolAdder.registerOptimizationTools(tools: KslMcpTools) {
     add(
         name = "run_optimization",
-        description = "Run a simulation-optimization (stochastic hill climbing) over a bundled " +
-            "model: minimize/maximize a response over numeric decision variables. Returns structuredContent " +
-            "with the best solution and iteration trace. When reporting, give the best decision-variable " +
-            "values and the objective achieved, the number of iterations evaluated, and the direction. " +
+        description = "Run a simulation-optimization over a bundled model: minimize/maximize a response " +
+            "over numeric decision variables with one algorithm's default settings. `algorithm` is one of " +
+            "$ALGORITHM_LABELS (default stochasticHillClimbing). R-SPLINE takes its replications from its " +
+            "growth schedule, not replicationsPerEvaluation. R-SPLINE and ISC need integer-ordered inputs " +
+            "(granularity 1); other inputs get the validator's error. Returns structuredContent " +
+            "with the recommended solution, the best observed and the iteration trace. When reporting, give " +
+            "the recommended decision-variable values and objective (with its interval when there is one), " +
+            "say so when it differs from the best observed, the iterations evaluated, and the direction. " +
             "For full control (the solver family, cooling schedules, penalties, stopping rules), author an " +
             "OptimizationRunConfiguration for run_optimization_config; optimization_template scaffolds one.",
         inputSchema = ToolSchema(
@@ -71,6 +79,7 @@ internal fun McpToolAdder.registerOptimizationTools(tools: KslMcpTools) {
                         }
                     }
                 }
+                algorithmProperty()
                 putJsonObject("maxIterations") { put("type", "integer") }
                 putJsonObject("replicationsPerEvaluation") { put("type", "integer") }
                 putJsonObject("maximize") { put("type", "boolean") }
@@ -83,8 +92,9 @@ internal fun McpToolAdder.registerOptimizationTools(tools: KslMcpTools) {
     add(
         name = "run_optimization_config",
         description = "Run a complete OptimizationRunConfiguration document as authored, validated first. " +
-            "Returns structuredContent with the best solution and iteration trace; report the best inputs, " +
-            "the objective achieved, and the iteration count.",
+            "Returns structuredContent with the recommended solution, the best observed and the iteration " +
+            "trace; report the recommended inputs and objective (with its interval when there is one), say " +
+            "so when it differs from the best observed, and give the iteration count.",
         inputSchema = KslMcpServer.configDocumentInputSchema("OptimizationRunConfiguration"),
         outputSchema = McpResultSchemas.run,
     ) { request -> tools.runOptimizationConfig(request.arguments) }
@@ -93,10 +103,18 @@ internal fun McpToolAdder.registerOptimizationTools(tools: KslMcpTools) {
         name = "optimization_template",
         description = "Get a ready-to-edit OptimizationRunConfiguration document scaffold for a model " +
             "(a placeholder single decision variable over its first numeric control, minimizing its " +
-            "first response with stochastic hill climbing). The bounds are a finite placeholder — edit " +
-            "them, the objective, the solver, and the budget, then submit to run_optimization_config. " +
-            "The text is the document; structuredContent.document is the same parsed.",
-        inputSchema = modelArgsSchema,
+            "first response). `algorithm` is one of $ALGORITHM_LABELS (default stochasticHillClimbing); " +
+            "the document holds every setting of that algorithm at its default. The bounds are a finite " +
+            "placeholder: edit them, the objective, the solver, and the budget, then submit to " +
+            "run_optimization_config. The text is the document; structuredContent.document is the same parsed.",
+        inputSchema = ToolSchema(
+            properties = buildJsonObject {
+                putJsonObject("bundleId") { put("type", "string") }
+                putJsonObject("modelId") { put("type", "string") }
+                algorithmProperty()
+            },
+            required = listOf("bundleId", "modelId"),
+        ),
         outputSchema = McpResultSchemas.document,
     ) { request -> tools.optimizationTemplate(request.arguments) }
 
@@ -153,10 +171,10 @@ suspend fun KslMcpTools.runOptimizationConfig(arguments: JsonObject?): CallToolR
 }
 
 /**
- * `run_optimization` — runs a simulation-optimization (stochastic hill
- * climbing) over a bundled model and returns the best solution and iteration
- * history. `inputs` are decision variables `{name, lowerBound, upperBound,
- * granularity}`; discover valid control keys and response names first via
+ * `run_optimization`: runs a simulation-optimization over a bundled model with the default settings of the
+ * algorithm `algorithm` names (stochastic hill climbing when it names none), and returns the recommended
+ * solution, the best observed and the iteration history. `inputs` are decision variables
+ * `{name, lowerBound, upperBound, granularity}`; discover valid control keys and response names first via
  * `describe_model`.
  */
 suspend fun KslMcpTools.runOptimization(arguments: JsonObject?): CallToolResult {
@@ -175,6 +193,7 @@ suspend fun KslMcpTools.runOptimization(arguments: JsonObject?): CallToolResult 
         return toolError("invalid 'inputs': ${e.message}")
     }
     if (inputs.isEmpty()) return toolError("'inputs' must list at least one decision variable")
+    val algorithm = algorithmArgument(arguments) ?: return unknownAlgorithm(arguments)
 
     val config = runService.optimizationRunConfig(
         modelId = modelId,
@@ -183,6 +202,7 @@ suspend fun KslMcpTools.runOptimization(arguments: JsonObject?): CallToolResult 
         maxIterations = arguments.int("maxIterations") ?: 20,
         replicationsPerEvaluation = arguments.int("replicationsPerEvaluation") ?: 10,
         maximize = arguments?.get("maximize")?.jsonPrimitive?.booleanOrNull ?: false,
+        algorithm = algorithm,
     )
     return completionResult(runApp.run(RunWork.Optimization(config), useCache(arguments)), "optimization failed")
 }
@@ -205,6 +225,7 @@ fun KslMcpTools.optimizationTemplate(arguments: JsonObject?): CallToolResult {
     val objective = descriptor.responseNames.firstOrNull()
         ?: return toolError("model '$modelId' has no responses to use as the optimization objective")
     val base = control.value.takeIf { it.isFinite() } ?: 0.0
+    val algorithm = algorithmArgument(arguments) ?: return unknownAlgorithm(arguments)
     return try {
         val input = OptimizationInputSpec(name = control.keyName, lowerBound = base, upperBound = base + 1.0, granularity = 1.0)
         val config = runService.optimizationRunConfig(
@@ -213,9 +234,28 @@ fun KslMcpTools.optimizationTemplate(arguments: JsonObject?): CallToolResult {
             inputs = listOf(input),
             maxIterations = 50,
             replicationsPerEvaluation = 20,
+            algorithm = algorithm,
         )
         documentResult("OptimizationRunConfiguration", OptimizationRunConfigurationJson.encode(config))
     } catch (e: Exception) {
         toolError(e.message ?: "cannot scaffold an optimization for '$modelId'")
     }
 }
+
+/** The solver `type` labels the suite offers, as the tool descriptions list them. */
+private val ALGORITHM_LABELS: String = OptimizationAlgorithms.labels.joinToString(", ")
+
+private fun JsonObjectBuilder.algorithmProperty() = putJsonObject("algorithm") {
+    put("type", "string")
+    putJsonArray("enum") { OptimizationAlgorithms.labels.forEach { add(it) } }
+    put("description", "The algorithm, as a document's solver type names it. Default: stochasticHillClimbing.")
+}
+
+/** The algorithm the arguments name, hill climbing when they name none, or null when the name is unknown. */
+private fun algorithmArgument(arguments: JsonObject?): SolverAlgorithm? {
+    val label = arguments.string("algorithm") ?: return SolverAlgorithm.STOCHASTIC_HILL_CLIMBING
+    return OptimizationAlgorithms.forLabel(label)
+}
+
+private fun unknownAlgorithm(arguments: JsonObject?): CallToolResult =
+    toolError(OptimizationAlgorithms.unknown(arguments.string("algorithm") ?: ""))

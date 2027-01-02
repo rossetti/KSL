@@ -18,7 +18,10 @@
 
 package ksl.app.session
 
+import ksl.simopt.evaluator.Solution
+import ksl.simopt.solvers.SolverAlgorithm
 import ksl.simopt.solvers.SolverStateSnapshot
+import ksl.utilities.Interval
 import ksl.utilities.io.dbutil.SimulationSnapshot
 
 /**
@@ -106,12 +109,27 @@ sealed class RunResult {
      *           whose [SolverStateSnapshot.bestSolutionSoFar] is the optimal solution found
      * @property iterationHistory all [SolverStateSnapshot]s in execution order; use for
      *           convergence plots and iteration-by-iteration inspection
+     * @property recommendedSolution the solver's answer, read once it has stopped: ISC's clean-up winner,
+     *           the confirmed winner of concurrent restarts with confirmation, and otherwise the best observed
+     * @property recommendedSolutionInterval a confidence interval on the recommended objective when the
+     *           solver gives one (ISC after its clean-up), otherwise null
+     * @property algorithm the algorithm that ran, the restarted one for a restart run, or null when it is not
+     *           one KSLCore provides
      */
     data class OptimizationCompleted(
         val summary: OrchestratorSummary,
         val bestSolution: SolverStateSnapshot,
-        val iterationHistory: List<SolverStateSnapshot>
-    ) : RunResult()
+        val iterationHistory: List<SolverStateSnapshot>,
+        val recommendedSolution: Solution,
+        val recommendedSolutionInterval: Interval? = null,
+        val algorithm: SolverAlgorithm? = null
+    ) : RunResult() {
+
+        /** True when the recommended solution is another point than the best observed, as a clean-up or a
+         *  confirmation can pick; its interval, if any, does not make it differ. */
+        val recommendationDiffers: Boolean
+            get() = recommendedSolution.inputMap != bestSolution.bestSolutionSoFar.inputMap
+    }
 
     /**
      * The run was terminated by an unexpected exception during replication

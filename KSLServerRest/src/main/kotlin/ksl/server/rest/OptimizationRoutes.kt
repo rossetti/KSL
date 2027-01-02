@@ -29,6 +29,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import kotlinx.serialization.json.Json
 import ksl.service.job.JobAtCapacityException
+import ksl.service.capability.run.OptimizationAlgorithms
 
 /**
  * The optimization routes: `/validate/optimization`, `/preview/optimization`, `/optimization-configs`,
@@ -76,10 +77,15 @@ fun Route.optimizationRoutes(service: KslRestService) {
         if (request.inputs.isEmpty()) {
             return@post call.respond(HttpStatusCode.BadRequest, StatusResponse("'inputs' must not be empty"))
         }
+        val algorithm = OptimizationAlgorithms.forLabel(request.algorithm)
+            ?: return@post call.respond(
+                HttpStatusCode.BadRequest,
+                StatusResponse(OptimizationAlgorithms.unknown(request.algorithm)),
+            )
         val submission = try {
             service.submitOptimization(
                 request.modelId, request.objectiveResponse, request.inputs,
-                request.maxIterations, request.replicationsPerEvaluation, request.maximize,
+                request.maxIterations, request.replicationsPerEvaluation, request.maximize, algorithm,
             )
         } catch (e: JobAtCapacityException) {
             return@post call.respond(HttpStatusCode.ServiceUnavailable, StatusResponse("at capacity (${e.limit})"))

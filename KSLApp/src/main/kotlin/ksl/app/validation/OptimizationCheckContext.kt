@@ -57,6 +57,18 @@ class OptimizationCheckContext internal constructor(
     fun positiveFinite(value: Double, field: String) =
         range(value > 0.0 && value.isFinite(), field, "${leaf(field)} must be finite and above 0; it is $value.")
 
+    /** Reports `OUT_OF_RANGE` at the solver field [field] unless [value] lies from 0 to 1. */
+    fun probability(value: Double, field: String) =
+        range(value in 0.0..1.0, field, "${leaf(field)} must lie from 0 to 1; it is $value.")
+
+    /** Reports `OUT_OF_RANGE` at the solver field [field] unless [value] is finite and at least 0. */
+    fun nonNegativeFinite(value: Double, field: String) =
+        range(value.isFinite() && value >= 0.0, field, "${leaf(field)} must be finite and >= 0; it is $value.")
+
+    /** Reports `OUT_OF_RANGE` at the solver field [field] unless [value] is finite. */
+    fun finite(value: Double, field: String) =
+        range(value.isFinite(), field, "${leaf(field)} must be finite; it is $value.")
+
     private fun pathOf(field: String) = "solver.$field"
 
     private fun leaf(field: String) = field.substringAfterLast('.')

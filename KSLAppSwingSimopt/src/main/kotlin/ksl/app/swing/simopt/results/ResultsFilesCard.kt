@@ -28,6 +28,7 @@ import java.awt.Font
 import java.awt.GridBagConstraints
 import java.awt.GridBagLayout
 import java.awt.Insets
+import java.awt.event.HierarchyEvent
 import java.nio.file.Files
 import java.nio.file.Path
 import javax.swing.BorderFactory
@@ -72,6 +73,9 @@ class ResultsFilesCard(
         ArtifactNames.BEST_SOLUTION_CSV to JButton("Open").apply {
             margin = Insets(1, 6, 1, 6); font = font.deriveFont(Font.PLAIN, 11f)
         },
+        ArtifactNames.RECOMMENDED_SOLUTION_CSV to JButton("Open").apply {
+            margin = Insets(1, 6, 1, 6); font = font.deriveFont(Font.PLAIN, 11f)
+        },
         ArtifactNames.SUMMARY_TOML to JButton("Open").apply {
             margin = Insets(1, 6, 1, 6); font = font.deriveFont(Font.PLAIN, 11f)
         }
@@ -106,6 +110,11 @@ class ResultsFilesCard(
 
     private fun wireCollectors() {
         controller.lastCompletedRunDir.onEach { refresh() }.launchIn(controller.edtScope)
+        // The folder's files can change after the run is reported (a cancelled run's summary), so list them
+        // again each time the card is shown.
+        addHierarchyListener { e ->
+            if (e.changeFlags and HierarchyEvent.SHOWING_CHANGED.toLong() != 0L && isShowing) refresh()
+        }
     }
 
     private fun refresh() {
@@ -152,6 +161,7 @@ class ResultsFilesCard(
                         val name = p.fileName.toString()
                         if (name == ArtifactNames.ITERATION_HISTORY_CSV) continue
                         if (name == ArtifactNames.BEST_SOLUTION_CSV) continue
+                        if (name == ArtifactNames.RECOMMENDED_SOLUTION_CSV) continue
                         add(JLabel("• $name").apply {
                             font = font.deriveFont(Font.PLAIN, 12f)
                         }, gbc(0, row, width = 2, anchor = GridBagConstraints.WEST,

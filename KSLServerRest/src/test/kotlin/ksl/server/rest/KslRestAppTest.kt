@@ -45,6 +45,7 @@ import ksl.service.store.ResultStore
 import ksl.utilities.random.rvariable.ExponentialRV
 import java.nio.file.Files
 import kotlin.test.Test
+import org.junit.jupiter.api.DisplayName
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -227,6 +228,51 @@ class KslRestAppTest {
             }
             assertTrue(body != null, "optimization did not finish in time")
             assertTrue("optimization" in body!!, "expected an optimization result: $body")
+        } finally {
+            service.close()
+            registry.close()
+        }
+    }
+
+    @Test
+    @DisplayName("An optimization names its algorithm, runs it, and its result carries the recommended solution")
+    fun optimizationRunsTheNamedAlgorithm() = testApplication {
+        val registry = TestBundles.registry()
+        val service = freshService(registry)
+        application { kslRestModule(service) }
+        val client = createClient { install(ClientContentNegotiation) { json() } }
+        try {
+            val descriptor = service.describe("ksl.examples.mm1", "MM1")!!
+            val controlKey = descriptor["inputSchema"]!!.jsonObject["properties"]!!.jsonObject.keys.first()
+            val objective = descriptor["outputSchema"]!!.jsonObject["properties"]!!.jsonObject.keys.first()
+            fun request(algorithm: String) = OptimizationRequest(
+                bundleId = "ksl.examples.mm1", modelId = "MM1", objectiveResponse = objective,
+                inputs = listOf(OptimizationInputSpec(controlKey, 1.0, 3.0, 1.0)),
+                maxIterations = 2, replicationsPerEvaluation = 2, algorithm = algorithm,
+            )
+            val refused = client.post("/optimizations") {
+                contentType(ContentType.Application.Json)
+                setBody(request("simplex"))
+            }
+            assertEquals(HttpStatusCode.BadRequest, refused.status)
+            assertTrue("bayesianOptimization" in refused.bodyAsText(), refused.bodyAsText())
+
+            val accepted: JobAccepted = client.post("/optimizations") {
+                contentType(ContentType.Application.Json)
+                setBody(request("bayesianOptimization"))
+            }.body()
+            var body: String? = null
+            repeat(800) {
+                val response = client.get("/runs/${accepted.jobId}/result")
+                if (response.status == HttpStatusCode.OK) {
+                    body = response.bodyAsText()
+                    return@repeat
+                }
+                delay(25)
+            }
+            assertTrue(body != null, "optimization did not finish in time")
+            assertTrue("\"algorithm\":\"BAYESIAN_OPTIMIZATION\"" in body!!, body!!)
+            assertTrue("\"recommended\"" in body!!, body!!)
         } finally {
             service.close()
             registry.close()

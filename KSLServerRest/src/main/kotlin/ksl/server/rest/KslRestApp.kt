@@ -42,6 +42,7 @@ import ksl.app.validation.ValidationResult
 import ksl.service.capability.run.ExperimentFactorSpec
 import ksl.service.config.ServerAuth
 import ksl.service.document.RequestBodies
+import ksl.service.capability.run.OptimizationAlgorithms
 
 
 /** `POST /runs` body. */
@@ -110,6 +111,8 @@ data class OptimizationRequest(
     val maxIterations: Int = 20,
     val replicationsPerEvaluation: Int = 10,
     val maximize: Boolean = false,
+    /** The algorithm's label, as a document's solver `type` names it. */
+    val algorithm: String = OptimizationAlgorithms.DEFAULT_LABEL,
 )
 
 /** `POST /experiments` body. */

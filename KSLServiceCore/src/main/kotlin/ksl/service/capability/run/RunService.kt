@@ -62,6 +62,8 @@ import ksl.service.job.asJobView
 import ksl.utilities.io.dbutil.KSLDatabase
 import java.nio.file.Files
 import java.nio.file.Path
+import ksl.simopt.solvers.SolverAlgorithm
+import ksl.app.config.optimization.SolverRegistry
 
 /**
  * One factor in a two-level factorial experiment: a display [name], the model
@@ -168,8 +170,8 @@ class RunService(
 
     /**
      * Submits a simulation-optimization run: minimize (or maximize) a model
-     * response over a set of numeric decision variables, using a stochastic
-     * hill-climbing solver. Returns a [JobHandleView] whose terminal result is a
+     * response over a set of numeric decision variables, with [algorithm]'s
+     * default settings (stochastic hill climbing unless named). Returns a [JobHandleView] whose terminal result is a
      * `RunResult.OptimizationCompleted` (best solution + iteration history).
      *
      * @param objectiveResponse the model response to optimize
@@ -177,6 +179,7 @@ class RunService(
      * @param maxIterations solver iteration budget
      * @param replicationsPerEvaluation replications per candidate evaluation
      * @param maximize maximize the objective instead of minimizing
+     * @param algorithm the algorithm, one the suite offers
      */
     fun submitOptimization(
         modelId: String,
@@ -185,9 +188,12 @@ class RunService(
         maxIterations: Int,
         replicationsPerEvaluation: Int,
         maximize: Boolean = false,
+        algorithm: SolverAlgorithm = SolverAlgorithm.STOCHASTIC_HILL_CLIMBING,
     ): JobHandleView<RunEvent, RunResult> =
         submitOptimizationConfig(
-            optimizationRunConfig(modelId, objectiveResponse, inputs, maxIterations, replicationsPerEvaluation, maximize),
+            optimizationRunConfig(
+                modelId, objectiveResponse, inputs, maxIterations, replicationsPerEvaluation, maximize, algorithm,
+            ),
         )
 
     /**
@@ -204,7 +210,12 @@ class RunService(
         maxIterations: Int,
         replicationsPerEvaluation: Int,
         maximize: Boolean = false,
+        algorithm: SolverAlgorithm = SolverAlgorithm.STOCHASTIC_HILL_CLIMBING,
     ): OptimizationRunConfiguration {
+        val entry = requireNotNull(SolverRegistry.entryFor(algorithm)) {
+            "The suite does not offer ${algorithm.displayName}; it offers " +
+                SolverRegistry.entries.joinToString(", ") { it.label } + "."
+        }
         // Build the model once to read its run parameters for the optimization template.
         val runParameters = provider.provideModel(modelId).extractRunParameters()
         val template = ModelRunTemplate(
@@ -217,10 +228,8 @@ class RunService(
             inputs = inputs,
             optimizationType = if (maximize) OptimizationType.MAXIMIZE else OptimizationType.MINIMIZE,
         )
-        val solver = SolverSpec.StochasticHillClimbing(
-            maxIterations = maxIterations,
-            replicationsPerEvaluation = replicationsPerEvaluation,
-        )
+        // Every setting at its default, so a template shows each one; R-SPLINE sets its own replications.
+        val solver = entry.defaultSpec(maxIterations, replicationsPerEvaluation)
         return OptimizationRunConfiguration(
             output = OptimizationOutputConfig(analysisName = "opt-$modelId"),
             model = template,

@@ -81,6 +81,7 @@ class OptimizationRunFiles(
                 if (!written.summaryTomlWritten) add(notWritten(ArtifactNames.SUMMARY_TOML))
                 if (!written.iterationHistoryCsvWritten) add(notWritten(ArtifactNames.ITERATION_HISTORY_CSV))
                 if (!written.bestSolutionCsvWritten) add(notWritten(ArtifactNames.BEST_SOLUTION_CSV))
+                if (!written.recommendedSolutionCsvWritten) add(notWritten(ArtifactNames.RECOMMENDED_SOLUTION_CSV))
                 if (!written.convergencePngWritten) add(notWritten(ArtifactNames.CONVERGENCE_PNG))
                 if (!written.reportHtmlWritten) add(notWritten(ArtifactNames.REPORT_HTML))
             }

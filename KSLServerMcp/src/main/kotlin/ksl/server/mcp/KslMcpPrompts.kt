@@ -231,25 +231,39 @@ object KslMcpPrompts {
             |1. Choose a model whose `supportedApps` includes SIMOPT (see `describe_model`).
             |2. From `describe_model`, identify the numeric decision variables (control keys, with bounds)
             |   and the response to optimize (`objectiveResponse`).
-            |3. Quick path: `run_optimization(bundleId, modelId, objectiveResponse,
-            |   inputs=[{name, lowerBound, upperBound, granularity}], maxIterations?, replicationsPerEvaluation?, maximize?)`.
-            |4. Full-fidelity path: build an OptimizationConfiguration from the decision variables,
-            |   `validate_optimization_config(config)`, then `run_optimization_config(config)`.
-            |5. Read the best solution and iteration history from the result via `get_result(resultId)`.
+            |3. Choose the algorithm (`algorithm`, a solver `type`):
+            |   - `stochasticHillClimbing` or `simulatedAnnealing` for a quick search;
+            |   - `crossEntropy`, `geneticAlgorithm` or `particleSwarm` for a rugged, continuous surface;
+            |   - `bayesianOptimization` when each evaluation is costly;
+            |   - `rSpline` or `isc` for integer-ordered inputs (granularity 1), and `isc` when the answer
+            |     needs a statistical guarantee.
+            |4. Quick path: `run_optimization(bundleId, modelId, objectiveResponse,
+            |   inputs=[{name, lowerBound, upperBound, granularity}], algorithm?, maxIterations?,
+            |   replicationsPerEvaluation?, maximize?)`.
+            |5. Full-fidelity path: `optimization_template(bundleId, modelId, algorithm?)` writes every setting
+            |   of the algorithm; edit it, `validate_optimization_config(config)`, then
+            |   `run_optimization_config(config)`.
+            |6. Read the recommended solution, the best observed and the iteration history from the result
+            |   via `get_result(resultId)`.
             |
             |Cost first: before running, call `preview_optimization_config(config)` and tell the user the
-            |budget — iterations × replications per evaluation is a lower bound on the simulation work.
+            |budget: iterations × replications per evaluation is a lower bound on the simulation work. For
+            |R-SPLINE the preview gives no replications per evaluation, since its schedule grows them.
             |
             |Interpret the result for the user:
-            |- Report the best solution (the decision-variable values it found) and its objective value,
-            |  in plain terms ("the lowest average wait, ~3.1 min, was at 2 servers").
+            |- Report the recommended solution (the decision-variable values) and its objective value, with
+            |  its confidence interval when there is one, in plain terms ("the lowest average wait, ~3.1 min,
+            |  was at 2 servers"). When it differs from the best observed (ISC's clean-up, a confirmed
+            |  restart), say so.
             |- Summarize the iteration history: did the objective improve and then level off?
             |
             |Check soundness before trusting the result:
             |- Did it converge, or was the objective still improving at the last iteration? If still
             |  improving, offer to raise `maxIterations`.
             |- Is `replicationsPerEvaluation` large enough to tell a real improvement from simulation
-            |  noise? With too few, the "best" may just be lucky; offer to increase it.
+            |  noise? With too few, the "best" may just be lucky; offer to increase it. R-SPLINE sets its
+            |  replications by its growth schedule (`initialNumReps`, `sampleSizeGrowthRate`,
+            |  `maxNumReplications`) instead.
             |
             |Offer a sensible next step: re-run with tighter bounds or more replications per evaluation,
             |or a designed experiment (`design_an_experiment`) to understand how each input drives the response.

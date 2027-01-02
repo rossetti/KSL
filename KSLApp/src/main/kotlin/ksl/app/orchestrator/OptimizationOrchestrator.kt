@@ -25,6 +25,7 @@ import ksl.app.optimization.results.ResultsStatus
 import ksl.app.session.*
 import io.github.oshai.kotlinlogging.KotlinLogging
 import ksl.simopt.solvers.Solver
+import ksl.simopt.solvers.algorithms.RandomRestartSolver
 import ksl.simopt.solvers.SolverStateSnapshot
 import ksl.simulation.SimulationDispatcher
 import ksl.utilities.io.KSL
@@ -175,7 +176,15 @@ class OptimizationOrchestrator {
                     )
                 val bestSnapshot = iterationHistory.lastOrNull()
                     ?: error("Solver completed but emitted no iteration snapshots")
-                val result = RunResult.OptimizationCompleted(summary, bestSnapshot, iterationHistory)
+                // The recommended answer is final once the solver has stopped.
+                val result = RunResult.OptimizationCompleted(
+                    summary = summary,
+                    bestSolution = bestSnapshot,
+                    iterationHistory = iterationHistory,
+                    recommendedSolution = solver.recommendedSolution,
+                    recommendedSolutionInterval = solver.recommendedSolutionInterval,
+                    algorithm = (solver as? RandomRestartSolver)?.innerAlgorithm ?: solver.algorithm
+                )
                 runFiles?.let { files ->
                     emitFileProblems(lifecycle, files.writeCompleted(solver, result))
                 }
