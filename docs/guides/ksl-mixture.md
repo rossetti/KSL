@@ -263,10 +263,12 @@ val report = results.showHTMLInBrowser(
 println(report.absolutePath)
 ```
 
-Each optional argument adds a section; omitting one omits that section. Every report also says how the
-fit was made (`mixtureProcedure`), after the doubts and any resampling. `asHTML` and `asMarkdown`
-return the text instead of opening it, and `toReport` takes a trailing block for sections of your
-own.
+Each optional argument adds a section; omitting one omits that section. `countTest` (from
+`testComponentCount`) and `plausibleCounts` (from `plausibleComponentCounts`) add the count test and
+the counts the sample does not rule out, after the evidence about the number of components. Every
+report also says how the fit was made (`mixtureProcedure`), after the doubts and any resampling.
+`asHTML` and `asMarkdown` return the text instead of opening it, and `toReport` takes a trailing
+block for sections of your own.
 
 ### ...get the results as data rather than prose?
 
@@ -323,6 +325,11 @@ between the two, and treat held-out coverage as the honest check.
 **Modes bound the component count from below, only.** A two-component mixture can be unimodal, so
 one hump does not mean one component. `ModalityAnalyzer` answers the question it is asked, which is
 about the density's shape rather than about the number of mechanisms.
+
+**Small samples report fewer criteria.** The Hannan-Quinn criterion needs at least 16 observations
+(its `minimumObservations`), so on a smaller sample the profile, the count evidence and the report
+leave it out. A criteria list you pass yourself is used as given, and a modeler or bootstrap ranked
+by Hannan-Quinn refuses a smaller sample before it fits anything.
 
 **Cache your fitter.** See §4. The default pipeline does it; a hand-assembled one does not.
 

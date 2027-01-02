@@ -81,6 +81,15 @@ interface MixtureCriterionIfc {
         get() = true
 
     /**
+     *  The fewest observations this criterion can score. `evaluate` refuses a smaller sample, and a
+     *  modeler or bootstrap ranked by this criterion refuses one before fitting, so a caller checks
+     *  this first. The default reported criteria of a fit leave out any criterion whose minimum the
+     *  sample does not reach.
+     */
+    val minimumObservations: Int
+        get() = 1
+
+    /**
      *  A metric describing this criterion, for use with the library's multi-objective decision
      *  analysis machinery. The direction is taken from this interface.
      *
@@ -97,4 +106,14 @@ interface MixtureCriterionIfc {
      *  @param data the observations the candidate was fitted to
      */
     fun evaluate(candidate: MixtureCandidate, data: DoubleArray): MixtureCriterionValue
+}
+
+/**
+ *  Refuses a sample of [numObservations] smaller than [criterion] can score, naming both.
+ */
+internal fun requireEnoughObservations(criterion: MixtureCriterionIfc, numObservations: Int) {
+    require(numObservations >= criterion.minimumObservations) {
+        "The criterion ${criterion.name} needs at least ${criterion.minimumObservations} observations; " +
+                "this sample has $numObservations"
+    }
 }

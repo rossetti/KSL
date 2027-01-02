@@ -17,6 +17,7 @@
  */
 package ksl.utilities.distributions.fitting.mixture
 
+import ksl.utilities.distributions.fitting.mixture.scoring.requireEnoughObservations
 import ksl.utilities.distributions.ContinuousDistributionIfc
 import ksl.utilities.distributions.fitting.ContinuousCDFGoodnessOfFit
 import ksl.utilities.statistic.Statistic
@@ -440,6 +441,17 @@ class MixtureModelingResults(
             ?.let { it.candidates.size + it.rejections.size } ?: 0
 
     /**
+     *  The criteria reported by default: `MixtureModeler.defaultReportedCriteria` for this fit's
+     *  catalog size, less any criterion whose `minimumObservations` this sample does not reach (the
+     *  Hannan-Quinn criterion below 16 observations). Empty when no count was fitted, since there is
+     *  then nothing to score. Every profile, choice, evidence and agreement function of these results
+     *  uses it unless given criteria of its own, which are used as given.
+     */
+    fun reportedCriteria(): List<MixtureCriterionIfc> =
+        if (catalogSize == 0) emptyList()
+        else MixtureModeler.defaultReportedCriteria(catalogSize).filter { sortedData.size >= it.minimumObservations }
+
+    /**
      *  Every reported criterion's value at every number of components that was fitted.
      *
      *  One criterion ranks the candidates, but no single criterion is trustworthy here — they
@@ -454,7 +466,7 @@ class MixtureModelingResults(
      *  @param criteria the criteria to report
      */
     fun criterionProfile(
-        criteria: List<MixtureCriterionIfc> = MixtureModeler.defaultReportedCriteria(catalogSize)
+        criteria: List<MixtureCriterionIfc> = reportedCriteria()
     ): Map<String, Map<Int, MixtureCriterionValue>> {
         val byK = bestByNumComponents()
         return criteria.associate { c ->
@@ -470,7 +482,7 @@ class MixtureModelingResults(
      *  @param criteria the criteria to classify
      */
     fun criterionChoices(
-        criteria: List<MixtureCriterionIfc> = MixtureModeler.defaultReportedCriteria(catalogSize)
+        criteria: List<MixtureCriterionIfc> = reportedCriteria()
     ): List<CriterionChoice> {
         val profile = criterionProfile(criteria)
         val counts = bestByNumComponents().keys
@@ -490,7 +502,7 @@ class MixtureModelingResults(
      *  @param criteria the criteria to consult
      */
     fun unfinishedCriteria(
-        criteria: List<MixtureCriterionIfc> = MixtureModeler.defaultReportedCriteria(catalogSize)
+        criteria: List<MixtureCriterionIfc> = reportedCriteria()
     ): List<CriterionChoice> {
         if (numComponentsWasSpecified) return emptyList()
         return criterionChoices(criteria).filter { it.isUnfinished }
@@ -503,7 +515,7 @@ class MixtureModelingResults(
      *  @param criteria the criteria to consult
      */
     fun isSearchUnfinished(
-        criteria: List<MixtureCriterionIfc> = MixtureModeler.defaultReportedCriteria(catalogSize)
+        criteria: List<MixtureCriterionIfc> = reportedCriteria()
     ): Boolean = unfinishedCriteria(criteria).isNotEmpty()
 
     /**
@@ -517,7 +529,7 @@ class MixtureModelingResults(
      *  @param criteria the criteria to report
      */
     fun criterionSummary(
-        criteria: List<MixtureCriterionIfc> = MixtureModeler.defaultReportedCriteria(catalogSize)
+        criteria: List<MixtureCriterionIfc> = reportedCriteria()
     ): String {
         val profile = criterionProfile(criteria)
         val counts = bestByNumComponents().keys.sorted()
@@ -620,7 +632,7 @@ class MixtureModelingResults(
      *  @param criteria the criteria to report
      */
     fun componentCountEvidence(
-        criteria: List<MixtureCriterionIfc> = MixtureModeler.defaultReportedCriteria(catalogSize)
+        criteria: List<MixtureCriterionIfc> = reportedCriteria()
     ): ComponentCountEvidence {
         val byK = bestByNumComponents()
         val profile = criterionProfile(criteria)
@@ -688,7 +700,7 @@ class MixtureModelingResults(
      *  @param criteria the criteria to consult
      */
     fun componentCountAgreement(
-        criteria: List<MixtureCriterionIfc> = MixtureModeler.defaultReportedCriteria(catalogSize)
+        criteria: List<MixtureCriterionIfc> = reportedCriteria()
     ): Map<String, Int> {
         val profile = criterionProfile(criteria)
         val chosen = mutableMapOf<String, Int>()
@@ -725,7 +737,7 @@ class MixtureModelingResults(
      *  @param criteria the criteria to consult; must include both BIC and ICL-BIC to be usable
      */
     fun componentsAreSeparable(
-        criteria: List<MixtureCriterionIfc> = MixtureModeler.defaultReportedCriteria(catalogSize)
+        criteria: List<MixtureCriterionIfc> = reportedCriteria()
     ): Boolean? {
         val chosen = componentCountAgreement(criteria)
         val plain = chosen["BIC"] ?: return null
@@ -852,7 +864,7 @@ class MixtureModelingResults(
      *  @param criteria the criteria to report
      */
     fun criterionProfileAsDataFrame(
-        criteria: List<MixtureCriterionIfc> = MixtureModeler.defaultReportedCriteria(catalogSize)
+        criteria: List<MixtureCriterionIfc> = reportedCriteria()
     ): AnyFrame {
         val profile = criterionProfile(criteria)
         if (profile.isEmpty()) return DataFrame.empty()
@@ -1194,6 +1206,11 @@ class MixtureModeler(
 ) {
 
     private val mySortedData: DoubleArray = data.sortedArray()
+
+    init {
+        requireEnoughObservations(criterion, mySortedData.size)
+    }
+
     private val myCache = ComponentFitCache(fitter.forNewSample())
 
     /**
@@ -1317,6 +1334,7 @@ class MixtureModeler(
     }
 
     private fun requireSimulatable(procedure: MixtureFitProcedure) {
+        requireEnoughObservations(procedure.criterion, mySortedData.size)
         require(procedure.canRepeatOnSimulatedData) {
             "The criterion ${procedure.criterion.name} does not score the fitted data, so the fit cannot be " +
                     "repeated on simulated data: each replicate would be ranked against the real data's held-out sample"
@@ -2106,6 +2124,7 @@ class MixtureModeler(
         procedure: MixtureFitProcedure,
         specified: Set<Int>?
     ): MixtureModelingResults {
+        requireEnoughObservations(procedure.criterion, mySortedData.size)
         val m = monitor?.forCall(MixtureFitStage.FIT)
         val hitsBefore = myCache.hits
         val missesBefore = myCache.misses

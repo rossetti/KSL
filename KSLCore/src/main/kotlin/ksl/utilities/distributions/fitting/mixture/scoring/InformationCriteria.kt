@@ -55,6 +55,7 @@ abstract class LogLikelihoodCriterion(
 
     final override fun evaluate(candidate: MixtureCandidate, data: DoubleArray): MixtureCriterionValue {
         require(data.isNotEmpty()) { "The data must not be empty" }
+        requireEnoughObservations(this, data.size)
         val ll = candidate.logLikelihood(data)
         if (!ll.isUsable) {
             val message = "The log-likelihood was ${ll.value}; ${ll.numZeroDensity} of " +
@@ -180,16 +181,15 @@ class MixtureHannanQuinnCriterion(
     worstValue: Double = defaultWorstValue
 ) : LogLikelihoodCriterion("HQC", worstValue) {
 
+    /** Sixteen, the size at which the penalty first exceeds AIC's. */
+    override val minimumObservations: Int
+        get() = 16
+
     override fun compute(
         candidate: MixtureCandidate,
         data: DoubleArray,
         logLikelihood: Double
     ): Double {
-        require(data.size >= 16) {
-            "The Hannan-Quinn criterion needs at least 16 observations for its penalty to exceed " +
-                    "AIC's; below that it is the more lenient of the two, which is not what it is " +
-                    "for. This sample has ${data.size}"
-        }
         return -2.0 * logLikelihood +
                 2.0 * candidate.numFreeParameters * ln(ln(data.size.toDouble()))
     }
